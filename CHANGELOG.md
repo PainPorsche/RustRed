@@ -4,6 +4,19 @@
 
 ## Wersja PL
 
+### [Unreleased]
+
+#### Dodano
+- ETAP R7b: po NEW GAME przemowa profesora Oaka 1:1 z asm — Oak, Nidorino wsuwany z prawej, Red, rywal, krzyk Nidoriny,
+  wybór imion z listy (RED/ASH/JACK, BLUE/GARY/JOHN) albo ekran wpisywania imienia (alfabet, SELECT, B, ED, START),
+  zmniejszenie Reda i wejście do pokoju Reda; golden trace'y od włączenia konsoli (4482 i 4948 klatek, z całym VRAM)
+  zgodne z emulatorem. Opis: [docs/etapy/ETAP-R7b.md](docs/etapy/ETAP-R7b.md).
+- `rustred-headless intro --skrypt X.wej`: obraz po N klatkach z przyciskami ze skryptu golden trace'u.
+
+#### Poprawiono
+- Grafika tilesetu w VRAM jak w ROM-ie ($600 bajtów, przycinanie z `Makefile`), pełne `ClearVariablesOnEnterMap`,
+  `CopyVideoDataDouble` wyłącza transfer tła na czas kopii.
+
 ### [0.1.1] - 2026-11-28
 
 #### Poprawiono
@@ -113,6 +126,19 @@
   z lokalnymi ścieżkami.
 
 ## Wersja ENG
+
+### [Unreleased]
+
+#### Added
+- Stage R7b: after NEW GAME, Professor Oak's speech 1:1 with the asm — Oak, Nidorino sliding in from the right, Red, the
+  rival, Nidorina's cry, picking names from the list (RED/ASH/JACK, BLUE/GARY/JOHN) or the naming screen (alphabet,
+  SELECT, B, ED, START), Red shrinking and entering Red's room; golden traces from power-on (4482 and 4948 frames, with
+  all VRAM) match the emulator.
+- `rustred-headless intro --skrypt X.wej`: the picture after N frames with buttons from a golden-trace script.
+
+#### Fixed
+- Tileset graphics in VRAM as in the ROM ($600 bytes, trimming from the `Makefile`), full `ClearVariablesOnEnterMap`,
+  `CopyVideoDataDouble` disables the background transfer while copying.
 
 ### [0.1.1] - 2026-11-28
 

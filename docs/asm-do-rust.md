@@ -112,6 +112,15 @@ Szczegóły (liczby klatek, zmienne, uproszczenia) są w rustdoc każdej funkcji
 | `engine/battle/core.asm:CopyUncompressedPicToHL`, `engine/battle/animations.asm:CopyTileIDsFromList`, `CopyTileIDs` | `rustred_core::engine::battle::{core, animations}` | R7a | golden (Gengar, Pokémon na tytule) |
 | `home/tilemap.asm:SaveScreenTilesToBuffer1`, `LoadScreenTilesFromBuffer1`; `home/overworld.asm:LoadTilesetTilePatternData` | `rustred_core::home::copy2`, `home::overworld_maps::load_tileset_tile_pattern_data` | R7a | golden |
 | `engine/menus/main_menu.asm:MainMenu` (bez zapisu), `InitOptions` | `rustred_core::engine::menus::main_menu::{main_menu, init_options}` | R7a | golden menu_glowne |
+| `engine/menus/main_menu.asm:StartNewGame`, `SpecialEnterMap` | `rustred_core::engine::menus::main_menu::{start_new_game, special_enter_map}` | R7b | golden przemowa, imiona |
+| `engine/movie/oak_speech/oak_speech.asm:OakSpeech`, `PrepareOakSpeech`, `FadeInIntroPic`, `MovePicLeft`, `IntroDisplayPicCenteredOrUpperRight` | `rustred_core::engine::movie::oak_speech::oak_speech` | R7b | golden przemowa |
+| `engine/movie/oak_speech/oak_speech2.asm:ChoosePlayerName`, `ChooseRivalName`, `OakSpeechSlidePic*`, `DisplayIntroNameTextBox`, `GetDefaultName` | `rustred_core::engine::movie::oak_speech::oak_speech2` | R7b | golden przemowa, imiona |
+| `engine/movie/oak_speech/init_player_data.asm:InitPlayerData2` | `rustred_core::engine::movie::oak_speech::init_player_data` | R7b | golden |
+| `engine/menus/naming_screen.asm:DisplayNamingScreen`, `PrintAlphabet`, `PrintNicknameAndUnderscores`, `CalcStringLength`, `PrintNamingText`, `LoadEDTile` | `rustred_core::engine::menus::naming_screen` | R7b | golden imiona |
+| `engine/gfx/mon_icons.asm:LoadMonPartySpriteGfx`, `AnimatePartyMon_ForceSpeed1` | `rustred_core::engine::gfx::mon_icons` | R7b | golden imiona (VRAM, OAM) |
+| `engine/overworld/special_warps.asm:PrepareForSpecialWarp`, `LoadSpecialWarpData` (nowa gra) | `rustred_core::engine::overworld::special_warps` | R7b | golden |
+| `engine/items/inventory.asm:AddItemToInventory_` | `rustred_core::engine::items::inventory` | R7b | test, golden (PC) |
+| `home/pokemon.asm:LoadFlippedFrontSpriteByMonIndex`; `engine/battle/core.asm:CopyUncompressedPicToHL` (`.flipped`); `home/load_font.asm:LoadHpBarAndStatusTilePatterns`; `home/reset_player_sprite.asm`; `home/tilemap.asm:FillMemory`; `engine/overworld/clear_variables.asm` (pełne); `scripts/RedsHouse2F.asm` | `rustred_core::home::{pokemon, load_font, reset_player_sprite, tilemap}`, `engine::{battle::core, overworld::clear_variables}`, `scripts::reds_house_2f` | R7b | golden przemowa |
 
 ## Dane (parsery `rustred-asm`)
 
@@ -143,6 +152,8 @@ Szczegóły (liczby klatek, zmienne, uproszczenia) są w rustdoc każdej funkcji
 | `trainer_const`, `add_tm`/`add_hm` (`constants/trainer_constants.asm`, `item_constants.asm`); dalsze kafelki grafik sprite'ów w sekcji `gfx/sprites.asm` | `rustred_asm::consts::Constants`, `rustred_asm::sprites::load_sprite_data` | R6 |
 | `gfx/splash/*.png`, `gfx/title/*.png`, `gfx/intro/*.png` (`--columns`, `tools/gfx --remove-duplicates --preserve`), `gfx/intro/gengar_*.tilemap`, `gfx/battle/move_anim_1.png` (`--trim-whitespace`), `gfx/pokemon/front/*.png` (przez `base_stats` i `gfx/pics.asm`) | `rustred_asm::intro::load_intro_data`, `rustred_asm::image::{remove_duplicates, trim_whitespace}` | R7a |
 | `engine/movie/{intro,splash,title,title2}.asm` (`db`, `dbsprite`, `next`, `"@"`, etykiety lokalne bez dwukropka), `data/pokemon/title_mons.asm` | `rustred_asm::tables::read_label_bytes`, `rustred_asm::intro` | R7a |
+| `gfx/pics.asm` (`ProfOakPic`, `Rival1Pic`), `gfx/player.asm`, `data/icon_pointers.asm` (`mon_icon_header`), `engine/gfx/mon_icons.asm` (`INC_FRAME_*`), `gfx/font/font_battle_extra.png`, `ED.png`, `data/text/alphabets.asm`, `constants/player_constants.asm` (`EQUS`, wersja RED), `data/maps/special_warps.asm:NewGameWarp`, `IntroFadePalettes` (`dc`) | `rustred_asm::oak_speech::load_oak_speech_data` | R7b |
+| `gfx/tilesets.asm` (bajty sekcji, $600 od `_GFX`), `Makefile` (`--trim-whitespace`, `--preserve` dla tilesetów) | `rustred_asm::maps::load_tilesets`, `rustred_asm::image::{trim_whitespace_preserving, tiles_to_2bpp, tiles_from_2bpp}` | R7b |
 
 ## Narzędzia spoza ROM-u
 

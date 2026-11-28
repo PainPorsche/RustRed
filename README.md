@@ -13,9 +13,9 @@ RustRed zastępuje projekt PyRed [Hardware] (Python), który służy tylko jako 
 
 ![RustRed — okno w trybie jasnym (PL)](assets/zrzut_pl.png)
 
-> **Stan: ETAP R7a — intro i ekran tytułowy.** „Odpal grę” włącza konsolę: ekran copyright, logo Game Freak, walka
-> Nidorino z Gengarem, ekran tytułowy i menu główne. Po NEW GAME (do czasu przemowy Oaka, R7b) gra zaczyna się w pokoju
-> Reda: można chodzić po całym świecie (schody, drzwi, przejścia map, LOKACJE), czytać tabliczki, rozmawiać z NPC,
+> **Stan: ETAP R7b — przemowa Oaka i imiona.** „Odpal grę” włącza konsolę: ekran copyright, logo Game Freak, walka
+> Nidorino z Gengarem, ekran tytułowy i menu główne, a po NEW GAME — przemowa profesora Oaka, wybór albo wpisanie imion
+> gracza i rywala i wejście do pokoju Reda. Dalej można chodzić po całym świecie (schody, drzwi, przejścia map, LOKACJE), czytać tabliczki, rozmawiać z NPC,
 > otwierać menu START i OPTION — dokładnie jak na Game Boyu, co potwierdza porównanie z emulatorem klatka po klatce.
 > Przełącznik PAIN | PORSCHE (szybki tekst) pod opisem w oknie. Fabuła i walki to kolejne etapy. Plan:
 > [docs/PLAN.md](docs/PLAN.md).
@@ -41,6 +41,9 @@ Działa teraz (szczegóły: [docs/etapy/ETAP-R3.md](docs/etapy/ETAP-R3.md)):
 - **intro i ekran tytułowy** (ETAP R7a, [docs/etapy/ETAP-R7a.md](docs/etapy/ETAP-R7a.md)): od włączenia konsoli przez
   ekran copyright, logo Game Freak ze spadającą gwiazdą, walkę Nidorino z Gengarem (A/START przerywa) do ekranu
   tytułowego i menu głównego — zgodne z emulatorem w każdej klatce, łącznie z całą pamięcią obrazu,
+- **przemowa Oaka i imiona** (ETAP R7b, [docs/etapy/ETAP-R7b.md](docs/etapy/ETAP-R7b.md)): Oak, Nidorino, Red i rywal,
+  imiona z listy albo z ekranu wpisywania (alfabet, wielkie i małe litery, ED), zmniejszenie Reda i pokój Reda —
+  klatka w klatkę z emulatorem,
 - **launcher** w wyglądzie Strings Finder / PyRed [Hardware] (panel boczny z falami, karty, akcent `#ed458c`, tryb jasny
   i ciemny, PL/EN w prawym górnym rogu, fonty systemowe SF Pro): gra na środku, karta stanu gry (mapa, pozycja,
   `wLastMap`), Odpal grę / Zatrzymaj grę, Pauza, przełącznik PAIN | PORSCHE, Ustawienia (prędkość 1×/2×/4×, powiększenie,
@@ -62,6 +65,7 @@ Bez okna (zrzut ekranu do PNG i pomiary):
 cargo run --release -p rustred-headless -- render --map PalletTown --x 5 --y 6 --out zrzuty/pallet.png --scale 2
 cargo run --release -p rustred-headless -- pomiar
 cargo run --release -p rustred-headless -- intro --klatki 1200 --out zrzuty/tytul.png --scale 2
+cargo run --release -p rustred-headless -- intro --klatki 2600 --skrypt crates/core/tests/golden/przemowa.wej --out zrzuty/imiona.png
 ```
 
 ### Etapy rozwoju
@@ -82,7 +86,7 @@ porównującymi pamięć z emulatorem klatka po klatce.
 | R5 | Tekst litera po literze, tabliczki, menu START, ekran OPTION, przełącznik PAIN \| PORSCHE | ✅ 2026-11-28 |
 | R6 | NPC: losowy ruch i obroty (z błędami oryginału), obiekty przełączane, rozmowa | ✅ 2026-11-28 |
 | R7a | Włączenie konsoli: ekran copyright, logo Game Freak, walka Nidorino z Gengarem, ekran tytułowy, menu główne | ✅ 2026-11-28 (v0.1.0) |
-| R7b | Przemowa Oaka, wybór i wpisywanie imion, wejście do pokoju Reda | następny |
+| R7b | Przemowa Oaka, wybór i wpisywanie imion, wejście do pokoju Reda | ✅ 2026-11-28 |
 | R8 | Fabuła Pallet Town i laboratorium Oaka: skrypty map, flagi zdarzeń, ruch skryptowy NPC, leczenie u mamy | planowany |
 | R9 | Dzikie walki (wzór obrażeń Gen 1); w launcherze Dzika walka i Następny dziki; przyspieszacze walk w PORSCHE | planowany |
 | R10 | Trenerzy i rywal (`CheckTrainerSight`); w launcherze „Następny przeciwnik” | planowany |
@@ -193,9 +197,9 @@ RustRed replaces the PyRed [Hardware] project (Python), which serves only as an 
 
 ![RustRed — window in dark mode (EN)](assets/zrzut_en.png)
 
-> **Status: stage R7a — intro and title screen.** “Run game” powers on the console: copyright screen, Game Freak logo,
-> Nidorino vs Gengar fight, title screen and main menu. After NEW GAME (until Oak's speech, R7b) the game starts in
-> Red's room: you can walk around the whole world (stairs, doors, map transitions, LOCATIONS), read signs, talk to NPCs,
+> **Status: stage R7b — Oak's speech and names.** “Run game” powers on the console: copyright screen, Game Freak logo,
+> Nidorino vs Gengar fight, title screen and main menu, and after NEW GAME — Professor Oak's speech, choosing or typing
+> the player's and rival's names and entering Red's room. From there you can walk around the whole world (stairs, doors, map transitions, LOCATIONS), read signs, talk to NPCs,
 > open the START menu and OPTION — exactly like on a Game Boy, confirmed by a frame-by-frame comparison with an
 > emulator. A PAIN | PORSCHE switch (instant text) sits under the description. The story and battles are the next
 > stages. Plan (Polish): [docs/PLAN.md](docs/PLAN.md).
@@ -221,6 +225,8 @@ Working now (details in Polish: [docs/etapy/ETAP-R3.md](docs/etapy/ETAP-R3.md)):
 - **intro and title screen** (stage R7a): from power-on through the copyright screen, the Game Freak logo with the
   shooting star and the Nidorino vs Gengar fight (A/START skips) to the title screen and main menu — matching the
   emulator in every frame, including all video memory,
+- **Oak's speech and names** (stage R7b): Oak, Nidorino, Red and the rival, names from the list or the naming screen
+  (alphabet, upper and lower case, ED), Red shrinking and Red's room — frame for frame with the emulator,
 - a **launcher** styled like Strings Finder / PyRed [Hardware] (sidebar with waves, cards, `#ed458c` accent, light and
   dark mode, PL/EN in the top-right corner, SF Pro system fonts): the game in the middle, a game-state card (map,
   position, `wLastMap`), Run game / Stop game, Pause, PAIN | PORSCHE switch, Settings (speed 1×/2×/4×, zoom, Instant text), a
@@ -242,6 +248,7 @@ Without a window (screenshot to PNG and measurements):
 cargo run --release -p rustred-headless -- render --map PalletTown --x 5 --y 6 --out zrzuty/pallet.png --scale 2
 cargo run --release -p rustred-headless -- pomiar
 cargo run --release -p rustred-headless -- intro --klatki 1200 --out zrzuty/tytul.png --scale 2
+cargo run --release -p rustred-headless -- intro --klatki 2600 --skrypt crates/core/tests/golden/przemowa.wej --out zrzuty/imiona.png
 ```
 
 ### Development stages
@@ -262,7 +269,7 @@ compare memory with an emulator frame by frame.
 | R5 | Letter-by-letter text, signs, START menu, OPTION screen, PAIN \| PORSCHE switch | ✅ 2026-11-28 |
 | R6 | NPCs: random walking and turning (original bugs included), toggleable objects, talking | ✅ 2026-11-28 |
 | R7a | Power-on: copyright screen, Game Freak logo, Nidorino vs Gengar fight, title screen, main menu | ✅ 2026-11-28 (v0.1.0) |
-| R7b | Oak's speech, choosing and typing names, entering Red's room | next |
+| R7b | Oak's speech, choosing and typing names, entering Red's room | ✅ 2026-11-28 |
 | R8 | Pallet Town and Oak's lab story: map scripts, event flags, scripted NPC movement, healing at mom's | planned |
 | R9 | Wild battles (Gen 1 damage formula); Wild battle and Next wild in the launcher; battle speed-ups in PORSCHE | planned |
 | R10 | Trainers and the rival (`CheckTrainerSight`); “Next opponent” in the launcher | planned |

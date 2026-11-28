@@ -47,9 +47,9 @@ kolejności z raportu po R3 (R4–R12); właściciel nie zatwierdził jej formal
    - [x] **R7a — Włączenie konsoli, intro, tytuł, menu główne.** `Init`, `LoadSGB` (DMG), copyright, logo Game Freak ze
      spadającą gwiazdą, walka Nidorino z Gengarem, ekran tytułowy, menu główne bez zapisu (NEW GAME / OPTION); golden
      od włączenia konsoli. — commity `d129932` + dokumentacja, raport [etapy/ETAP-R7a.md](etapy/ETAP-R7a.md).
-   - [ ] **R7b — Przemowa Oaka i imiona.** `StartNewGame`, `OakSpeech`, `FadeInIntroPic`, `MovePicLeft`, wybór imion
+   - [x] **R7b — Przemowa Oaka i imiona.** `StartNewGame`, `OakSpeech`, `FadeInIntroPic`, `MovePicLeft`, wybór imion
      (RED/ASH/JACK, BLUE/GARY/JOHN), ekran wpisywania imienia, zmniejszenie Reda i wejście do pokoju (zastępuje most
-     `init_new_game` w launcherze).
+     `init_new_game` w launcherze). — commity `cb4b9f4` + dokumentacja, raport [etapy/ETAP-R7b.md](etapy/ETAP-R7b.md).
 8. [ ] **R8 — Fabuła Pallet i laboratorium Oaka.** Skrypty map z PyRed (Oak, rywal, paczka), flagi `EVENT_*`, ruch
    skryptowy NPC (`wNPCMovementDirections`, `DoScriptedNPCMovement`, D45), leczenie u mamy.
 9. [ ] **R9 — Dzikie walki.** `TryDoWildEncounter`, wzór obrażeń Gen 1; w launcherze **#16 Dzika walka** (losowanie slotu

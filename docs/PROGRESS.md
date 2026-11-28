@@ -1,14 +1,14 @@
 # RustRed — postęp i zasady pracy (przekazanie do nowej sesji)
 
-Stan na 2026-11-28 (po R7a). Plan kroków ze statusami: [PLAN.md](PLAN.md). Sprawdzone: `cargo test --workspace`
-z `POKERED_DIR` → 170 testów, 0 nieudanych; clippy, rustdoc, fmt, `cargo deny`, gitleaks bez uwag.
+Stan na 2026-11-28 (po R7b). Plan kroków ze statusami: [PLAN.md](PLAN.md). Sprawdzone: `cargo test --workspace`
+z `POKERED_DIR` → 182 testy, 0 nieudanych; clippy, rustdoc, fmt, `cargo deny`, gitleaks bez uwag.
 
 ## Stan
 
-**ETAP R7a (włączenie konsoli, intro, tytuł, menu główne) jest UKOŃCZONY**: kod `d129932` + dokumentacja, raport
-[etapy/ETAP-R7a.md](etapy/ETAP-R7a.md); 170 testów, 10 golden trace'ów zgodnych. Następny krok: **R7b — przemowa Oaka
-i imiona** (czeka na „dalej”); zastąpi most `init_new_game` po NEW GAME w `crates/launcher/src/gra.rs`
-(`od_wlaczenia`). Krok 6 (R6): kod `a042d75`. Krok 5 (R5): kod `74d43dd`, przełącznik w oknie
+**ETAP R7b (przemowa Oaka, imiona, start nowej gry) jest UKOŃCZONY**: kod `cb4b9f4` + dokumentacja, raport
+[etapy/ETAP-R7b.md](etapy/ETAP-R7b.md); 182 testy, 12 golden trace'ów zgodnych. „Odpal grę” idzie od włączenia konsoli
+do pokoju Reda bez narzędzi hosta. Następny krok: **R8 — fabuła Pallet i laboratorium Oaka** (czeka na „dalej”).
+Krok 7a (R7a): kod `d129932`. Krok 6 (R6): kod `a042d75`. Krok 5 (R5): kod `74d43dd`, przełącznik w oknie
 głównym `31ed074`. Krok 4 (R4): kod `3c96dce`, dokumentacja `c0a4e9d`.
 
 **Etap W (wygląd jak PyRed [Hardware] / Strings Finder) — UKOŃCZONY**: W0 `0f1f105`, W1–W7 `72ebb25` + dokumentacja,
@@ -142,9 +142,11 @@ Pełna lista z uzasadnieniami: [DECYZJE.md](DECYZJE.md) (D1–D51) i [DECYZJE-ME
 - Model klatek „lag” (D32, D36) jest heurystyką potwierdzoną na 4 mapach; mapy z wieloma NPC/skryptami mogą wymagać
   korekty (sprawdzi etap NPC).
 - Losowość nie jest sekwencją GB bit w bit (model `rDIV`, D22) — w grze poza testami.
-- R7a: czas dekompresji obrazków i krzyków z tabel (16 Pokémonów z tytułu, D49) — R7b/R9 dopiszą kolejne pomiary
-  (`rustred-golden nagraj --pc` + `pokered.sym`); losowa zmiana Pokémona na tytule ±1 klatka (muzyka), bez golden.
-- Nieprzeniesione: skrypty map (np. Oak na północy Pallet Town nie zatrzymuje gracza), NPC (sloty puste, `wNumSprites`
+- R7a/R7b: czas dekompresji obrazków i krzyków z tabel (D49; R7b: Oak, Nidorino, Red, rywal, 2 obrazki zmniejszania,
+  krzyk Nidoriny) — R9 dopisze kolejne; losowa zmiana Pokémona na tytule ±1 klatka (muzyka), bez golden.
+- R7b: A/B w klatce, w której licznik liter dochodzi do zera — wynik zależy od cykli (D54), golden trace'y to omijają;
+  przerwania VBlank w `FillMemory` przemowy z czasu pętli (D53); 44 obroty pętli oczekiwania bez `PrepareOAMData` (D55).
+- Nieprzeniesione: skrypty map poza pokojem Reda (np. Oak na północy Pallet Town nie zatrzymuje gracza), NPC (sloty puste, `wNumSprites`
   tylko liczba), tabliczki, teksty i menu START (A/START nic nie pokazują), walki i dzikie Pokémony, dźwięk, rower,
   Surf, lot, okno `rWY`, animacje wody i kwiatów, czas pracy przy wyłączonym LCD.
 - Tryb PAIN/PORSCHE, zapis/odczyt `.sav`, Walkthrough, nakładka F1, kolejka kroków, edytor save'ów, osobne okno —
