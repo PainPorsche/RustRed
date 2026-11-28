@@ -51,7 +51,7 @@ Windows/Linux.
 | — | tryb ciemny, PL/EN, O projekcie, Zakończ | ✅ (etap W) | — |
 | — | zapamiętywanie ustawień | ❌ brak (wszystko do zamknięcia okna) | R11 |
 
-Repozytorium: `github.com/PainPorsche/RustRed` (publiczne od 2026-11-28, wydanie v0.1.0, D52).
+Repozytorium: `github.com/PainPorsche/RustRed` (publiczne od 2026-11-28, wydania v0.1.0 i v0.1.1, D52).
 
 ## Decyzje techniczne i architektoniczne (nie zmieniać)
 

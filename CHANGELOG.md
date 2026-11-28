@@ -4,7 +4,7 @@
 
 ## Wersja PL
 
-### [Unreleased]
+### [0.1.1] - 2026-11-28
 
 #### Poprawiono
 - Program znajduje dane pret/pokered także obok pliku programu i w katalogach nad nim (wcześniej tylko w bieżącym
@@ -114,7 +114,7 @@
 
 ## Wersja ENG
 
-### [Unreleased]
+### [0.1.1] - 2026-11-28
 
 #### Fixed
 - The program also finds the pret/pokered data next to the executable and in the directories above it (before, only
