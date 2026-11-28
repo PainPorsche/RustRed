@@ -168,10 +168,73 @@ pub fn trim_whitespace(tiles: &[Tile]) -> Vec<Tile> {
     tiles.get(..end).unwrap_or(&[]).to_vec()
 }
 
+/// `tools/gfx --trim-whitespace [--preserve …]`: obcina końcowe puste kafelki, ale nie pierwszy i nie te na
+/// pozycjach `preserve` (`trim_whitespace` w `tools/gfx.c` zatrzymuje się na pierwszym zachowanym).
+#[must_use]
+pub fn trim_whitespace_preserving(tiles: &[Tile], preserve: &[usize]) -> Vec<Tile> {
+    let mut end = tiles.len();
+    while end > 1
+        && !preserve.contains(&end.saturating_sub(1))
+        && tiles
+            .get(end.saturating_sub(1))
+            .is_some_and(|t| t.iter().all(|c| *c == 0))
+    {
+        end = end.saturating_sub(1);
+    }
+    tiles.get(..end).unwrap_or(&[]).to_vec()
+}
+
+/// Kafelki jako bajty 2bpp (jak `rgbgfx`): dla każdego wiersza bit niski, potem wysoki; bit 7 = lewy piksel.
+#[must_use]
+pub fn tiles_to_2bpp(tiles: &[Tile]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(tiles.len().saturating_mul(16));
+    for tile in tiles {
+        for row in tile.as_chunks::<8>().0 {
+            for plane in 0..2 {
+                out.push(row.iter().enumerate().fold(0_u8, |acc, (i, c)| {
+                    acc | (((c >> plane) & 1) << 7_usize.saturating_sub(i))
+                }));
+            }
+        }
+    }
+    out
+}
+
+/// Bajty 2bpp jako kafelki (odwrotność [`tiles_to_2bpp`]); niepełny ostatni kafelek jest pomijany.
+#[must_use]
+pub fn tiles_from_2bpp(bytes: &[u8]) -> Vec<Tile> {
+    bytes
+        .as_chunks::<16>()
+        .0
+        .iter()
+        .map(|chunk| {
+            let mut tile = [0_u8; 64];
+            for (row, pair) in chunk.as_chunks::<2>().0.iter().enumerate() {
+                for x in 0..8 {
+                    let bit = |b: u8| (b >> 7_usize.saturating_sub(x)) & 1;
+                    if let Some(slot) = tile.get_mut(row.saturating_mul(8).saturating_add(x)) {
+                        *slot = bit(pair[0]) | (bit(pair[1]) << 1);
+                    }
+                }
+            }
+            tile
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use proptest::prelude::*;
+
+    proptest! {
+        #[test]
+        fn dwa_bpp_tam_i_z_powrotem(bytes in proptest::collection::vec(any::<u8>(), 0..64)) {
+            let tiles = tiles_from_2bpp(&bytes);
+            let whole = bytes.len() / 16 * 16;
+            prop_assert_eq!(tiles_to_2bpp(&tiles), bytes[..whole].to_vec());
+        }
+    }
 
     /// Koduje mały PNG w skali szarości 8-bit (do testów).
     fn encode_gray(width: u32, height: u32, data: &[u8]) -> Vec<u8> {

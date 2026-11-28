@@ -26,8 +26,6 @@ use rustred_core::tools::{
     Location, init_new_game, locations, outdoor_start, place_player, place_player_on_warp,
 };
 
-/// Mapa i pole, w którym zaczyna się nowa gra: pokój Reda (tam kończy przemowa Oaka — ETAP R7b).
-const START: (&str, u8, u8) = ("RedsHouse2F", 3, 6);
 /// Najwięcej linii w konsoli (starsze są usuwane).
 const MAX_LINII_KONSOLI: usize = 500;
 /// Co ile wątek gry sprawdza zegar, gdy nie ma klatki do policzenia.
@@ -230,24 +228,14 @@ enum Koniec {
     Teleport(usize),
 }
 
-/// Gra od włączenia konsoli albo soft resetu: intro, tytuł i menu główne, potem nowa gra w pokoju Reda.
-///
-/// Most do ETAPU R7b: po NEW GAME zamiast przemowy Oaka narzędzie hosta [`init_new_game`] (imiona RED/BLUE,
-/// obiekty przełączane) i [`place_player`]; opcje ustawione w OPTION zostają. `w_grze` = gra doszła do mapy.
-async fn od_wlaczenia(gb: &mut Gb, reset: bool, w_grze: Rc<std::cell::Cell<bool>>) -> GameResult {
+/// Gra od włączenia konsoli albo soft resetu: intro, tytuł, menu główne, a po NEW GAME przemowa Oaka, imiona
+/// i pokój Reda — jak w ROM-ie (ETAP R7b, `StartNewGame`).
+async fn od_wlaczenia(gb: &mut Gb, reset: bool) -> GameResult {
     if reset {
-        soft_reset(gb).await?;
+        soft_reset(gb).await
     } else {
-        init(gb).await?;
+        init(gb).await
     }
-    let opcje = (gb.wram.options, gb.wram.letter_printing_delay_flags);
-    init_new_game(gb);
-    (gb.wram.options, gb.wram.letter_printing_delay_flags) = opcje;
-    if place_player(gb, START.0, START.1, START.2).is_err() {
-        return Ok(());
-    }
-    w_grze.set(true);
-    overworld_loop(gb).await
 }
 
 /// Jedna sesja klatka po klatce w tempie Game Boya — od włączenia konsoli albo od miejsca na mapie (LOKACJE) — do
@@ -275,8 +263,8 @@ fn sesja(wspolne: &Wspolne, dane: &Rc<GameData>, start: &Start, odswiez: &dyn Fn
         return Koniec::Stop;
     }
     let mut zadanie = match start {
-        Start::Wlaczenie => Task::new(od_wlaczenia(&mut gb, false, Rc::clone(&w_grze))),
-        Start::SoftReset => Task::new(od_wlaczenia(&mut gb, true, Rc::clone(&w_grze))),
+        Start::Wlaczenie => Task::new(od_wlaczenia(&mut gb, false)),
+        Start::SoftReset => Task::new(od_wlaczenia(&mut gb, true)),
         Start::Mapa(..) | Start::Warp(..) => Task::new(overworld_loop(&mut gb)),
     };
     let mut zegar = FrameClock::new();
@@ -326,9 +314,10 @@ fn sesja(wspolne: &Wspolne, dane: &Rc<GameData>, start: &Start, odswiez: &dyn Fn
                 *obraz = Some(klatka);
             }
             if let Ok(mut stan) = wspolne.stan.lock() {
-                // W intro, na tytule i w menu głównym nie ma jeszcze mapy.
-                *stan = if w_grze.get() {
-                    stan_mapy(dane, port.map_status())
+                // W intro, na tytule, w menu głównym i w przemowie Oaka nie ma jeszcze mapy.
+                let status = port.map_status();
+                *stan = if w_grze.get() || status.in_game {
+                    stan_mapy(dane, status)
                 } else {
                     None
                 };

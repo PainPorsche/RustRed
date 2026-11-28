@@ -52,6 +52,7 @@ pub fn load_game_data(dir: &PokeredDir) -> AsmResult<GameData> {
         text,
         sprites,
         intro: crate::intro::load_intro_data(dir, &consts)?,
+        oak_speech: crate::oak_speech::load_oak_speech_data(dir, &consts)?,
     })
 }
 

@@ -457,9 +457,12 @@ pub fn load_map_data_lcd_off(gb: &mut Gb) {
 /// # Źródło asm
 /// `home/overworld.asm` → `LoadTilesetTilePatternData` (`FarCopyData2` z `wTilesetGfxPtr`, $600 bajtów).
 ///
+/// # Zgodność ze sprzętem
+/// Zawsze 96 kafelków ($600 bajtów): przy mniejszym tilesecie dalsze kafelki to kolejne bajty ROM-u (blockset
+/// `.bst` i następne grafiki sekcji) — tak je składa loader danych.
+///
 /// # Uproszczenia
-/// Kopiuje tyle kafelków, ile ma PNG tilesetu (najwyżej $60); oryginał zawsze kopiuje $600 bajtów, więc przy
-/// mniejszym tilesecie dalsze kafelki to kolejne bajty ROM-u — ich port nie ma i zostawia poprzednią zawartość.
+/// Tileset na samym końcu sekcji dostaje tylko bajty tej sekcji (dalszej zawartości ROM-u port nie ma).
 pub fn load_tileset_tile_pattern_data(gb: &mut Gb) {
     let tiles: Vec<_> = gb
         .data
@@ -664,15 +667,16 @@ pub fn load_destination_warp_position(gb: &mut Gb, warp: u8) {
     gb.wram.x_coord = x;
 }
 
-/// Skrypt mapy wołany z `JoypadOverworld` — w ETAPIE R4 tylko wyjście z drzwi.
+/// Skrypt mapy wołany z `JoypadOverworld`: ruch skryptowy (wyjście z drzwi) i skrypt bieżącej mapy.
 ///
 /// # Źródło asm
 /// `home/overworld.asm` → `RunMapScript` (`TryPushingBoulder`, `RunNPCMovementScript`, skrypt z `wCurMapScriptPtr`).
 ///
 /// # Uproszczenia
-/// Głaz Strength i skrypty map (np. Oak na północy Pallet Town) — późniejsze etapy.
+/// Głaz Strength i skrypty map poza pokojem Reda ([`crate::scripts`]; np. Oak na północy Pallet Town) — R8.
 pub fn run_map_script(gb: &mut Gb) {
     run_npc_movement_script(gb);
+    crate::scripts::run_cur_map_script(gb);
 }
 
 /// Krok wychodzący poza mapę bez połączenia w tym kierunku (uproszczenie D33).

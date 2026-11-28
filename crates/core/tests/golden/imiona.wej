@@ -1,0 +1,46 @@
+# Golden trace: NEW GAME, przemowa Oaka i własne imiona na ekranie wpisywania (litery, SELECT, B, zawijanie kursora,
+# przełącznik wielkości liter, START; rywal: puste imię, potem 7 liter i wymuszone ED), wejście do pokoju (ETAP R7b).
+# Nagranie: rustred-golden nagraj --skrypt crates/core/tests/golden/imiona.wej --out crates/core/tests/golden/imiona.csv
+start wlaczenie
+- 330
+A 2, - 45
+A 2, - 300
+START 2, - 200
+A 2, - 15
+A 2, - 58 x 28
+# NEW NAME gracza i wpisywanie
+A 2, - 60
+RIGHT 2, - 10
+A 2, - 10
+DOWN 2, - 10
+A 2, - 10
+SELECT 2, - 20
+A 2, - 10
+B 2, - 10
+LEFT 2, - 10
+LEFT 2, - 10
+A 2, - 10
+UP 2, - 10
+UP 2, - 10
+UP 2, - 10
+UP 2, - 10
+UP 2, - 10
+UP 2, - 10
+A 2, - 20
+RIGHT 2, - 10
+A 2, - 10
+START 2, - 58
+A 2, - 58 x 12
+# NEW NAME rywala: START przy pustym imieniu (ekran od nowa), 7 liter, A na wymuszonym ED
+A 2, - 60
+START 2, - 60
+A 2, - 10 x 8
+- 50
+A 2, - 58 x 9
+# A przesunięte o klatkę: nie w klatce, w której licznik liter dochodzi do zera (D54)
+- 1
+A 2, - 57
+A 2, - 58 x 2
+- 220
+RIGHT 16, - 8
+DOWN 16, - 30

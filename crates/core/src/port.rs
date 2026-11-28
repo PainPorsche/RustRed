@@ -51,6 +51,9 @@ pub struct MapStatus {
     pub y: u8,
     /// `wLastMap`.
     pub last_map: u8,
+    /// Gra jest na mapie: `wStatusFlags6` bit `BIT_GAME_TIMER_COUNTING` (ustawia `SpecialEnterMap`, zeruje
+    /// `PrepareTitleScreen` i `Init`) — w intro, na tytule, w menu i w przemowie Oaka `false`.
+    pub in_game: bool,
 }
 
 impl std::fmt::Debug for HostPort {

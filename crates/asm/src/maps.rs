@@ -445,6 +445,8 @@ pub fn load_tilesets(dir: &PokeredDir, consts: &Constants) -> AsmResult<Vec<Tile
     let warp_text = dir.read_text(warp_file, FileKind::Asm)?;
     let warp_table = crate::tables::read_pointer_table(&warp_text, "WarpTileIDPointers", consts)
         .map_err(|e| e.in_file(warp_file))?;
+    let makefile = dir.read_text("Makefile", FileKind::Asm)?;
+    let rom = tileset_rom(dir, &makefile)?;
     let mut cache: HashMap<String, (Vec<rustred_core::data::Tile>, Vec<[u8; 16]>)> = HashMap::new();
     let mut result = Vec::new();
     for (name, counter_tiles, grass_tile, animations) in headers {
@@ -476,11 +478,19 @@ pub fn load_tilesets(dir: &PokeredDir, consts: &Constants) -> AsmResult<Vec<Tile
             let png_file = gfx_file
                 .strip_suffix(".2bpp")
                 .map_or_else(|| gfx_file.clone(), |s| format!("{s}.png"));
-            let image = decode_png(&dir.read(&png_file, FileKind::Png)?).map_err(|e| e.in_file(&png_file))?;
             let bst = dir.read(&block_file, FileKind::Blocks)?;
             // Każdy blok to 16 numerów kafelków; niepełny ostatni blok (uszkodzony plik) jest pomijany.
             let blocks = bst.as_chunks::<16>().0.to_vec();
-            cache.insert(key.clone(), (image.tiles(), blocks));
+            // `LoadTilesetTilePatternData` kopiuje zawsze $600 bajtów od `_GFX` (96 kafelków): przy mniejszym
+            // tilesecie dalsze kafelki to kolejne bajty sekcji (np. blockset `.bst`), jak w ROM-ie.
+            let mut tiles = tileset_png_tiles(dir, &makefile, &png_file)?;
+            if let Some(bytes) = rom.get(&format!("{name}_GFX")) {
+                let rom_tiles = crate::image::tiles_from_2bpp(bytes);
+                if rom_tiles.len() > tiles.len() {
+                    tiles.extend_from_slice(rom_tiles.get(tiles.len()..).unwrap_or(&[]));
+                }
+            }
+            cache.insert(key.clone(), (tiles, blocks));
         }
         let (tiles, blocks) = cache.get(&key).cloned().unwrap_or_default();
         result.push(TilesetData {
@@ -496,6 +506,88 @@ pub fn load_tilesets(dir: &PokeredDir, consts: &Constants) -> AsmResult<Vec<Tile
         });
     }
     Ok(result)
+}
+
+/// Liczba bajtów grafiki tilesetu kopiowana do VRAM (`LoadTilesetTilePatternData`, `ld bc, $600`).
+const TILESET_GFX_BYTES: usize = 0x600;
+
+/// Bajty ROM-u od każdej etykiety `…_GFX` w `gfx/tilesets.asm` ($600 bajtów albo do końca sekcji): pliki `.2bpp`
+/// odtworzone z PNG (jak `rgbgfx`), pozostałe (`.bst`) bez zmian, w kolejności z pliku.
+fn tileset_rom(dir: &PokeredDir, makefile: &str) -> AsmResult<HashMap<String, Vec<u8>>> {
+    let text = dir.read_text("gfx/tilesets.asm", FileKind::Asm)?;
+    let mut out = HashMap::new();
+    for chunk in text.split("\nSECTION") {
+        let mut section: Vec<u8> = Vec::new();
+        let mut labels: Vec<(String, usize)> = Vec::new();
+        for (names, file) in read_incbins(chunk) {
+            for name in names.into_iter().filter(|n| n.ends_with("_GFX")) {
+                labels.push((name, section.len()));
+            }
+            let bytes = match file.strip_suffix(".2bpp") {
+                Some(stem) => {
+                    crate::image::tiles_to_2bpp(&tileset_png_tiles(dir, makefile, &format!("{stem}.png"))?)
+                }
+                None => dir.read(&file, FileKind::Blocks)?,
+            };
+            section.extend(bytes);
+        }
+        for (name, start) in labels {
+            let end = start.saturating_add(TILESET_GFX_BYTES).min(section.len());
+            out.insert(name, section.get(start..end).unwrap_or(&[]).to_vec());
+        }
+    }
+    Ok(out)
+}
+
+/// Kafelki grafiki z PNG po przekształceniach z `Makefile` (`gfx/tilesets/%.2bpp: tools/gfx += --trim-whitespace`,
+/// `gfx/tilesets/<plik>.2bpp: tools/gfx += --preserve=…`) — tak jak w zbudowanym `.2bpp`.
+fn tileset_png_tiles(
+    dir: &PokeredDir,
+    makefile: &str,
+    png: &str,
+) -> AsmResult<Vec<rustred_core::data::Tile>> {
+    let tiles = decode_png(&dir.read(png, FileKind::Png)?)
+        .map_err(|e| e.in_file(png))?
+        .tiles();
+    let target = png
+        .strip_suffix(".png")
+        .map_or_else(String::new, |s| format!("{s}.2bpp"));
+    let generic = target
+        .rsplit_once('/')
+        .map_or_else(String::new, |(folder, _)| format!("{folder}/%.2bpp"));
+    let (mut trim, mut preserve) = (false, Vec::new());
+    for line in makefile.lines() {
+        let Some((rule, options)) = line.split_once(':') else {
+            continue;
+        };
+        if rule.trim() != target && rule.trim() != generic {
+            continue;
+        }
+        let Some(options) = options.trim().strip_prefix("tools/gfx +=") else {
+            continue;
+        };
+        for option in options.split_whitespace() {
+            if option == "--trim-whitespace" {
+                trim = true;
+            } else if let Some(list) = option.strip_prefix("--preserve=") {
+                for index in list.split(',') {
+                    let value = index.strip_prefix("0x").map_or_else(
+                        || index.parse::<usize>().ok(),
+                        |hex| usize::from_str_radix(hex, 16).ok(),
+                    );
+                    preserve.push(value.ok_or_else(|| {
+                        AsmError::new(ErrorKind::Invalid(format!("zła pozycja --preserve: {index}")))
+                            .in_file("Makefile")
+                    })?);
+                }
+            }
+        }
+    }
+    Ok(if trim {
+        crate::image::trim_whitespace_preserving(&tiles, &preserve)
+    } else {
+        tiles
+    })
 }
 
 /// Czy nazwa z pliku pokered nadaje się do złożenia ścieżki (litery, cyfry, `_`) — bez `/`, `..` itp. (CWE-22).

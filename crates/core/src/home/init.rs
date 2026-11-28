@@ -34,7 +34,7 @@ pub async fn soft_reset(gb: &mut Gb) -> GameResult {
     init(gb).await
 }
 
-/// Włączenie konsoli: czyszczenie pamięci, `LoadSGB`, intro, ekran tytułowy i menu główne (do NEW GAME).
+/// Włączenie konsoli: czyszczenie pamięci, `LoadSGB`, intro, ekran tytułowy, menu główne i nowa gra.
 ///
 /// # Źródło asm
 /// `home/init.asm` → `Init` (zerowanie `rIF`…`rOBP1`, `LCDC_ON` + `DisableLCD`, czyszczenie WRAM0, `ClearVram`,
@@ -48,7 +48,7 @@ pub async fn soft_reset(gb: &mut Gb) -> GameResult {
 /// od włączenia konsoli zaczyna się w `Init`).
 ///
 /// # Uproszczenia
-/// Rejestry bez modelu (`rIF`, `rIE`, `rSB`, `rSC`, `rWX`, `rTMA`, `rTAC`, `rSTAT`), kod DMA w HRAM
+/// Rejestry bez modelu (`rIF`, `rIE`, `rSB`, `rSC`, `rTMA`, `rTAC`, `rSTAT`), kod DMA w HRAM
 /// (`WriteDMACodeToHRAM`), numer banku ROM i dźwięk (`StopAllSounds`, `wAudioROMBank`) są pominięte. WRAM1 (od
 /// $D000) na sprzęcie nie jest zerowany — port zaczyna z zerami (na DMG po włączeniu zawartość jest przypadkowa,
 /// a gra jej nie czyta przed zapisaniem).
@@ -73,6 +73,7 @@ pub async fn init(gb: &mut Gb) -> GameResult {
     clear_sprites(gb);
     gb.hram.wy = WINDOW_OFF_SCREEN;
     gb.io.wy = WINDOW_OFF_SCREEN;
+    gb.io.wx = 7;
     gb.hram.serial_connection_status = CONNECTION_NOT_ESTABLISHED;
     gb.vram.bg_map0.fill(ch::SPACE); // ClearBgMap (vBGMap0)
     gb.vram.bg_map1.fill(ch::SPACE); // ClearBgMap (vBGMap1)

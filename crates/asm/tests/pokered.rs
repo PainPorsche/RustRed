@@ -61,6 +61,27 @@ fn bity_przyciskow_i_flag_zgadzaja_sie_z_pokered() {
         ("BIT_DISABLE_JOYPAD", hw::BIT_DISABLE_JOYPAD),
         ("BIT_GAME_TIMER_COUNTING", hw::BIT_GAME_TIMER_COUNTING),
     ];
+    // Stałe ETAPU R7b.
+    let all_r7b = rustred_asm::loader::load_constants(&dir).unwrap();
+    for (name, value) in [
+        ("PALLET_TOWN", hw::PALLET_TOWN),
+        ("BIT_DEBUG_MODE", hw::BIT_DEBUG_MODE),
+        ("BIT_FLY_OR_DUNGEON_WARP", hw::BIT_FLY_OR_DUNGEON_WARP),
+        ("BIT_DUNGEON_WARP", hw::BIT_DUNGEON_WARP),
+        ("NAME_PLAYER_SCREEN", hw::NAME_PLAYER_SCREEN),
+        ("NAME_RIVAL_SCREEN", hw::NAME_RIVAL_SCREEN),
+        ("NAME_MON_SCREEN", hw::NAME_MON_SCREEN),
+        ("PLAYER_NAME_LENGTH", hw::PLAYER_NAME_LENGTH),
+        ("NAME_LENGTH", hw::NAME_LENGTH),
+        ("ICONOFFSET", hw::ICONOFFSET),
+        ("ICON_BALL", hw::ICON_BALL),
+        ("ICON_HELIX", hw::ICON_HELIX),
+        ("PARTY_LENGTH", hw::PARTY_LENGTH),
+        ("PC_ITEM_CAPACITY", hw::PC_ITEM_CAPACITY),
+        ("BAG_ITEM_CAPACITY", hw::BAG_ITEM_CAPACITY),
+    ] {
+        assert_eq!(all_r7b.require(name).unwrap(), i32::from(value), "{name}");
+    }
     for (name, value) in expect {
         assert_eq!(c.require(name).unwrap(), i32::from(value), "{name}");
     }
@@ -502,7 +523,7 @@ fn grafiki_intro_jak_z_makefile() {
     // 1bpp: każdy bajt to wiersz; `FarCopyDataDouble` zapisuje go dwa razy (oba bity).
     let version: Vec<u8> = to_2bpp(&data.version).chunks(2).map(|p| p[0]).collect();
     assert_eq!(version, cat(&["gfx/title/red_version.1bpp"]));
-    assert_eq!(data.mon_pics.len(), 16);
+    assert_eq!(data.mon_pics.len(), 17); // 16 z tytułu i NIDORINO (ETAP R7b)
     for pic in &data.mon_pics {
         let file = format!("gfx/pokemon/front/{}.2bpp", pic.name.to_lowercase());
         if let Some(bytes) = built(&dir, &file) {
@@ -543,4 +564,63 @@ fn tabele_intro_z_pokered() {
     assert_eq!(data.small_star_waves[0][0], (0x68, 0x30));
     assert_eq!(data.small_star_waves[4], Vec::<(u8, u8)>::new());
     assert_eq!(data.gengar_tilemaps.len(), 3);
+}
+
+#[test]
+fn grafiki_i_tabele_przemowy_oaka_jak_z_makefile() {
+    let Some(dir) = pokered() else { return };
+    let data = load_game_data(&dir).unwrap().oak_speech;
+    assert_eq!(data.player_names, ["NEW NAME", "RED", "ASH", "JACK"]);
+    assert_eq!(data.rival_names, ["NEW NAME", "BLUE", "GARY", "JOHN"]);
+    assert_eq!(data.debug_names, ["NINTEN".to_owned(), "SONY".to_owned()]);
+    assert_eq!(data.fade_palettes, [0x54, 0xA8, 0xFC, 0xF8, 0xF4, 0xE4]);
+    assert_eq!(data.party_mon_speeds, [5, 16, 32]);
+    assert_eq!(data.new_game_warp, [38, 3, 6, 4]); // REDS_HOUSE_2F, 3, 6, REDS_HOUSE_2
+    assert!(data.alphabets[0].starts_with("ABCDEFGHI") && data.alphabets[0].ends_with("lower case@"));
+    assert!(data.alphabets[1].ends_with("<ED>UPPER CASE@"));
+    assert_eq!(data.party_icon_copies.len(), 28);
+    if built(&dir, "gfx/sprites/red.2bpp").is_none() {
+        eprintln!("pomijam: pokered niezbudowany (brak .2bpp)");
+        return;
+    }
+    let cat = |files: &[&str]| -> Vec<u8> { files.iter().flat_map(|f| built(&dir, f).unwrap()).collect() };
+    for (pic, file) in data.pics.iter().zip([
+        "gfx/trainers/prof.oak.2bpp",
+        "gfx/trainers/rival1.2bpp",
+        "gfx/player/red.2bpp",
+        "gfx/player/shrink1.2bpp",
+        "gfx/player/shrink2.2bpp",
+    ]) {
+        assert_eq!(to_2bpp(&pic.tiles), cat(&[file]), "{file}");
+    }
+    assert_eq!(
+        to_2bpp(&data.red_sprite),
+        cat(&["gfx/sprites/red.2bpp"])[..12 * 16]
+    );
+    assert_eq!(
+        to_2bpp(&data.hp_bar_status),
+        cat(&["gfx/font/font_battle_extra.2bpp"])
+    );
+    let ed: Vec<u8> = to_2bpp(&data.ed_tile).chunks(2).map(|p| p[0]).collect();
+    assert_eq!(ed, cat(&["gfx/font/ED.1bpp"]));
+    // MonsterSprite kafelki 12–15 → vSprites $00 (ICON_MON << 2).
+    let (dest, tiles) = &data.party_icon_copies[0];
+    assert_eq!(
+        (*dest, to_2bpp(tiles)),
+        (0, cat(&["gfx/sprites/monster.2bpp"])[12 * 16..16 * 16].to_vec())
+    );
+    // PokeBallSprite: 8 kafelków — 4 własne i początek FossilSprite (jak w ROM-ie).
+    let (_, tiles) = &data.party_icon_copies[1];
+    assert_eq!(
+        to_2bpp(tiles),
+        cat(&["gfx/sprites/poke_ball.2bpp", "gfx/sprites/fossil.2bpp"])[..8 * 16]
+    );
+    // BugIconFrame2 = bug.2bpp od $20: kafelki 2 i 3.
+    let bug = cat(&["gfx/icons/bug.2bpp"]);
+    assert_eq!(to_2bpp(&data.party_icon_copies[5].1), bug[32..48]);
+    assert_eq!(to_2bpp(&data.party_icon_copies[6].1), bug[48..64]);
+    // TradeBubbleIconGFX kafelki 4–7 → ICONOFFSET + ICON_TRADEBUBBLE << 2.
+    let (dest, tiles) = &data.party_icon_copies[27];
+    assert_eq!(to_2bpp(tiles), cat(&["gfx/trade/bubble.2bpp"])[4 * 16..8 * 16]);
+    assert_eq!(*dest, 0x40 + (0x0E << 2));
 }

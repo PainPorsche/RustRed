@@ -11,14 +11,18 @@ use crate::mem::Gb;
 /// `VBlankCopyDouble` w przerwaniu). Każde 8 kafelków to jedna klatka; tu zawsze jeden kafelek → 1 klatka.
 ///
 /// # Zgodność ze sprzętem
-/// Trwa dokładnie jedną klatkę, grafika pojawia się w VRAM w tym VBlank — jak w oryginale.
+/// Trwa dokładnie jedną klatkę, grafika pojawia się w VRAM w tym VBlank — jak w oryginale; na czas kopii
+/// `hAutoBGTransferEnabled` = 0 (zapisane i przywrócone).
 ///
 /// # Uproszczenia
 /// Źródłem w oryginale jest ROM (bank, adres); tu gotowy kafelek z danych pokered (`Tile` z indeksami 0–3, oba
-/// bity 1bpp już powielone). `hAutoBGTransferEnabled` (zapisywane i przywracane) nie jest w modelu.
+/// bity 1bpp już powielone).
 pub async fn copy_video_data_double(gb: &mut Gb, tile: u16, graphics: Tile) {
+    let saved = gb.hram.auto_bg_transfer_enabled; // `push af` / `xor a` — bez transferu tła na czas kopii
+    gb.hram.auto_bg_transfer_enabled = 0;
     gb.vram.pending_copy.push((tile, graphics));
     delay_frame(gb).await;
+    gb.hram.auto_bg_transfer_enabled = saved;
 }
 
 /// Kopiuje kafelki 2bpp do VRAM od kafelka `first` (indeks od $8000, np. [`crate::mem::V_CHARS2`] + $60) w kolejnych

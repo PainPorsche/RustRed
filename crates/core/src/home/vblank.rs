@@ -72,6 +72,7 @@ pub fn vblank(gb: &mut Gb) {
             x: gb.wram.x_coord,
             y: gb.wram.y_coord,
             last_map: gb.wram.last_map,
+            in_game: gb.wram.status_flags6 & (1 << crate::hw::BIT_GAME_TIMER_COUNTING) != 0,
         });
     }
     gb.io.scx = gb.hram.scx;

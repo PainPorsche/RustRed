@@ -1,0 +1,28 @@
+# Golden trace: NEW GAME, przemowa Oaka (Oak, Nidorino, Red, rywal), imiona z list (RED, GARY), zmniejszenie Reda,
+# wejście do pokoju Reda i kilka kroków (ETAP R7b).
+# Nagranie: rustred-golden nagraj --skrypt crates/core/tests/golden/przemowa.wej --out crates/core/tests/golden/przemowa.csv
+start wlaczenie
+- 330
+A 2, - 45
+A 2, - 300
+START 2, - 200
+A 2, - 15
+A 2, - 58 x 28
+# menu imion gracza: w dół na RED, A
+DOWN 2, - 18
+A 2, - 58
+A 2, - 58 x 11
+# menu imion rywala: dwa razy w dół (GARY), A
+DOWN 2, - 8
+DOWN 2, - 8
+A 2, - 58
+A 2, - 58 x 9
+# A przesunięte o klatkę: nie w klatce, w której licznik liter dochodzi do zera (D54)
+- 1
+A 2, - 57
+A 2, - 58 x 2
+# zmniejszenie Reda i wejście do pokoju, potem kroki
+- 250
+RIGHT 16, - 8
+DOWN 16, - 30
+LEFT 4, - 40

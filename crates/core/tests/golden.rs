@@ -111,7 +111,8 @@ fn run_port(data: GameData, script: &Script, golden: &TraceFile) -> Vec<Vec<Opti
 
 /// Przebieg od włączenia konsoli (`start wlaczenie`, ETAP R7a): port startuje od `Init` na wyzerowanej pamięci.
 ///
-/// Gdy procedura skończy się wcześniej niż skrypt (NEW GAME — dalej jest ETAP R7b), dalsze klatki nie mają wiersza.
+/// Od ETAPU R7b procedura nie kończy się (nowa gra przechodzi w `OverworldLoop`); gdyby skończyła się wcześniej niż
+/// skrypt, dalsze klatki nie mają wiersza.
 fn run_port_power_on(data: GameData, script: &Script, golden: &TraceFile) -> Vec<Vec<Option<u32>>> {
     let port = Rc::new(HostPort::new());
     let mut gb = Gb::after_init(port.clone(), Rc::new(data), DivModel::default());
@@ -331,5 +332,21 @@ fn menu_glowne_i_option_od_wlaczenia_klatka_w_klatke() {
     check(
         include_str!("golden/menu_glowne.wej"),
         include_str!("golden/menu_glowne.csv"),
+    );
+}
+
+#[test]
+fn przemowa_oaka_imiona_z_listy_klatka_w_klatke() {
+    check(
+        include_str!("golden/przemowa.wej"),
+        include_str!("golden/przemowa.csv"),
+    );
+}
+
+#[test]
+fn ekran_wpisywania_imion_klatka_w_klatke() {
+    check(
+        include_str!("golden/imiona.wej"),
+        include_str!("golden/imiona.csv"),
     );
 }

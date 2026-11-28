@@ -13,6 +13,7 @@ use crate::home::delay::delay_frames;
 use crate::home::joypad::joypad;
 use crate::home::joypad2::joypad_low_sensitivity;
 use crate::home::palettes::delay3;
+use crate::home::pokemon::play_cry;
 use crate::home::update_sprites::update_sprites;
 use crate::home::vblank::delay_frame;
 use crate::hw::{
@@ -33,10 +34,15 @@ const ROW: u16 = 20;
 /// liczy. Wartość z golden trace'u (`hDownArrowBlinkCount1` co klatkę) — patrz `docs/etapy/ETAP-R5.md`.
 pub const LOOP_ITERATIONS_PER_FRAME: u8 = 42;
 
+/// Dodatkowe obroty na klatkę, gdy VBlank nie przegląda sprite'ów (`wUpdateSpritesEnabled` ≠ 1: intro, przemowa
+/// Oaka) — golden trace'y przemowy zgadzają się dla 2 i 3 (43 obroty już nie), przyjęte 2 (D55).
+const NO_SPRITE_UPDATE_BONUS: u8 = 2;
+
 /// Obroty pętli bez `DelayFrame` w bieżącej klatce: [`LOOP_ITERATIONS_PER_FRAME`] minus praca VBlank, której port
 /// nie liczy w cyklach — 1 za animację kafelków tilesetu (`UpdateMovingBgTiles`, `hTileAnimations` ≠ 0) i 1 za
-/// każdego widocznego NPC (`PrepareOAMData`, `IMAGEINDEX` ≠ $FF). Golden trace'y: pokój Reda 42, parter z mamą 41,
-/// Pallet Town 40 (D40).
+/// każdego widocznego NPC (`PrepareOAMData`, `IMAGEINDEX` ≠ $FF); bez `PrepareOAMData` —
+/// `NO_SPRITE_UPDATE_BONUS` (2) więcej. Golden trace'y: pokój Reda 42, parter z mamą 41, Pallet Town 40 (D40),
+/// przemowa Oaka 44 (D55).
 #[must_use]
 pub fn loop_iterations_per_frame(gb: &Gb) -> u8 {
     let animated = gb.hram.tile_animations != 0;
@@ -49,7 +55,15 @@ pub fn loop_iterations_per_frame(gb: &Gb) -> u8 {
         0
     };
     let cost = u8::from(animated).saturating_add(u8::try_from(visible).unwrap_or(u8::MAX));
-    LOOP_ITERATIONS_PER_FRAME.saturating_sub(cost).max(1)
+    let bonus = if gb.wram.update_sprites_enabled == 1 {
+        0
+    } else {
+        NO_SPRITE_UPDATE_BONUS
+    };
+    LOOP_ITERATIONS_PER_FRAME
+        .saturating_add(bonus)
+        .saturating_sub(cost)
+        .max(1)
 }
 
 /// `hlcoord x, y`.
@@ -195,7 +209,9 @@ pub fn clear_screen_area(gb: &mut Gb, hl: u16, b: u8, c: u8) {
 ///
 /// # Uproszczenia
 /// Pętla bez `DelayFrame` w asm kręci się do VBlank — tu jeden obrót i drugi odczyt `Joypad` na klatkę (kolejne
-/// odczyty w tej samej klatce zerują `hJoyPressed`/`hJoyReleased`, jak w oryginale). Przyspieszacz PORSCHE „Szybki tekst” (`HostPort::porsche`) działa jak
+/// odczyty w tej samej klatce zerują `hJoyPressed`/`hJoyReleased`, jak w oryginale). Gdy A albo B przychodzi
+/// w klatce, w której licznik doszedł do zera, wynik zależy od miejsca przerwania w pętli (cykle procesora) —
+/// golden trace'y omijają takie klatki (D54). Przyspieszacz PORSCHE „Szybki tekst” (`HostPort::porsche`) działa jak
 /// `BIT_NO_TEXT_DELAY`; w trybie PAIN jest wyłączony.
 ///
 /// # Errors
@@ -439,7 +455,8 @@ pub async fn scroll_text_up_one_line(gb: &mut Gb) {
 /// przy `TX_END`; `wTextDest` = `bc` na wejściu.
 ///
 /// # Uproszczenia
-/// - Dźwięki (`TX_SOUND_*`) bez dźwięku i bez czekania na koniec (`WaitForSoundToFinish`) — etap dźwięku.
+/// - Dźwięki (`TX_SOUND_*`) bez dźwięku i bez czekania na koniec (`WaitForSoundToFinish`) — etap dźwięku; krzyk
+///   `TX_SOUND_CRY_NIDORINA` czeka tyle klatek, ile krzyk na sprzęcie (D49), pozostałe krzyki — etap dźwięku.
 /// - `TX_BCD` i `TX_NUM` (liczby) — etapy, w których pojawiają się w tekstach (pieniądze, przedmioty); tu tekst
 ///   się kończy i konsola dostaje komunikat.
 /// - `TX_START_ASM`: kod asm wykonuje procedura Rust przypisana do nazwy tekstu ([`crate::engine::text_asm`]).
@@ -539,7 +556,13 @@ pub async fn text_command_processor(gb: &mut Gb, src: Src, bc: u16) -> GameResul
                 manual_text_scroll(gb).await?;
                 hl = args;
             }
-            0x0B | 0x0E..=0x16 => hl = args, // dźwięk bez dźwięku
+            0x14 => {
+                // `TX_SOUND_CRY_NIDORINA` (przemowa Oaka): `PlayCry` czeka na koniec krzyku.
+                let species = gb.data.oak_speech.nidorina;
+                play_cry(gb, species).await;
+                hl = args;
+            }
+            0x0B | 0x0E..=0x13 | 0x15 | 0x16 => hl = args, // dźwięk bez dźwięku
             _ => {
                 if let Src::Text(index, _) = hl {
                     log_unsupported(gb, index, &format!("polecenie ${command:02X}"));

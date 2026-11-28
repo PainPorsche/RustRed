@@ -3,8 +3,10 @@
 //! ```text
 //! rustred-headless render --map PalletTown --x 5 --y 6 --out zrzuty/pallet.png [--scale 2] [--pokered DIR]
 //! rustred-headless pomiar [--klatki 1200] [--pokered DIR]
-//! rustred-headless intro --klatki 300 --out zrzuty/intro.png [--scale 2] [--pokered DIR]
+//! rustred-headless intro --klatki 300 --out zrzuty/intro.png [--scale 2] [--skrypt X.wej] [--pokered DIR]
 //! ```
+//!
+//! `--skrypt`: przyciski klatka po klatce ze skryptu golden trace'u od włączenia konsoli (`start wlaczenie`).
 //!
 //! Katalog pokered: `--pokered`, potem zmienna `POKERED_DIR`, potem `pokered/` w bieżącym katalogu, obok programu
 //! i w katalogach nad nim. Program niczego nie pobiera
@@ -51,7 +53,12 @@ struct Options {
     frames: u32,
     /// Katalog pokered.
     pokered: Option<PathBuf>,
+    /// Skrypt `.wej` z przyciskami dla `intro`.
+    script: Option<PathBuf>,
 }
+
+/// Największy skrypt `.wej` (golden trace'y mają kilka KiB).
+const SCRIPT_LIMIT: u64 = 1024 * 1024;
 
 /// Czyta argumenty; zwraca opis błędu dla użytkownika.
 fn parse_args(args: &[String]) -> Result<Options, String> {
@@ -91,6 +98,7 @@ fn parse_args(args: &[String]) -> Result<Options, String> {
             }
             "--klatki" => options.frames = number(value()?)?.clamp(1, 1_000_000),
             "--pokered" => options.pokered = Some(PathBuf::from(value()?)),
+            "--skrypt" => options.script = Some(PathBuf::from(value()?)),
             other => return Err(format!("nieznana opcja {}", sanitize(other))),
         }
     }
@@ -265,7 +273,8 @@ fn measure(options: &Options, out: &mut impl Write) -> Result<(), String> {
     out.write_all(text.as_bytes()).map_err(|e| e.to_string())
 }
 
-/// Polecenie `intro`: włączenie konsoli bez przycisków (`Init`) i obraz LCD po `--klatki` klatkach.
+/// Polecenie `intro`: włączenie konsoli (`Init`) z przyciskami ze skryptu `--skrypt` (albo bez) i obraz LCD po
+/// `--klatki` klatkach.
 fn render_intro(options: &Options, out: &mut impl Write) -> Result<(), String> {
     let path = options.out.as_ref().ok_or("brak --out")?;
     let dir = PokeredDir::open(&pokered_path(options)).map_err(|e| e.to_string())?;
@@ -273,10 +282,29 @@ fn render_intro(options: &Options, out: &mut impl Write) -> Result<(), String> {
     let port = Rc::new(HostPort::new());
     port.set_lcd_enabled(true);
     let mut gb = Gb::after_init(Rc::clone(&port), Rc::new(data), DivModel::default());
+    let inputs = match &options.script {
+        Some(file) => {
+            let bytes = rustred_asm::fs::read_regular_file(file, SCRIPT_LIMIT).map_err(|e| e.to_string())?;
+            let text = String::from_utf8(bytes).map_err(|_| "skrypt nie jest w UTF-8")?;
+            let script = rustred_core::golden::Script::parse(&text).map_err(|e| e.to_string())?;
+            if !script.power_on() {
+                return Err("skrypt musi zaczynać się od `start wlaczenie`".into());
+            }
+            script.recorded_inputs()
+        }
+        None => Vec::new(),
+    };
     let mut last = None;
     {
         let mut task = Task::new(rustred_core::home::init::init(&mut gb));
-        for _ in 0..options.frames {
+        for frame in 0..options.frames {
+            port.set_exact(
+                usize::try_from(frame)
+                    .ok()
+                    .and_then(|f| inputs.get(f))
+                    .copied()
+                    .unwrap_or(0),
+            );
             if task.step() != Step::Running {
                 break;
             }

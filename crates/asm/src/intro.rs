@@ -22,7 +22,7 @@ const GENGAR_PRESERVE: [usize; 2] = [0x19, 0x76];
 const BLANK: Tile = [0; 64];
 
 /// Obrazek PNG z nazwą pliku w błędzie.
-fn image(dir: &PokeredDir, file: &str) -> AsmResult<IndexedImage> {
+pub(crate) fn image(dir: &PokeredDir, file: &str) -> AsmResult<IndexedImage> {
     decode_png(&dir.read(file, FileKind::Png)?).map_err(|e| e.in_file(file))
 }
 
@@ -79,7 +79,10 @@ pub fn load_intro_data(dir: &PokeredDir, consts: &Constants) -> AsmResult<IntroD
     let mut data = IntroData::default();
     load_splash(dir, consts, &mut data)?;
     load_title(dir, consts, &mut data)?;
-    data.mon_pics = load_mon_pics(dir, consts, &data.title_mons)?;
+    // Obrazki z tytułu i NIDORINO z przemowy Oaka (ETAP R7b, `LoadFlippedFrontSpriteByMonIndex`).
+    let mut species = data.title_mons.clone();
+    species.push(u8::try_from(consts.require("NIDORINO")?).map_err(|_| invalid("constants", "NIDORINO"))?);
+    data.mon_pics = load_mon_pics(dir, consts, &species)?;
     Ok(data)
 }
 
@@ -268,7 +271,7 @@ fn load_mon_pics(dir: &PokeredDir, consts: &Constants, species: &[u8]) -> AsmRes
 }
 
 /// Ścieżka z `Etykieta:: INCBIN "ścieżka"` w `gfx/pics.asm`.
-fn pic_path(text: &str, label: &str) -> Option<String> {
+pub(crate) fn pic_path(text: &str, label: &str) -> Option<String> {
     text.lines().find_map(|raw| {
         let line = strip_comment(raw);
         let rest = line.strip_prefix(label)?.strip_prefix("::")?;

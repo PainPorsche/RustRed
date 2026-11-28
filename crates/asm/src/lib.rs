@@ -25,6 +25,7 @@ pub mod image;
 pub mod intro;
 pub mod loader;
 pub mod maps;
+pub mod oak_speech;
 pub mod objects;
 pub mod palettes;
 pub mod sprites;

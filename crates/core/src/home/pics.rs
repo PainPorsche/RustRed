@@ -28,6 +28,13 @@ const UNCOMPRESS_FRAMES: &[(&str, u8)] = &[
     ("PONYTA", 28),
     ("CHARMANDER", 23),
     ("SQUIRTLE", 22),
+    // ETAP R7b: przemowa Oaka (golden trace'y `przemowa` i `imiona`).
+    ("ProfOakPic", 33),
+    ("NIDORINO", 30),
+    ("RedPicFront", 32),
+    ("Rival1Pic", 33),
+    ("ShrinkPic1", 28),
+    ("ShrinkPic2", 28),
 ];
 
 /// Liczba przerwań `VBlank` w trakcie dekompresji obrazka (0 dla obrazka spoza tabeli albo przy wyłączonym LCD).
@@ -54,18 +61,37 @@ pub fn uncompress_frames(gb: &Gb, pic: &MonPic) -> u8 {
 /// i do środka), reszta bufora to zera. Dekompresja przy włączonym LCD trwa tyle przerwań `VBlank`, ile podaje tabela (D49), potem
 /// `CopyVideoData` 49 kafelków — 7 klatek.
 ///
+/// Przy `wSpriteFlipped` ≠ 0 każdy kafelek jest odbity w poziomie (`UncompressSpriteData` z odwróconymi półbajtami
+/// i `swap` w `InterlaceMergeSpriteBuffers`); kolejność kolumn odwraca dopiero `CopyUncompressedPicToHL`.
+///
 /// # Uproszczenia
 /// Port nie rozpakowuje `.pic`: grafika pochodzi z PNG (D24), a czas dekompresji z tabeli zmierzonej w emulatorze
-/// (D49). Bufory SRAM (`sSpriteBuffer0–2`) i zmienne `hSprite*` nie są modelowane; obrazek odbity
-/// (`wSpriteFlipped`) — R9.
+/// (D49). Bufory SRAM (`sSpriteBuffer0–2`) i zmienne `hSprite*` nie są modelowane.
 pub async fn load_mon_front_sprite(gb: &mut Gb, de: u16) {
     let Some(pic) = gb.data.intro.mon_pic(gb.wram.cur_party_species).cloned() else {
         return;
     };
-    for _ in 0..uncompress_frames(gb, &pic) {
+    load_pic(gb, &pic, de).await;
+}
+
+/// Dekompresja (czas z tabeli), wyrównanie w buforze 7×7 i `CopyVideoData` 49 kafelków od `de` — wspólna część
+/// [`load_mon_front_sprite`] i obrazków trenerów (`IntroDisplayPicCenteredOrUpperRight`).
+pub async fn load_pic(gb: &mut Gb, pic: &MonPic, de: u16) {
+    for _ in 0..uncompress_frames(gb, pic) {
         vblank_interrupt(gb).await;
     }
-    copy_video_data(gb, de, &centered_pic(&pic)).await;
+    let mut tiles = centered_pic(pic);
+    if gb.wram.sprite_flipped != 0 {
+        tiles.iter_mut().for_each(flip_tile);
+    }
+    copy_video_data(gb, de, &tiles).await;
+}
+
+/// Odbija kafelek w poziomie (wiersze po 8 pikseli).
+fn flip_tile(tile: &mut Tile) {
+    for row in tile.as_chunks_mut::<8>().0 {
+        row.reverse();
+    }
 }
 
 /// Kafelki bufora 7×7 (kolumnami) z obrazkiem wyrównanym jak w `LoadUncompressedSpriteData`.

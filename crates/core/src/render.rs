@@ -64,7 +64,8 @@ fn scx_at_line(gb: &Gb, y: usize) -> usize {
 /// # Zgodność ze sprzętem
 /// - Tło: mapa 32×32 kafelków (`vBGMap0` albo `vBGMap1` wg `B_LCDC_BG_MAP`) z zawinięciem, przesunięta
 ///   o `rSCX`/`rSCY`; kafelki wg `B_LCDC_BLOCKS`; odcień `(rBGP >> 2c) & 3`. Bez `LCDC_BG_ON` tło ma kolor 0.
-/// - Okno (`LCDC_WIN_ON`, mapa wg `B_LCDC_WIN_MAP`, `rWX` = 7) zasłania tło od wiersza `rWY` w dół.
+/// - Okno (`LCDC_WIN_ON`, mapa wg `B_LCDC_WIN_MAP`) zasłania tło od wiersza `rWY` w dół i od kolumny `rWX − 7`
+///   w prawo (`MovePicLeft` wsuwa nim obrazek z prawej); przy `rWX` ≥ 167 okna nie widać.
 /// - Zapisy `rSCX` w trakcie klatki (efekt rastrowy ekranu tytułowego) działają od swojej linii.
 /// - Sprite'y 8×8 z OAM (skopiowanego przez DMA, `LCDC_OBJ_ON`): pozycja `Y − 16`, `X − 8`, odbicia
 ///   `OAM_XFLIP`/`OAM_YFLIP`, paleta `rOBP0`/`rOBP1` (`OAM_PAL1`), kolor 0 przezroczysty, `OAM_PRIO` — sprite pod
@@ -72,7 +73,7 @@ fn scx_at_line(gb: &Gb, y: usize) -> usize {
 ///   potem niższy indeks OAM (DMG).
 ///
 /// # Uproszczenia
-/// `rWX` stałe (7), sprite'y tylko 8×8 (pokered nie używa 8×16); zmiany rejestrów w trakcie linii poza `rSCX`
+/// `rWX` < 7 (sprzętowe dziwactwa okna przy lewej krawędzi) traktowane jak 7; sprite'y tylko 8×8 (pokered nie używa 8×16); zmiany rejestrów w trakcie linii poza `rSCX`
 /// nie są modelowane.
 #[must_use]
 pub fn render(gb: &Gb) -> Frame {
@@ -90,14 +91,15 @@ pub fn render(gb: &Gb) -> Frame {
         &gb.vram.bg_map0
     };
     let mut bg_colors = vec![0_u8; SCREEN_WIDTH_PX * SCREEN_HEIGHT_PX];
+    let win_x = usize::from(gb.io.wx.max(7)) - 7;
     for y in 0..SCREEN_HEIGHT_PX {
         let map_y = (y + scy) % 256;
         let scx = scx_at_line(gb, y);
         for x in 0..SCREEN_WIDTH_PX {
             let map_x = (x + scx) % 256;
-            let window = lcdc & LCDC_WIN_ON != 0 && usize::from(gb.io.wy) <= y;
+            let window = lcdc & LCDC_WIN_ON != 0 && usize::from(gb.io.wy) <= y && win_x <= x;
             let (map, tx, ty) = if window {
-                (win_map, x, y - usize::from(gb.io.wy))
+                (win_map, x - win_x, y - usize::from(gb.io.wy))
             } else {
                 (bg_map, map_x, map_y)
             };

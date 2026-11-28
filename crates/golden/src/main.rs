@@ -189,6 +189,31 @@ const INTRO_COLUMNS: &[&str] = &[
     "#vBGMap0",
     "#vBGMap1",
     "#oam",
+    // ETAP R7b: przemowa Oaka, imiona, ekran wpisywania imienia, start nowej gry.
+    "rWX",
+    "wPlayerID",
+    "wPlayerID+1",
+    "wPlayerMoney",
+    "wPlayerMoney+1",
+    "wPlayerMoney+2",
+    "wNumBoxItems",
+    "wBoxItems",
+    "wBoxItems+1",
+    "wBoxItems+2",
+    "wPartyCount",
+    "wNumBagItems",
+    "wDestinationMap",
+    "wDefaultMap",
+    "wMenuWatchedKeys",
+    "wNamingScreenType",
+    "wAlphabetCase",
+    "wNamingScreenSubmitName",
+    "wNamingScreenNameLength",
+    "wNamingScreenLetter",
+    "wAnimCounter",
+    "wSpriteFlipped",
+    "#wStringBuffer",
+    "#wNameBuffer",
 ];
 
 /// Bajty nagłówków połączeń porównywane w każdej klatce (bez `…ConnectionStripSrc` — adres ROM, którego port nie ma).
@@ -196,6 +221,8 @@ const CONNECTION_BYTES: &[u16] = &[0, 3, 4, 5, 6, 7, 8, 9, 10];
 
 /// Zmienne zapisywane raz, w chwili `start` — z nich test buduje stan portu.
 const START_STATE: &[&str] = &[
+    // ETAP R7b: skrypt pokoju Reda (`RedsHouse2FDefaultScript` tylko przy nowej grze).
+    "wRedsHouse2FCurScript",
     "wOptions",
     "wLetterPrintingDelayFlags",
     "wPartyCount",
@@ -371,6 +398,7 @@ fn resolve(symbols: &HashMap<String, SymAddress>, target: &str) -> Result<u16, S
         "rOBP0" => 0xFF48,
         "rOBP1" => 0xFF49,
         "rWY" => 0xFF4A,
+        "rWX" => 0xFF4B,
         "rLCDC" => 0xFF40,
         _ => {
             symbols
@@ -432,6 +460,8 @@ fn build_plan(
         let source = match *column {
             "#wPlayerName" => emu::Source::Name(resolve(symbols, "wPlayerName")?),
             "#wRivalName" => emu::Source::Name(resolve(symbols, "wRivalName")?),
+            "#wStringBuffer" => emu::Source::Name(resolve(symbols, "wStringBuffer")?),
+            "#wNameBuffer" => emu::Source::Name(resolve(symbols, "wNameBuffer")?),
             "#vChars0" => emu::Source::Hash(0x8000, 0x800),
             "#vChars1" => emu::Source::Hash(0x8800, 0x800),
             "#vChars2" => emu::Source::Hash(0x9000, 0x800),

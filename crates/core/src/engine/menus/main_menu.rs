@@ -1,20 +1,24 @@
 //! `engine/menus/main_menu.asm`: menu główne (`MainMenu`, ETAP R7a) i menu OPTION (`DisplayOptionMenu`).
 
+use crate::engine::movie::oak_speech::oak_speech::oak_speech;
 use crate::exec::GameResult;
 use crate::home::copy2::clear_screen;
 use crate::home::delay::delay_frames;
 use crate::home::joypad2::joypad_low_sensitivity;
 use crate::home::load_font::{load_font_tile_patterns, load_text_box_tile_patterns};
+use crate::home::overworld::overworld_loop;
+use crate::home::overworld_maps::enter_map;
 use crate::home::palettes::{delay3, run_palette_command};
+use crate::home::reset_player_sprite::reset_player_sprite_data;
 use crate::home::text::{Src, coord, place_string, poke, text_box_border};
 use crate::home::update_sprites::update_sprites;
 use crate::home::vblank::{delay_frame, vblank_interrupt};
 use crate::home::window::handle_menu_input;
 use crate::home::window::{erase_menu_cursor, place_menu_cursor, place_unfilled_arrow_menu_cursor};
 use crate::hw::{
-    BIT_BATTLE_ANIMATION, BIT_BATTLE_SHIFT, BIT_FAST_TEXT_DELAY, BIT_LINK_CONNECTED, BIT_NO_TEXT_DELAY,
-    PAD_A, PAD_B, PAD_DOWN, PAD_LEFT, PAD_SELECT, PAD_START, PAD_UP, TEXT_DELAY_FAST, TEXT_DELAY_MEDIUM,
-    TEXT_DELAY_SLOW, ch,
+    BIT_BATTLE_ANIMATION, BIT_BATTLE_SHIFT, BIT_DEBUG_MODE, BIT_FAST_TEXT_DELAY, BIT_GAME_TIMER_COUNTING,
+    BIT_LINK_CONNECTED, BIT_NO_TEXT_DELAY, PAD_A, PAD_B, PAD_DOWN, PAD_LEFT, PAD_SELECT, PAD_START, PAD_UP,
+    TEXT_DELAY_FAST, TEXT_DELAY_MEDIUM, TEXT_DELAY_SLOW, ch,
 };
 use crate::mem::Gb;
 
@@ -49,7 +53,7 @@ fn fixed(gb: &Gb, text: &str) -> Src {
 ///
 /// # Uproszczenia
 /// Zapis (`CheckForPlayerNameInSRAM`, `TryLoadSaveFile`, CONTINUE, `DisplayContinueGameInfo`) — ETAP R11: port nie
-/// ma SRAM, więc zawsze „brak zapisu”. `StartNewGame` — ETAP R7b (wynik `true`).
+/// ma SRAM, więc zawsze „brak zapisu”. Przy NEW GAME (wynik `true`) wywołujący przechodzi do [`start_new_game`].
 ///
 /// # Errors
 /// [`crate::exec::Interrupt::SoftReset`].
@@ -96,6 +100,47 @@ pub async fn main_menu(gb: &mut Gb) -> GameResult<bool> {
         display_option_menu(gb, OPTION_LAG_FROM_MAIN_MENU).await?;
         gb.wram.options_initialized = 1;
     }
+}
+
+/// Nowa gra: przemowa Oaka, 20 klatek i wejście do pokoju Reda, potem chodzenie po mapie (nie wraca, poza soft
+/// resetem).
+///
+/// # Źródło asm
+/// `engine/menus/main_menu.asm` → `StartNewGame` (`res BIT_DEBUG_MODE`), `StartNewGameDebug` (`OakSpeech`,
+/// `DelayFrames(20)`), `SpecialEnterMap`, dalej `home/overworld.asm` → `EnterMap` i `OverworldLoop`.
+///
+/// # Uproszczenia
+/// Jak w [`special_enter_map`].
+///
+/// # Errors
+/// [`crate::exec::Interrupt::SoftReset`].
+pub async fn start_new_game(gb: &mut Gb) -> GameResult {
+    gb.wram.status_flags6 &= !(1 << BIT_DEBUG_MODE);
+    oak_speech(gb).await?;
+    delay_frames(gb, 20).await;
+    special_enter_map(gb).await;
+    overworld_loop(gb).await
+}
+
+/// Wejście na mapę po warpie specjalnym albo wczytaniu gry: zerowanie przycisków, licznik czasu, sprite gracza,
+/// 20 klatek i `EnterMap`.
+///
+/// # Źródło asm
+/// `engine/menus/main_menu.asm` → `SpecialEnterMap` (`hJoyPressed = hJoyHeld = hJoy5 = 0`,
+/// `wCableClubDestinationMap = 0` — ten sam bajt co `wStatusFlags3`, `set BIT_GAME_TIMER_COUNTING`,
+/// `ResetPlayerSpriteData`, `DelayFrames(20)`, `wEnteringCableClub` → powrót, inaczej `jp EnterMap`).
+///
+/// # Uproszczenia
+/// Klub kablowy (`wEnteringCableClub`) — R12; port zawsze wchodzi na mapę.
+pub async fn special_enter_map(gb: &mut Gb) {
+    gb.hram.joy_pressed = 0;
+    gb.hram.joy_held = 0;
+    gb.hram.joy5 = 0;
+    gb.wram.status_flags3 = 0; // wCableClubDestinationMap
+    gb.wram.status_flags6 |= 1 << BIT_GAME_TIMER_COUNTING;
+    reset_player_sprite_data(gb);
+    delay_frames(gb, 20).await;
+    enter_map(gb).await;
 }
 
 /// Domyślne opcje: TEXT SPEED MEDIUM, animacje i styl SHIFT; opóźnienie liter z TEXT SPEED.

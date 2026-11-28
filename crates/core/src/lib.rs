@@ -24,4 +24,5 @@ pub mod hw;
 pub mod mem;
 pub mod port;
 pub mod render;
+pub mod scripts;
 pub mod tools;

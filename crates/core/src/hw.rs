@@ -61,6 +61,34 @@ pub const BIT_WILD_ENCOUNTER_COOLDOWN: u8 = 0;
 pub const BIT_FLY_WARP: u8 = 3;
 /// `wStatusFlags6`, bit `BIT_DUNGEON_WARP`.
 pub const BIT_DUNGEON_WARP: u8 = 4;
+/// `wStatusFlags6`, bit `BIT_DEBUG_MODE` — `StartNewGameDebug` (pomija przemowę Oaka).
+pub const BIT_DEBUG_MODE: u8 = 1;
+/// `wStatusFlags6`, bit `BIT_FLY_OR_DUNGEON_WARP` — warp specjalny z lotu albo lochu.
+pub const BIT_FLY_OR_DUNGEON_WARP: u8 = 2;
+/// Numer mapy `PALLET_TOWN` (`constants/map_constants.asm`).
+pub const PALLET_TOWN: u8 = 0;
+/// `NAME_PLAYER_SCREEN` (`wNamingScreenType`): imię gracza.
+pub const NAME_PLAYER_SCREEN: u8 = 0;
+/// `NAME_RIVAL_SCREEN`: imię rywala.
+pub const NAME_RIVAL_SCREEN: u8 = 1;
+/// `NAME_MON_SCREEN`: przezwisko Pokémona.
+pub const NAME_MON_SCREEN: u8 = 2;
+/// `PLAYER_NAME_LENGTH` (z `@`): imię gracza i rywala ma najwyżej 7 liter.
+pub const PLAYER_NAME_LENGTH: u8 = 8;
+/// `NAME_LENGTH` (z `@`).
+pub const NAME_LENGTH: u8 = 11;
+/// `ICONOFFSET`: odstęp numerów kafelków między klatkami ikon drużyny.
+pub const ICONOFFSET: u8 = 0x40;
+/// `ICON_BALL`.
+pub const ICON_BALL: u8 = 1;
+/// `ICON_HELIX`.
+pub const ICON_HELIX: u8 = 2;
+/// `PARTY_LENGTH`.
+pub const PARTY_LENGTH: u8 = 6;
+/// `PC_ITEM_CAPACITY`.
+pub const PC_ITEM_CAPACITY: u8 = 50;
+/// `BAG_ITEM_CAPACITY`.
+pub const BAG_ITEM_CAPACITY: u8 = 20;
 /// `wStatusFlags7`, bit `BIT_TRAINER_BATTLE`.
 pub const BIT_TRAINER_BATTLE: u8 = 3;
 /// `wMovementFlags`, bit `BIT_EXITING_DOOR` — gracz automatycznie wychodzi z drzwi.

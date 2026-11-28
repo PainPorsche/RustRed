@@ -2,7 +2,7 @@
 
 use std::rc::Rc;
 
-use crate::engine::menus::main_menu::main_menu;
+use crate::engine::menus::main_menu::{main_menu, start_new_game};
 use crate::engine::movie::title2::{scroll_between, title_screen_animate_ball_if_starter_out, title_scroll};
 use crate::exec::GameResult;
 use crate::home::clear_sprites::clear_sprites;
@@ -60,7 +60,7 @@ pub async fn load_copyright_and_text_box_tiles(gb: &mut Gb) -> GameResult {
     Ok(())
 }
 
-/// Imiona debugowe, zerowanie flag i ekran tytułowy z menu głównym (do NEW GAME).
+/// Imiona debugowe, zerowanie flag, ekran tytułowy z menu głównym i — po NEW GAME — nowa gra.
 ///
 /// # Źródło asm
 /// `engine/movie/title.asm` → `PrepareTitleScreen` (`CopyDebugName` × 2 — po 11 bajtów od `"NINTEN@"` i `"SONY@"`,
@@ -69,8 +69,7 @@ pub async fn load_copyright_and_text_box_tiles(gb: &mut Gb) -> GameResult {
 ///
 /// # Uproszczenia
 /// `CopyDebugName` kopiuje 11 bajtów, więc za `"SONY@"` trafia 6 bajtów kodu ROM-u (`LoadMonData_`) — port wpisuje
-/// tam zera (D50; imiona i tak nadpisuje `PrepareOakSpeech`). `StartNewGame` (przemowa Oaka) to ETAP R7b: procedura
-/// wraca, gdy gracz wybierze NEW GAME.
+/// tam zera (D50; imiona i tak nadpisuje `PrepareOakSpeech`).
 ///
 /// # Errors
 /// [`crate::exec::Interrupt::SoftReset`].
@@ -101,7 +100,7 @@ pub async fn prepare_title_screen(gb: &mut Gb) -> GameResult {
     loop {
         display_title_screen(gb).await?;
         if main_menu(gb).await? {
-            return Ok(());
+            return start_new_game(gb).await;
         }
     }
 }

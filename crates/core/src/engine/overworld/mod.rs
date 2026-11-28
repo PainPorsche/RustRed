@@ -10,6 +10,7 @@ pub mod movement;
 pub mod npc_movement;
 pub mod player_animations;
 pub mod player_state;
+pub mod special_warps;
 pub mod sprite_collisions;
 pub mod tilesets;
 pub mod toggleable_objects;

@@ -44,6 +44,53 @@ pub struct GameData {
     pub sprites: SpriteData,
     /// Grafiki i tabele intro, ekranu tytułowego i obrazki Pokémonów z tytułu (ETAP R7a).
     pub intro: IntroData,
+    /// Grafiki i tabele przemowy Oaka i ekranu wpisywania imienia (ETAP R7b).
+    pub oak_speech: OakSpeechData,
+}
+
+/// Przemowa Oaka, wybór imion i ekran wpisywania imienia (`engine/movie/oak_speech/*.asm`,
+/// `engine/menus/naming_screen.asm`, ETAP R7b).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct OakSpeechData {
+    /// Obrazki trenerów i gracza (`ProfOakPic`, `Rival1Pic`, `RedPicFront`, `ShrinkPic1`, `ShrinkPic2`); w polu
+    /// `name` etykieta.
+    pub pics: Vec<MonPic>,
+    /// `IntroFadePalettes` (`FadeInIntroPic`).
+    pub fade_palettes: Vec<u8>,
+    /// Pierwsze 12 kafelków `RedSprite` (kopiowane do `vSprites` przed zmniejszeniem Reda).
+    pub red_sprite: Vec<Tile>,
+    /// `MonPartySpritePointers`: (pierwszy kafelek w `vSprites`, kafelki) dla każdej kopii `LoadMonPartySpriteGfx`.
+    pub party_icon_copies: Vec<(u16, Vec<Tile>)>,
+    /// `PartyMonSpeeds`.
+    pub party_mon_speeds: Vec<u8>,
+    /// `HpBarAndStatusGraphics` (`gfx/font/font_battle_extra.png`).
+    pub hp_bar_status: Vec<Tile>,
+    /// `ED_Tile` (`gfx/font/ED.png`, 1bpp; jeden kafelek).
+    pub ed_tile: Vec<Tile>,
+    /// `UpperCaseAlphabet` i `LowerCaseAlphabet` jako napisy `charmap` (45 znaków i napis przełącznika z `@`).
+    pub alphabets: [String; 2],
+    /// `NEW NAME` i imiona `PLAYERNAME1–3` (wersja RED).
+    pub player_names: Vec<String>,
+    /// `NEW NAME` i imiona `RIVALNAME1–3`.
+    pub rival_names: Vec<String>,
+    /// `DebugNewGamePlayerName` i `DebugNewGameRivalName` (bez `@`).
+    pub debug_names: [String; 2],
+    /// `NewGameWarp`: mapa, X, Y, tileset.
+    pub new_game_warp: [u8; 4],
+    /// Numery gatunków `NIDORINO` (obrazek w przemowie) i `NIDORINA` (krzyk `sound_cry_nidorina`).
+    pub nidorino: u8,
+    /// Patrz [`OakSpeechData::nidorino`].
+    pub nidorina: u8,
+    /// Numer przedmiotu `POTION` (`AddItemToInventory` w `OakSpeech`).
+    pub potion: u8,
+}
+
+impl OakSpeechData {
+    /// Obrazek o etykiecie `label`.
+    #[must_use]
+    pub fn pic(&self, label: &str) -> Option<&MonPic> {
+        self.pics.iter().find(|p| p.name == label)
+    }
 }
 
 /// Obrazek Pokémona z przodu (`gfx/pokemon/front/*.png`): wymiary w kafelkach i kafelki wiersz po wierszu.

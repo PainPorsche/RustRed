@@ -23,7 +23,21 @@ const CRY_FRAMES: &[(&str, u8)] = &[
     ("BULBASAUR", 48),
     ("SQUIRTLE", 53),
     ("PONYTA", 44),
+    // ETAP R7b: `sound_cry_nidorina` w przemowie Oaka (golden trace `przemowa`).
+    ("NIDORINA", 38),
 ];
+
+/// Jak [`load_front_sprite_by_mon_index`], ale obrazek odbity w poziomie (`wSpriteFlipped = 1`).
+///
+/// # Źródło asm
+/// `home/pokemon.asm` → `LoadFlippedFrontSpriteByMonIndex` (`wSpriteFlipped = 1`, dalej `LoadFrontSpriteByMonIndex`).
+///
+/// # Uproszczenia
+/// Jak w [`load_front_sprite_by_mon_index`].
+pub async fn load_flipped_front_sprite_by_mon_index(gb: &mut Gb, hl: u16) {
+    gb.wram.sprite_flipped = 1;
+    load_front_sprite_by_mon_index(gb, hl).await;
+}
 
 /// Ładuje obrazek z przodu gatunku `wCurPartySpecies` do `vFrontPic` i wpisuje jego kafelki 7×7 od `hl`.
 ///
@@ -32,12 +46,13 @@ const CRY_FRAMES: &[(&str, u8)] = &[
 /// `hStartTileID = 0`, `CopyUncompressedPicToHL`, `wSpriteFlipped = 0`).
 ///
 /// # Uproszczenia
-/// „Rhydon trap” dla niepoprawnego numeru Pokédexu i `wPokedexNum` nie są modelowane (ekran tytułowy pokazuje tylko
-/// gatunki z `TitleMons`); numer banku ROM pominięty.
+/// „Rhydon trap” dla niepoprawnego numeru Pokédexu i `wPokedexNum` nie są modelowane (port pokazuje tylko gatunki
+/// z `TitleMons` i NIDORINO z przemowy Oaka); numer banku ROM pominięty.
 pub async fn load_front_sprite_by_mon_index(gb: &mut Gb, hl: u16) {
     load_mon_front_sprite(gb, V_CHARS2).await; // vFrontPic = vChars2
     gb.hram.start_tile_id = 0;
     copy_uncompressed_pic_to_hl(gb, hl, 0);
+    gb.wram.sprite_flipped = 0;
 }
 
 /// Krzyk gatunku `species` i czekanie na koniec dźwięku.
@@ -52,11 +67,14 @@ pub async fn load_front_sprite_by_mon_index(gb: &mut Gb, hl: u16) {
 /// # Uproszczenia
 /// Dźwięku nie ma; długość krzyku pochodzi z tabeli zmierzonej w emulatorze (D49), dla gatunku spoza tabeli — 0.
 pub async fn play_cry(gb: &mut Gb, species: u8) {
-    let name = gb
-        .data
-        .intro
-        .mon_pic(species)
-        .map_or_else(String::new, |p| p.name.clone());
+    let name = if species == gb.data.oak_speech.nidorina {
+        "NIDORINA".to_owned() // `sound_cry_nidorina` w przemowie Oaka
+    } else {
+        gb.data
+            .intro
+            .mon_pic(species)
+            .map_or_else(String::new, |p| p.name.clone())
+    };
     let frames = CRY_FRAMES.iter().find(|(n, _)| *n == name).map_or(0, |(_, f)| *f);
     for _ in 0..frames {
         vblank_interrupt(gb).await;

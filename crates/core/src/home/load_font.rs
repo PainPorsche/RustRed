@@ -45,3 +45,20 @@ pub fn load_text_box_tile_patterns_now(gb: &mut Gb) {
     let tiles = gb.data.text.text_box_tiles.clone();
     gb.vram.write_tiles(V_CHARS2 + 0x60, &tiles);
 }
+
+/// Kopiuje kafelki pasków HP i statusów (`HpBarAndStatusGraphics`) do `vChars2` od $62.
+///
+/// # Źródło asm
+/// `home/load_font.asm` → `LoadHpBarAndStatusTilePatterns` (LCD włączony: `CopyVideoData`; wyłączony:
+/// `FarCopyData2` od razu).
+///
+/// # Uproszczenia
+/// Brak.
+pub async fn load_hp_bar_and_status_tile_patterns(gb: &mut Gb) {
+    let tiles = gb.data.oak_speech.hp_bar_status.clone();
+    if gb.io.lcd_on() {
+        copy_video_data(gb, V_CHARS2 + 0x62, &tiles).await;
+    } else {
+        gb.vram.write_tiles(V_CHARS2 + 0x62, &tiles);
+    }
+}

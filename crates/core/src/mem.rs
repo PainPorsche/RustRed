@@ -418,6 +418,56 @@ pub struct Wram {
     pub player_move_list_index: u8,
     /// `wElite4Flags` ($D734): flagi Elite Four (zerowane w `PrepareTitleScreen`).
     pub elite4_flags: u8,
+    /// `wStringBuffer` ($CF4B): bufor napisu (ekran imienia: wpisywane imię).
+    pub string_buffer: [u8; 20],
+    /// `wNameBuffer` ($CD6D): bufor imienia (`GetDefaultName` kopiuje tu 20 bajtów z ROM-u).
+    pub name_buffer: [u8; 20],
+    /// `wSpriteFlipped` ($D0AA): obrazek z przodu odbity w poziomie (`LoadFlippedFrontSpriteByMonIndex`).
+    pub sprite_flipped: u8,
+    /// `wNumBagItems` ($D31D): liczba przedmiotów w plecaku.
+    pub num_bag_items: u8,
+    /// `wBagItems` ($D31E): pary (przedmiot, ilość) zakończone $FF.
+    pub bag_items: [u8; 41],
+    /// `wPlayerMoney` ($D347): pieniądze w BCD (3 bajty, od najstarszego).
+    pub player_money: [u8; 3],
+    /// `wObtainedBadges` ($D356) i `wUnusedObtainedBadges`: odznaki.
+    pub obtained_badges: [u8; 2],
+    /// `wPlayerID` ($D359): numer gracza (losowany w `InitPlayerData`).
+    pub player_id: [u8; 2],
+    /// `wNumBoxItems` ($D53A): liczba przedmiotów w PC.
+    pub num_box_items: u8,
+    /// `wBoxItems` ($D53B): pary (przedmiot, ilość) w PC zakończone $FF.
+    pub box_items: [u8; 101],
+    /// `wPlayerCoins` ($D5A4): żetony w BCD.
+    pub player_coins: [u8; 2],
+    /// `wGameProgressFlags` ($D5F0–$D6B7): numery skryptów map i inne postępy (zerowane w `InitPlayerData`).
+    pub game_progress_flags: [u8; 200],
+    /// `wDestinationMap` ($D71A): mapa docelowa warpu specjalnego.
+    pub destination_map: u8,
+    /// `wUnusedPlayerDataByte` ($D71B): `InitPlayerData` wpisuje $FF.
+    pub unused_player_data_byte: u8,
+    /// `wBoxCount` ($DA80): liczba Pokémonów w bieżącym pudełku.
+    pub box_count: u8,
+    /// `wBoxSpecies` ($DA81): gatunki w pudełku zakończone $FF.
+    pub box_species: [u8; 21],
+    /// `wPartySpecies` ($D164): gatunki w drużynie zakończone $FF.
+    pub party_species: [u8; 7],
+    /// `wMonDataLocation` ($CC49): skąd brać dane Pokémona (0 = drużyna).
+    pub mon_data_location: u8,
+    /// `wMonPartySpritesSavedOAM` ($CC5B): kopia OAM ikon drużyny (pierwsza klatka animacji `AnimatePartyMon`).
+    pub mon_party_sprites_saved_oam: [u8; 96],
+    /// `wItemQuantity` ($CF96): ilość przedmiotu.
+    pub item_quantity: u8,
+    /// `wNamingScreenNameLength` ($CEE9): długość wpisywanego imienia.
+    pub naming_screen_name_length: u8,
+    /// `wNamingScreenSubmitName` ($CEEA): 1 = zatwierdź imię (START albo ED).
+    pub naming_screen_submit_name: u8,
+    /// `wAlphabetCase` ($CEEB): 0 = wielkie litery, 1 = małe.
+    pub alphabet_case: u8,
+    /// `wNamingScreenLetter` ($CEED): litera pod kursorem.
+    pub naming_screen_letter: u8,
+    /// `wNamingScreenType` ($D07D): `NAME_PLAYER_SCREEN`, `NAME_RIVAL_SCREEN`, `NAME_MON_SCREEN`.
+    pub naming_screen_type: u8,
 }
 
 impl Default for Wram {
@@ -559,6 +609,31 @@ impl Default for Wram {
             party_and_bills_pc_saved_menu_item: [0; 2],
             player_move_list_index: 0,
             elite4_flags: 0,
+            string_buffer: [0; 20],
+            name_buffer: [0; 20],
+            sprite_flipped: 0,
+            num_bag_items: 0,
+            bag_items: [0; 41],
+            player_money: [0; 3],
+            obtained_badges: [0; 2],
+            player_id: [0; 2],
+            num_box_items: 0,
+            box_items: [0; 101],
+            player_coins: [0; 2],
+            game_progress_flags: [0; 200],
+            destination_map: 0,
+            unused_player_data_byte: 0,
+            box_count: 0,
+            box_species: [0; 21],
+            party_species: [0; 7],
+            mon_data_location: 0,
+            mon_party_sprites_saved_oam: [0; 96],
+            item_quantity: 0,
+            naming_screen_name_length: 0,
+            naming_screen_submit_name: 0,
+            alphabet_case: 0,
+            naming_screen_letter: 0,
+            naming_screen_type: 0,
         }
     }
 }
@@ -648,6 +723,8 @@ pub struct Io {
     pub scx: u8,
     /// `rWY` ($FF4A): górna krawędź okna (`rWX` = 7); od 144 w górę okna nie widać.
     pub wy: u8,
+    /// `rWX` ($FF4B): lewa krawędź okna + 7 (`MovePicLeft` przesuwa nim obrazek; zwykle 7).
+    pub wx: u8,
     /// `rLCDC` ($FF40): LCD wł./wył. (`B_LCDC_ENABLE`), mapa okna i tła, blok kafelków tła, sprite'y, tło.
     /// `EnableLCD`/`DisableLCD` zmieniają tylko bit 7; od niego zależy, czy kopie do VRAM idą przez VBlank (klatki),
     /// czy od razu.
@@ -1120,6 +1197,7 @@ symbols! {
     "hClearLetterPrintingDelayFlags", 0xFFF4, 1 => hram.clear_letter_printing_delay_flags;
     "hUILayoutFlags", 0xFFF6, 1 => hram.ui_layout_flags;
     "rWY", 0xFF4A, 1 => io.wy;
+    "rWX", 0xFF4B, 1 => io.wx;
     "vBGMap1", 0x9C00, 1024 => vram.bg_map1;
     "rLCDC", 0xFF40, 1 => io.lcdc;
     "hTileAnimations", 0xFFD7, 1 => hram.tile_animations;
@@ -1137,6 +1215,31 @@ symbols! {
     "wPartyAndBillsPCSavedMenuItem", 0xCC2B, 2 => wram.party_and_bills_pc_saved_menu_item;
     "wPlayerMoveListIndex", 0xCC2E, 1 => wram.player_move_list_index;
     "wElite4Flags", 0xD734, 1 => wram.elite4_flags;
+    "wStringBuffer", 0xCF4B, 20 => wram.string_buffer;
+    "wNameBuffer", 0xCD6D, 20 => wram.name_buffer;
+    "wSpriteFlipped", 0xD0AA, 1 => wram.sprite_flipped;
+    "wNumBagItems", 0xD31D, 1 => wram.num_bag_items;
+    "wBagItems", 0xD31E, 41 => wram.bag_items;
+    "wPlayerMoney", 0xD347, 3 => wram.player_money;
+    "wObtainedBadges", 0xD356, 2 => wram.obtained_badges;
+    "wPlayerID", 0xD359, 2 => wram.player_id;
+    "wNumBoxItems", 0xD53A, 1 => wram.num_box_items;
+    "wBoxItems", 0xD53B, 101 => wram.box_items;
+    "wPlayerCoins", 0xD5A4, 2 => wram.player_coins;
+    "wGameProgressFlags", 0xD5F0, 200 => wram.game_progress_flags;
+    "wDestinationMap", 0xD71A, 1 => wram.destination_map;
+    "wUnusedPlayerDataByte", 0xD71B, 1 => wram.unused_player_data_byte;
+    "wBoxCount", 0xDA80, 1 => wram.box_count;
+    "wBoxSpecies", 0xDA81, 21 => wram.box_species;
+    "wPartySpecies", 0xD164, 7 => wram.party_species;
+    "wMonDataLocation", 0xCC49, 1 => wram.mon_data_location;
+    "wMonPartySpritesSavedOAM", 0xCC5B, 96 => wram.mon_party_sprites_saved_oam;
+    "wItemQuantity", 0xCF96, 1 => wram.item_quantity;
+    "wNamingScreenNameLength", 0xCEE9, 1 => wram.naming_screen_name_length;
+    "wNamingScreenSubmitName", 0xCEEA, 1 => wram.naming_screen_submit_name;
+    "wAlphabetCase", 0xCEEB, 1 => wram.alphabet_case;
+    "wNamingScreenLetter", 0xCEED, 1 => wram.naming_screen_letter;
+    "wNamingScreenType", 0xD07D, 1 => wram.naming_screen_type;
 }
 
 /// Etykiety wskazujące do wnętrza pól z [`SYMBOLS`] (ta sama pamięć pod inną nazwą w `pokered.sym`).
@@ -1157,6 +1260,12 @@ pub const ALIASES: &[(&str, u16)] = &[
     ("wSouthConnectionHeader", 0xD37C),
     ("wWestConnectionHeader", 0xD387),
     ("wEastConnectionHeader", 0xD392),
+    // `wCableClubDestinationMap` to ten sam bajt co `wStatusFlags3` (unia w `ram/wram.asm`).
+    ("wCableClubDestinationMap", 0xD72D),
+    // Numery skryptów map leżą w `wGameProgressFlags`.
+    ("wRedsHouse2FCurScript", 0xD60C),
+    // `wCurItem` to ten sam bajt co `wCurPartySpecies`.
+    ("wCurItem", 0xCF91),
     // Unie intro i ekranu tytułowego (`ram/wram.asm`): ten sam bajt co `wOptionsTextSpeedCursorX`.
     ("wTitleMonSpecies", 0xCD3D),
     ("wMoveDownSmallStarsOAMCount", 0xCD3D),
@@ -1187,6 +1296,7 @@ impl Gb {
             wram: Wram::default(),
             io: Io {
                 wy: 144,
+                wx: 7,
                 lcdc: crate::hw::LCDC_DEFAULT & !crate::hw::LCDC_ON,
                 ..Io::default()
             },
@@ -1290,6 +1400,16 @@ impl Gb {
             "#wRivalName" => Some(fnv1a(
                 crate::golden::name_bytes(&self.wram.rival_name).iter().copied(),
             )),
+            "#wStringBuffer" => Some(fnv1a(
+                crate::golden::name_bytes(self.wram.string_buffer.get(..11).unwrap_or(&[]))
+                    .iter()
+                    .copied(), // jak `Source::Name`: 11 bajtów
+            )),
+            "#wNameBuffer" => Some(fnv1a(
+                crate::golden::name_bytes(self.wram.name_buffer.get(..11).unwrap_or(&[]))
+                    .iter()
+                    .copied(), // jak `Source::Name`: 11 bajtów
+            )),
             _ => match name.strip_prefix('#') {
                 Some(label) => {
                     let base = Self::address_of(label)?;
@@ -1352,6 +1472,7 @@ pub(crate) mod tests {
             text: crate::data::TextData::default(),
             sprites: crate::data::SpriteData::default(),
             intro: crate::data::IntroData::default(),
+            oak_speech: crate::data::OakSpeechData::default(),
         }
     }
 

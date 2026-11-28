@@ -2,6 +2,7 @@
 
 pub mod battle;
 pub mod gfx;
+pub mod items;
 pub mod joypad;
 pub mod math;
 pub mod menus;
