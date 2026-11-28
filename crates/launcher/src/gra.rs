@@ -139,7 +139,7 @@ impl Drop for Gra {
 
 /// Katalog pokered: `POKERED_DIR` albo `pokered/` w katalogu bieżącym.
 fn katalog_pokered() -> PathBuf {
-    std::env::var_os("POKERED_DIR").map_or_else(|| PathBuf::from("pokered"), PathBuf::from)
+    rustred_asm::fs::find_pokered_dir(std::env::var_os("POKERED_DIR").map(PathBuf::from))
 }
 
 /// Główna funkcja wątku: wczytanie danych i sesje gry aż do zatrzymania.
@@ -149,7 +149,10 @@ fn watek_gry(wspolne: &Wspolne, odswiez: &dyn Fn()) {
         Ok(dane) => Rc::new(dane),
         Err(blad) => {
             wspolne.loguj(&format!("Błąd danych pokered: {blad}"));
-            wspolne.loguj("Ustaw POKERED_DIR albo uruchom program z katalogu, w którym jest pokered/.");
+            wspolne.loguj(
+                "Program szuka pokered/ w bieżącym katalogu, obok pliku programu i w katalogach nad nim; można też \
+                 ustawić POKERED_DIR.",
+            );
             wspolne.loguj(
                 "Dane gry pobierze skrypt scripts/pobierz-pokered.sh (Windows: scripts\\pobierz-pokered.ps1).",
             );

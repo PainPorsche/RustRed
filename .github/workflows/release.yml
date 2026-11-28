@@ -76,6 +76,8 @@ jobs:
           nazwa="rustred-${GITHUB_REF_NAME#v}-$PLATFORMA"
           mkdir -p "dist/$nazwa"
           cp out/* README.md LICENSE CHANGELOG.md SECURITY.md "dist/$nazwa/"
+          # Skrypt pobierający dane gry: po rozpakowaniu `scripts/pobierz-pokered.sh` tworzy pokered/ obok programu.
+          cp -r scripts "dist/$nazwa/"
           cd dist
           if [ "$RUNNER_OS" = "Windows" ]; then 7z a -tzip "$nazwa.zip" "$nazwa" > /dev/null; else tar -czf "$nazwa.tar.gz" "$nazwa"; fi
           rm -rf "$nazwa"

@@ -129,6 +129,12 @@ pub const WYSOKOSC_NAGLOWKA_PANELU: f32 = 202.0;
 pub const MARGINES_CIENIA: f32 = 10.0;
 /// Okno PyRed: `min(1180, ekran − 60) × min(900, ekran − 90)` (`app.py:463–466`).
 pub const OKNO: [f32; 2] = [1180.0, 900.0];
+/// Bok ikony aplikacji (okno, Dock) rasteryzowanej z konsoli, w pikselach.
+pub const IKONA: u32 = 512;
+/// Bok lokalnego logo (obrazka) w panelu bocznym — jak `ikona.subsample(5)` w PyRed (~102 px).
+pub const LOGO_OBRAZ: f32 = 102.0;
+/// Bok lokalnego logo w oknie „O projekcie”.
+pub const LOGO_OBRAZ_O_PROJEKCIE: f32 = 88.0;
 /// Zapas od krawędzi ekranu (szerokość, wysokość).
 pub const OKNO_ZAPAS: [f32; 2] = [60.0, 90.0];
 /// `minsize(760, 520)`.

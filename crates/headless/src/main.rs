@@ -6,7 +6,8 @@
 //! rustred-headless intro --klatki 300 --out zrzuty/intro.png [--scale 2] [--pokered DIR]
 //! ```
 //!
-//! Katalog pokered: `--pokered`, potem zmienna `POKERED_DIR`, potem `./pokered`. Program niczego nie pobiera
+//! Katalog pokered: `--pokered`, potem zmienna `POKERED_DIR`, potem `pokered/` w bieżącym katalogu, obok programu
+//! i w katalogach nad nim. Program niczego nie pobiera
 //! i nie łączy się z siecią; zapisuje tylko plik wskazany w `--out`.
 
 #![forbid(unsafe_code)]
@@ -96,13 +97,14 @@ fn parse_args(args: &[String]) -> Result<Options, String> {
     Ok(options)
 }
 
-/// Katalog pokered z opcji, zmiennej `POKERED_DIR` albo `./pokered`.
+/// Katalog pokered: `--pokered`, `POKERED_DIR`, potem szukanie jak w [`rustred_asm::fs::find_pokered_dir`].
 fn pokered_path(options: &Options) -> PathBuf {
-    options
-        .pokered
-        .clone()
-        .or_else(|| std::env::var_os("POKERED_DIR").map(PathBuf::from))
-        .unwrap_or_else(|| PathBuf::from("pokered"))
+    rustred_asm::fs::find_pokered_dir(
+        options
+            .pokered
+            .clone()
+            .or_else(|| std::env::var_os("POKERED_DIR").map(PathBuf::from)),
+    )
 }
 
 /// Zapisuje klatkę jako PNG w skali szarości z powiększeniem `scale`.

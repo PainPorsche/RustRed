@@ -10,6 +10,7 @@
 
 mod gra;
 mod kontrolki;
+mod logo;
 mod motyw;
 mod okno;
 mod rysunek;
@@ -29,6 +30,12 @@ fn main() -> ExitCode {
     let opcje = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("RustRed")
+            // Ikona okna i Docka: lokalne logo (jeśli jest) albo konsola z panelu bocznego.
+            .with_icon(std::sync::Arc::new(
+                logo::wczytaj_lokalne()
+                    .unwrap_or_else(logo::ikona_konsoli)
+                    .ikona(),
+            ))
             .with_inner_size(motyw::OKNO)
             .with_min_inner_size(motyw::OKNO_MIN)
             // macOS: treść pod przezroczystym paskiem tytułu, światła okna nad panelem bocznym (jak Strings Finder).

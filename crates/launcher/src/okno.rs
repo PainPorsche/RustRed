@@ -58,6 +58,8 @@ pub struct Okno {
     gra: Option<Gra>,
     /// Tekstura z ostatnią klatką.
     tekstura: Option<egui::TextureHandle>,
+    /// Lokalne logo ([`crate::logo::PLIK_LOKALNY`]) zamiast konsoli w panelu i w „O projekcie”; `None` = konsola.
+    logo_lokalne: Option<TextureHandle>,
     /// Konsola, gdy gra nie działa (komunikaty z poprzedniej sesji zostają widoczne).
     konsola: Vec<String>,
     /// Język interfejsu.
@@ -99,6 +101,18 @@ impl Okno {
         let mut okno = Self {
             gra: None,
             tekstura: None,
+            logo_lokalne: crate::logo::wczytaj_lokalne().map(|obraz| {
+                let kolory = egui::ColorImage::from_rgba_unmultiplied(
+                    [obraz.szer as usize, obraz.wys as usize],
+                    &obraz.rgba,
+                );
+                // Mipmapy: obraz 1024 px pomniejszony do ~100 px bez schodków.
+                let opcje = TextureOptions {
+                    mipmap_mode: Some(egui::TextureFilter::Linear),
+                    ..TextureOptions::LINEAR
+                };
+                cc.egui_ctx.load_texture("logo", kolory, opcje)
+            }),
             konsola: Vec::new(),
             jezyk: Jezyk::Pl,
             powiekszenie: 3,
@@ -298,12 +312,12 @@ impl Okno {
             tlo,
         );
         let srodek = x + SZEROKOSC_PANELU / 2.0;
-        rysunek::logo(
+        rysuj_logo(
             malarz,
+            self.logo_lokalne.as_ref(),
             Rect::from_min_size(pos2(srodek - 36.0, ramka.min.y + 26.0), vec2(72.0, 92.0)),
-            p.akcent_miekki,
-            p.akcent_mocny,
-            zmieszaj(p.panel_gora, BIALY, 0.6),
+            motyw::LOGO_OBRAZ,
+            &p,
         );
         malarz.text(
             pos2(srodek, ramka.min.y + 144.0),
@@ -940,6 +954,7 @@ impl Okno {
             return;
         }
         let t = self.t();
+        let logo_lokalne = self.logo_lokalne.clone();
         let budowa = ViewportBuilder::default()
             .with_title(t.o_projekcie)
             .with_inner_size(OKNO_O_PROJEKCIE)
@@ -971,12 +986,12 @@ impl Okno {
                 pos2(r.center().x - 32.0, r.min.y + 28.0),
                 vec2(64.0, 64.0 * 92.0 / 72.0),
             );
-            rysunek::logo(
+            rysuj_logo(
                 ui.painter(),
+                logo_lokalne.as_ref(),
                 logo,
-                p.akcent_miekki,
-                p.akcent_mocny,
-                zmieszaj(p.panel_gora, BIALY, 0.6),
+                motyw::LOGO_OBRAZ_O_PROJEKCIE,
+                &p,
             );
             let y_tekstu = logo.max.y + 16.0;
             let wys_tekstu = galeria.size().y;
@@ -1359,6 +1374,33 @@ fn nazwa_mapy(etykieta: &str) -> String {
         poprzedni = Some(znak);
     }
     wynik
+}
+
+/// Logo: lokalny obrazek (kwadrat `bok` na środku miejsca konsoli) albo konsola rysowana wektorowo w `konsola`.
+fn rysuj_logo(
+    malarz: &egui::Painter,
+    lokalne: Option<&TextureHandle>,
+    konsola: Rect,
+    bok: f32,
+    p: &motyw::Paleta,
+) {
+    match lokalne {
+        Some(t) => {
+            malarz.image(
+                t.id(),
+                Rect::from_center_size(konsola.center(), vec2(bok, bok)),
+                Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
+                Color32::WHITE,
+            );
+        }
+        None => rysunek::logo(
+            malarz,
+            konsola,
+            p.akcent_miekki,
+            p.akcent_mocny,
+            zmieszaj(p.panel_gora, BIALY, 0.6),
+        ),
+    }
 }
 
 /// Klatka DMG (odcienie 0–3) jako obraz RGB dla tekstury.

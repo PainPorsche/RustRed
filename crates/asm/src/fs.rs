@@ -146,6 +146,39 @@ impl PokeredDir {
     }
 }
 
+/// Ile katalogów nad plikiem programu przeszukuje [`find_pokered_dir`] (`target/release/rustred` → katalog repo to 2).
+const POKERED_SEARCH_DEPTH: usize = 4;
+
+/// Katalog pokered: podany jawnie (`--pokered`, zmienna `POKERED_DIR`), potem `pokered/` w bieżącym katalogu, potem
+/// `pokered/` obok pliku programu i w katalogach nad nim (do 4 poziomów).
+///
+/// Dzięki temu program działa uruchomiony z dowolnego miejsca: `cargo run` w repozytorium, `target/release/rustred`
+/// z Findera (bieżący katalog to wtedy `/`) i rozpakowane wydanie z `pokered/` obok programu (skrypt
+/// `scripts/pobierz-pokered.sh`). Gdy nic nie pasuje, zwraca `pokered` (błąd „brak katalogu” zgłosi
+/// [`PokeredDir::open`]). Znaleziony katalog to dalej dane niezaufane — czyta go [`PokeredDir`] z limitami.
+#[must_use]
+pub fn find_pokered_dir(explicit: Option<PathBuf>) -> PathBuf {
+    if let Some(path) = explicit {
+        return path;
+    }
+    let mut candidates = vec![PathBuf::from("pokered")];
+    if let Some(dir) = std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.canonicalize().ok())
+        .and_then(|exe| exe.parent().map(Path::to_path_buf))
+    {
+        candidates.extend(
+            dir.ancestors()
+                .take(POKERED_SEARCH_DEPTH + 1)
+                .map(|d| d.join("pokered")),
+        );
+    }
+    candidates
+        .into_iter()
+        .find(|c| c.is_dir())
+        .unwrap_or_else(|| PathBuf::from("pokered"))
+}
+
 /// Czyta zwykły plik o rozmiarze najwyżej `limit` bajtów (dowolna ścieżka — np. `.sav` wybrany w oknie).
 ///
 /// # Errors
@@ -183,6 +216,19 @@ pub fn read_regular_file(path: &Path, limit: u64) -> AsmResult<Vec<u8>> {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn katalog_pokered_jawny_albo_znaleziony() {
+        assert_eq!(
+            find_pokered_dir(Some(PathBuf::from("/x/y"))),
+            PathBuf::from("/x/y")
+        );
+        // Test biegnie z katalogu crate'a; program testowy leży w target/…/deps — `pokered/` repozytorium (jeśli jest)
+        // znajduje się w katalogach nad plikiem programu.
+        let found = find_pokered_dir(None);
+        assert_eq!(found.file_name().and_then(|n| n.to_str()), Some("pokered"));
+    }
+
     use super::*;
 
     #[test]

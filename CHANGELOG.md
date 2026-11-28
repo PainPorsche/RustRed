@@ -4,6 +4,17 @@
 
 ## Wersja PL
 
+### [Unreleased]
+
+#### Poprawiono
+- Program znajduje dane pret/pokered także obok pliku programu i w katalogach nad nim (wcześniej tylko w bieżącym
+  katalogu — uruchomiony z Findera albo z wydania nie widział danych); komunikat w konsoli mówi, gdzie szukał.
+
+#### Dodano
+- Ikona aplikacji (okno, Dock): konsola z panelu bocznego na zaokrąglonym kwadracie; opcjonalne lokalne logo
+  `assets-lokalne/logo.png` (poza repozytorium) w panelu, w „O projekcie” i jako ikona.
+- Paczki wydania zawierają katalog `scripts/` ze skryptem pobierającym dane gry.
+
 ### [0.1.0] - 2026-11-28
 
 #### Bezpieczeństwo
@@ -102,6 +113,18 @@
   z lokalnymi ścieżkami.
 
 ## Wersja ENG
+
+### [Unreleased]
+
+#### Fixed
+- The program also finds the pret/pokered data next to the executable and in the directories above it (before, only
+  in the current directory — started from Finder or from a release it did not see the data); the console says where
+  it looked.
+
+#### Added
+- Application icon (window, Dock): the sidebar console on a rounded square; optional local logo
+  `assets-lokalne/logo.png` (outside the repository) in the sidebar, in “About” and as the icon.
+- Release packages include the `scripts/` directory with the game-data download script.
 
 ### [0.1.0] - 2026-11-28
 

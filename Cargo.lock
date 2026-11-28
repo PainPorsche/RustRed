@@ -2236,6 +2236,7 @@ dependencies = [
  "png",
  "rustred-asm",
  "rustred-core",
+ "tempfile",
 ]
 
 [[package]]
