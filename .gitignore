@@ -1,0 +1,30 @@
+# Dane Nintendo — nigdy w tym repo
+/pokered/
+*.gb
+*.gbc
+*.sgb
+*.sav
+*.srm
+*.sym
+*.map
+
+# Zrzuty ekranu gry i referencje z emulatora (tylko lokalnie)
+/zrzuty/
+/referencje/
+/golden-lokalne/
+
+# Rust
+/target/
+**/*.rs.bk
+
+# Narzędzia i system
+.DS_Store
+.idea/
+.vscode/
+*.swp
+.env
+.venv/
+__pycache__/
+build/
+dist/
+*.egg-info/

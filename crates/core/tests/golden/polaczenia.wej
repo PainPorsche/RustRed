@@ -1,0 +1,31 @@
+# Golden trace: przejścia między mapami przez połączenia — Pallet Town ↔ Route 1 (ETAP R4).
+# Nagranie: rustred-golden nagraj --skrypt crates/core/tests/golden/polaczenia.wej --out crates/core/tests/golden/polaczenia.csv
+#
+# Przygotowanie (tylko emulator): jak w route1.wej do wyjścia z domu
+A 1, - 1 x 1600
+- 120
+RIGHT 40
+UP 80
+RIGHT 40
+- 60
+DOWN 80
+LEFT 64
+DOWN 40
+- 120
+poke wSprite02StateData2+6 255
+poke wSprite03StateData2+6 255
+# Oak nie zatrzymuje gracza (skrypt mapy to późniejszy etap); BIT_NO_BATTLES — bez dzikich walk (przetrwa
+# wczytanie mapy, w przeciwieństwie do wGrassRate)
+zdarzenie EVENT_FOLLOWED_OAK_INTO_LAB
+poke wStatusFlags4 16
+- 30
+start
+# --- nagrywane: gracz w Pallet Town (5,6) ---
+- 10
+RIGHT 80
+# na północ: (10,0) → Route 1 (10,35) przez połączenie, kilka kroków po trasie
+UP 160
+- 20
+# z powrotem na południe do Pallet Town
+DOWN 112
+- 30

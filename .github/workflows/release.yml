@@ -1,0 +1,113 @@
+name: Release
+
+# Pliki wydania budowane z otagowanego kodu po opublikowaniu wydania na GitHubie.
+# Przygotowane w ETAPIE R1, jeszcze nieuruchamiane.
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            name: macos-universal
+          - os: ubuntu-latest
+            name: linux-x86_64
+          - os: windows-latest
+            name: windows-x86_64
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Sprawdzenie zgodności wersji z tagiem
+        run: |
+          wersja=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
+          test "v$wersja" = "$GITHUB_REF_NAME" || { echo "Cargo.toml: $wersja, tag: $GITHUB_REF_NAME"; exit 1; }
+      - name: Testy
+        run: cargo test --workspace --locked
+      - name: Budowanie (macOS, x86_64 + arm64)
+        if: runner.os == 'macOS'
+        run: |
+          rustup target add x86_64-apple-darwin aarch64-apple-darwin
+          for t in x86_64-apple-darwin aarch64-apple-darwin; do
+            cargo build --release --locked --target "$t" --bin rustred --bin rustred-headless
+          done
+          mkdir -p out
+          for b in rustred rustred-headless; do
+            lipo -create -output "out/$b" "target/x86_64-apple-darwin/release/$b" "target/aarch64-apple-darwin/release/$b"
+          done
+      - name: Podpis ad hoc z Hardened Runtime (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          for b in out/rustred out/rustred-headless; do
+            codesign --force --sign - --options runtime --timestamp=none "$b"
+            codesign --verify --strict --verbose=2 "$b"
+            codesign -dvv "$b" 2>&1 | grep -q 'flags=.*runtime'
+          done
+      - name: Budowanie (Linux, Windows)
+        if: runner.os != 'macOS'
+        run: |
+          cargo build --release --locked --bin rustred --bin rustred-headless
+          mkdir -p out
+          # Jawna lista: do archiwum nie może trafić narzędzie deweloperskie rustred-golden (emulator, D29).
+          for b in rustred rustred-headless; do
+            if [ -f "target/release/$b.exe" ]; then cp "target/release/$b.exe" out/; else cp "target/release/$b" out/; fi
+          done
+      - name: Archiwum
+        env:
+          PLATFORMA: ${{ matrix.name }}
+        run: |
+          nazwa="rustred-${GITHUB_REF_NAME#v}-$PLATFORMA"
+          mkdir -p "dist/$nazwa"
+          cp out/* README.md LICENSE CHANGELOG.md SECURITY.md "dist/$nazwa/"
+          cd dist
+          if [ "$RUNNER_OS" = "Windows" ]; then 7z a -tzip "$nazwa.zip" "$nazwa" > /dev/null; else tar -czf "$nazwa.tar.gz" "$nazwa"; fi
+          rm -rf "$nazwa"
+      - name: Dołączenie pliku do wydania
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY"
+
+  checksums:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - name: Pobranie plików wydania
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir dist && cd dist
+          gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --pattern 'rustred-*'
+          sha256sum rustred-* > SHA256SUMS && cat SHA256SUMS
+      - name: Atestacja pochodzenia (SLSA)
+        id: atestacja
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
+        with:
+          subject-path: "dist/rustred-*"
+      - name: Dołączenie sum i atestacji do wydania
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PAKIET_ATESTACJI: ${{ steps.atestacja.outputs.bundle-path }}
+        run: |
+          cp "$PAKIET_ATESTACJI" "dist/rustred-${GITHUB_REF_NAME#v}.sigstore.json"
+          gh release upload "$GITHUB_REF_NAME" dist/SHA256SUMS "dist/rustred-${GITHUB_REF_NAME#v}.sigstore.json" --repo "$GITHUB_REPOSITORY"

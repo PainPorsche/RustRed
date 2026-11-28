@@ -1,0 +1,115 @@
+//! `home/pics.asm`: obrazki Pokémonów — dekompresja i wyrównanie w buforze 7×7 (ETAP R7a).
+
+use crate::data::{MonPic, Tile};
+use crate::home::copy2::copy_video_data;
+use crate::home::vblank::vblank_interrupt;
+use crate::mem::Gb;
+
+/// Bok bufora obrazka w kafelkach (`PIC_WIDTH`, bufory `sSpriteBuffer0–2` mają 7 × 7 kafelków).
+const PIC_SIDE: usize = 7;
+
+/// Klatki (przerwania `VBlank`) w trakcie dekompresji obrazka z przodu przy włączonym LCD, z golden trace'ów ekranu
+/// tytułowego (decyzja D49). Na sprzęcie wartość waha się o ±1 klatkę zależnie od pracy silnika dźwięku w VBlank;
+/// tu najczęstsza zmierzona.
+const UNCOMPRESS_FRAMES: &[(&str, u8)] = &[
+    ("RHYDON", 44),
+    ("NIDORAN_M", 19),
+    ("CLEFAIRY", 20),
+    ("GASTLY", 44),
+    ("SCYTHER", 39),
+    ("ONIX", 36),
+    ("DITTO", 21),
+    ("PIKACHU", 20),
+    ("WEEDLE", 18),
+    ("MAGIKARP", 33),
+    ("ABRA", 23),
+    ("PIDGEOTTO", 32),
+    ("BULBASAUR", 22),
+    ("PONYTA", 28),
+    ("CHARMANDER", 23),
+    ("SQUIRTLE", 22),
+];
+
+/// Liczba przerwań `VBlank` w trakcie dekompresji obrazka (0 dla obrazka spoza tabeli albo przy wyłączonym LCD).
+#[must_use]
+pub fn uncompress_frames(gb: &Gb, pic: &MonPic) -> u8 {
+    if !gb.io.lcd_on() {
+        return 0;
+    }
+    UNCOMPRESS_FRAMES
+        .iter()
+        .find(|(name, _)| *name == pic.name)
+        .map_or(0, |(_, frames)| *frames)
+}
+
+/// Rozpakowuje obrazek z przodu gatunku `wCurPartySpecies` i kopiuje go do VRAM od kafelka `de` (49 kafelków).
+///
+/// # Źródło asm
+/// `home/pics.asm` → `LoadMonFrontSprite`, `UncompressMonSprite` (`home/uncompress.asm` → `UncompressSpriteData`),
+/// `LoadUncompressedSpriteData` (`hSpriteWidth`, `hSpriteHeight`, `hSpriteOffset`), `ZeroSpriteBuffer`,
+/// `AlignSpriteDataCentered`, `InterlaceMergeSpriteBuffers` (`CopyVideoData` 49 kafelków).
+///
+/// # Zgodność ze sprzętem
+/// Obrazek `w` × `h` trafia do bufora 7×7 kolumnami, od kolumny ⌊(8 − w) / 2⌋ i wiersza 7 − h (wyrównany do dołu
+/// i do środka), reszta bufora to zera. Dekompresja przy włączonym LCD trwa tyle przerwań `VBlank`, ile podaje tabela (D49), potem
+/// `CopyVideoData` 49 kafelków — 7 klatek.
+///
+/// # Uproszczenia
+/// Port nie rozpakowuje `.pic`: grafika pochodzi z PNG (D24), a czas dekompresji z tabeli zmierzonej w emulatorze
+/// (D49). Bufory SRAM (`sSpriteBuffer0–2`) i zmienne `hSprite*` nie są modelowane; obrazek odbity
+/// (`wSpriteFlipped`) — R9.
+pub async fn load_mon_front_sprite(gb: &mut Gb, de: u16) {
+    let Some(pic) = gb.data.intro.mon_pic(gb.wram.cur_party_species).cloned() else {
+        return;
+    };
+    for _ in 0..uncompress_frames(gb, &pic) {
+        vblank_interrupt(gb).await;
+    }
+    copy_video_data(gb, de, &centered_pic(&pic)).await;
+}
+
+/// Kafelki bufora 7×7 (kolumnami) z obrazkiem wyrównanym jak w `LoadUncompressedSpriteData`.
+#[must_use]
+pub fn centered_pic(pic: &MonPic) -> Vec<Tile> {
+    let (w, h) = (usize::from(pic.width), usize::from(pic.height));
+    let left = (8_usize.saturating_sub(w)) / 2;
+    let top = PIC_SIDE.saturating_sub(h);
+    let mut out = vec![[0_u8; 64]; PIC_SIDE * PIC_SIDE];
+    for x in 0..w {
+        for y in 0..h {
+            let (Some(tile), Some(slot)) = (
+                pic.tiles.get(y * w + x),
+                out.get_mut((left + x) * PIC_SIDE + top + y),
+            ) else {
+                continue;
+            };
+            *slot = *tile;
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn obrazek_5x5_wyrownany_do_dolu_i_srodka() {
+        let mut tiles = vec![[0_u8; 64]; 25];
+        tiles[0] = [1; 64]; // lewy górny kafelek obrazka
+        tiles[24] = [2; 64]; // prawy dolny
+        let pic = MonPic {
+            species: 1,
+            name: "X".into(),
+            width: 5,
+            height: 5,
+            tiles,
+        };
+        let out = centered_pic(&pic);
+        // kolumna (8 − 5) / 2 = 1, wiersz 7 − 5 = 2 → indeks 1 × 7 + 2
+        assert_eq!(out[9], [1; 64]);
+        // ostatnia kolumna 1 + 4 = 5, ostatni wiersz 6 → 5 × 7 + 6
+        assert_eq!(out[41], [2; 64]);
+        assert_eq!(out.iter().filter(|t| **t != [0; 64]).count(), 2);
+    }
+}

@@ -1,0 +1,335 @@
+//! Golden trace'y: silnik RustRed klatka po klatce wobec prawdziwego ROM-u w emulatorze (ETAP R3).
+//!
+//! Pliki `tests/golden/*.wej` (skrypt wejść) i `*.csv` (trace z `rustred-golden`) są w repozytorium; ROM nie.
+//! Test buduje stan portu ze stanu w chwili `start` (linia `# stan:`), podaje te same przyciski i porównuje każdą
+//! kolumnę w każdej klatce. Losowość (`hRandomAdd/Sub`) jest wstrzykiwana z trace'u (decyzja D11).
+//!
+//! Wymaga danych z lokalnej kopii pokered (mapy, tilesety): `POKERED_DIR` albo `pokered/` w katalogu repozytorium.
+//! Gdy jej nie ma (np. w CI), test wypisuje powód i kończy się bez sprawdzania.
+
+// Kod testowy: przerwanie testu przez unwrap/panic to oczekiwany sposób zgłoszenia błędu.
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::print_stderr)]
+
+use std::fmt::Write as _;
+use std::path::PathBuf;
+use std::rc::Rc;
+
+use rustred_asm::fs::PokeredDir;
+use rustred_asm::loader::load_game_data;
+use rustred_core::data::GameData;
+use rustred_core::exec::{Step, Task};
+use rustred_core::golden::{Script, TraceFile, fnv1a};
+use rustred_core::home::overworld::{load_current_map_view, overworld_loop};
+use rustred_core::home::overworld_maps::copy_tile_map_to_bg_map;
+use rustred_core::mem::{DivModel, Gb, RandomScript};
+use rustred_core::port::HostPort;
+use rustred_core::tools::place_player;
+
+/// Dane gry z pokered albo `None`, gdy go nie ma.
+fn game_data() -> Option<GameData> {
+    let path = std::env::var_os("POKERED_DIR").map_or_else(
+        || PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../pokered"),
+        PathBuf::from,
+    );
+    match PokeredDir::open(&path).and_then(|dir| load_game_data(&dir)) {
+        Ok(data) => Some(data),
+        Err(error) => {
+            eprintln!("pomijam: brak pokered ({error})");
+            None
+        }
+    }
+}
+
+/// Kolumny R5 bez wpływu na chodzenie, których wartość startowa pochodzi z intro (nieodtwarzanego w porcie).
+const R5_FROM_FIRST_ROW: &[&str] = &[
+    "wTextDest",
+    "wTextDest+1",
+    "wCurrentMenuItem",
+    "wLastMenuItem",
+    "wMaxMenuItem",
+    "wTopMenuItemX",
+    "wTopMenuItemY",
+    "wMenuCursorLocation",
+    "wMenuCursorLocation+1",
+    "wTileBehindCursor",
+    "wOptionsTextSpeedCursorX",
+    "wOptionsBattleAnimCursorX",
+    "wOptionsBattleStyleCursorX",
+    "hAutoBGTransferPortion",
+];
+
+/// Wynik przebiegu: trace portu w kolumnach golden trace'u.
+fn run_port(data: GameData, script: &Script, golden: &TraceFile) -> Vec<Vec<Option<u32>>> {
+    let port = Rc::new(HostPort::new());
+    let data = Rc::new(data);
+    let mut gb = Gb::after_init(port.clone(), data.clone(), DivModel::default());
+    let map_id = golden.state("wCurMap").unwrap();
+    let label = data.map(map_id).unwrap().label.clone();
+    place_player(
+        &mut gb,
+        &label,
+        golden.state("wXCoord").unwrap(),
+        golden.state("wYCoord").unwrap(),
+    )
+    .unwrap();
+    for (name, value) in &golden.start_state {
+        assert!(
+            gb.write_symbol(name, *value),
+            "stan startowy: {name} nie ma w modelu"
+        );
+    }
+    // Zmienne menu i tekstu zostawione przez intro (ETAP R5): stan z pierwszego wiersza trace'u.
+    for name in R5_FROM_FIRST_ROW {
+        if let (Some(i), Some(row)) = (golden.columns.iter().position(|c| c == name), golden.rows.first()) {
+            assert!(gb.write_symbol(name, u8::try_from(row[i]).unwrap()), "{name}");
+        }
+    }
+    // Widok i BG map z przywróconych wskaźników (w emulatorze widoczne okno = wTileMap od wMapViewVRAMPointer).
+    load_current_map_view(&mut gb);
+    copy_tile_map_to_bg_map(&mut gb);
+
+    // Wynik każdego `Random` z emulatora (ETAP R6: VBlank i NPC), w kolejności wywołań.
+    let values = golden.randoms.iter().map(|&(_, add, sub)| (add, sub)).collect();
+    gb.random_script = Some(RandomScript { values, next: 0 });
+    // Kolumny golden trace'u + cały wTileMap (tylko port: do sprawdzenia przerwanej kopii w klatkach lag).
+    let tile_map: Vec<String> = (0..360).map(|i| format!("wTileMap+{i}")).collect();
+    let mut columns: Vec<&str> = golden.columns.iter().map(String::as_str).collect();
+    columns.extend(tile_map.iter().map(String::as_str));
+    gb.start_trace(&columns);
+
+    let inputs = script.recorded_inputs();
+    {
+        let mut task = Task::new(overworld_loop(&mut gb));
+        assert_eq!(task.step(), Step::Running); // kod do pierwszego DelayFrame
+        for buttons in &inputs {
+            port.set_exact(*buttons);
+            assert_eq!(task.step(), Step::Running);
+        }
+    }
+    gb.trace.unwrap().rows
+}
+
+/// Przebieg od włączenia konsoli (`start wlaczenie`, ETAP R7a): port startuje od `Init` na wyzerowanej pamięci.
+///
+/// Gdy procedura skończy się wcześniej niż skrypt (NEW GAME — dalej jest ETAP R7b), dalsze klatki nie mają wiersza.
+fn run_port_power_on(data: GameData, script: &Script, golden: &TraceFile) -> Vec<Vec<Option<u32>>> {
+    let port = Rc::new(HostPort::new());
+    let mut gb = Gb::after_init(port.clone(), Rc::new(data), DivModel::default());
+    let values = golden.randoms.iter().map(|&(_, add, sub)| (add, sub)).collect();
+    gb.random_script = Some(RandomScript { values, next: 0 });
+    let columns: Vec<&str> = golden.columns.iter().map(String::as_str).collect();
+    gb.start_trace(&columns);
+    let inputs = script.recorded_inputs();
+    {
+        let mut task = Task::new(rustred_core::home::init::init(&mut gb));
+        if task.step() == Step::Running {
+            for buttons in &inputs {
+                port.set_exact(*buttons);
+                if task.step() != Step::Running {
+                    break;
+                }
+            }
+        }
+    }
+    gb.trace.unwrap().rows
+}
+
+/// Bajty `wTileMap` portu w klatce `frame` (dodatkowe kolumny za kolumnami golden trace'u).
+fn port_tile_map(port: &[Vec<Option<u32>>], columns: usize, frame: usize) -> Option<Vec<u8>> {
+    port.get(frame)?
+        .get(columns..)?
+        .iter()
+        .map(|v| v.and_then(|v| u8::try_from(v).ok()))
+        .collect()
+}
+
+/// Czy skrót emulatora to kopia przerwana przez VBlank: pierwsze `k` bajtów nowego widoku i reszta starego.
+///
+/// Port przerywa `LoadCurrentMapView` po całej kopii (stan „nowy” w klatce lag); emulator — w bajcie zależnym od
+/// cykli procesora. Stary widok to stan portu klatkę wcześniej.
+fn interrupted_copy(port: &[Vec<Option<u32>>], columns: usize, frame: usize, want: u32) -> bool {
+    let (Some(old), Some(new)) = (
+        frame.checked_sub(1).and_then(|f| port_tile_map(port, columns, f)),
+        port_tile_map(port, columns, frame),
+    ) else {
+        return false;
+    };
+    (0..=new.len()).any(|k| fnv1a(new[..k].iter().chain(&old[k..]).copied()) == want)
+}
+
+/// Porównuje trace'y; zwraca opis pierwszych rozbieżności i liczbę klatek z przerwaną kopią widoku.
+fn compare(golden: &TraceFile, port: &[Vec<Option<u32>>], power_on: bool) -> (Option<String>, usize) {
+    let columns = golden.columns.len();
+    let mut interrupted = 0;
+    // Mapa okna (`vBGMap1`) zawiera w emulatorze ekran z intro; porównujemy ją od pierwszego pokazania okna
+    // (`DisplayTextIDInit` kopiuje wtedy cały widoczny obszar).
+    let wy = golden.columns.iter().position(|c| c == "hWY");
+    let mut window_shown = power_on;
+    for (frame, (expected, actual)) in golden.rows.iter().zip(port).enumerate() {
+        let mut diff = String::new();
+        window_shown |= wy.and_then(|i| expected.get(i)) == Some(&0);
+        for ((name, want), got) in golden.columns.iter().zip(expected).zip(actual) {
+            match got {
+                Some(got) if got == want => {}
+                Some(_) if name == "#okno" && !window_shown => {}
+                Some(_) if name == "#wTileMap" && interrupted_copy(port, columns, frame, *want) => {
+                    interrupted += 1;
+                }
+                Some(got) => {
+                    let _ = write!(diff, "\n  {name}: emulator {want}, port {got}");
+                }
+                None => {
+                    let _ = write!(diff, "\n  {name}: brak w modelu portu");
+                }
+            }
+        }
+        if !diff.is_empty() {
+            // Kontekst: te same kolumny w kilku poprzednich klatkach.
+            let mut context = String::new();
+            for (name, column) in golden.columns.iter().zip(0..) {
+                let differs = expected.get(column) != actual.get(column).and_then(|v| v.as_ref());
+                if !differs {
+                    continue;
+                }
+                let history: Vec<String> = (frame.saturating_sub(6)..=frame)
+                    .map(|f| {
+                        let e = golden
+                            .rows
+                            .get(f)
+                            .and_then(|r| r.get(column))
+                            .copied()
+                            .unwrap_or(0);
+                        let p = port
+                            .get(f)
+                            .and_then(|r| r.get(column))
+                            .copied()
+                            .flatten()
+                            .unwrap_or(0);
+                        format!("{f}:{e}/{p}")
+                    })
+                    .collect();
+                let _ = write!(context, "\n  {name} (emulator/port): {}", history.join(" "));
+            }
+            let at = |name: &str| golden.columns.iter().position(|c| c == name);
+            let _ = write!(context, "\n  wejścia od klatki {}:", frame.saturating_sub(6));
+            if let Some(joy) = at("hJoyHeld") {
+                for f in frame.saturating_sub(6)..=frame {
+                    let _ = write!(
+                        context,
+                        " {}",
+                        golden.rows.get(f).and_then(|r| r.get(joy)).copied().unwrap_or(0)
+                    );
+                }
+            }
+            return (Some(format!("klatka {frame}:{diff}{context}")), interrupted);
+        }
+    }
+    (None, interrupted)
+}
+
+/// Uruchamia jeden golden trace.
+fn check(script_text: &str, csv_text: &str) {
+    let Some(data) = game_data() else { return };
+    let script = Script::parse(script_text).unwrap();
+    let golden = TraceFile::parse(csv_text).unwrap();
+    assert_eq!(
+        script.recorded_inputs().len(),
+        golden.rows.len(),
+        "skrypt i trace z innego nagrania"
+    );
+    let power_on = script.power_on();
+    let port = if power_on {
+        run_port_power_on(data, &script, &golden)
+    } else {
+        run_port(data, &script, &golden)
+    };
+    let (report, interrupted) = compare(&golden, &port, power_on);
+    if let Some(report) = report {
+        panic!("port różni się od emulatora ({}):\n{report}", golden.origin);
+    }
+    assert_eq!(port.len(), golden.rows.len(), "liczba klatek");
+    eprintln!(
+        "{} klatek zgodnych, w tym {interrupted} z kopią widoku przerwaną przez VBlank",
+        golden.rows.len()
+    );
+}
+
+#[test]
+fn pallet_town_klatka_w_klatke() {
+    check(
+        include_str!("golden/pallet_town.wej"),
+        include_str!("golden/pallet_town.csv"),
+    );
+}
+
+#[test]
+fn route1_trawa_i_polka_klatka_w_klatke() {
+    check(
+        include_str!("golden/route1.wej"),
+        include_str!("golden/route1.csv"),
+    );
+}
+
+#[test]
+fn dom_reda_schody_i_drzwi_klatka_w_klatke() {
+    check(
+        include_str!("golden/dom_reda.wej"),
+        include_str!("golden/dom_reda.csv"),
+    );
+}
+
+#[test]
+fn polaczenia_pallet_route1_klatka_w_klatke() {
+    check(
+        include_str!("golden/polaczenia.wej"),
+        include_str!("golden/polaczenia.csv"),
+    );
+}
+
+#[test]
+fn menu_start_i_option_klatka_w_klatke() {
+    check(
+        include_str!("golden/menu_start.wej"),
+        include_str!("golden/menu_start.csv"),
+    );
+}
+
+#[test]
+fn tekst_snes_klatka_w_klatke() {
+    check(
+        include_str!("golden/tekst_snes.wej"),
+        include_str!("golden/tekst_snes.csv"),
+    );
+}
+
+#[test]
+fn tabliczka_pallet_klatka_w_klatke() {
+    check(
+        include_str!("golden/tabliczka_pallet.wej"),
+        include_str!("golden/tabliczka_pallet.csv"),
+    );
+}
+
+#[test]
+fn rozmowa_z_mama_i_npc_klatka_w_klatke() {
+    check(
+        include_str!("golden/rozmowa_mama.wej"),
+        include_str!("golden/rozmowa_mama.csv"),
+    );
+}
+
+#[test]
+fn wlaczenie_intro_i_tytul_klatka_w_klatke() {
+    check(
+        include_str!("golden/wlaczenie.wej"),
+        include_str!("golden/wlaczenie.csv"),
+    );
+}
+
+#[test]
+fn menu_glowne_i_option_od_wlaczenia_klatka_w_klatke() {
+    check(
+        include_str!("golden/menu_glowne.wej"),
+        include_str!("golden/menu_glowne.csv"),
+    );
+}

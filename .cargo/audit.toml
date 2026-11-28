@@ -1,0 +1,7 @@
+# cargo audit (CI: `cargo audit --deny warnings`) — te same wyjątki co w deny.toml, z powodem.
+[advisories]
+ignore = [
+    # chrono bez opiekuna: zależność emulatora boytacean w narzędziu deweloperskim rustred-golden,
+    # które nie trafia do wydań (decyzja D29).
+    "RUSTSEC-2026-0543",
+]

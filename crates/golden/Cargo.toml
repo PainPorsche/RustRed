@@ -1,0 +1,21 @@
+[package]
+name = "rustred-golden"
+description = "Narzędzie deweloperskie: golden trace z ROM-u pokered w emulatorze (nie trafia do binarki aplikacji)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "rustred-golden"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+boytacean = { version = "=0.15.0", default-features = false }
+rustred-asm = { version = "0.1.0", path = "../asm" }
+rustred-core = { version = "0.1.0", path = "../core" }

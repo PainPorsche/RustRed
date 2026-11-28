@@ -1,0 +1,27 @@
+# Golden trace: NPC — rozmowa z mamą (STAY, obrót do gracza, tekst z text_asm), ruch losowy w Pallet Town (ETAP R6).
+# Nagranie: rustred-golden nagraj --skrypt crates/core/tests/golden/rozmowa_mama.wej --out crates/core/tests/golden/rozmowa_mama.csv
+#
+# Przygotowanie (tylko emulator): intro jak w pallet_town.wej, gracz w pokoju Reda (3,6)
+A 1, - 1 x 1600
+- 120
+start
+# --- nagrywane ---
+- 10
+# do schodów (7,1) → parter
+RIGHT 40
+UP 80
+RIGHT 40
+- 60
+# z (7,1) w lewo na (6,1), w dół do (6,4) — obok mamy (5,4), twarzą w lewo i A
+LEFT 16
+DOWN 48
+LEFT 8
+- 20
+A 2
+- 160
+A 2, - 100 x 6
+# do drzwi i na zewnątrz: NPC w Pallet Town chodzą losowo
+DOWN 32
+LEFT 48
+DOWN 40
+- 400

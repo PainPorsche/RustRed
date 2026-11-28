@@ -1,0 +1,70 @@
+# Model zagrożeń RustRed
+
+Stan: ETAP R3 (2026-11-27; pierwsza wersja w ETAPIE R1). Krok 1 z zasad przeglądu bezpieczeństwa właściciela projektu, zastosowany **projektowo**:
+to nowy kod, więc wymagania poniżej obowiązują od pierwszego commita.
+
+## Rozpoznanie
+
+| Pytanie | Odpowiedź |
+|---|---|
+| Język / framework | Rust 1.100.0 (edycja 2024), GUI `eframe/egui` od ETAPU R3 |
+| Typ aplikacji | aplikacja desktopowa, jeden proces; dodatkowo narzędzie wiersza poleceń `rustred-headless` |
+| Dystrybucja | źródła; binarki z GitHub Releases (workflow przygotowany, nieuruchamiany): macOS (uniwersalna, podpis ad hoc + Hardened Runtime), Linux, Windows |
+| Zależności | `png` 0.18 (D25), `eframe`/`egui` 0.37 w launcherze — bez schowka, linków i zapisu ustawień (D30); w testach `proptest`, `tempfile`; narzędzie deweloperskie `rustred-golden`: emulator `boytacean` 0.15 (D29, poza wydaniami); każda nowa → `docs/DECYZJE.md` + `cargo-deny` |
+| Sieć | brak (także pośrednio); zależności sieciowe zakazane w `deny.toml`, sprawdzane `cargo tree` |
+| Uprawnienia | brak `sudo`, brak hasła; dostęp tylko do katalogu pokered (odczyt), katalogu danych aplikacji i plików wskazanych w oknie wyboru. Na macOS pokered w `~/Documents` może wywołać systemowe pytanie o dostęp do folderu (TCC) |
+| Trwałe zmiany w systemie | tylko własny katalog danych aplikacji (ustawienia, postęp, zapisy); opis usuwania w README → „Cofanie zmian” |
+
+## Zasoby
+
+- pliki użytkownika: zapisy `.sav`, ustawienia i postęp,
+- dostępność aplikacji: brak zawieszeń, brak wyczerpania pamięci, brak panik,
+- treść pokazywana w UI i konsoli,
+- integralność wydań (podrobiona binarka).
+
+## Granice zaufania i dane niezaufane
+
+1. **Katalog pokered** (`POKERED_DIR` albo wybór w UI) — zmodyfikowany klon może zawierać złośliwe wyrażenia,
+   ogromne pliki, symlinki poza katalog, pliki specjalne.
+2. **Pliki `.sav`** — mogą pochodzić z internetu: zły rozmiar, zła suma kontrolna, wartości poza zakresem, imiona ze znakami
+   sterującymi.
+3. **JSON** z ustawieniami i postępem w katalogu danych aplikacji — mogą być uszkodzone albo zmienione.
+4. **Zmienne środowiskowe i ścieżki** z okien wyboru pliku.
+5. **Łańcuch dostaw:** crates.io, GitHub Actions, narzędzie golden trace (emulator tylko w narzędziu deweloperskim,
+   nie w binarce aplikacji; `release.yml` pakuje jawną listę binarek).
+6. **Pliki golden trace'ów** (`*.wej`, `*.csv` w repozytorium) — czytane przez testy i narzędzie; parsery z limitami
+   linii, klatek i kolumn, bez paniki (`proptest`). ROM dla narzędzia: zwykły plik ≤ 2 MiB, SHA-1 zgodne z `roms.sha1`.
+
+## Atakujący
+
+| Atakujący | Co może zrobić | Obrona |
+|---|---|---|
+| autor złośliwego forka pokered | zawiesić lub wysypać program przy wczytywaniu danych | własne parsery bez `eval`, `checked_*`, limity, `Result` zamiast paniki, testy `proptest` |
+| autor złośliwego `.sav` | wysypać program, pokazać fałszywe dane, wstrzyknąć znaki sterujące do konsoli | rozmiar dokładnie 32 KiB, suma `CalcCheckSum`, zakresy pól, czyszczenie znaków sterujących (CWE-150) |
+| przejęta zależność / akcja | wykonać kod przy budowaniu lub w binarce | minimum zależności, `Cargo.lock`, `cargo-deny` (licencje, advisories, tylko crates.io), `cargo-audit`, akcje przypięte do SHA, Dependabot |
+| podrobiona binarka | podszyć się pod wydanie | `SHA256SUMS`, atestacja pochodzenia (SLSA), podpis ad hoc z Hardened Runtime na macOS |
+| inny proces na tym samym koncie | i tak ma dostęp do plików użytkownika — nie jest realnym wektorem | mimo to walidacja własnych plików, zapis atomowy `0600` |
+
+## Wymagania (obowiązują w całym kodzie)
+
+- `#![forbid(unsafe_code)]` w każdym crate; brak sieci, powłoki i procesów potomnych.
+- clippy: `-D warnings`, `unwrap_used`, `expect_used`, `panic`, `todo`, `print_stdout` jako `deny`; w parserach
+  (`rustred-asm`) dodatkowo `indexing_slicing` i `arithmetic_side_effects`.
+- Odczyt: tylko zwykłe pliki (sprawdzenie przed i po otwarciu), limity rozmiaru: `.asm` ≤ 2 MiB, `.png` ≤ 1 MiB,
+  `.blk` ≤ 64 KiB, `pokered.sym` ≤ 4 MiB, `.sav` = 32 KiB; `canonicalize` i sprawdzenie, że ścieżka nie wychodzi poza
+  katalog pokered (CWE-22, 59, 400, 770).
+- Wszystkie indeksy z danych przez `get()`; złe dane → `Result` z czytelnym błędem w UI.
+- Zapis: plik tymczasowy w tym samym katalogu + `rename`, uprawnienia `0600` (CWE-377, 732).
+- Napisy z `.sav`/JSON czyszczone ze znaków sterujących i ANSI przed wypisaniem (CWE-150).
+
+## Znaleziska w poprzedniej wersji (PyRed, Python) — powód tych wymagań
+
+Przegląd kodu PyRed (HEAD `50f323e`) w ETAPIE R0a; PoC na kopii kodu w katalogu tymczasowym, z limitem czasu.
+
+| # | Waga | Plik:linia (PyRed) | Problem + CWE | Jak potwierdzono | Odpowiedź w RustRed |
+|---|---|---|---|---|---|
+| PY-1 | średnia | `pyred/asm.py:40-46` | `eval` z białą listą znaków przepuszcza `**` i `<<` bez limitu — CWE-400 | `9**9**9`: brak wyniku w 10 s, proces zabity; `1<<10**9`: 141 MB w 0,07 s (liniowo — `1<<10**11` ≈ 12,5 GB) | własny parser wyrażeń z `checked_*` i limitami |
+| PY-2 | niska | `pyred/savfile.py:82-84` | odczyt `.sav` bez sprawdzenia typu i rozmiaru — CWE-400, CWE-20 | FIFO bez pisarza: zawieszenie, proces zabity po 5 s | tylko zwykły plik, dokładnie 32 KiB |
+| PY-3 | niska | `pyred/savfile.py:75-95` | brak walidacji sumy kontrolnej i zakresów — CWE-20 | 40 000 losowych bajtów przyjęte jako `.sav` (`checksum_ok() = False`) | `CalcCheckSum` i zakresy przy odczycie |
+| PY-4 | niska | 7 miejsc zapisu | zapis nieatomowy, uprawnienia 0644 — CWE-732 | 0644 potwierdzone; uciętego zapisu nie odtwarzano | zapis atomowy `0600` |
+| PY-5 | niska, do weryfikacji | `pyred/overworld/map.py:26` | etykieta mapy z JSON w ścieżce pliku — CWE-22 | tylko analiza kodu | etykiety tylko z `MapHeaderPointers`, sprawdzenie prefiksu ścieżki |

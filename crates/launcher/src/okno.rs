@@ -1,0 +1,1417 @@
+//! Okno launchera w wyglądzie PyRed \[Hardware\] / Strings Finder (`docs/DESIGN_SPEC.md`): panel boczny z falami,
+//! obszar główny z kartą gry, konsolą i LOKACJAMI, osobne okna Ustawień i „O projekcie”.
+//!
+//! Funkcje przycisków — `docs/DECYZJE-MENU.md` (bez zmian względem ETAPU R4).
+
+use std::sync::atomic::Ordering;
+
+use eframe::egui::{
+    self, Align2, Color32, CursorIcon, Rect, Sense, TextureHandle, TextureOptions, Ui, UiBuilder,
+    ViewportBuilder, ViewportId, pos2, text::LayoutJob, vec2,
+};
+use rustred_core::hw::{PAD_A, PAD_B, PAD_DOWN, PAD_LEFT, PAD_RIGHT, PAD_SELECT, PAD_START, PAD_UP};
+use rustred_core::render::{Frame, SCREEN_HEIGHT_PX, SCREEN_WIDTH_PX};
+use rustred_core::tools::Location;
+
+use crate::gra::{Gra, StanMapy};
+use crate::kontrolki::{self, akapit, etykietka, karta, naglowek_sekcji, odstep, przeplyw, wysokosc_wiersza};
+use crate::motyw::{
+    self, BIALY, BOK_PANELU, BRZEG, CZARNY, Czcionka, DOL, GORA, KARTA_KONSOLI, KARTA_LOKACJI,
+    MARGINES_CIENIA, ODSTEP_KARTY, ODSTEP_KARTY_USTAWIEN, ODSTEP_PODPOWIEDZI, ODSTEP_PODTYTULU,
+    ODSTEP_SEKCJI, OKNO, OKNO_O_PROJEKCIE, OKNO_USTAWIEN, OKNO_ZAPAS, POZYCJA_DOLNA, POZYCJA_MENU,
+    PRZELACZNIK_JEZYKA, PRZYCISK_MOTYWU, Paleta, RAMKA_EKRANU, SZEROKOSC_PANELU, WCIECIE_ETYKIETY,
+    WYSOKOSC_NAGLOWKA_PANELU, zmieszaj,
+};
+use crate::rysunek::{self, Cien, Ikona};
+use crate::teksty::{Jezyk, Teksty};
+
+/// Klawisze komputera → przyciski Game Boya (prośba właściciela w specyfikacji ETAPU R3).
+const KLAWISZE: &[(egui::Key, u8)] = &[
+    (egui::Key::ArrowUp, PAD_UP),
+    (egui::Key::W, PAD_UP),
+    (egui::Key::ArrowDown, PAD_DOWN),
+    (egui::Key::S, PAD_DOWN),
+    (egui::Key::ArrowLeft, PAD_LEFT),
+    (egui::Key::A, PAD_LEFT),
+    (egui::Key::ArrowRight, PAD_RIGHT),
+    (egui::Key::D, PAD_RIGHT),
+    (egui::Key::Z, PAD_A),
+    (egui::Key::J, PAD_A),
+    (egui::Key::X, PAD_B),
+    (egui::Key::K, PAD_B),
+    (egui::Key::Enter, PAD_START),
+    (egui::Key::Backspace, PAD_SELECT),
+];
+
+/// Odcienie DMG 0–3 jako szarości (jak w `rustred-headless`) — ekran Game Boya, nie motyw.
+const SZAROSCI: [u8; 4] = [255, 170, 85, 0];
+
+/// Wysokość treści panelu bocznego (nagłówek, karta stanu, 2 pozycje, separator, 2 pozycje dolne).
+const WYSOKOSC_TRESCI_PANELU: f32 = 680.0;
+/// Wysokość karty stanu gry: `16 + 36 + 4 * 32 + 12`.
+const WYSOKOSC_KARTY_STANU: f32 = 192.0;
+
+/// Stan okna.
+#[allow(clippy::struct_excessive_bools)] // niezależne przełączniki interfejsu (motyw, dwa okna, rozmiar)
+pub struct Okno {
+    /// Uruchomiona gra albo `None`.
+    gra: Option<Gra>,
+    /// Tekstura z ostatnią klatką.
+    tekstura: Option<egui::TextureHandle>,
+    /// Konsola, gdy gra nie działa (komunikaty z poprzedniej sesji zostają widoczne).
+    konsola: Vec<String>,
+    /// Język interfejsu.
+    jezyk: Jezyk,
+    /// Powiększenie obrazu 1–4 (#12: domyślnie 3×, zmiana w Ustawieniach).
+    powiekszenie: u8,
+    /// Prędkość 1, 2 albo 4 (#9: w Ustawieniach).
+    predkosc: u8,
+    /// #24 Szybki tekst — przyspieszacz trybu PORSCHE (domyślnie PORSCHE, więc włączony).
+    szybki_tekst: bool,
+    /// Tryb ciemny (domyślnie jasny, decyzja P1).
+    ciemny: bool,
+    /// Czy okno Ustawień jest otwarte.
+    ustawienia: bool,
+    /// Czy okno „O projekcie” jest otwarte.
+    o_projekcie: bool,
+    /// Tekst wyszukiwarki LOKACJI.
+    szukaj: String,
+    /// Obraz nagłówka panelu dla motywu jasnego i ciemnego.
+    naglowki: [Option<TextureHandle>; 2],
+    /// Ostatni znany stan mapy (zostaje po zatrzymaniu gry, jak w PyRed).
+    stan: Option<StanMapy>,
+    /// Liczba map w pokered (po pierwszym uruchomieniu).
+    liczba_map: usize,
+    /// Czy rozmiar okna dopasowano już do ekranu.
+    rozmiar_dopasowany: bool,
+    /// Licznik narysowanych klatek okna.
+    klatki_okna: u64,
+    /// Plan zrzutu ekranu (tylko build deweloperski z funkcją `zrzuty`).
+    #[cfg(feature = "zrzuty")]
+    zrzut: Option<crate::zrzuty::Plan>,
+}
+
+impl Okno {
+    /// Nowe okno bez uruchomionej gry.
+    pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
+        motyw::ustaw_czcionki(&cc.egui_ctx);
+        #[cfg_attr(not(feature = "zrzuty"), allow(unused_mut))] // zmieniane tylko w trybie zrzutów
+        let mut okno = Self {
+            gra: None,
+            tekstura: None,
+            konsola: Vec::new(),
+            jezyk: Jezyk::Pl,
+            powiekszenie: 3,
+            predkosc: 1,
+            szybki_tekst: true,
+            ciemny: false,
+            ustawienia: false,
+            o_projekcie: false,
+            szukaj: String::new(),
+            naglowki: [None, None],
+            stan: None,
+            liczba_map: 0,
+            rozmiar_dopasowany: false,
+            klatki_okna: 0,
+            #[cfg(feature = "zrzuty")]
+            zrzut: None,
+        };
+        #[cfg(feature = "zrzuty")]
+        {
+            if let Some(plan) = crate::zrzuty::Plan::z_srodowiska() {
+                okno.ciemny = plan.ciemny;
+                okno.jezyk = if plan.pl { Jezyk::Pl } else { Jezyk::En };
+                okno.ustawienia = plan.cel == crate::zrzuty::Cel::Ustawienia;
+                okno.o_projekcie = plan.cel == crate::zrzuty::Cel::OProjekcie;
+                if plan.cel != crate::zrzuty::Cel::Glowne {
+                    // Integracja glow nie robi zrzutu osobnego okna „immediate” — w trybie zrzutów okna Ustawień
+                    // i „O projekcie” są osadzone w oknie głównym (ta sama treść, bez ramki systemowej).
+                    cc.egui_ctx.set_embed_viewports(true);
+                }
+                if plan.gra {
+                    okno.odpal(&cc.egui_ctx);
+                }
+                okno.zrzut = Some(plan);
+            }
+        }
+        motyw::ustaw_styl(&cc.egui_ctx, okno.paleta(), okno.ciemny);
+        okno
+    }
+
+    /// Napisy w bieżącym języku.
+    fn t(&self) -> &'static Teksty {
+        self.jezyk.teksty()
+    }
+
+    /// Paleta bieżącego motywu.
+    fn paleta(&self) -> &'static Paleta {
+        Paleta::dla(self.ciemny)
+    }
+
+    /// Przekazuje stan klawiatury do wątku gry.
+    fn klawiatura(&self, ctx: &egui::Context) {
+        let Some(gra) = &self.gra else { return };
+        // Gdy pole tekstowe (wyszukiwarka) ma fokus, klawisze nie trafiają do gry.
+        let pisanie = ctx.egui_wants_keyboard_input();
+        let (trzymane, wcisniete, porsche) = ctx.input(|i| {
+            if !i.focused || pisanie {
+                return (0, 0, false);
+            }
+            let mut trzymane = 0_u8;
+            let mut wcisniete = 0_u8;
+            for &(klawisz, bit) in KLAWISZE {
+                if i.key_down(klawisz) {
+                    trzymane |= bit;
+                }
+                if i.key_pressed(klawisz) {
+                    wcisniete |= bit;
+                }
+            }
+            // egui nie rozróżnia lewego i prawego Shift — każdy Shift to SELECT.
+            if i.modifiers.shift {
+                trzymane |= PAD_SELECT;
+            }
+            (trzymane, wcisniete, i.key_down(egui::Key::Space))
+        });
+        let w = &gra.wspolne;
+        w.trzymane.store(trzymane, Ordering::Relaxed);
+        w.stukniete.fetch_or(wcisniete, Ordering::Relaxed);
+        w.porsche.store(porsche, Ordering::Relaxed);
+    }
+
+    /// Przenosi ostatnią klatkę i stan mapy z wątku gry.
+    fn odbierz_klatke(&mut self, ctx: &egui::Context) {
+        let Some(gra) = &self.gra else { return };
+        let klatka = gra.wspolne.obraz.lock().ok().and_then(|mut o| o.take());
+        if let Some(klatka) = klatka {
+            let obraz = obraz_rgb(&klatka);
+            match &mut self.tekstura {
+                Some(t) => t.set(obraz, TextureOptions::NEAREST),
+                None => self.tekstura = Some(ctx.load_texture("ekran", obraz, TextureOptions::NEAREST)),
+            }
+        }
+        if let Some(stan) = gra.wspolne.stan.lock().ok().and_then(|s| s.clone()) {
+            self.stan = Some(stan);
+        }
+        let liczba = gra.wspolne.liczba_map.load(Ordering::Relaxed);
+        if liczba > 0 {
+            self.liczba_map = liczba;
+        }
+    }
+
+    /// Uruchamia grę (#1).
+    fn odpal(&mut self, ctx: &egui::Context) {
+        if self.gra.is_some() {
+            return;
+        }
+        let ctx = ctx.clone();
+        self.gra = Some(Gra::uruchom(self.predkosc, self.szybki_tekst, move || {
+            ctx.request_repaint();
+        }));
+    }
+
+    /// Zatrzymuje grę (#5); komunikaty konsoli zostają.
+    fn zatrzymaj(&mut self) {
+        if let Some(mut gra) = self.gra.take() {
+            gra.zatrzymaj();
+            if let Ok(linie) = gra.wspolne.konsola.lock() {
+                self.konsola.clone_from(&linie);
+            }
+        }
+        self.tekstura = None;
+    }
+
+    /// Przełącza motyw bez restartu.
+    fn ustaw_motyw(&mut self, ctx: &egui::Context, ciemny: bool) {
+        self.ciemny = ciemny;
+        motyw::ustaw_styl(ctx, self.paleta(), ciemny);
+    }
+
+    /// Dopasowuje okno do ekranu: `min(1180, ekran − 60) × min(900, ekran − 90)` (PyRed).
+    fn dopasuj_rozmiar(&mut self, ctx: &egui::Context) {
+        if self.rozmiar_dopasowany {
+            return;
+        }
+        if let Some(ekran) = ctx.input(|i| i.viewport().monitor_size) {
+            self.rozmiar_dopasowany = true;
+            let rozmiar = vec2(
+                OKNO[0].min(ekran.x - OKNO_ZAPAS[0]),
+                OKNO[1].min(ekran.y - OKNO_ZAPAS[1]),
+            );
+            ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(rozmiar));
+        }
+    }
+
+    /// Tekstura nagłówka panelu dla bieżącego motywu (liczona raz, w rozdzielczości ekranu).
+    fn naglowek(&mut self, ctx: &egui::Context) -> TextureHandle {
+        let p = *self.paleta();
+        let skala = ctx.pixels_per_point();
+        let slot = &mut self.naglowki[usize::from(self.ciemny)];
+        match slot {
+            Some(t) if (t.size_vec2().x - SZEROKOSC_PANELU * skala).abs() < 1.0 => t.clone(),
+            _ => {
+                let t = ctx.load_texture(
+                    "naglowek",
+                    rysunek::obraz_naglowka(&p, skala),
+                    TextureOptions::LINEAR,
+                );
+                *slot = Some(t.clone());
+                t
+            }
+        }
+    }
+
+    // -----------------------------------------------------------------------------------------------------------
+    // Panel boczny (DESIGN_SPEC §5)
+    // -----------------------------------------------------------------------------------------------------------
+
+    /// Panel boczny 300 px: nagłówek z falami, logo, karta stanu gry, pozycje menu, pozycje dolne.
+    fn panel_boczny(&mut self, ui: &mut Ui) {
+        let wys_panelu = ui.max_rect().height();
+        let naglowek = self.naglowek(ui.ctx());
+        egui::ScrollArea::vertical()
+            .id_salt("panel_boczny")
+            .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
+            .show(ui, |ui| {
+                let wys = wys_panelu.max(WYSOKOSC_TRESCI_PANELU);
+                let (rect, _) = ui.allocate_exact_size(vec2(SZEROKOSC_PANELU, wys), Sense::hover());
+                self.rysuj_panel(ui, rect, &naglowek);
+            });
+    }
+
+    /// Rysuje całą zawartość panelu w prostokącie `r`.
+    fn rysuj_panel(&mut self, ui: &mut Ui, ramka: Rect, naglowek: &TextureHandle) {
+        let p = *self.paleta();
+        let t = self.t();
+        let x = ramka.min.x;
+        let tlo = |y: f32| kolor_tla_panelu(&p, y - ramka.min.y, ramka.height());
+        let malarz = ui.painter();
+        malarz.image(
+            naglowek.id(),
+            Rect::from_min_size(ramka.min, vec2(SZEROKOSC_PANELU, WYSOKOSC_NAGLOWKA_PANELU)),
+            Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
+            Color32::WHITE,
+        );
+        rysunek::pasy_pionowe(
+            malarz,
+            Rect::from_min_max(pos2(x, ramka.min.y + WYSOKOSC_NAGLOWKA_PANELU), ramka.max),
+            tlo,
+        );
+        let srodek = x + SZEROKOSC_PANELU / 2.0;
+        rysunek::logo(
+            malarz,
+            Rect::from_min_size(pos2(srodek - 36.0, ramka.min.y + 26.0), vec2(72.0, 92.0)),
+            p.akcent_miekki,
+            p.akcent_mocny,
+            zmieszaj(p.panel_gora, BIALY, 0.6),
+        );
+        malarz.text(
+            pos2(srodek, ramka.min.y + 144.0),
+            Align2::CENTER_CENTER,
+            "RustRed",
+            Czcionka::Logo.id(),
+            p.tekst,
+        );
+        malarz.text(
+            pos2(srodek, ramka.min.y + 176.0),
+            Align2::CENTER_CENTER,
+            concat!("v", env!("CARGO_PKG_VERSION")),
+            Czcionka::Wersja.id(),
+            p.akcent_mocny,
+        );
+
+        let mut y = ramka.min.y + WYSOKOSC_NAGLOWKA_PANELU + 18.0;
+        self.karta_stanu(ui, &p, x, y, &tlo);
+        y += WYSOKOSC_KARTY_STANU + 18.0;
+        let (wys, przerwa, _) = POZYCJA_MENU;
+        if pozycja_menu(
+            ui,
+            &p,
+            pos2(x, y),
+            (Ikona::Graj, t.odpal, t.odpal_opis),
+            true,
+            &tlo,
+        ) {
+            let ctx = ui.ctx().clone();
+            self.odpal(&ctx);
+        }
+        y += wys + przerwa;
+        if pozycja_menu(
+            ui,
+            &p,
+            pos2(x, y),
+            (Ikona::Stop, t.zatrzymaj, t.zatrzymaj_opis),
+            false,
+            &tlo,
+        ) {
+            self.zatrzymaj();
+        }
+        y += wys + przerwa + 12.0;
+        ui.painter().line_segment(
+            [
+                pos2(x + BOK_PANELU, y + 0.5),
+                pos2(x + SZEROKOSC_PANELU - BOK_PANELU, y + 0.5),
+            ],
+            egui::Stroke::new(1.0, zmieszaj(tlo(y), p.tekst_drugi, 0.18)),
+        );
+        y += 18.0;
+        if pozycja_dolna(ui, &p, pos2(x, y), Ikona::Info, t.o_projekcie, &tlo) {
+            self.o_projekcie = true;
+        }
+        y += POZYCJA_DOLNA.0 + przerwa;
+        if pozycja_dolna(ui, &p, pos2(x, y), Ikona::Wyjscie, t.zakoncz, &tlo) {
+            ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
+        }
+    }
+
+    /// Karta stanu gry (`rysuj_karte_informacji` w PyRed `app.py:366–405`).
+    fn karta_stanu(&self, ui: &Ui, p: &Paleta, lewo: f32, y: f32, tlo: &dyn Fn(f32) -> Color32) {
+        let t = self.t();
+        let (x0, x1) = (lewo + BOK_PANELU, lewo + SZEROKOSC_PANELU - BOK_PANELU);
+        let wys = WYSOKOSC_KARTY_STANU;
+        let kolor_karty = zmieszaj(tlo(y + wys / 2.0), p.karta, 0.92);
+        let rect = Rect::from_min_max(pos2(x0, y), pos2(x1, y + wys));
+        let malarz = ui.painter();
+        rysunek::cien(
+            malarz,
+            rect,
+            16.0,
+            Cien {
+                tlo: tlo(y + wys),
+                kolor: CZARNY,
+                krycie: p.krycie_cienia,
+                rozmycie: 8.0,
+                przesuniecie: 4.0,
+            },
+        );
+        rysunek::prostokat_obrys(
+            malarz,
+            rect,
+            16.0,
+            kolor_karty,
+            zmieszaj(kolor_karty, BIALY, p.krycie_obrysu),
+            1.0,
+        );
+        rysunek::ikona(
+            malarz,
+            Ikona::Mapa,
+            pos2(x0 + 30.0, y + 34.0),
+            24.0,
+            p.akcent_mocny,
+            kolor_karty,
+        );
+        let (tytul, podtytul, pozycja, ostatnia) = match &self.stan {
+            Some(stan) => (
+                nazwa_mapy(&stan.mapa),
+                stan.mapa.clone(),
+                format!("({}, {})", stan.x, stan.y),
+                stan.ostatnia.clone().unwrap_or_else(|| "-".to_owned()),
+            ),
+            None => (
+                t.brak_stanu.to_owned(),
+                String::new(),
+                "-".to_owned(),
+                "-".to_owned(),
+            ),
+        };
+        let szer = x1 - 16.0 - (x0 + 58.0);
+        malarz.text(
+            pos2(x0 + 58.0, y + 25.0),
+            Align2::LEFT_CENTER,
+            kontrolki::skroc(ui, &tytul, Czcionka::NaglowekKarty, szer),
+            Czcionka::NaglowekKarty.id(),
+            p.tekst,
+        );
+        malarz.text(
+            pos2(x0 + 58.0, y + 44.0),
+            Align2::LEFT_CENTER,
+            kontrolki::skroc(ui, &podtytul, Czcionka::KodMaly, szer),
+            Czcionka::KodMaly.id(),
+            p.tekst_drugi,
+        );
+        self.wiersze_karty_stanu(ui, p, (x0, x1), y, kolor_karty, (pozycja, ostatnia));
+    }
+
+    /// Cztery wiersze karty stanu: ikona, etykieta, wartość z prawej (status w akcencie, gdy gra działa).
+    fn wiersze_karty_stanu(
+        &self,
+        ui: &Ui,
+        p: &Paleta,
+        (x0, x1): (f32, f32),
+        y: f32,
+        kolor_karty: Color32,
+        (pozycja, ostatnia): (String, String),
+    ) {
+        let t = self.t();
+        let malarz = ui.painter();
+        let dziala = self.gra.is_some();
+        let mapy = if self.liczba_map > 0 {
+            self.liczba_map.to_string()
+        } else {
+            "-".to_owned()
+        };
+        let wiersze = [
+            (
+                Ikona::Graj,
+                t.status,
+                if dziala {
+                    t.dziala.to_owned()
+                } else {
+                    t.zatrzymana.to_owned()
+                },
+                dziala,
+            ),
+            (Ikona::Pinezka, t.pozycja, pozycja, false),
+            (Ikona::Mapa, t.last_map, ostatnia, false),
+            (Ikona::Lista, t.mapy, mapy, false),
+        ];
+        let mut srodek_y = y + 16.0 + 36.0 + 14.0 + 8.0;
+        for (ikona, etykieta, wartosc, wyroznij) in wiersze {
+            let kolor_ikony = if wyroznij { p.akcent } else { p.tekst_drugi };
+            rysunek::ikona(
+                malarz,
+                ikona,
+                pos2(x0 + 25.0, srodek_y),
+                14.0,
+                kolor_ikony,
+                kolor_karty,
+            );
+            malarz.text(
+                pos2(x0 + 44.0, srodek_y),
+                Align2::LEFT_CENTER,
+                etykieta,
+                Czcionka::Tekst.id(),
+                p.tekst_drugi,
+            );
+            malarz.text(
+                pos2(x1 - 16.0, srodek_y),
+                Align2::RIGHT_CENTER,
+                wartosc,
+                Czcionka::Tekst.id(),
+                if wyroznij { p.akcent } else { p.tekst },
+            );
+            srodek_y += 32.0;
+        }
+    }
+
+    // -----------------------------------------------------------------------------------------------------------
+    // Obszar główny (DESIGN_SPEC §6, PyRed `utworz_panel_glowny`)
+    // -----------------------------------------------------------------------------------------------------------
+
+    /// Obszar główny: przewijana kolumna z paskiem PL|EN i motywu, tytułem, kartą gry, konsolą i LOKACJAMI.
+    fn obszar_glowny(&mut self, ui: &mut Ui) {
+        let p = *self.paleta();
+        ui.painter().rect_filled(ui.max_rect(), 0.0, p.tlo);
+        egui::ScrollArea::vertical()
+            .id_salt("obszar_glowny")
+            .auto_shrink(false)
+            .show(ui, |ui| {
+                let szer = ui.available_width();
+                let poczatek = ui.cursor().min;
+                let kolumna = Rect::from_min_max(
+                    pos2(poczatek.x + BRZEG, poczatek.y + GORA),
+                    pos2(poczatek.x + szer - BRZEG, poczatek.y + 1_000_000.0),
+                );
+                let wynik = ui.scope_builder(UiBuilder::new().max_rect(kolumna), |ui| self.kolumna(ui, &p));
+                ui.advance_cursor_after_rect(Rect::from_min_max(
+                    poczatek,
+                    pos2(poczatek.x + szer, wynik.response.rect.max.y + DOL),
+                ));
+            });
+    }
+
+    /// Zawartość kolumny obszaru głównego.
+    fn kolumna(&mut self, ui: &mut Ui, p: &Paleta) {
+        let t = self.t();
+        self.pasek_gorny(ui, p);
+        // Tytuł: pierwsza część w kolorze tekstu, druga w akcencie (jak „Wyszukiwanie Łańcuchów”).
+        let wys = wysokosc_wiersza(ui, Czcionka::Tytul);
+        let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), wys), Sense::hover());
+        let pierwsze = ui.painter().text(
+            pos2(rect.min.x + WCIECIE_ETYKIETY, rect.center().y),
+            Align2::LEFT_CENTER,
+            t.tytul,
+            Czcionka::Tytul.id(),
+            p.tekst,
+        );
+        ui.painter().text(
+            // „RustRed” jednym słowem: „Red” w akcencie zaraz za „Rust” (decyzja P7).
+            pos2(pierwsze.max.x, rect.center().y),
+            Align2::LEFT_CENTER,
+            t.tytul_akcent,
+            Czcionka::Tytul.id(),
+            p.akcent,
+        );
+        odstep(ui, ODSTEP_PODTYTULU);
+        akapit(ui, t.podtytul, Czcionka::Podtytul, p.tekst_drugi);
+        odstep(ui, ODSTEP_PODTYTULU);
+        self.wybor_trybu(ui, p);
+
+        odstep(ui, ODSTEP_SEKCJI);
+        naglowek_sekcji(ui, p, t.gra, None);
+        odstep(ui, ODSTEP_PODPOWIEDZI);
+        akapit(ui, t.sterowanie, Czcionka::Opis, p.tekst_drugi);
+        karta(ui, p, ODSTEP_KARTY, None, |ui| self.karta_gry(ui, p));
+
+        odstep(ui, ODSTEP_SEKCJI);
+        if naglowek_sekcji(ui, p, t.konsola, Some(t.wyczysc)) {
+            self.konsola.clear();
+            if let Some(gra) = &self.gra
+                && let Ok(mut linie) = gra.wspolne.konsola.lock()
+            {
+                linie.clear();
+            }
+        }
+        karta(ui, p, KARTA_KONSOLI.0, Some(KARTA_KONSOLI.1), |ui| {
+            self.karta_konsoli(ui, p);
+        });
+
+        odstep(ui, ODSTEP_SEKCJI);
+        let lokacje = self.gra.as_ref().map_or_else(Vec::new, |g| {
+            g.wspolne
+                .lokacje
+                .lock()
+                .map_or_else(|_| Vec::new(), |l| l.clone())
+        });
+        let wiersze = wiersze_lokacji(&lokacje, &self.szukaj);
+        let liczba = wiersze.iter().filter(|w| w.pasuje && w.lokacja.depth > 0).count();
+        naglowek_sekcji(ui, p, &format!("{} ({liczba})", t.lokacje), None);
+        odstep(ui, ODSTEP_PODPOWIEDZI);
+        akapit(ui, t.lokacje_opis, Czcionka::Opis, p.tekst_drugi);
+        karta(ui, p, KARTA_LOKACJI.0, Some(KARTA_LOKACJI.1), |ui| {
+            self.karta_lokacji(ui, p, &lokacje, &wiersze);
+        });
+        #[cfg(feature = "zrzuty")]
+        if self.zrzut.as_ref().is_some_and(|z| z.przewin) {
+            ui.scroll_to_cursor(Some(egui::Align::BOTTOM));
+        }
+    }
+
+    /// Wybór trybu PAIN | PORSCHE pod opisem (decyzja właściciela 2026-11-28): przełącznik jak PL|EN i opis trybu.
+    /// Tryb wynika z przyspieszaczy (D44): wszystkie włączone = PORSCHE, wszystkie wyłączone = PAIN.
+    fn wybor_trybu(&mut self, ui: &mut Ui, p: &Paleta) {
+        let t = self.t();
+        let m = MARGINES_CIENIA;
+        let pole = ["PAIN", "PORSCHE"]
+            .iter()
+            .map(|n| kontrolki::szerokosc(ui, n, Czcionka::TekstPogrubiony))
+            .fold(0.0, f32::max)
+            + 28.0;
+        let wciecie = PRZELACZNIK_JEZYKA.4;
+        let (wiersz, _) = ui.allocate_exact_size(
+            vec2(ui.available_width(), PRZELACZNIK_JEZYKA.1 + 2.0 * m),
+            Sense::hover(),
+        );
+        let obudowa = Rect::from_min_size(
+            pos2(wiersz.min.x + WCIECIE_ETYKIETY, wiersz.min.y + m),
+            vec2(2.0 * pole + 2.0 * wciecie, PRZELACZNIK_JEZYKA.1),
+        );
+        let aktywny = Some(usize::from(self.szybki_tekst));
+        if let Some(i) =
+            kontrolki::przelacznik_segmentowy(ui, p, obudowa, pole, &["PAIN", "PORSCHE"], aktywny, "tryb")
+        {
+            self.szybki_tekst = i == 1;
+            if let Some(gra) = &self.gra {
+                gra.wspolne
+                    .szybki_tekst
+                    .store(self.szybki_tekst, Ordering::Relaxed);
+            }
+        }
+        let opis = if self.szybki_tekst {
+            t.opis_porsche
+        } else {
+            t.opis_pain
+        };
+        let wolne = (wiersz.max.x - obudowa.max.x - 3.0 * m).max(0.0);
+        ui.painter().text(
+            pos2(obudowa.max.x + 2.0 * m + WCIECIE_ETYKIETY, obudowa.center().y),
+            Align2::LEFT_CENTER,
+            kontrolki::skroc(ui, opis, Czcionka::Opis, wolne),
+            Czcionka::Opis.id(),
+            p.tekst_drugi,
+        );
+    }
+
+    /// Pasek górny wyrównany do prawej: PL|EN i przycisk motywu (płótna z marginesem na cień).
+    fn pasek_gorny(&mut self, ui: &mut Ui, p: &Paleta) {
+        let m = MARGINES_CIENIA;
+        let (rect, _) = ui.allocate_exact_size(
+            vec2(ui.available_width(), PRZYCISK_MOTYWU.1 + 2.0 * m),
+            Sense::hover(),
+        );
+        let x1 = rect.max.x;
+        let motyw_rect = Rect::from_min_size(
+            pos2(x1 - PRZYCISK_MOTYWU.0, rect.min.y + m),
+            vec2(PRZYCISK_MOTYWU.0, PRZYCISK_MOTYWU.1),
+        );
+        let szer_jezyka = PRZELACZNIK_JEZYKA.0 * 2.0 + 2.0 * PRZELACZNIK_JEZYKA.4;
+        let jezyk_rect = Rect::from_min_size(
+            pos2(motyw_rect.min.x - 2.0 * m - szer_jezyka, rect.min.y + m),
+            vec2(szer_jezyka, PRZELACZNIK_JEZYKA.1),
+        );
+        if let Some(pl) = kontrolki::przelacznik_jezyka(ui, p, jezyk_rect, self.jezyk == Jezyk::Pl) {
+            self.jezyk = if pl { Jezyk::Pl } else { Jezyk::En };
+        }
+        if kontrolki::przycisk_motywu(ui, p, motyw_rect, self.ciemny) {
+            let ctx = ui.ctx().clone();
+            self.ustaw_motyw(&ctx, !self.ciemny);
+        }
+    }
+
+    /// Karta gry: ekran 160×144 × powiększenie w ramce, etykietki pod ekranem, licznik klatek (`utworz_karte_gry`).
+    fn karta_gry(&mut self, ui: &mut Ui, p: &Paleta) {
+        let t = self.t();
+        let skala = f32::from(self.powiekszenie);
+        let (ramka, pod) = RAMKA_EKRANU;
+        let ekran = vec2(160.0 * skala, 144.0 * skala);
+        let (wiersz, _) = ui.allocate_exact_size(
+            vec2(ui.available_width(), ekran.y + 2.0 * ramka + pod),
+            Sense::hover(),
+        );
+        let obudowa = Rect::from_min_size(
+            pos2(wiersz.center().x - ekran.x / 2.0 - ramka, wiersz.min.y),
+            ekran + vec2(2.0 * ramka, 2.0 * ramka),
+        );
+        let malarz = ui.painter();
+        malarz.rect_filled(obudowa, 0.0, zmieszaj(p.karta, p.tekst, 0.85));
+        let obraz = obudowa.shrink(ramka);
+        if let (Some(_), Some(tekstura)) = (&self.gra, &self.tekstura) {
+            malarz.image(
+                tekstura.id(),
+                obraz,
+                Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
+                Color32::WHITE,
+            );
+        } else {
+            // Płótno gry ma białe tło (`bg="#ffffff"`, PyRed `app.py:855`) w obu motywach.
+            malarz.rect_filled(obraz, 0.0, BIALY);
+            malarz.text(
+                obraz.center(),
+                Align2::CENTER_CENTER,
+                t.gra_nie_dziala,
+                Czcionka::Opis.id(),
+                motyw::JASNY.tekst_drugi,
+            );
+        }
+        let mut otworz_ustawienia = false;
+        przeplyw(ui, |ui| {
+            if let Some(gra) = &self.gra {
+                let w = &gra.wspolne;
+                let pauza = w.pauza.load(Ordering::Relaxed);
+                let (ikona, napis) = if pauza {
+                    (Ikona::Graj, t.graj_dalej)
+                } else {
+                    (Ikona::Pauza, t.pauza)
+                };
+                if kontrolki::etykietka_z_ikona(ui, p, Some(ikona), napis, Czcionka::Tekst, false).clicked() {
+                    w.pauza.store(!pauza, Ordering::Relaxed);
+                }
+            }
+            otworz_ustawienia = kontrolki::etykietka_z_ikona(
+                ui,
+                p,
+                Some(Ikona::Zebatka),
+                t.ustawienia,
+                Czcionka::Tekst,
+                false,
+            )
+            .clicked();
+        });
+        if otworz_ustawienia {
+            self.ustawienia = true;
+        }
+        if let Some(gra) = &self.gra {
+            odstep(ui, 8.0);
+            let klatki = gra.wspolne.klatki.load(Ordering::Relaxed);
+            akapit(
+                ui,
+                &format!("{klatki} {}", t.klatki),
+                Czcionka::KodMaly,
+                p.tekst_drugi,
+            );
+        }
+    }
+
+    /// Konsola gry (#23): monospace, linie wyróżnione jak `tag_linii` w PyRed, przewijanie do dołu.
+    fn karta_konsoli(&self, ui: &mut Ui, p: &Paleta) {
+        let t = self.t();
+        let linie = match &self.gra {
+            Some(gra) => gra
+                .wspolne
+                .konsola
+                .lock()
+                .map_or_else(|_| Vec::new(), |l| l.clone()),
+            None => self.konsola.clone(),
+        };
+        let wys = ui.available_height();
+        egui::ScrollArea::vertical()
+            .id_salt("konsola")
+            .max_height(wys)
+            .auto_shrink(false)
+            .stick_to_bottom(true)
+            .show(ui, |ui| {
+                // `padx=12, pady=8` pola tekstu tkintera; `spacing1=2, spacing3=2`.
+                odstep(ui, 8.0);
+                let szer = (ui.available_width() - 24.0).max(1.0);
+                let wiersz = |ui: &mut Ui, tekst: &str, kolor: Color32| {
+                    let galeria = ui
+                        .painter()
+                        .layout(tekst.to_owned(), Czcionka::Kod.id(), kolor, szer);
+                    let (rect, _) = ui.allocate_exact_size(
+                        vec2(ui.available_width(), galeria.size().y + 4.0),
+                        Sense::hover(),
+                    );
+                    ui.painter()
+                        .galley(pos2(rect.min.x + 12.0, rect.min.y + 2.0), galeria, kolor);
+                };
+                if linie.is_empty() {
+                    wiersz(ui, t.pusta_konsola, p.tekst_drugi);
+                }
+                for linia in &linie {
+                    wiersz(ui, linia, kolor_linii(p, linia));
+                }
+                odstep(ui, 8.0);
+            });
+    }
+
+    /// LOKACJE (#21): wyszukiwarka i lista z grupami jak w PyRed (`utworz_liste_lokacji`, `wypelnij_lokacje`).
+    fn karta_lokacji(
+        &mut self,
+        ui: &mut Ui,
+        p: &Paleta,
+        lokacje: &[Location],
+        wiersze: &[WierszLokacji<'_>],
+    ) {
+        let t = self.t();
+        kontrolki::pole_tekstowe(ui, p, &mut self.szukaj, t.szukaj);
+        odstep(ui, 4.0);
+        let Some(gra) = &self.gra else {
+            akapit(ui, t.lokacje_po_starcie, Czcionka::KodMaly, p.tekst_drugi);
+            return;
+        };
+        let obecna = self.stan.as_ref().map(|s| s.mapa.clone());
+        let mut liczba_w_grupie = std::collections::HashMap::<&str, usize>::new();
+        for lok in lokacje.iter().filter(|l| l.depth > 0) {
+            *liczba_w_grupie.entry(lok.group.as_str()).or_default() += 1;
+        }
+        let jezyk = self.jezyk;
+        let mut wybor = None;
+        let wys = ui.available_height();
+        egui::ScrollArea::vertical()
+            .id_salt("lokacje")
+            .max_height(wys)
+            .auto_shrink(false)
+            .show(ui, |ui| {
+                if wiersze.is_empty() {
+                    akapit(ui, t.brak_lokacji, Czcionka::KodMaly, p.tekst_drugi);
+                }
+                let mut inne_wypisane = false;
+                for w in wiersze {
+                    let lok = w.lokacja;
+                    if lok.group.is_empty() && !inne_wypisane {
+                        inne_wypisane = true;
+                        wiersz_listy(
+                            ui,
+                            p,
+                            tekst_job(&[(t.inne, Czcionka::Pozycja, p.tekst)]),
+                            10.0,
+                            false,
+                            false,
+                        );
+                    }
+                    let teraz = obecna.as_deref() == Some(lok.label.as_str());
+                    let mut czesci: Vec<(String, Czcionka, Color32)> = Vec::new();
+                    if lok.depth == 0 {
+                        czesci.push(("▸ ".into(), Czcionka::PozycjaZwykla, p.akcent_mocny));
+                        czesci.push((nazwa_mapy(&lok.label), Czcionka::Pozycja, p.tekst));
+                        let n = liczba_w_grupie.get(lok.label.as_str()).copied().unwrap_or(0);
+                        czesci.push((
+                            format!("   {}", jezyk.miejsca(n)),
+                            Czcionka::KodMaly,
+                            p.tekst_drugi,
+                        ));
+                    } else {
+                        czesci.push((
+                            "      ".repeat(usize::from(lok.depth)),
+                            Czcionka::PozycjaZwykla,
+                            p.tekst,
+                        ));
+                        czesci.push(("› ".into(), Czcionka::PozycjaZwykla, p.akcent_mocny));
+                        czesci.push((nazwa_mapy(&lok.label), Czcionka::PozycjaZwykla, p.tekst));
+                        if let Some(warp) = lok.warp {
+                            czesci.push((format!("   warp {warp}"), Czcionka::KodMaly, p.tekst_drugi));
+                        }
+                    }
+                    if teraz {
+                        czesci.push((format!("   {}", t.teraz), Czcionka::KodMaly, p.akcent));
+                    }
+                    let odwolania: Vec<(&str, Czcionka, Color32)> =
+                        czesci.iter().map(|(s, c, k)| (s.as_str(), *c, *k)).collect();
+                    let odstep_gory = if lok.depth == 0 { 10.0 } else { 3.0 };
+                    if wiersz_listy(ui, p, tekst_job(&odwolania), odstep_gory, teraz, true) {
+                        wybor = Some(w.indeks);
+                    }
+                }
+            });
+        if let Some(indeks) = wybor
+            && let Ok(mut teleport) = gra.wspolne.teleport.lock()
+        {
+            *teleport = Some(indeks);
+        }
+    }
+
+    // -----------------------------------------------------------------------------------------------------------
+    // Okna Ustawień i „O projekcie” (osobne okna systemowe jak w PyRed)
+    // -----------------------------------------------------------------------------------------------------------
+
+    /// Okno Ustawień (`settings_window.py`): tytuł, karta z wyborami, stopka ze skrótem.
+    fn okno_ustawien(&mut self, ctx: &egui::Context) {
+        if !self.ustawienia {
+            return;
+        }
+        let t = self.t();
+        let budowa = ViewportBuilder::default()
+            .with_title(t.ustawienia_tytul)
+            .with_inner_size(OKNO_USTAWIEN)
+            .with_resizable(false);
+        ctx.show_viewport_immediate(ViewportId::from_hash_of("ustawienia"), budowa, |ui, klasa| {
+            let p = *self.paleta();
+            if klasa == egui::ViewportClass::EmbeddedWindow {
+                ui.set_min_size(vec2(OKNO_USTAWIEN[0], OKNO_USTAWIEN[1]));
+            }
+            ui.painter().rect_filled(ui.max_rect(), 0.0, p.tlo);
+            if ui.input(|i| i.viewport().close_requested() || i.key_pressed(egui::Key::Escape)) {
+                self.ustawienia = false;
+            }
+            // `tresc.pack(padx=16, pady=12)`; etykiety `padx=10`; karta na całą szerokość.
+            let r = ui.max_rect();
+            let kolumna = Rect::from_min_max(
+                pos2(r.min.x + 26.0, r.min.y + 12.0),
+                pos2(r.max.x - 26.0, r.max.y),
+            );
+            ui.scope_builder(UiBuilder::new().max_rect(kolumna), |ui| {
+                let wys = wysokosc_wiersza(ui, Czcionka::Tytul);
+                let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), wys), Sense::hover());
+                ui.painter().text(
+                    pos2(rect.min.x + WCIECIE_ETYKIETY, rect.center().y),
+                    Align2::LEFT_CENTER,
+                    t.ustawienia_tytul,
+                    Czcionka::Tytul.id(),
+                    p.tekst,
+                );
+                karta(ui, &p, ODSTEP_KARTY_USTAWIEN, None, |ui| {
+                    let mut predkosc = self.predkosc;
+                    wiersz_wyboru(ui, &p, t.predkosc, &[1, 2, 4], &mut predkosc);
+                    self.predkosc = predkosc;
+                    if let Some(gra) = &self.gra {
+                        gra.wspolne.predkosc.store(self.predkosc, Ordering::Relaxed);
+                    }
+                    let mut zoom = self.powiekszenie;
+                    wiersz_wyboru(ui, &p, t.powiekszenie, &[1, 2, 3, 4], &mut zoom);
+                    self.powiekszenie = zoom;
+                    // Tryb PAIN | PORSCHE jest w oknie głównym pod opisem; tu przyspieszacze osobno.
+                    let mut szybki = Some(self.szybki_tekst);
+                    wiersz_opcji(
+                        ui,
+                        &p,
+                        t.szybki_tekst,
+                        &[(t.wyl, false), (t.wl, true)],
+                        &mut szybki,
+                    );
+                    self.szybki_tekst = szybki.unwrap_or(true);
+                    if let Some(gra) = &self.gra {
+                        gra.wspolne
+                            .szybki_tekst
+                            .store(self.szybki_tekst, Ordering::Relaxed);
+                    }
+                });
+                akapit(ui, t.skrot_ustawien, Czcionka::Opis, p.tekst_drugi);
+            });
+            #[cfg(feature = "zrzuty")]
+            if let Some(plan) = &mut self.zrzut {
+                plan.krok(ui.ctx(), crate::zrzuty::Cel::Ustawienia, self.klatki_okna);
+            }
+        });
+    }
+
+    /// Okno „O projekcie” jak `messagebox.showinfo` PyRed: logo, pogrubiony tekst z `\n` × 7 i „PainPorsche”, OK.
+    fn okno_o_projekcie(&mut self, ctx: &egui::Context) {
+        if !self.o_projekcie {
+            return;
+        }
+        let t = self.t();
+        let budowa = ViewportBuilder::default()
+            .with_title(t.o_projekcie)
+            .with_inner_size(OKNO_O_PROJEKCIE)
+            .with_resizable(false)
+            .with_fullsize_content_view(true)
+            .with_titlebar_shown(false)
+            .with_title_shown(false);
+        ctx.show_viewport_immediate(ViewportId::from_hash_of("o_projekcie"), budowa, |ui, klasa| {
+            let p = *self.paleta();
+            let osadzone = klasa == egui::ViewportClass::EmbeddedWindow;
+            let r = if osadzone {
+                Rect::from_min_size(ui.max_rect().min, vec2(OKNO_O_PROJEKCIE[0], OKNO_O_PROJEKCIE[1]))
+            } else {
+                ui.max_rect()
+            };
+            ui.painter().rect_filled(r, 0.0, p.tlo);
+            // Treść jak w PyRed: f"{NAZWA} {WERSJA}\n\n{opis}" + "\n" * 7 + AUTOR.
+            let tresc = format!(
+                "RustRed v{}\n\n{}{}PainPorsche",
+                env!("CARGO_PKG_VERSION"),
+                t.opis,
+                "\n".repeat(7)
+            );
+            let szer = r.width() - 40.0;
+            let mut job = LayoutJob::simple(tresc, Czcionka::TekstPogrubiony.id(), p.tekst, szer);
+            job.halign = egui::Align::Center;
+            let galeria = ui.ctx().fonts_mut(|f| f.layout_job(job));
+            let logo = Rect::from_min_size(
+                pos2(r.center().x - 32.0, r.min.y + 28.0),
+                vec2(64.0, 64.0 * 92.0 / 72.0),
+            );
+            rysunek::logo(
+                ui.painter(),
+                logo,
+                p.akcent_miekki,
+                p.akcent_mocny,
+                zmieszaj(p.panel_gora, BIALY, 0.6),
+            );
+            let y_tekstu = logo.max.y + 16.0;
+            let wys_tekstu = galeria.size().y;
+            ui.painter()
+                .galley(pos2(r.center().x, y_tekstu), galeria, p.tekst);
+            let przycisk = Rect::from_min_size(
+                pos2(r.min.x + 20.0, y_tekstu + wys_tekstu + 20.0),
+                vec2(szer, 28.0),
+            );
+            rysunek::gradient_poziomy(ui.painter(), przycisk, 8.0, p.akcent_mocny, p.akcent);
+            ui.painter().text(
+                przycisk.center(),
+                Align2::CENTER_CENTER,
+                t.ok,
+                Czcionka::TekstPogrubiony.id(),
+                BIALY,
+            );
+            let ok = ui
+                .interact(przycisk, ui.make_persistent_id("ok"), Sense::click())
+                .on_hover_cursor(CursorIcon::PointingHand)
+                .clicked();
+            let wysokosc = przycisk.max.y + 20.0 - r.min.y;
+            if osadzone {
+                ui.allocate_rect(
+                    Rect::from_min_size(r.min, vec2(r.width(), wysokosc)),
+                    Sense::hover(),
+                );
+            } else if (wysokosc - r.height()).abs() > 1.0 {
+                ui.ctx()
+                    .send_viewport_cmd(egui::ViewportCommand::InnerSize(vec2(r.width(), wysokosc)));
+            }
+            let zamknij = ui.input(|i| {
+                i.viewport().close_requested()
+                    || i.key_pressed(egui::Key::Escape)
+                    || i.key_pressed(egui::Key::Enter)
+            });
+            if ok || zamknij {
+                self.o_projekcie = false;
+            }
+            #[cfg(feature = "zrzuty")]
+            if let Some(plan) = &mut self.zrzut {
+                plan.krok(ui.ctx(), crate::zrzuty::Cel::OProjekcie, self.klatki_okna);
+            }
+        });
+    }
+}
+
+impl eframe::App for Okno {
+    fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
+        let ctx = ui.ctx().clone();
+        self.klatki_okna = self.klatki_okna.saturating_add(1);
+        self.dopasuj_rozmiar(&ctx);
+        self.klawiatura(&ctx);
+        self.odbierz_klatke(&ctx);
+        if ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::Comma)) {
+            self.ustawienia = true;
+        }
+        egui::Panel::left("panel_boczny")
+            .resizable(false)
+            .exact_size(SZEROKOSC_PANELU)
+            .show_separator_line(false)
+            .frame(egui::Frame::NONE)
+            .show(ui, |ui| self.panel_boczny(ui));
+        egui::CentralPanel::no_frame().show(ui, |ui| self.obszar_glowny(ui));
+        self.okno_ustawien(&ctx);
+        self.okno_o_projekcie(&ctx);
+        #[cfg(feature = "zrzuty")]
+        if let Some(plan) = &mut self.zrzut {
+            plan.krok(&ctx, crate::zrzuty::Cel::Glowne, self.klatki_okna);
+            ctx.request_repaint();
+        }
+    }
+
+    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        self.zatrzymaj();
+    }
+}
+
+/// Kolor tła panelu w wierszu `y` (`kolor_tla`): gradient nagłówka, potem przejście do `panel_gora`.
+fn kolor_tla_panelu(p: &Paleta, y: f32, wysokosc: f32) -> Color32 {
+    if y < WYSOKOSC_NAGLOWKA_PANELU {
+        return rysunek::kolor_naglowka(p, y);
+    }
+    let (krycie_gora, krycie_dol) = p.krycie_dolu_panelu;
+    let gora = zmieszaj(p.panel_gora, p.panel_dol, krycie_gora);
+    let dol = zmieszaj(p.panel_gora, p.panel_gora, krycie_dol);
+    zmieszaj(
+        gora,
+        dol,
+        f64::from((y - WYSOKOSC_NAGLOWKA_PANELU) / (wysokosc - WYSOKOSC_NAGLOWKA_PANELU).max(1.0)),
+    )
+}
+
+/// Pozycja menu panelu (`rysuj_pozycje_menu`): bąbel z ikoną, tytuł, opis, chevron; aktywna = różowy gradient.
+fn pozycja_menu(
+    ui: &Ui,
+    p: &Paleta,
+    lewy_gorny: egui::Pos2,
+    (ikona, tytul, opis): (Ikona, &str, &str),
+    aktywna: bool,
+    tlo: &dyn Fn(f32) -> Color32,
+) -> bool {
+    let (wys, _, promien) = POZYCJA_MENU;
+    let (x0, y) = (lewy_gorny.x + BOK_PANELU, lewy_gorny.y);
+    let x1 = lewy_gorny.x + SZEROKOSC_PANELU - BOK_PANELU;
+    let rect = Rect::from_min_max(pos2(x0, y), pos2(x1, y + wys));
+    let odp = ui
+        .interact(rect, ui.make_persistent_id(("pozycja", tytul)), Sense::click())
+        .on_hover_cursor(CursorIcon::PointingHand);
+    let spoczynek = tlo(y + 28.0);
+    let malarz = ui.painter();
+    let (babelek, kolor_ikony, kolor_tytulu, kolor_opisu, kolor_strzalki) = if aktywna {
+        rysunek::cien(
+            malarz,
+            rect,
+            promien,
+            Cien {
+                tlo: spoczynek,
+                kolor: p.akcent_mocny,
+                krycie: 0.30,
+                rozmycie: 8.0,
+                przesuniecie: 4.0,
+            },
+        );
+        rysunek::gradient_poziomy(malarz, rect, promien, p.akcent_mocny, p.akcent);
+        (
+            zmieszaj(p.akcent_mocny, BIALY, 0.25),
+            BIALY,
+            BIALY,
+            zmieszaj(p.akcent, BIALY, 0.85),
+            zmieszaj(p.akcent, BIALY, 0.9),
+        )
+    } else {
+        let kolor = if odp.hovered() {
+            zmieszaj(spoczynek, BIALY, p.krycie_najechania)
+        } else {
+            spoczynek
+        };
+        rysunek::prostokat(malarz, rect, promien, kolor);
+        (
+            p.akcent_tlo,
+            p.akcent_mocny,
+            p.tekst,
+            p.tekst_drugi,
+            zmieszaj(spoczynek, p.tekst_drugi, 0.6),
+        )
+    };
+    rysunek::prostokat(
+        malarz,
+        Rect::from_min_max(pos2(x0 + 12.0, y + 10.0), pos2(x0 + 48.0, y + 46.0)),
+        10.0,
+        babelek,
+    );
+    rysunek::ikona(
+        malarz,
+        ikona,
+        pos2(x0 + 30.0, y + 28.0),
+        16.0,
+        kolor_ikony,
+        babelek,
+    );
+    malarz.text(
+        pos2(x0 + 60.0, y + 20.0),
+        Align2::LEFT_CENTER,
+        tytul,
+        Czcionka::Pozycja.id(),
+        kolor_tytulu,
+    );
+    malarz.text(
+        pos2(x0 + 60.0, y + 38.0),
+        Align2::LEFT_CENTER,
+        opis,
+        Czcionka::Maly.id(),
+        kolor_opisu,
+    );
+    rysunek::ikona(
+        malarz,
+        Ikona::Strzalka,
+        pos2(x1 - 18.0, y + 28.0),
+        11.0,
+        kolor_strzalki,
+        spoczynek,
+    );
+    odp.clicked()
+}
+
+/// Pozycja dolna panelu (`rysuj_przycisk_informacji`): ikona, tekst, rozjaśnienie przy najechaniu.
+fn pozycja_dolna(
+    ui: &Ui,
+    p: &Paleta,
+    lewy_gorny: egui::Pos2,
+    ikona: Ikona,
+    tekst: &str,
+    tlo: &dyn Fn(f32) -> Color32,
+) -> bool {
+    let (wys, promien) = POZYCJA_DOLNA;
+    let (x0, y) = (lewy_gorny.x + BOK_PANELU, lewy_gorny.y);
+    let rect = Rect::from_min_max(
+        pos2(x0, y),
+        pos2(lewy_gorny.x + SZEROKOSC_PANELU - BOK_PANELU, y + wys),
+    );
+    let odp = ui
+        .interact(rect, ui.make_persistent_id(("dolna", tekst)), Sense::click())
+        .on_hover_cursor(CursorIcon::PointingHand);
+    let spoczynek = tlo(y + 18.0);
+    let kolor = if odp.hovered() {
+        zmieszaj(spoczynek, BIALY, p.krycie_najechania)
+    } else {
+        spoczynek
+    };
+    let malarz = ui.painter();
+    rysunek::prostokat(malarz, rect, promien, kolor);
+    rysunek::ikona(
+        malarz,
+        ikona,
+        pos2(x0 + 30.0, y + 18.0),
+        17.0,
+        p.tekst_drugi,
+        kolor,
+    );
+    malarz.text(
+        pos2(x0 + 60.0, y + 18.0),
+        Align2::LEFT_CENTER,
+        tekst,
+        Czcionka::PozycjaZwykla.id(),
+        p.tekst,
+    );
+    odp.clicked()
+}
+
+/// Wiersz wyboru w Ustawieniach (`WYBORY` w `settings_window.py`): opis + etykietki z opcjami „N×”.
+fn wiersz_wyboru(ui: &mut Ui, p: &Paleta, opis: &str, opcje: &[u8], wartosc: &mut u8) {
+    odstep(ui, 10.0);
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing = vec2(6.0, 0.0);
+        let szer = kontrolki::szerokosc(ui, opis, Czcionka::Opis) + 2.0 * WCIECIE_ETYKIETY + 2.0;
+        let (rect, _) = ui.allocate_exact_size(vec2(szer, motyw::ETYKIETKA.1), Sense::hover());
+        ui.painter().text(
+            pos2(rect.min.x + WCIECIE_ETYKIETY, rect.center().y),
+            Align2::LEFT_CENTER,
+            opis,
+            Czcionka::Opis.id(),
+            p.tekst_drugi,
+        );
+        for &opcja in opcje {
+            if etykietka(ui, p, &format!("{opcja}×"), Czcionka::Tekst, *wartosc == opcja).clicked() {
+                *wartosc = opcja;
+            }
+        }
+    });
+}
+
+/// Wiersz z opisem i etykietkami opcji (tryb PAIN | PORSCHE, przyspieszacze): zaznaczona ta, której wartość
+/// równa się `wartosc`.
+fn wiersz_opcji<T: Copy + PartialEq>(
+    ui: &mut Ui,
+    p: &Paleta,
+    opis: &str,
+    opcje: &[(&str, T)],
+    wartosc: &mut Option<T>,
+) {
+    odstep(ui, 10.0);
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing = vec2(6.0, 0.0);
+        let szer = kontrolki::szerokosc(ui, opis, Czcionka::Opis) + 2.0 * WCIECIE_ETYKIETY + 2.0;
+        let (rect, _) = ui.allocate_exact_size(vec2(szer, motyw::ETYKIETKA.1), Sense::hover());
+        ui.painter().text(
+            pos2(rect.min.x + WCIECIE_ETYKIETY, rect.center().y),
+            Align2::LEFT_CENTER,
+            opis,
+            Czcionka::Opis.id(),
+            p.tekst_drugi,
+        );
+        for &(nazwa, opcja) in opcje {
+            if etykietka(ui, p, nazwa, Czcionka::Tekst, *wartosc == Some(opcja)).clicked() {
+                *wartosc = Some(opcja);
+            }
+        }
+    });
+}
+
+/// Wiersz listy LOKACJI: tło przy najechaniu (`akcent_tlo`) i dla bieżącej mapy; zwraca kliknięcie.
+fn wiersz_listy(
+    ui: &mut Ui,
+    p: &Paleta,
+    job: LayoutJob,
+    odstep_gory: f32,
+    aktualna: bool,
+    klikalny: bool,
+) -> bool {
+    let galeria = ui.ctx().fonts_mut(|f| f.layout_job(job));
+    let wys = galeria.size().y + odstep_gory + 3.0;
+    let zmysl = if klikalny { Sense::click() } else { Sense::hover() };
+    let (rect, odp) = ui.allocate_exact_size(vec2(ui.available_width(), wys), zmysl);
+    let tlo = Rect::from_min_max(pos2(rect.min.x, rect.min.y + odstep_gory), rect.max);
+    if klikalny && odp.hovered() {
+        ui.painter().rect_filled(tlo, 0.0, p.akcent_tlo);
+    } else if aktualna {
+        ui.painter()
+            .rect_filled(tlo, 0.0, zmieszaj(p.karta, p.akcent_tlo, 0.6));
+    }
+    ui.painter()
+        .galley(pos2(rect.min.x + 6.0, rect.min.y + odstep_gory), galeria, p.tekst);
+    klikalny && odp.on_hover_cursor(CursorIcon::PointingHand).clicked()
+}
+
+/// Tekst z fragmentów w różnych czcionkach i kolorach.
+fn tekst_job(czesci: &[(&str, Czcionka, Color32)]) -> LayoutJob {
+    let mut job = LayoutJob::default();
+    for &(tekst, czcionka, kolor) in czesci {
+        job.append(tekst, 0.0, egui::TextFormat::simple(czcionka.id(), kolor));
+    }
+    job
+}
+
+/// Widoczny wiersz listy LOKACJI.
+struct WierszLokacji<'a> {
+    /// Indeks w pełnej liście (do teleportu).
+    indeks: usize,
+    /// Lokacja.
+    lokacja: &'a Location,
+    /// Czy pasuje do wyszukiwania (nagłówki grup mogą być widoczne bez dopasowania).
+    pasuje: bool,
+}
+
+/// Wiersze do pokazania: pasujące miejsca razem z nagłówkiem ich mapy zewnętrznej (PyRed `wypelnij_lokacje`).
+fn wiersze_lokacji<'a>(lokacje: &'a [Location], szukaj: &str) -> Vec<WierszLokacji<'a>> {
+    let fraza = szukaj.trim().to_lowercase();
+    let pasuje = |l: &Location| {
+        fraza.is_empty()
+            || [&l.label, &nazwa_mapy(&l.label), &l.group, &nazwa_mapy(&l.group)]
+                .iter()
+                .any(|s| s.to_lowercase().contains(&fraza))
+    };
+    let grupy: std::collections::HashSet<&str> = lokacje
+        .iter()
+        .filter(|l| pasuje(l))
+        .map(|l| l.group.as_str())
+        .collect();
+    lokacje
+        .iter()
+        .enumerate()
+        .filter_map(|(indeks, l)| {
+            let dopasowana = pasuje(l);
+            (dopasowana || (l.depth == 0 && grupy.contains(l.label.as_str()))).then_some(WierszLokacji {
+                indeks,
+                lokacja: l,
+                pasuje: dopasowana,
+            })
+        })
+        .collect()
+}
+
+/// Kolor linii konsoli (`tag_linii` w PyRed): zdarzenia w akcencie, pozostałe zwykłym tekstem.
+fn kolor_linii(p: &Paleta, linia: &str) -> Color32 {
+    if ["▶", "■", "[WARP]", "[A]", "[MAP]", "[TELEPORT]"]
+        .iter()
+        .any(|z| linia.starts_with(z))
+    {
+        p.akcent
+    } else if ["hJoy5", "START MENU", "OVERWORLD"]
+        .iter()
+        .any(|z| linia.starts_with(z))
+    {
+        p.tekst_drugi
+    } else {
+        p.tekst
+    }
+}
+
+/// Nazwa do wyświetlenia z etykiety mapy: `PalletTown` → `Pallet Town`, `RedsHouse1F` → `Reds House 1F`.
+fn nazwa_mapy(etykieta: &str) -> String {
+    let mut wynik = String::with_capacity(etykieta.len() + 4);
+    let mut poprzedni: Option<char> = None;
+    for znak in etykieta.chars() {
+        if poprzedni.is_some_and(|p| p.is_lowercase() && (znak.is_uppercase() || znak.is_ascii_digit())) {
+            wynik.push(' ');
+        }
+        wynik.push(znak);
+        poprzedni = Some(znak);
+    }
+    wynik
+}
+
+/// Klatka DMG (odcienie 0–3) jako obraz RGB dla tekstury.
+fn obraz_rgb(klatka: &Frame) -> egui::ColorImage {
+    let rgb: Vec<u8> = klatka
+        .pixels
+        .iter()
+        .flat_map(|&odcien| {
+            let szary = SZAROSCI.get(usize::from(odcien & 3)).copied().unwrap_or(0);
+            [szary, szary, szary]
+        })
+        .collect();
+    egui::ColorImage::from_rgb([SCREEN_WIDTH_PX, SCREEN_HEIGHT_PX], &rgb)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Lokacja do testów.
+    fn lok(group: &str, label: &str, depth: u8) -> Location {
+        Location {
+            group: group.into(),
+            label: label.into(),
+            warp: None,
+            last_map: None,
+            depth,
+        }
+    }
+
+    #[test]
+    fn wyszukiwanie_pokazuje_naglowek_grupy_pasujacego_miejsca() {
+        let lista = [
+            lok("PalletTown", "PalletTown", 0),
+            lok("PalletTown", "OaksLab", 1),
+            lok("ViridianCity", "ViridianCity", 0),
+        ];
+        let wiersze = wiersze_lokacji(&lista, "oak");
+        let etykiety: Vec<&str> = wiersze.iter().map(|w| w.lokacja.label.as_str()).collect();
+        assert_eq!(etykiety, ["PalletTown", "OaksLab"]);
+        assert!(!wiersze[0].pasuje && wiersze[1].pasuje);
+        assert_eq!(wiersze_lokacji(&lista, "").len(), 3);
+    }
+
+    #[test]
+    fn tlo_panelu_jak_w_strings_finder() {
+        // Pierwszy wiersz nagłówka i ostatni wiersz panelu = panel_gora; pod nagłówkiem 55% panel_dol.
+        let p = &motyw::JASNY;
+        assert_eq!(kolor_tla_panelu(p, 0.0, 700.0), p.panel_gora);
+        assert_eq!(kolor_tla_panelu(p, 700.0, 700.0), p.panel_gora);
+        assert_eq!(
+            kolor_tla_panelu(p, 202.0, 700.0),
+            zmieszaj(p.panel_gora, p.panel_dol, 0.55)
+        );
+    }
+}

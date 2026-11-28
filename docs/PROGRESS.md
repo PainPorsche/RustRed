@@ -1,0 +1,184 @@
+# RustRed — postęp i zasady pracy (przekazanie do nowej sesji)
+
+Stan na 2026-11-28 (po R7a). Plan kroków ze statusami: [PLAN.md](PLAN.md). Sprawdzone: `cargo test --workspace`
+z `POKERED_DIR` → 170 testów, 0 nieudanych; clippy, rustdoc, fmt, `cargo deny`, gitleaks bez uwag.
+
+## Stan
+
+**ETAP R7a (włączenie konsoli, intro, tytuł, menu główne) jest UKOŃCZONY**: kod `d129932` + dokumentacja, raport
+[etapy/ETAP-R7a.md](etapy/ETAP-R7a.md); 170 testów, 10 golden trace'ów zgodnych. Następny krok: **R7b — przemowa Oaka
+i imiona** (czeka na „dalej”); zastąpi most `init_new_game` po NEW GAME w `crates/launcher/src/gra.rs`
+(`od_wlaczenia`). Krok 6 (R6): kod `a042d75`. Krok 5 (R5): kod `74d43dd`, przełącznik w oknie
+głównym `31ed074`. Krok 4 (R4): kod `3c96dce`, dokumentacja `c0a4e9d`.
+
+**Etap W (wygląd jak PyRed [Hardware] / Strings Finder) — UKOŃCZONY**: W0 `0f1f105`, W1–W7 `72ebb25` + dokumentacja,
+raport [etapy/ETAP-W.md](etapy/ETAP-W.md). Właściciel odpowiedział na P1–P8 (`DESIGN_SPEC.md` §12).
+
+Różnice zrzutów ze wzorcem (W7): brak niezamierzonych; celowe — logo konsoli zamiast flagi, „Zakończ” na dole panelu,
+tytuł „RustRed” bez spacji, układ obszaru głównego jak PyRed, ikony zamiast znaków „⚙/⏸/▶”. Nie sprawdzono wzrokowo:
+osobnych okien Ustawień/„O projekcie” jako okien systemowych (zrzut tylko w wersji osadzonej), kliknięć myszą,
+Windows/Linux.
+
+## Decyzje R0b w kodzie (sprawdzone 2026-11-27, po etapie W)
+
+Źródło: odpowiedzi właściciela z okna pytań w sesji `4d52f5af` (17 odpowiedzi, zgodne z `DECYZJE-MENU.md`) i kod
+`crates/launcher`, `crates/core/src/port.rs`.
+
+| # | Decyzja | Stan w kodzie | Krok |
+|---|---|---|---|
+| 1 | jeden „Odpal grę”, tylko w panelu bocznym | ✅ pozycja menu, bez skrótu; start od ekranu copyright (R7a) | — |
+| 2, 3 | Zapisz / Wczytaj jako prawdziwy `.sav` | ❌ brak | R11 |
+| 4 | Walkthrough (okno niemodalne) | ❌ brak | R12 |
+| 5 | jeden „Zatrzymaj grę” w panelu | ✅ | — |
+| 6 | „Pauza” / „Graj dalej” | ✅ etykietka pod ekranem | — |
+| 7, 8, 14, 15, 22, 26 | Usuń (Klatka, Wznów/`stan.json`, startery, Ulecz, miasta w menu, PŁYNNE 60) | ✅ nie ma ich; nic nie jest zapisywane po krokach | — |
+| 9 | prędkość ukryta w Ustawieniach, trzymana spacja = 4× | ✅ `Wspolne::predkosc`, `Wspolne::porsche` | — |
+| 10 | osobne okno z tą samą grą | ❌ brak | R12 |
+| 11, 17, 20 | kolejka „Następne kroki gry” + „Następna interakcja” | ❌ brak (wymaga intra i fabuły) | R12 |
+| 12 | powiększenie domyślnie 3×, zmiana w Ustawieniach | ✅ | — |
+| 13 | nakładka debugowania F1 | ❌ brak | R12 |
+| 16 | Dzika walka przez `TryDoWildEncounter` | ❌ brak (wymaga walk) | R9 |
+| 17+ | „Następny przeciwnik” (trenerzy w lokacji) | ❌ brak | R10 |
+| 18 | Następny dziki — trawy bieżącej mapy w kółko | ❌ brak | R9 |
+| 19, E1–E9 | edytor save'ów | ❌ brak | R12 |
+| 21 | LOKACJE z wyszukiwarką i teleportem | ✅ (220 pozycji, PyRed 221 — niesprawdzone) | R12 (sprawdzenie) |
+| 23 | konsola + Wyczyść, limit linii, czyszczenie znaków sterujących | ✅ limit 500, CWE-150 | — |
+| 24 | Szybki tekst (sam wył., włączany przez PORSCHE) | ✅ Ustawienia → Szybki tekst (`HostPort::set_porsche`) | — |
+| 25 | Jakość PAIN / BEST (dawniej OG / BEST) | ❌ brak | R12 |
+| 27, 28, 29 | Szybkie walki, animacje 4×, A pomija — część PORSCHE | ❌ brak (wymaga walk) | R9 |
+| — | **przełącznik PAIN \| PORSCHE** (domyślnie PORSCHE) | ✅ okno główne pod opisem (D44); kolejne przyspieszacze w R9 | — |
+| — | zatrzask klawiszy: stuknięcie krótsze niż klatka = jedna klatka | ✅ `HostPort::tapped` | — |
+| — | tryb ciemny, PL/EN, O projekcie, Zakończ | ✅ (etap W) | — |
+| — | zapamiętywanie ustawień | ❌ brak (wszystko do zamknięcia okna) | R11 |
+
+Repozytorium: `github.com/PainPorsche/RustRed` (publiczne od 2026-11-28, wydanie v0.1.0, D52).
+
+## Decyzje techniczne i architektoniczne (nie zmieniać)
+
+Pełna lista z uzasadnieniami: [DECYZJE.md](DECYZJE.md) (D1–D51) i [DECYZJE-MENU.md](DECYZJE-MENU.md). Najważniejsze:
+
+| Decyzja | Uzasadnienie |
+|---|---|
+| Port **wysokiego poziomu procedur asm** z pret/pokered (commit `3c81434`), nie emulator; pokered = źródło prawdy, PyRed tylko przykład | prompt właściciela |
+| `DelayFrame` = `delay_frame(gb).await`; własny wykonawca `exec::Task` z `Waker::noop`, bez `unsafe` i tokio (D12, D18) | kod najbliższy `call DelayFrame`; liczba klatek jak w asm |
+| Procedury mają `&mut Gb` na wyłączność; host rozmawia przez `port::HostPort` (`Cell`), obraz oddawany z VBlank (`present`/`take_frame`, D34) | brak pożyczek kolidujących, brak paniki |
+| Pamięć gry: pola nazwane jak etykiety + tabela `mem::SYMBOLS` (adres, długość) + `ALIASES`; dostęp po adresie GB (`read_address`, `write_symbol`) | porównania z emulatorem 1:1, później `.sav` |
+| Zegar 59,7275 kl./s liczony całkowitoliczbowo (`clock::FrameClock`), gra w osobnym wątku launchera (D13) | brak dryfu, okno nie zatrzymuje gry |
+| Losowość z `Random_` i modelu `rDIV` (D22); w testach `hRandomAdd/Sub` wstrzykiwane z golden trace'u (D11) | HLE nie zna cykli procesora |
+| Golden trace: narzędzie `rustred-golden` (emulator `boytacean`, D29), skrypty `.wej` + CSV w repo, ROM nigdy; przyciski klatki *i* czyta VBlank *i* (D31) | dowód „jak na Game Boyu” w Ruście, bez Pythona (prośba właściciela) |
+| Klatki „lag” modelowane przerwaniem `vblank_interrupt` w miejscach potwierdzonych trace'ami (D32, D36) | port nie liczy cykli |
+| `$FF8B` = jeden bajt (unia HRAM, D37); brzeg mapy bez połączenia = ściana (D33/D38) | wierność / bezpieczeństwo |
+| Okno: `eframe`/`egui` 0.37 (glow, default_fonts, x11, wayland; bez schowka, linków, persistence) (D30) | czysty Rust, brak zapisu plików i sieci |
+| Tryby nazywają się **PAIN** (najwierniej) i **PORSCHE** (domyślny, wszystkie przyspieszacze) — nigdy „OG/TURBO/fast” | decyzja właściciela (R0b) |
+| Rust 1.100.0 przypięty w `rust-toolchain.toml`, edycja 2024, `Cargo.lock` w repo, `deny.toml` (D4, D9) | łańcuch dostaw |
+
+## Kluczowe pliki
+
+| Plik / katalog | Odpowiedzialność |
+|---|---|
+| `crates/asm/` (`rustred-asm`) | bezpieczne parsery pokered: `fs.rs` (limity, kanonizacja ścieżek), `expr.rs` (wyrażenia RGBDS bez `eval`), `consts.rs`, `maps.rs` (mapy, warpy, połączenia, tilesety), `tables.rs` (tabele `db`, listy, wskaźniki), `image.rs` (PNG), `sym.rs`, `loader.rs` (`load_game_data`) |
+| `crates/asm/tests/pokered.rs`, `bezpieczenstwo.rs` | zgodność stałych i adresów z pokered; regresje bezpieczeństwa |
+| `crates/core/src/mem.rs` | model WRAM/HRAM/IO/VRAM, `SYMBOLS`, trace, `RandomScript` |
+| `crates/core/src/exec.rs`, `clock.rs`, `port.rs`, `hw.rs` | wykonawca klatek, zegar, port hosta, stałe sprzętu i gry |
+| `crates/core/src/home/*.rs` | procedury z `home/*.asm` (nazwy modułów = pliki asm); `overworld.rs` (pętla, kolizje, `AdvancePlayerSprite`), `overworld_maps.rs` (warpy, połączenia, wczytanie mapy), `vblank.rs` |
+| `crates/core/src/engine/**` | procedury z `engine/*.asm` (joypad, losowość, OAM, ruch gracza, półki, drzwi, tilesety) |
+| `crates/core/src/render.rs` | obraz LCD (tło z przewinięciem + sprite'y) |
+| `crates/core/src/golden.rs` | format skryptów wejść i trace'ów (parsery z limitami) |
+| `crates/core/src/tools.rs` | narzędzia hosta spoza ROM-u: `place_player`, `place_player_on_warp`, `locations`, `outdoor_start` |
+| `crates/core/tests/golden.rs` + `tests/golden/*.wej|*.csv` | 10 golden trace'ów (R3–R6 od `OverworldLoop`; `wlaczenie`, `menu_glowne` od włączenia konsoli — `start wlaczenie`) |
+| `crates/core/src/engine/movie/`, `home/init.rs`, `home/pics.rs`, `home/pokemon.rs` | intro, ekran tytułowy, `Init`, obrazki Pokémonów (czasy z tabel D49) |
+| `crates/golden/` (`rustred-golden`) | narzędzie deweloperskie: emulator, SHA-1 ROM-u, nagrywanie CSV (nie trafia do wydań) |
+| `crates/headless/` (`rustred-headless`) | `render` (PNG) i `pomiar` |
+| `crates/launcher/` (`rustred`) | `main.rs` (okno), `okno.rs` (UI), `motyw.rs` (paleta, wymiary, fonty), `rysunek.rs` (cienie, gradienty, fale, logo, ikony), `kontrolki.rs`, `gra.rs` (wątek gry, LOKACJE, teleport, stan mapy), `teksty.rs` (PL/EN), `zrzuty.rs` (dev) |
+| `docs/DECYZJE.md`, `DECYZJE-MENU.md`, `asm-do-rust.md`, `etapy/ETAP-*.md`, `bezpieczenstwo/model-zagrozen.md` | decyzje, mapa asm→Rust, raporty etapów, model zagrożeń |
+| `docs/DESIGN_SPEC.md`, `docs/design/` | specyfikacja wyglądu, zrzuty wzorców |
+| `.github/workflows/*.yml`, `deny.toml`, `rust-toolchain.toml`, `clippy.toml`, `rustfmt.toml` | CI (przygotowane, nieuruchomione), łańcuch dostaw, linty |
+
+## Wzorce stylu (pliki do naśladowania)
+
+- **UI launchera**: wzorcem jest [DESIGN_SPEC.md](DESIGN_SPEC.md) i [design/](design/README.md) (Strings Finder
+  v1.0.3, MacPeach v1.0.1). Obecny `crates/launcher/src/okno.rs` (panel 170 px, domyślne style egui, tryb ciemny)
+  **nie jest wzorcem** — decyzja właściciela z 2026-11-27, różnice w `DESIGN_SPEC.md` §11. Napisy PL/EN:
+  `crates/launcher/src/teksty.rs`; obraz gry `SZAROSCI = [255, 170, 85, 0]` bez zmian.
+- **Kod procedur**: dowolny moduł `crates/core/src/home/*.rs`, np. `home/overworld_maps.rs` — szablon rustdoc (jedno
+  zdanie, `# Źródło asm`, `# Zgodność ze sprzętem`, `# Uproszczenia`, `# Errors`), nazwy jak etykiety asm.
+- **Parsery**: `crates/asm/src/tables.rs` — `Result` zamiast paniki, limity, test `proptest`.
+- **Repozytorium i dokumenty** (README, SECURITY, CHANGELOG, CI): wzorowane na `github.com/PainPorsche/MacPeach`
+  i `github.com/PainPorsche/strings_finder`; w repo: `README.md`, `SECURITY.md`, `CHANGELOG.md`.
+- **Raport etapu**: `docs/etapy/ETAP-R3.md` (pełny), `docs/etapy/ETAP-R6.md` (zwięzły).
+
+## Wymagania i zakazy właściciela
+
+- Kod od zera; PyRed tylko przykład. **Starego projektu nie modyfikować** (żadnych zapisów, commitów, `cargo`,
+  także `__pycache__` — dlatego PyRed uruchamia się tylko na kopii w katalogu tymczasowym).
+- Źródło prawdy: pret/pokered `.asm`. Zakres: tylko to, co PyRed miał po ETAPIE 5; bez nowych funkcji i pustych zaślepek.
+- „Dokładnie jak Game Boy”: 59,7275 kl./s, `DelayFrame` = 1 klatka, zmienne WRAM/HRAM, błędy oryginału.
+- Golden trace w Ruście, bez Pythona/PyBoy („wolałbym, żeby to był Rust”).
+- Każda funkcja opisana (szablon rustdoc); `cargo doc` z `RUSTDOCFLAGS="-D warnings"`.
+- Język: czat, commity, komentarze, docs po polsku; README i CHANGELOG dwujęzycznie (PL, potem ENG).
+- **Commity lokalnie** po każdym zamkniętym kroku (gdy fmt, clippy, testy, doc przechodzą): `ETAP Rn: …` + osobny
+  `ETAP Rn — dokumentacja`. **Bez push, repo na GitHubie, tagów i wydań bez wyraźnej zgody.**
+- **Nigdy nie commitować**: `pokered/`, ROM-ów (`*.gb`, `*.gbc`), `*.sav`, wyciągniętej grafiki/dźwięków, zrzutów
+  ekranu gry, plików użytkownika. Binarka bez danych Nintendo.
+- Testy i narzędzia nie piszą do katalogu danych użytkownika, `~/.pyred/` ani starego projektu; testy używają `tempfile`.
+- **Zapytać przed**: `cargo install`, `brew`, `pip install`, `sudo`, zmianą ustawień systemu, innym ruchem sieciowym
+  (zgoda była na cargo-deny/cargo-audit i „zainstaluj co trzeba” w R0a).
+- Aplikacja: bez sieci, uprawnień admina, powłoki, `unsafe`; zasady z `cybersec.md` (limity plików, `get()`, walidacja
+  `.sav`, czyszczenie znaków sterujących, zapis atomowy 0600, `proptest`, `deny.toml`, `cargo audit`, CI z akcjami
+  przypiętymi do SHA). README nie może podpowiadać `xattr -d com.apple.quarantine`.
+- Prywatność: nie umieszczać e-maila, imienia ani lokalnych ścieżek z nazwą użytkownika w repo.
+- **Zatrzymać się po każdym etapie** i pokazać raport (format: co zrobiono + hashe, weryfikacja i czego nie sprawdzono,
+  rozbieżności i decyzje, tabela znalezisk bezpieczeństwa, pytania).
+- Tryb PAIN/PORSCHE (nazwy wszędzie takie); decyzje o przyciskach z R0b w `DECYZJE-MENU.md` (np. jeden „Odpal grę”
+  w panelu bocznym, prędkość ukryta w Ustawieniach + spacja = 4×, powiększenie domyślnie 3×, usunięte: Klatka,
+  Wznów/stan.json, startery, Ulecz, Tempo PŁYNNE 60, menu miast).
+- Styl repozytoriów jak MacPeach i strings_finder.
+- **Wygląd launchera DOKŁADNIE jak Strings Finder i MacPeach** (2026-11-27); obecny wygląd egui jest błędny.
+  Przy przebudowie zmieniać tylko wygląd — funkcje przycisków i logika gry bez zmian.
+- Właściciel pilnuje kosztu tokenów — dokumentacja zwięźle (prośba o szacunek kosztu przed R4).
+
+## Znane błędy, ryzyka, niedokończone rzeczy
+
+- Model klatek „lag” (D32, D36) jest heurystyką potwierdzoną na 4 mapach; mapy z wieloma NPC/skryptami mogą wymagać
+  korekty (sprawdzi etap NPC).
+- Losowość nie jest sekwencją GB bit w bit (model `rDIV`, D22) — w grze poza testami.
+- R7a: czas dekompresji obrazków i krzyków z tabel (16 Pokémonów z tytułu, D49) — R7b/R9 dopiszą kolejne pomiary
+  (`rustred-golden nagraj --pc` + `pokered.sym`); losowa zmiana Pokémona na tytule ±1 klatka (muzyka), bez golden.
+- Nieprzeniesione: skrypty map (np. Oak na północy Pallet Town nie zatrzymuje gracza), NPC (sloty puste, `wNumSprites`
+  tylko liczba), tabliczki, teksty i menu START (A/START nic nie pokazują), walki i dzikie Pokémony, dźwięk, rower,
+  Surf, lot, okno `rWY`, animacje wody i kwiatów, czas pracy przy wyłączonym LCD.
+- Tryb PAIN/PORSCHE, zapis/odczyt `.sav`, Walkthrough, nakładka F1, kolejka kroków, edytor save'ów, osobne okno —
+  jeszcze nie ma (kroki 9, 11, 12).
+- Ustawienia launchera nie są zapisywane (do zamknięcia okna).
+- egui nie odróżnia prawego Shift — SELECT to każdy Shift.
+- LOKACJE: 220 pozycji wobec 221 w PyRed — różnica niesprawdzona; teleport nie przetestowany na wszystkich mapach.
+- Launcher sprawdzony automatycznie (start 5–6 s, test wątku gry) i zrzutami okna.
+- CI nieuruchomione; budowanie na Linuksie/Windowsie niesprawdzone (okno na Linuksie wymaga bibliotek X11/Wayland/OpenGL);
+  w CI golden trace'y pomijają się bez kopii pokered.
+- `$FF8B`: zapisy numeru banku ROM (`hROMBankTemp`) nie są modelowane (D37).
+- Zależność narzędzia golden `boytacean`: `chrono` bez opiekuna (wyjątek w `deny.toml`), build script, `unsafe` (D29).
+- Opcja #25 nazywa się „Jakość PAIN / BEST” (właściciel 2026-11-27: OG → PAIN).
+- `docs/PLAN.md` w części historycznej (R0a) opisuje stan narzędzi sprzed instalacji rustup — nieaktualne, ale celowo
+  zostawione jako zapis.
+
+## Komendy
+
+Rust z rustup (Homebrew, keg-only): w nowym terminalu działa dzięki `~/.zprofile`; w razie potrzeby
+`export PATH="/usr/local/opt/rustup/bin:$HOME/.cargo/bin:$PATH"`. Komendy z katalogu repozytorium (jest w nim
+`pokered/` z commitem `3c81434` i zbudowanym `pokered.gbc`).
+
+```
+cargo run --release --bin rustred                      # launcher (dane: POKERED_DIR albo ./pokered)
+cargo run --release -p rustred-headless -- render --map PalletTown --x 5 --y 6 --out zrzuty/pallet.png --scale 2
+cargo run --release -p rustred-headless -- pomiar --klatki 2400
+cargo build --release                                  # cały workspace
+POKERED_DIR=$PWD/pokered cargo test --workspace        # testy (bez pokered testy danych i golden się pomijają)
+cargo clippy --workspace --all-targets -- -D warnings
+cargo fmt --all --check
+RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps
+cargo deny check && cargo audit
+gitleaks protect --staged --no-banner                  # przed commitem
+cargo run --release -p rustred-golden -- nagraj --skrypt crates/core/tests/golden/route1.wej --out crates/core/tests/golden/route1.csv
+```
+
+Commit tylko po przejściu kontroli połączonych `&&` (raz poszedł mimo błędu przez `;` — poprawione w R2).

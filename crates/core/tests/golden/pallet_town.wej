@@ -1,0 +1,48 @@
+# Golden trace: Pallet Town — chodzenie, obroty, kolizje (ETAP R3).
+# Nagranie: rustred-golden nagraj --skrypt crates/core/tests/golden/pallet_town.wej --out crates/core/tests/golden/pallet_town.csv
+#
+# Przygotowanie (tylko emulator, nie jest nagrywane):
+# intro — szybkie A przez tytuł, przemowę Oaka i ekrany imion (imiona wychodzą „AAAAAAA”; w trace'ach bez znaczenia)
+A 1, - 1 x 1600
+- 120
+# pokój Reda (3,6) → schody (7,1) → parter → drzwi (3,7) → Pallet Town (5,6)
+RIGHT 40
+UP 80
+RIGHT 40
+- 60
+DOWN 80
+LEFT 64
+DOWN 40
+- 120
+# dziewczyna i rybak stoją w miejscu (ruch losowy NPC to późniejszy etap; port nie ma jeszcze NPC)
+poke wSprite02StateData2+6 255
+poke wSprite03StateData2+6 255
+- 60
+start
+# --- nagrywane: gracz w (5,6) twarzą w dół ---
+- 20
+# krok w prawo z obrotem z dołu
+RIGHT 16
+- 20
+# stuknięcie 1 klatkę (zależnie od fazy pętli: niewidoczne albo krok), potem 3 klatki
+LEFT 1, - 20
+LEFT 3, - 20
+# trzy kroki w prawo, trzy w dół
+RIGHT 48
+DOWN 48
+# w lewo w tabliczkę (7,9): chodzenie w miejscu
+LEFT 32
+DOWN 40
+- 10
+# skos (UP+LEFT: pierwszeństwo ma góra), B bez znaczenia
+UP+LEFT 32
+DOWN+B 16
+# szybkie stuknięcia
+RIGHT 1, - 1 x 8
+UP 20, - 3, DOWN 20, - 3
+# w lewo i w górę do drzew na północy (8,1) — chodzenie w miejscu przy ścianie
+LEFT 16
+UP 180
+- 10
+# obrót o 180° z postoju (2 klatki)
+DOWN 2, - 30

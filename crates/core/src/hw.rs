@@ -1,0 +1,384 @@
+//! Stałe sprzętu Game Boya: taktowanie i układ bitów przycisków.
+//!
+//! To fakty o sprzęcie (DMG), a nie dane gry, więc są w kodzie. Wartości bitów przycisków są te same co
+//! w `constants/hardware.inc` pokered (`B_PAD_*`, `PAD_*`); zgodność sprawdza test w crate `rustred-asm`.
+
+/// Częstotliwość zegara procesora SM83 w Hz (4 194 304 = 2²²).
+pub const CPU_HZ: u64 = 4_194_304;
+
+/// Liczba cykli zegara na jedną klatkę LCD: 154 linie × 456 cykli.
+pub const CYCLES_PER_FRAME: u64 = 70_224;
+
+/// Liczba cykli od początku klatki do początku VBlank (linia LY = 144).
+pub const VBLANK_START_CYCLE: u64 = 144 * 456;
+
+/// Co ile cykli zwiększa się rejestr `rDIV` (16 384 Hz).
+pub const DIV_PERIOD_CYCLES: u64 = 256;
+
+/// Przycisk A (`PAD_A`, bit 0).
+pub const PAD_A: u8 = 1 << 0;
+/// Przycisk B (`PAD_B`, bit 1).
+pub const PAD_B: u8 = 1 << 1;
+/// Przycisk SELECT (`PAD_SELECT`, bit 2).
+pub const PAD_SELECT: u8 = 1 << 2;
+/// Przycisk START (`PAD_START`, bit 3).
+pub const PAD_START: u8 = 1 << 3;
+/// Krzyżak w prawo (`PAD_RIGHT`, bit 4).
+pub const PAD_RIGHT: u8 = 1 << 4;
+/// Krzyżak w lewo (`PAD_LEFT`, bit 5).
+pub const PAD_LEFT: u8 = 1 << 5;
+/// Krzyżak w górę (`PAD_UP`, bit 6).
+pub const PAD_UP: u8 = 1 << 6;
+/// Krzyżak w dół (`PAD_DOWN`, bit 7).
+pub const PAD_DOWN: u8 = 1 << 7;
+/// Wszystkie cztery przyciski A, B, SELECT, START (`PAD_BUTTONS`) — razem to soft reset.
+pub const PAD_BUTTONS: u8 = 0b0000_1111;
+/// Wszystkie cztery kierunki krzyżaka (`PAD_CTRL_PAD`).
+pub const PAD_CTRL_PAD: u8 = 0b1111_0000;
+
+/// `wStatusFlags5`, bit `BIT_UNKNOWN_5_1` (`constants/ram_constants.asm`).
+pub const BIT_UNKNOWN_5_1: u8 = 1;
+/// `wStatusFlags5`, bit `BIT_UNKNOWN_5_2`.
+pub const BIT_UNKNOWN_5_2: u8 = 2;
+/// `wStatusFlags5`, bit `BIT_DISABLE_JOYPAD` — joypad ignorowany (`DiscardButtonPresses`).
+pub const BIT_DISABLE_JOYPAD: u8 = 5;
+/// `wStatusFlags6`, bit `BIT_GAME_TIMER_COUNTING` — licznik czasu gry działa.
+pub const BIT_GAME_TIMER_COUNTING: u8 = 0;
+
+/// `wMiscFlags`, bit `BIT_TURNING` — gracz obraca się w miejscu.
+pub const BIT_TURNING: u8 = 2;
+/// `wStatusFlags5`, bit `BIT_SCRIPTED_MOVEMENT_STATE` — przyciski symulowane przez grę.
+pub const BIT_SCRIPTED_MOVEMENT_STATE: u8 = 7;
+/// `wStatusFlags3`, bit `BIT_WARP_FROM_CUR_SCRIPT`.
+pub const BIT_WARP_FROM_CUR_SCRIPT: u8 = 3;
+/// `wStatusFlags3`, bit `BIT_ON_DUNGEON_WARP`.
+pub const BIT_ON_DUNGEON_WARP: u8 = 4;
+/// `wStatusFlags4`, bit `BIT_NO_BATTLES`.
+pub const BIT_NO_BATTLES: u8 = 4;
+/// `wStatusFlags2`, bit `BIT_WILD_ENCOUNTER_COOLDOWN`.
+pub const BIT_WILD_ENCOUNTER_COOLDOWN: u8 = 0;
+/// `wStatusFlags6`, bit `BIT_FLY_WARP`.
+pub const BIT_FLY_WARP: u8 = 3;
+/// `wStatusFlags6`, bit `BIT_DUNGEON_WARP`.
+pub const BIT_DUNGEON_WARP: u8 = 4;
+/// `wStatusFlags7`, bit `BIT_TRAINER_BATTLE`.
+pub const BIT_TRAINER_BATTLE: u8 = 3;
+/// `wMovementFlags`, bit `BIT_EXITING_DOOR` — gracz automatycznie wychodzi z drzwi.
+pub const BIT_EXITING_DOOR: u8 = 1;
+/// `wMovementFlags`, bit `BIT_STANDING_ON_WARP`.
+pub const BIT_STANDING_ON_WARP: u8 = 2;
+/// `wMovementFlags`, bit `BIT_LEDGE_OR_FISHING` — skok z półki albo wędkowanie.
+pub const BIT_LEDGE_OR_FISHING: u8 = 6;
+/// `wMovementFlags`, bit `BIT_SPINNING` — wirowanie na strzałkach.
+pub const BIT_SPINNING: u8 = 7;
+/// `wFontLoaded`, bit `BIT_FONT_LOADED`.
+pub const BIT_FONT_LOADED: u8 = 0;
+
+/// `PLAYER_DIR_RIGHT` (`constants/sprite_data_constants.asm`).
+pub const PLAYER_DIR_RIGHT: u8 = 1 << 0;
+/// `PLAYER_DIR_LEFT`.
+pub const PLAYER_DIR_LEFT: u8 = 1 << 1;
+/// `PLAYER_DIR_DOWN`.
+pub const PLAYER_DIR_DOWN: u8 = 1 << 2;
+/// `PLAYER_DIR_UP`.
+pub const PLAYER_DIR_UP: u8 = 1 << 3;
+/// `SPRITE_FACING_DOWN` (`constants/sprite_data_constants.asm`).
+pub const SPRITE_FACING_DOWN: u8 = 0x00;
+/// `SPRITE_FACING_UP`.
+pub const SPRITE_FACING_UP: u8 = 0x04;
+/// `SPRITE_FACING_LEFT`.
+pub const SPRITE_FACING_LEFT: u8 = 0x08;
+/// `SPRITE_FACING_RIGHT`.
+pub const SPRITE_FACING_RIGHT: u8 = 0x0C;
+
+/// `REDRAW_COL` (`constants/gfx_constants.asm`): VBlank przerysuje kolumnę 2 × 18 kafelków.
+pub const REDRAW_COL: u8 = 1;
+/// `REDRAW_ROW`: VBlank przerysuje wiersz 20 × 2 kafelki.
+pub const REDRAW_ROW: u8 = 2;
+/// `LCDC_ON` (`constants/hardware.inc`): bit `B_LCDC_ENABLE` — LCD włączony.
+pub const LCDC_ON: u8 = 1 << 7;
+/// `LCDC_WIN_9C00`: okno z mapy `vBGMap1`.
+pub const LCDC_WIN_9C00: u8 = 1 << 6;
+/// `LCDC_WIN_ON`: okno włączone (`B_LCDC_WINDOW`).
+pub const LCDC_WIN_ON: u8 = 1 << 5;
+/// `LCDC_BLOCK01`: kafelki tła od $8000 (bez tego `LCDC_BLOCK21`: $00–$7F z $9000).
+pub const LCDC_BLOCK01: u8 = 1 << 4;
+/// `LCDC_BG_9C00`: tło z mapy `vBGMap1` (`B_LCDC_BG_MAP`).
+pub const LCDC_BG_9C00: u8 = 1 << 3;
+/// `LCDC_OBJ_ON`: sprite'y włączone.
+pub const LCDC_OBJ_ON: u8 = 1 << 1;
+/// `LCDC_BG_ON`: tło włączone (DMG).
+pub const LCDC_BG_ON: u8 = 1 << 0;
+/// `LCDC_DEFAULT` (`constants/ram_constants.asm`): LCD, okno z `vBGMap1`, `LCDC_BLOCK21`, tło z `vBGMap0`,
+/// sprite'y 8×8, tło.
+pub const LCDC_DEFAULT: u8 = LCDC_ON | LCDC_WIN_9C00 | LCDC_WIN_ON | LCDC_OBJ_ON | LCDC_BG_ON;
+/// `OAM_PRIO` (`constants/hardware.inc`): sprite pod kolorami 1–3 tła.
+pub const OAM_PRIO: u8 = 1 << 7;
+/// `OAM_YFLIP`.
+pub const OAM_YFLIP: u8 = 1 << 6;
+/// `OAM_XFLIP`.
+pub const OAM_XFLIP: u8 = 1 << 5;
+/// `OAM_PAL1`: sprite używa `rOBP1`.
+pub const OAM_PAL1: u8 = 1 << 4;
+/// `BIT_END_OF_OAM_DATA` (`constants/oam_constants.asm`): ostatni wpis OAM sprite'a w tabeli.
+pub const BIT_END_OF_OAM_DATA: u8 = 0;
+/// `BIT_SPRITE_UNDER_GRASS`: dolna połowa sprite'a może być pod trawą.
+pub const BIT_SPRITE_UNDER_GRASS: u8 = 1;
+
+/// Pola `wSpriteStateData1` (`constants/map_object_constants.asm`, `SPRITESTATEDATA1_*`).
+pub mod sprite1 {
+    /// `SPRITESTATEDATA1_PICTUREID`.
+    pub const PICTURE_ID: u8 = 0x0;
+    /// `SPRITESTATEDATA1_MOVEMENTSTATUS`.
+    pub const MOVEMENT_STATUS: u8 = 0x1;
+    /// `SPRITESTATEDATA1_IMAGEINDEX`.
+    pub const IMAGE_INDEX: u8 = 0x2;
+    /// `SPRITESTATEDATA1_YSTEPVECTOR`.
+    pub const Y_STEP_VECTOR: u8 = 0x3;
+    /// `SPRITESTATEDATA1_YPIXELS`.
+    pub const Y_PIXELS: u8 = 0x4;
+    /// `SPRITESTATEDATA1_XSTEPVECTOR`.
+    pub const X_STEP_VECTOR: u8 = 0x5;
+    /// `SPRITESTATEDATA1_XPIXELS`.
+    pub const X_PIXELS: u8 = 0x6;
+    /// `SPRITESTATEDATA1_INTRAANIMFRAMECOUNTER`.
+    pub const INTRA_ANIM_FRAME_COUNTER: u8 = 0x7;
+    /// `SPRITESTATEDATA1_ANIMFRAMECOUNTER`.
+    pub const ANIM_FRAME_COUNTER: u8 = 0x8;
+    /// `SPRITESTATEDATA1_FACINGDIRECTION`.
+    pub const FACING_DIRECTION: u8 = 0x9;
+    /// `SPRITESTATEDATA1_YADJUSTED`.
+    pub const Y_ADJUSTED: u8 = 0xA;
+    /// `SPRITESTATEDATA1_XADJUSTED`.
+    pub const X_ADJUSTED: u8 = 0xB;
+    /// `SPRITESTATEDATA1_COLLISIONDATA`.
+    pub const COLLISION_DATA: u8 = 0xC;
+    /// `SPRITESTATEDATA1_0D`.
+    pub const UNKNOWN_0D: u8 = 0xD;
+}
+
+/// Pola `wSpriteStateData2` (`SPRITESTATEDATA2_*`).
+pub mod sprite2 {
+    /// `SPRITESTATEDATA2_WALKANIMATIONCOUNTER`.
+    pub const WALK_ANIMATION_COUNTER: u8 = 0x0;
+    /// `SPRITESTATEDATA2_YDISPLACEMENT`.
+    pub const Y_DISPLACEMENT: u8 = 0x2;
+    /// `SPRITESTATEDATA2_XDISPLACEMENT`.
+    pub const X_DISPLACEMENT: u8 = 0x3;
+    /// `SPRITESTATEDATA2_MAPY`.
+    pub const MAP_Y: u8 = 0x4;
+    /// `SPRITESTATEDATA2_MAPX`.
+    pub const MAP_X: u8 = 0x5;
+    /// `SPRITESTATEDATA2_MOVEMENTBYTE1`.
+    pub const MOVEMENT_BYTE1: u8 = 0x6;
+    /// `SPRITESTATEDATA2_GRASSPRIORITY`.
+    pub const GRASS_PRIORITY: u8 = 0x7;
+    /// `SPRITESTATEDATA2_ORIGFACINGDIRECTION` — kierunek sprzed rozmowy (`DisplayTextIDInit`).
+    pub const ORIG_FACING_DIRECTION: u8 = 0x9;
+    /// `SPRITESTATEDATA2_MOVEMENTDELAY`: klatki do następnego ruchu NPC.
+    pub const MOVEMENT_DELAY: u8 = 0x8;
+    /// `SPRITESTATEDATA2_PICTUREID`.
+    pub const PICTURE_ID: u8 = 0xD;
+    /// `SPRITESTATEDATA2_IMAGEBASEOFFSET`.
+    pub const IMAGE_BASE_OFFSET: u8 = 0xE;
+}
+
+/// `wMiscFlags`, bit `BIT_SEEN_BY_TRAINER`.
+pub const BIT_SEEN_BY_TRAINER: u8 = 0;
+/// `SPRITESTATEDATA1_MOVEMENTSTATUS`, bit `BIT_FACE_PLAYER` — NPC ma się odwrócić do gracza.
+pub const BIT_FACE_PLAYER: u8 = 7;
+
+/// `wMovementFlags`, bit `BIT_STANDING_ON_DOOR` — po warpie gracz wychodzi z drzwi.
+pub const BIT_STANDING_ON_DOOR: u8 = 0;
+/// `wStatusFlags7`, bit `BIT_FORCED_WARP`.
+pub const BIT_FORCED_WARP: u8 = 2;
+/// `wStatusFlags4`, bit `BIT_BATTLE_OVER_OR_BLACKOUT`.
+pub const BIT_BATTLE_OVER_OR_BLACKOUT: u8 = 5;
+/// `wStatusFlags1`, bit `BIT_STRENGTH_ACTIVE`.
+pub const BIT_STRENGTH_ACTIVE: u8 = 0;
+/// `wStatusFlags3`, bit `BIT_NO_NPC_FACE_PLAYER`.
+pub const BIT_NO_NPC_FACE_PLAYER: u8 = 5;
+/// `wCurrentMapScriptFlags`, bit `BIT_CUR_MAP_LOADED_1`.
+pub const BIT_CUR_MAP_LOADED_1: u8 = 5;
+/// `wCurrentMapScriptFlags`, bit `BIT_CUR_MAP_LOADED_2`.
+pub const BIT_CUR_MAP_LOADED_2: u8 = 6;
+/// `wCurMapTileset`, bit `BIT_NO_PREVIOUS_MAP`.
+pub const BIT_NO_PREVIOUS_MAP: u8 = 7;
+/// `EAST_F` (`constants/map_data_constants.asm`).
+pub const EAST_F: u8 = 0;
+/// `WEST_F`.
+pub const WEST_F: u8 = 1;
+/// `SOUTH_F`.
+pub const SOUTH_F: u8 = 2;
+/// `NORTH_F`.
+pub const NORTH_F: u8 = 3;
+/// `LAST_MAP` (`constants/map_constants.asm`): cel warpu = ostatnia mapa zewnętrzna.
+pub const LAST_MAP: u8 = 0xFF;
+
+// ---------------------------------------------------------------------------------------------------------------
+// ETAP R5: teksty, menu, okno (`constants/charmap.asm`, `constants/ram_constants.asm`, `constants/text_constants.asm`)
+// ---------------------------------------------------------------------------------------------------------------
+
+/// Znaki z `charmap` używane przez procedury tekstu (wartości sprawdza test z prawdziwym pokered).
+pub mod ch {
+    /// `<NULL>`.
+    pub const NULL: u8 = 0x00;
+    /// `<PAGE>`.
+    pub const PAGE: u8 = 0x49;
+    /// `<PKMN>`.
+    pub const PKMN: u8 = 0x4A;
+    /// `<_CONT>`.
+    pub const UNDERSCORE_CONT: u8 = 0x4B;
+    /// `<SCROLL>`.
+    pub const SCROLL: u8 = 0x4C;
+    /// `<NEXT>`.
+    pub const NEXT: u8 = 0x4E;
+    /// `<LINE>`.
+    pub const LINE: u8 = 0x4F;
+    /// `@` — koniec napisu (`TX_END`).
+    pub const TERMINATOR: u8 = 0x50;
+    /// `<PARA>`.
+    pub const PARA: u8 = 0x51;
+    /// `<PLAYER>`.
+    pub const PLAYER: u8 = 0x52;
+    /// `<RIVAL>`.
+    pub const RIVAL: u8 = 0x53;
+    /// `#` (`POKé`).
+    pub const POKE: u8 = 0x54;
+    /// `<CONT>`.
+    pub const CONT: u8 = 0x55;
+    /// `<……>`.
+    pub const SIX_DOTS: u8 = 0x56;
+    /// `<DONE>`.
+    pub const DONE: u8 = 0x57;
+    /// `<PROMPT>`.
+    pub const PROMPT: u8 = 0x58;
+    /// `<TARGET>`.
+    pub const TARGET: u8 = 0x59;
+    /// `<USER>`.
+    pub const USER: u8 = 0x5A;
+    /// `<PC>`.
+    pub const PC: u8 = 0x5B;
+    /// `<TM>`.
+    pub const TM: u8 = 0x5C;
+    /// `<TRAINER>`.
+    pub const TRAINER: u8 = 0x5D;
+    /// `<ROCKET>`.
+    pub const ROCKET: u8 = 0x5E;
+    /// `<DEXEND>`.
+    pub const DEXEND: u8 = 0x5F;
+    /// `┌`.
+    pub const BOX_TOP_LEFT: u8 = 0x79;
+    /// `─`.
+    pub const BOX_HORIZONTAL: u8 = 0x7A;
+    /// `┐`.
+    pub const BOX_TOP_RIGHT: u8 = 0x7B;
+    /// `│`.
+    pub const BOX_VERTICAL: u8 = 0x7C;
+    /// `└`.
+    pub const BOX_BOTTOM_LEFT: u8 = 0x7D;
+    /// `┘`.
+    pub const BOX_BOTTOM_RIGHT: u8 = 0x7E;
+    /// spacja.
+    pub const SPACE: u8 = 0x7F;
+    /// `…`.
+    pub const ELLIPSIS: u8 = 0x75;
+    /// `.`.
+    pub const DOT: u8 = 0xE8;
+    /// `▷`.
+    pub const UNFILLED_ARROW: u8 = 0xEC;
+    /// `▶`.
+    pub const ARROW: u8 = 0xED;
+    /// `▼`.
+    pub const DOWN_ARROW: u8 = 0xEE;
+}
+
+/// `wStatusFlags5`, bit `BIT_NO_TEXT_DELAY` — litery bez opóźnienia.
+pub const BIT_NO_TEXT_DELAY: u8 = 6;
+/// `wLetterPrintingDelayFlags`, bit `BIT_FAST_TEXT_DELAY` — opóźnienie z TEXT SPEED zamiast 1 klatki.
+pub const BIT_FAST_TEXT_DELAY: u8 = 0;
+/// `wLetterPrintingDelayFlags`, bit `BIT_TEXT_DELAY` — opóźnienie w ogóle włączone.
+pub const BIT_TEXT_DELAY: u8 = 1;
+/// `wAutoTextBoxDrawingControl`, bit `BIT_NO_AUTO_TEXT_BOX`.
+pub const BIT_NO_AUTO_TEXT_BOX: u8 = 0;
+/// `wTextPredefFlag`, bit `BIT_TEXT_PREDEF`.
+pub const BIT_TEXT_PREDEF: u8 = 0;
+/// `wMiscFlags`, bit `BIT_NO_SPRITE_UPDATES`.
+pub const BIT_NO_SPRITE_UPDATES: u8 = 4;
+/// `wMiscFlags`, bit `BIT_NO_MENU_BUTTON_SOUND`.
+pub const BIT_NO_MENU_BUTTON_SOUND: u8 = 5;
+/// `hUILayoutFlags`, bit `BIT_DOUBLE_SPACED_MENU`.
+pub const BIT_DOUBLE_SPACED_MENU: u8 = 1;
+/// `hUILayoutFlags`, bit `BIT_SINGLE_SPACED_LINES`.
+pub const BIT_SINGLE_SPACED_LINES: u8 = 2;
+/// `wStatusFlags4`, bit `BIT_LINK_CONNECTED`.
+pub const BIT_LINK_CONNECTED: u8 = 6;
+/// `wOptions`, bit `BIT_BATTLE_ANIMATION` (1 = animacje wyłączone).
+pub const BIT_BATTLE_ANIMATION: u8 = 7;
+/// `wOptions`, bit `BIT_BATTLE_SHIFT` (1 = SET).
+pub const BIT_BATTLE_SHIFT: u8 = 6;
+/// `TEXT_DELAY_FAST`.
+pub const TEXT_DELAY_FAST: u8 = 1;
+/// `TEXT_DELAY_MEDIUM`.
+pub const TEXT_DELAY_MEDIUM: u8 = 3;
+/// `TEXT_DELAY_SLOW`.
+pub const TEXT_DELAY_SLOW: u8 = 5;
+/// `LINK_STATE_BATTLING`.
+pub const LINK_STATE_BATTLING: u8 = 4;
+/// `EVENT_GOT_POKEDEX` (numer flagi w `wEventFlags`).
+pub const EVENT_GOT_POKEDEX: u16 = 0x25;
+/// `FIRST_INDOOR_MAP`.
+pub const FIRST_INDOOR_MAP: u8 = 0x25;
+/// `FIRST_STILL_SPRITE`.
+pub const FIRST_STILL_SPRITE: u8 = 0x3D;
+/// `FIRST_SPLIT_SET`.
+pub const FIRST_SPLIT_SET: u8 = 0xF1;
+/// `SPLITSET_ROUTE_20`.
+pub const SPLITSET_ROUTE_20: u8 = 0xF8;
+/// `SPRITESET_PALLET_VIRIDIAN`.
+pub const SPRITESET_PALLET_VIRIDIAN: u8 = 0x01;
+/// `SPRITESET_FUCHSIA`.
+pub const SPRITESET_FUCHSIA: u8 = 0x0A;
+/// `EAST_WEST`.
+pub const EAST_WEST: u8 = 1;
+/// `SPRITE_RED`.
+pub const SPRITE_RED: u8 = 0x01;
+/// Tileset `MANSION`.
+pub const MANSION: u8 = 19;
+/// `SPRITE_SET_LENGTH`.
+pub const SPRITE_SET_LENGTH: u8 = 11;
+/// `NUM_SPRITESTATEDATA_STRUCTS`.
+pub const NUM_SPRITESTATEDATA_STRUCTS: u8 = 16;
+
+/// `WALK` (`SPRITESTATEDATA2_MOVEMENTBYTE1`): NPC chodzi losowo.
+pub const WALK: u8 = 0xFE;
+/// `STAY`: NPC stoi (może się obracać).
+pub const STAY: u8 = 0xFF;
+/// Bajt ruchu 2 `UP_DOWN`: tylko góra/dół.
+pub const UP_DOWN: u8 = 0x01;
+/// Bajt ruchu 2 `LEFT_RIGHT`: tylko lewo/prawo.
+pub const LEFT_RIGHT: u8 = 0x02;
+/// Bajt ruchu 2 `DOWN`: stały kierunek w dół (`UP` = $D1, `LEFT` = $D2, `RIGHT` = $D3).
+pub const MOVE_DOWN: u8 = 0xD0;
+/// Bajt ruchu 2 `UP`.
+pub const MOVE_UP: u8 = 0xD1;
+/// Bajt ruchu 2 `LEFT`.
+pub const MOVE_LEFT: u8 = 0xD2;
+/// Bajt ruchu 2 `RIGHT`.
+pub const MOVE_RIGHT: u8 = 0xD3;
+/// `NPC_MOVEMENT_UP` ($40): próg losowej liczby dla ruchu w górę (`NPC_MOVEMENT_LEFT` $80, `_RIGHT` $C0).
+pub const NPC_MOVEMENT_UP: u8 = 0x40;
+/// `NPC_MOVEMENT_LEFT`.
+pub const NPC_MOVEMENT_LEFT: u8 = 0x80;
+/// `NPC_MOVEMENT_RIGHT`.
+pub const NPC_MOVEMENT_RIGHT: u8 = 0xC0;
+/// `MAP_TILESET_SIZE` (`engine/overworld/movement.asm`): kafelki ≥ $60 to okno tekstu — NPC znika.
+pub const MAP_TILESET_SIZE: u8 = 0x60;
+/// `FIRST_ROUTE_MAP` (`ROUTE_1`): mapy o niższych numerach to miasta (`wTownVisitedFlag`).
+pub const FIRST_ROUTE_MAP: u8 = 0x0C;
+/// Bajt tekstu `object_event`, bit `BIT_TRAINER`.
+pub const BIT_TRAINER: u8 = 6;
+/// Bajt tekstu `object_event`, bit `BIT_ITEM`.
+pub const BIT_ITEM: u8 = 7;
+/// `wStatusFlags4`, bit `BIT_GOT_STARTER`.
+pub const BIT_GOT_STARTER: u8 = 3;

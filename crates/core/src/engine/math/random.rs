@@ -1,0 +1,66 @@
+//! `engine/math/random.asm`: `Random_`.
+
+use crate::mem::Gb;
+
+/// Cykle między pierwszym a drugim odczytem `rDIV` w `Random_`:
+/// `ld b, a` (4) + `ldh a, [hRandomAdd]` (12) + `adc b` (4) + `ldh [hRandomAdd], a` (12) + `ldh a, [rDIV]` (12).
+const SECOND_DIV_READ_DELAY: u64 = 44;
+
+/// Losuje 16 bitów: `hRandomAdd += rDIV + carry`, `hRandomSub -= rDIV + carry`.
+///
+/// # Źródło asm
+/// `engine/math/random.asm` → `Random_` (`ldh a, [rDIV]` / `adc b` / … / `sbc b`).
+///
+/// # Zgodność ze sprzętem
+/// Arytmetyka 1:1: `adc` dodaje flagę przeniesienia `carry_in` sprzed wywołania, a `sbc` odejmuje przeniesienie
+/// z tego `adc`. Obie operacje przekręcają się modulo 256 (zamierzone, `wrapping_*`). Drugi odczyt `rDIV` jest
+/// 44 cykle po pierwszym (stała `SECOND_DIV_READ_DELAY`).
+///
+/// # Uproszczenia
+/// Wartość `rDIV` pochodzi z modelu [`crate::mem::DivModel`], nie z prawdziwego licznika cykli — patrz decyzja D11.
+/// Każde miejsce wywołania musi podać właściwą flagę `carry_in` (to stan flagi C w kodzie wywołującym).
+pub fn random_(gb: &mut Gb, carry_in: bool) {
+    let div1 = gb.div.read(gb.frame, 0);
+    let sum = u16::from(gb.hram.random_add) + u16::from(div1) + u16::from(carry_in);
+    gb.hram.random_add = (sum & 0xFF) as u8;
+    let carry = sum > 0xFF;
+    let div2 = gb.div.read(gb.frame, SECOND_DIV_READ_DELAY);
+    gb.hram.random_sub = gb
+        .hram
+        .random_sub
+        .wrapping_sub(div2)
+        .wrapping_sub(u8::from(carry));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::mem::tests::test_gb;
+
+    #[test]
+    fn adc_i_sbc_z_przeniesieniem() {
+        let mut gb = test_gb();
+        let div1 = gb.div.read(gb.frame, 0);
+        let div2 = gb.div.read(gb.frame, SECOND_DIV_READ_DELAY);
+        gb.hram.random_add = 0xFF;
+        gb.hram.random_sub = 0x00;
+        random_(&mut gb, true);
+        let expected_add = 0xFF_u8.wrapping_add(div1).wrapping_add(1);
+        assert_eq!(gb.hram.random_add, expected_add);
+        // 0xFF + div1 + 1 > 0xFF zawsze → przeniesienie 1 do sbc.
+        assert_eq!(gb.hram.random_sub, 0_u8.wrapping_sub(div2).wrapping_sub(1));
+    }
+
+    #[test]
+    fn bez_przeniesienia() {
+        let mut gb = test_gb();
+        gb.div.offset = 0;
+        gb.hram.random_add = 0;
+        gb.hram.random_sub = 0x80;
+        let div1 = gb.div.read(0, 0);
+        let div2 = gb.div.read(0, SECOND_DIV_READ_DELAY);
+        random_(&mut gb, false);
+        assert_eq!(gb.hram.random_add, div1);
+        assert_eq!(gb.hram.random_sub, 0x80_u8.wrapping_sub(div2));
+    }
+}

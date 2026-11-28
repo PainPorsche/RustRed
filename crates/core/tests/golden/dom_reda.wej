@@ -1,0 +1,24 @@
+# Golden trace: warpy w domu Reda — schody, drzwi, wyjście z drzwi, powrót (ETAP R4).
+# Nagranie: rustred-golden nagraj --skrypt crates/core/tests/golden/dom_reda.wej --out crates/core/tests/golden/dom_reda.csv
+#
+# Przygotowanie (tylko emulator): intro jak w pallet_town.wej, gracz w pokoju Reda (3,6)
+A 1, - 1 x 1600
+- 120
+start
+# --- nagrywane ---
+- 10
+# do schodów (7,1): warp REDS_HOUSE_2F → REDS_HOUSE_1F
+RIGHT 40
+UP 80
+RIGHT 40
+- 60
+# parter: w dół i w lewo do drzwi (3,7) — warp LAST_MAP → Pallet Town, krok wyjścia z drzwi
+DOWN 80
+LEFT 64
+DOWN 40
+- 120
+# z powrotem przez drzwi (5,5) do domu, chwila, i znów na zewnątrz
+UP 40
+- 100
+DOWN 40
+- 120

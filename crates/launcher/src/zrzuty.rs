@@ -1,0 +1,119 @@
+//! Tryb zrzutów okna do porównań ze wzorcami w `docs/design/` (tylko build z funkcją `zrzuty`, nie w wydaniach).
+//!
+//! Sterowanie zmiennymi środowiskowymi:
+//! - `RUSTRED_ZRZUT=<nazwa>` — nazwa pliku (litery, cyfry, `_`, `-`); obraz trafia do `zrzuty/<nazwa>.png`
+//!   (katalog w `.gitignore`, bo zrzut z grą zawiera grafikę Nintendo);
+//! - `RUSTRED_MOTYW=jasny|ciemny`, `RUSTRED_JEZYK=pl|en`;
+//! - `RUSTRED_OKNO=glowne|ustawienia|o_projekcie` — które okno sfotografować;
+//! - `RUSTRED_GRA=1` — uruchom grę przed zrzutem;
+//! - `RUSTRED_PRZEWIN=1` — przewiń obszar główny na dół (konsola i LOKACJE).
+//!
+//! Po zapisaniu obrazu program się zamyka. Nie ma dostępu do sieci ani innych katalogów.
+
+use std::io::BufWriter;
+use std::sync::Arc;
+
+use eframe::egui::{self, ColorImage, ViewportCommand, ViewportId};
+
+/// Okno, którego dotyczy zrzut.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Cel {
+    /// Okno główne.
+    Glowne,
+    /// Okno Ustawień.
+    Ustawienia,
+    /// Okno „O projekcie”.
+    OProjekcie,
+}
+
+/// Plan jednego zrzutu.
+#[derive(Debug)]
+#[allow(clippy::struct_excessive_bools)] // niezależne przełączniki ze zmiennych środowiskowych
+pub struct Plan {
+    /// Nazwa pliku bez rozszerzenia.
+    nazwa: String,
+    /// Okno do sfotografowania.
+    pub cel: Cel,
+    /// Motyw ciemny.
+    pub ciemny: bool,
+    /// Język polski.
+    pub pl: bool,
+    /// Czy uruchomić grę.
+    pub gra: bool,
+    /// Czy przewinąć obszar główny na dół.
+    pub przewin: bool,
+    /// Czy prośba o zrzut już poszła.
+    wyslano: bool,
+}
+
+/// Po ilu klatkach okna robić zrzut (czas na wczytanie fontów, danych gry i kilka klatek obrazu).
+const PO_KLATKACH: u64 = 20;
+/// Po ilu klatkach okna robić zrzut z działającą grą (ok. 2 s).
+const PO_KLATKACH_Z_GRA: u64 = 150;
+
+impl Plan {
+    /// Plan ze zmiennych środowiskowych albo `None`, gdy `RUSTRED_ZRZUT` nie ma albo nazwa jest niepoprawna.
+    #[must_use]
+    pub fn z_srodowiska() -> Option<Self> {
+        let nazwa = std::env::var("RUSTRED_ZRZUT").ok()?;
+        let poprawna = !nazwa.is_empty()
+            && nazwa.len() <= 64
+            && nazwa
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-');
+        if !poprawna {
+            return None;
+        }
+        let zmienna = |klucz: &str| std::env::var(klucz).unwrap_or_default();
+        let cel = match zmienna("RUSTRED_OKNO").as_str() {
+            "ustawienia" => Cel::Ustawienia,
+            "o_projekcie" => Cel::OProjekcie,
+            _ => Cel::Glowne,
+        };
+        Some(Self {
+            nazwa,
+            cel,
+            ciemny: zmienna("RUSTRED_MOTYW") == "ciemny",
+            pl: zmienna("RUSTRED_JEZYK") != "en",
+            gra: zmienna("RUSTRED_GRA") == "1",
+            przewin: zmienna("RUSTRED_PRZEWIN") == "1",
+            wyslano: false,
+        })
+    }
+
+    /// Wołane w każdej klatce okna `cel`; gdy nadejdzie pora, prosi o zrzut tego okna.
+    pub fn krok(&mut self, ctx: &egui::Context, cel: Cel, klatka: u64) {
+        let pora = if self.gra { PO_KLATKACH_Z_GRA } else { PO_KLATKACH };
+        if self.wyslano || cel != self.cel || klatka < pora {
+            return;
+        }
+        self.wyslano = true;
+        let sciezka = std::path::Path::new("zrzuty").join(format!("{}.png", self.nazwa));
+        let ctx_zamkniecia = ctx.clone();
+        ctx.request_screenshot(move |obraz| {
+            let _ = zapisz(&sciezka, &obraz);
+            ctx_zamkniecia.send_viewport_cmd_to(ViewportId::ROOT, ViewportCommand::Close);
+            ctx_zamkniecia.request_repaint_of(ViewportId::ROOT);
+        });
+        ctx.request_repaint();
+    }
+}
+
+/// Zapisuje obraz RGBA do PNG.
+fn zapisz(sciezka: &std::path::Path, obraz: &Arc<ColorImage>) -> Result<(), Box<dyn std::error::Error>> {
+    if let Some(katalog) = sciezka.parent() {
+        std::fs::create_dir_all(katalog)?;
+    }
+    let plik = BufWriter::new(std::fs::File::create(sciezka)?);
+    let [szer, wys] = obraz.size;
+    let mut koder = png::Encoder::new(plik, u32::try_from(szer)?, u32::try_from(wys)?);
+    koder.set_color(png::ColorType::Rgba);
+    koder.set_depth(png::BitDepth::Eight);
+    let bajty: Vec<u8> = obraz
+        .pixels
+        .iter()
+        .flat_map(egui::Color32::to_srgba_unmultiplied)
+        .collect();
+    koder.write_header()?.write_image_data(&bajty)?;
+    Ok(())
+}

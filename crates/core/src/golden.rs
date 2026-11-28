@@ -1,0 +1,588 @@
+//! Format golden trace'ów: skrypt wejść (`.wej`) i trace z emulatora (`.csv`).
+//!
+//! Golden trace to zapis zmiennych RAM klatka po klatce z prawdziwego ROM-u uruchomionego w emulatorze
+//! (narzędzie `rustred-golden`, poza binarką aplikacji). Test portu podaje te same wejścia i porównuje kolumny.
+//! Do repozytorium trafiają tylko skrypty wejść i CSV z liczbami — nigdy ROM ani zrzuty ekranu.
+//!
+//! Ten moduł nie czyta plików: dostaje tekst i zwraca błąd (z numerem linii) zamiast paniki. Limity chronią
+//! przed zbyt dużymi danymi (CWE-400, CWE-770).
+//!
+//! # Skrypt wejść
+//! ```text
+//! # komentarz
+//! A 2, - 18 x 40          przyciski i liczba klatek; segmenty po przecinku; „x N” powtarza całą linię
+//! DOWN+B 16               kilka przycisków naraz
+//! poke wGrassRate 0       zapis do RAM w emulatorze (tylko przed `start`)
+//! zdarzenie EVENT_X       ustawienie flagi zdarzenia w emulatorze (tylko przed `start`)
+//! start                   początek nagrania: emulator czeka na `OverworldLoop` bez ruchu gracza
+//! start wlaczenie         nagranie od włączenia konsoli (od `Init`, bez stanu startowego); musi być pierwszym
+//!                         poleceniem — po nim tylko przyciski
+//! ```
+//! Przyciski: `A`, `B`, `SELECT`, `START`, `RIGHT`, `LEFT`, `UP`, `DOWN`; `-` = nic.
+
+use std::fmt::Write as _;
+
+use crate::hw::{PAD_A, PAD_B, PAD_DOWN, PAD_LEFT, PAD_RIGHT, PAD_SELECT, PAD_START, PAD_UP};
+
+/// Największa liczba linii skryptu albo trace'u.
+pub const MAX_LINES: usize = 200_000;
+/// Największa łączna liczba klatek w skrypcie.
+pub const MAX_FRAMES: u64 = 1_000_000;
+/// Największa liczba kolumn trace'u.
+pub const MAX_COLUMNS: usize = 256;
+/// Największa długość linii w bajtach.
+pub const MAX_LINE_LEN: usize = 65_536;
+
+/// Błąd formatu z numerem linii (od 1).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FormatError {
+    /// Numer linii (0 = cały plik).
+    pub line: usize,
+    /// Opis po polsku.
+    pub message: String,
+}
+
+impl std::fmt::Display for FormatError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        // Treść pochodzi z pliku — znaki sterujące zamieniamy, żeby nie trafiły do terminala (CWE-150).
+        let clean: String = self
+            .message
+            .chars()
+            .map(|c| if c.is_control() { '?' } else { c })
+            .collect();
+        write!(f, "linia {}: {clean}", self.line)
+    }
+}
+
+impl std::error::Error for FormatError {}
+
+/// Skrót do budowania błędu.
+fn err<T>(line: usize, message: impl Into<String>) -> Result<T, FormatError> {
+    Err(FormatError {
+        line,
+        message: message.into(),
+    })
+}
+
+/// Jedno polecenie skryptu wejść.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Command {
+    /// Przyciski (bity `PAD_*`) trzymane przez `count` klatek.
+    Frames {
+        /// Bity przycisków.
+        buttons: u8,
+        /// Liczba klatek.
+        count: u32,
+    },
+    /// Zapis bajtu do RAM emulatora (`etykieta` albo `etykieta+przesunięcie`).
+    Poke {
+        /// Etykieta z `pokered.sym` z opcjonalnym przesunięciem.
+        target: String,
+        /// Wartość.
+        value: u8,
+    },
+    /// Ustawienie flagi zdarzenia (`SetEvent`) w emulatorze.
+    SetEvent(String),
+    /// Początek nagrania.
+    Start,
+    /// Początek nagrania od włączenia konsoli (`start wlaczenie`): emulator czeka na `Init`, port startuje od
+    /// `Init` na wyzerowanej pamięci (ETAP R7a).
+    StartPowerOn,
+}
+
+/// Skrypt wejść: polecenia przed `start` (przygotowanie, tylko emulator) i wejścia nagrywane.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Script {
+    /// Wszystkie polecenia w kolejności.
+    pub commands: Vec<Command>,
+}
+
+/// Zamienia nazwę przycisku na bit `PAD_*`.
+fn button(name: &str) -> Option<u8> {
+    Some(match name {
+        "A" => PAD_A,
+        "B" => PAD_B,
+        "SELECT" => PAD_SELECT,
+        "START" => PAD_START,
+        "RIGHT" => PAD_RIGHT,
+        "LEFT" => PAD_LEFT,
+        "UP" => PAD_UP,
+        "DOWN" => PAD_DOWN,
+        _ => return None,
+    })
+}
+
+/// Nazwa przycisków w zapisie skryptu (np. `A+UP`); `-` dla pustego stanu.
+#[must_use]
+pub fn buttons_name(buttons: u8) -> String {
+    let names = [
+        (PAD_A, "A"),
+        (PAD_B, "B"),
+        (PAD_SELECT, "SELECT"),
+        (PAD_START, "START"),
+        (PAD_RIGHT, "RIGHT"),
+        (PAD_LEFT, "LEFT"),
+        (PAD_UP, "UP"),
+        (PAD_DOWN, "DOWN"),
+    ];
+    let parts: Vec<&str> = names
+        .iter()
+        .filter(|(bit, _)| buttons & bit != 0)
+        .map(|(_, n)| *n)
+        .collect();
+    if parts.is_empty() {
+        "-".to_owned()
+    } else {
+        parts.join("+")
+    }
+}
+
+/// Czy napis jest bezpieczną etykietą (litery, cyfry, `_`, opcjonalnie `+liczba`).
+fn is_label(text: &str) -> bool {
+    let (name, offset) = text.split_once('+').unwrap_or((text, "0"));
+    !name.is_empty()
+        && name.len() <= 64
+        && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+        && offset.len() <= 4
+        && offset.parse::<u16>().is_ok()
+}
+
+/// Liczba dziesiętna albo `$hex`.
+fn parse_number(text: &str) -> Option<u32> {
+    match text.strip_prefix('$') {
+        Some(hex) => u32::from_str_radix(hex, 16).ok(),
+        None => text.parse().ok(),
+    }
+}
+
+impl Script {
+    /// Parsuje skrypt wejść.
+    ///
+    /// # Errors
+    /// Nieznane polecenie albo przycisk, zła liczba, `poke`/`zdarzenie` po `start`, drugi `start`, brak `start`,
+    /// przekroczone limity ([`MAX_LINES`], [`MAX_FRAMES`], [`MAX_LINE_LEN`]).
+    pub fn parse(text: &str) -> Result<Self, FormatError> {
+        let mut commands = Vec::new();
+        let mut started = false;
+        let mut total: u64 = 0;
+        for (index, raw) in text.lines().enumerate() {
+            let line_no = index.saturating_add(1);
+            if index >= MAX_LINES {
+                return err(line_no, "za dużo linii");
+            }
+            if raw.len() > MAX_LINE_LEN {
+                return err(line_no, "za długa linia");
+            }
+            let line = raw.split('#').next().unwrap_or("").trim();
+            if line.is_empty() {
+                continue;
+            }
+            let words: Vec<&str> = line.split_whitespace().collect();
+            match words.as_slice() {
+                ["start"] => {
+                    if started {
+                        return err(line_no, "drugi `start`");
+                    }
+                    started = true;
+                    commands.push(Command::Start);
+                }
+                ["start", "wlaczenie"] => {
+                    if started || !commands.is_empty() {
+                        return err(line_no, "`start wlaczenie` musi być pierwszym poleceniem");
+                    }
+                    started = true;
+                    commands.push(Command::StartPowerOn);
+                }
+                ["poke", target, value] => {
+                    if started {
+                        return err(line_no, "`poke` tylko przed `start`");
+                    }
+                    if !is_label(target) {
+                        return err(line_no, format!("zła etykieta: {target}"));
+                    }
+                    let Some(value) = parse_number(value).and_then(|v| u8::try_from(v).ok()) else {
+                        return err(line_no, format!("zła wartość bajtu: {value}"));
+                    };
+                    commands.push(Command::Poke {
+                        target: (*target).to_owned(),
+                        value,
+                    });
+                }
+                ["zdarzenie", name] => {
+                    if started {
+                        return err(line_no, "`zdarzenie` tylko przed `start`");
+                    }
+                    if !is_label(name) || name.contains('+') {
+                        return err(line_no, format!("zła nazwa zdarzenia: {name}"));
+                    }
+                    commands.push(Command::SetEvent((*name).to_owned()));
+                }
+                _ => {
+                    let added = Self::parse_frames(line, line_no, &mut commands)?;
+                    total = total.saturating_add(added);
+                    if total > MAX_FRAMES {
+                        return err(line_no, "za dużo klatek");
+                    }
+                }
+            }
+        }
+        if !started {
+            return err(0, "brak `start`");
+        }
+        Ok(Self { commands })
+    }
+
+    /// Parsuje linię z segmentami `przyciski klatki` i opcjonalnym `x N`; zwraca liczbę dodanych klatek.
+    fn parse_frames(line: &str, line_no: usize, out: &mut Vec<Command>) -> Result<u64, FormatError> {
+        let (body, repeat) = match line.rsplit_once(" x ") {
+            Some((body, n)) => match n.trim().parse::<u32>() {
+                Ok(n) if (1..=100_000).contains(&n) => (body, n),
+                _ => return err(line_no, format!("złe powtórzenie: {n}")),
+            },
+            None => (line, 1),
+        };
+        let mut segments = Vec::new();
+        for segment in body.split(',') {
+            let words: Vec<&str> = segment.split_whitespace().collect();
+            let [names, count] = words.as_slice() else {
+                return err(line_no, format!("oczekiwano `przyciski klatki`: {segment}"));
+            };
+            let mut buttons = 0_u8;
+            if *names != "-" {
+                for name in names.split('+') {
+                    let Some(bit) = button(name) else {
+                        return err(line_no, format!("nieznany przycisk: {name}"));
+                    };
+                    buttons |= bit;
+                }
+            }
+            let Some(count) = count.parse::<u32>().ok().filter(|c| (1..=100_000).contains(c)) else {
+                return err(line_no, format!("zła liczba klatek: {count}"));
+            };
+            segments.push((buttons, count));
+        }
+        let mut added: u64 = 0;
+        for _ in 0..repeat {
+            for &(buttons, count) in &segments {
+                out.push(Command::Frames { buttons, count });
+                added = added.saturating_add(u64::from(count));
+                if added > MAX_FRAMES {
+                    return err(line_no, "za dużo klatek");
+                }
+            }
+        }
+        Ok(added)
+    }
+
+    /// Czy nagranie zaczyna się od włączenia konsoli (`start wlaczenie`).
+    #[must_use]
+    pub fn power_on(&self) -> bool {
+        self.commands.first() == Some(&Command::StartPowerOn)
+    }
+
+    /// Wejścia nagrywanej części (po `start`): stan przycisków na każdą klatkę.
+    #[must_use]
+    pub fn recorded_inputs(&self) -> Vec<u8> {
+        let mut inputs = Vec::new();
+        let mut started = false;
+        for command in &self.commands {
+            match command {
+                Command::Start | Command::StartPowerOn => started = true,
+                Command::Frames { buttons, count } if started => {
+                    inputs.extend(std::iter::repeat_n(
+                        *buttons,
+                        usize::try_from(*count).unwrap_or(0),
+                    ));
+                }
+                _ => {}
+            }
+        }
+        inputs
+    }
+}
+
+/// Bajty imienia do pierwszego `@` ($50) włącznie (całe, gdy go nie ma) — kolumny `#wPlayerName`/`#wRivalName`
+/// (D50: za `@` po `CopyDebugName` leżą bajty kodu ROM-u).
+#[must_use]
+pub fn name_bytes(bytes: &[u8]) -> &[u8] {
+    match bytes.iter().position(|b| *b == 0x50) {
+        Some(end) => bytes.get(..=end).unwrap_or(bytes),
+        None => bytes,
+    }
+}
+
+/// Golden trace: stan startowy i wiersze kolumn na klatkę.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct TraceFile {
+    /// Opis pochodzenia (linia `# rustred-golden: …`).
+    pub origin: String,
+    /// Stan w chwili `start` (etykieta → bajt), z którego test buduje stan portu.
+    pub start_state: Vec<(String, u8)>,
+    /// Nazwy kolumn (bez pierwszej kolumny `klatka`).
+    pub columns: Vec<String>,
+    /// Wartości kolumn; wiersz `i` = początek `i`-tego VBlank po `start`.
+    pub rows: Vec<Vec<u32>>,
+    /// Wynik każdego wywołania `Random` po `start` (`hRandomAdd`, `hRandomSub`) z numerem wiersza, przed którego
+    /// zapisem padło (linie `# losowe K: a/b …`, ETAP R6) — port wstrzykuje je wywołanie po wywołaniu (D11).
+    pub randoms: Vec<(usize, u8, u8)>,
+}
+
+impl TraceFile {
+    /// Parsuje plik CSV trace'u.
+    ///
+    /// # Errors
+    /// Brak nagłówka, zła liczba kolumn, wartość nie jest liczbą, numer klatki nie po kolei, przekroczone limity.
+    pub fn parse(text: &str) -> Result<Self, FormatError> {
+        let mut trace = Self::default();
+        let mut header_seen = false;
+        for (index, line) in text.lines().enumerate() {
+            let line_no = index.saturating_add(1);
+            if index >= MAX_LINES {
+                return err(line_no, "za dużo linii");
+            }
+            if line.len() > MAX_LINE_LEN {
+                return err(line_no, "za długa linia");
+            }
+            if let Some(origin) = line.strip_prefix("# rustred-golden:") {
+                origin.trim().clone_into(&mut trace.origin);
+            } else if let Some(state) = line.strip_prefix("# stan:") {
+                for pair in state.split_whitespace() {
+                    let Some((name, value)) = pair.split_once('=') else {
+                        return err(line_no, format!("zły wpis stanu: {pair}"));
+                    };
+                    let Some(value) = parse_number(value).and_then(|v| u8::try_from(v).ok()) else {
+                        return err(line_no, format!("zła wartość stanu: {pair}"));
+                    };
+                    if !is_label(name) {
+                        return err(line_no, format!("zła etykieta stanu: {name}"));
+                    }
+                    trace.start_state.push((name.to_owned(), value));
+                }
+            } else if let Some(rest) = line.strip_prefix("# losowe ") {
+                let Some((key, values)) = rest.split_once(':') else {
+                    return err(line_no, "zła linia losowych");
+                };
+                let Ok(key) = key.trim().parse::<usize>() else {
+                    return err(line_no, "zły numer wiersza losowych");
+                };
+                for pair in values.split_whitespace() {
+                    let parsed = pair.split_once('/').and_then(|(a, b)| {
+                        Some((
+                            u8::try_from(parse_number(a)?).ok()?,
+                            u8::try_from(parse_number(b)?).ok()?,
+                        ))
+                    });
+                    let Some((add, sub)) = parsed else {
+                        return err(line_no, format!("zła para losowych: {pair}"));
+                    };
+                    if trace.randoms.len() >= MAX_LINES {
+                        return err(line_no, "za dużo wartości losowych");
+                    }
+                    trace.randoms.push((key, add, sub));
+                }
+            } else if line.starts_with('#') || line.trim().is_empty() {
+            } else if !header_seen {
+                let mut names = line.split(',');
+                if names.next() != Some("klatka") {
+                    return err(line_no, "pierwsza kolumna musi być `klatka`");
+                }
+                trace.columns = names.map(str::to_owned).collect();
+                if trace.columns.len() > MAX_COLUMNS {
+                    return err(line_no, "za dużo kolumn");
+                }
+                header_seen = true;
+            } else {
+                let mut values = line.split(',');
+                let frame = values.next().and_then(|v| v.parse::<usize>().ok());
+                if frame != Some(trace.rows.len()) {
+                    return err(line_no, "numer klatki nie po kolei");
+                }
+                let row = values
+                    .map(|v| v.parse::<u32>().ok())
+                    .collect::<Option<Vec<u32>>>()
+                    .filter(|row| row.len() == trace.columns.len());
+                let Some(row) = row else {
+                    return err(line_no, "zła liczba kolumn albo wartość");
+                };
+                trace.rows.push(row);
+            }
+        }
+        if !header_seen {
+            return err(0, "brak nagłówka kolumn");
+        }
+        Ok(trace)
+    }
+
+    /// Zapis do CSV (odwrotność [`TraceFile::parse`]).
+    #[must_use]
+    pub fn to_csv(&self) -> String {
+        let mut out = format!("# rustred-golden: {}\n# stan:", self.origin);
+        for (name, value) in &self.start_state {
+            let _ = write!(out, " {name}={value}");
+        }
+        out.push('\n');
+        // Po 64 pary w linii (limit długości linii).
+        let mut groups: Vec<(usize, Vec<(u8, u8)>)> = Vec::new();
+        for &(key, add, sub) in &self.randoms {
+            match groups.last_mut() {
+                Some((k, list)) if *k == key && list.len() < 64 => list.push((add, sub)),
+                _ => groups.push((key, vec![(add, sub)])),
+            }
+        }
+        for (key, list) in groups {
+            let _ = write!(out, "# losowe {key}:");
+            for (add, sub) in list {
+                let _ = write!(out, " {add}/{sub}");
+            }
+            out.push('\n');
+        }
+        out.push_str("klatka");
+        for column in &self.columns {
+            out.push(',');
+            out.push_str(column);
+        }
+        out.push('\n');
+        for (frame, row) in self.rows.iter().enumerate() {
+            out.push_str(&frame.to_string());
+            for value in row {
+                out.push(',');
+                out.push_str(&value.to_string());
+            }
+            out.push('\n');
+        }
+        out
+    }
+
+    /// Wartość stanu startowego po etykiecie.
+    #[must_use]
+    pub fn state(&self, name: &str) -> Option<u8> {
+        self.start_state.iter().find(|(n, _)| n == name).map(|(_, v)| *v)
+    }
+}
+
+/// Skrót FNV-1a (32 bity) — kolumny `#…` porównują całe bufory jedną liczbą.
+#[must_use]
+pub fn fnv1a(bytes: impl IntoIterator<Item = u8>) -> u32 {
+    let mut hash: u32 = 0x811C_9DC5;
+    for byte in bytes {
+        hash ^= u32::from(byte);
+        hash = hash.wrapping_mul(0x0100_0193);
+    }
+    hash
+}
+
+/// Skrót widocznej części mapy tła (`vBGMap0`, 32×32 kafelki) przy przewinięciu `scx`, `scy`.
+///
+/// Liczone są tylko kafelki, które przecinają ekran 160×144 (20×18, a przy przesunięciu niepodzielnym przez 8
+/// — 21×19), z zawinięciem na brzegach mapy jak w sprzęcie. Reszta `vBGMap0` zawiera pozostałości wcześniejszych
+/// ekranów i nie jest porównywana.
+#[must_use]
+pub fn bg_window_hash(bg_map: &[u8; 1024], scx: u8, scy: u8) -> u32 {
+    let first_col = usize::from(scx / 8);
+    let first_row = usize::from(scy / 8);
+    let cols = if scx.is_multiple_of(8) { 20 } else { 21 };
+    let rows = if scy.is_multiple_of(8) { 18 } else { 19 };
+    let tiles = (0..rows).flat_map(move |r| {
+        (0..cols).map(move |c| {
+            let row = (first_row + r) % 32;
+            let col = (first_col + c) % 32;
+            bg_map.get(row * 32 + col).copied().unwrap_or(0)
+        })
+    });
+    fnv1a(tiles)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn skrypt_z_powtorzeniami_i_startem() {
+        let script = Script::parse(
+            "# intro\nA 2, - 3 x 2\npoke wGrassRate 0\nzdarzenie EVENT_FOLLOWED_OAK_INTO_LAB\nstart\nDOWN+B 2\n- 1\n",
+        )
+        .unwrap();
+        assert_eq!(script.commands.len(), 9);
+        assert_eq!(
+            script.recorded_inputs(),
+            vec![PAD_DOWN | PAD_B, PAD_DOWN | PAD_B, 0]
+        );
+    }
+
+    #[test]
+    fn bledy_skryptu() {
+        assert!(Script::parse("A 2\n").is_err()); // brak start
+        assert!(Script::parse("start\nstart\n").is_err());
+        assert!(Script::parse("A 1\nstart wlaczenie\n").is_err());
+        assert!(Script::parse("start wlaczenie\npoke wX 1\n").is_err());
+        let on = Script::parse("start wlaczenie\nA 2\n").unwrap();
+        assert!(on.power_on());
+        assert_eq!(on.recorded_inputs(), vec![PAD_A, PAD_A]);
+        assert!(Script::parse("start\npoke wX 1\n").is_err());
+        assert!(Script::parse("start\nC 1\n").is_err());
+        assert!(Script::parse("start\nA 0\n").is_err());
+        assert!(Script::parse("start\nA 100000 x 100000\n").is_err());
+        assert!(Script::parse("poke w\x1b[31m 1\nstart\n").is_err());
+        assert!(Script::parse("poke wX 256\nstart\n").is_err());
+    }
+
+    #[test]
+    fn trace_w_obie_strony() {
+        let trace = TraceFile {
+            origin: "test".into(),
+            start_state: vec![("wXCoord".into(), 5), ("wYCoord".into(), 6)],
+            columns: vec!["hJoyHeld".into(), "#tlo".into()],
+            rows: vec![vec![0, 123], vec![128, 4_000_000_000]],
+            randoms: vec![(0, 1, 2), (1, 255, 0), (1, 7, 8)],
+        };
+        let parsed = TraceFile::parse(&trace.to_csv()).unwrap();
+        assert_eq!(parsed, trace);
+        assert_eq!(parsed.state("wYCoord"), Some(6));
+    }
+
+    #[test]
+    fn bledy_trace() {
+        assert!(TraceFile::parse("").is_err());
+        assert!(TraceFile::parse("klatka,a\n1,0\n").is_err());
+        assert!(TraceFile::parse("klatka,a\n0,0,0\n").is_err());
+        assert!(TraceFile::parse("klatka,a\n0,x\n").is_err());
+        assert!(TraceFile::parse("# stan: a=300\nklatka\n").is_err());
+    }
+
+    #[test]
+    fn nazwy_przyciskow() {
+        assert_eq!(buttons_name(0), "-");
+        assert_eq!(buttons_name(PAD_UP | PAD_A), "A+UP");
+        let script = Script::parse(&format!("start\n{} 1\n", buttons_name(PAD_UP | PAD_A))).unwrap();
+        assert_eq!(script.recorded_inputs(), vec![PAD_UP | PAD_A]);
+    }
+
+    #[test]
+    fn skrot_okna_tla_zawija_sie() {
+        let mut map = [0_u8; 1024];
+        map[0] = 1;
+        let base = bg_window_hash(&map, 0, 0);
+        assert_ne!(base, bg_window_hash(&[0; 1024], 0, 0));
+        // Kafelek (0,0) widoczny też po przewinięciu o 31 kolumn w prawo (zawinięcie).
+        assert_ne!(bg_window_hash(&map, 248, 0), bg_window_hash(&[0; 1024], 248, 0));
+        // Poza oknem: przewinięcie o 1 kafelek w prawo i w dół ukrywa (0,0).
+        assert_eq!(bg_window_hash(&map, 8, 8), bg_window_hash(&[0; 1024], 8, 8));
+    }
+
+    mod prop {
+        use super::super::*;
+        use proptest::prelude::*;
+
+        proptest! {
+            #[test]
+            fn parser_skryptu_nie_panikuje(text in ".{0,400}") {
+                let _ = Script::parse(&text);
+            }
+
+            #[test]
+            fn parser_trace_nie_panikuje(text in ".{0,400}") {
+                let _ = TraceFile::parse(&text);
+            }
+        }
+    }
+}

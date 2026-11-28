@@ -1,0 +1,39 @@
+# Golden trace: tabliczka „PALLET TOWN” — DisplayTextID, okno, przeładowanie sprite'ów mapy zewnętrznej (ETAP R5).
+# Nagranie: rustred-golden nagraj --skrypt crates/core/tests/golden/tabliczka_pallet.wej --out crates/core/tests/golden/tabliczka_pallet.csv
+#
+# Przygotowanie (tylko emulator, nie jest nagrywane): jak w pallet_town.wej
+A 1, - 1 x 1600
+- 120
+# pokój Reda (3,6) → schody (7,1) → parter → drzwi (3,7) → Pallet Town (5,6)
+RIGHT 40
+UP 80
+RIGHT 40
+- 60
+DOWN 80
+LEFT 64
+DOWN 40
+- 120
+# dziewczyna i rybak stoją w miejscu (ruch losowy NPC to późniejszy etap; port nie ma jeszcze NPC)
+poke wSprite02StateData2+6 255
+poke wSprite03StateData2+6 255
+- 60
+start
+# --- nagrywane: gracz w (5,6) twarzą w dół; dojście do tabliczki jak w pallet_town.wej ---
+- 20
+RIGHT 16
+- 20
+LEFT 1, - 20
+LEFT 3, - 20
+RIGHT 48
+DOWN 48
+LEFT 32
+- 20
+# tabliczka PALLET TOWN (7,9): litery, <CONT>, <DONE>, zamknięcie (InitMapSprites: zestaw sprite'ów od nowa)
+A 1
+- 150
+A 1
+- 150
+A 1
+- 100
+DOWN 16
+- 20

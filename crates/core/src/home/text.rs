@@ -1,0 +1,750 @@
+//! `home/text.asm`, `home/print_text.asm`, `home/copy2.asm` (część), `home/window.asm` (`PrintText`) i
+//! `home/joypad2.asm` (`WaitForTextScrollButtonPress`, `ManualTextScroll`): ramki, drukowanie napisów
+//! i polecenia tekstu (ETAP R5).
+//!
+//! Wskaźniki do `wTileMap` są adresami GB (`hlcoord x, y` = `$C3A0 + 20·y + x`) — jak `hl`/`bc` w asm i jak
+//! `wTextDest`/`wMenuCursorLocation` w pamięci. Źródło napisu ([`Src`]) to tekst z danych pokered (zamiast ROM-u),
+//! pamięć RAM (`wPlayerName`) albo stały napis z kodu (`"POKé@"`).
+
+use std::rc::Rc;
+
+use crate::exec::GameResult;
+use crate::home::delay::delay_frames;
+use crate::home::joypad::joypad;
+use crate::home::joypad2::joypad_low_sensitivity;
+use crate::home::palettes::delay3;
+use crate::home::update_sprites::update_sprites;
+use crate::home::vblank::delay_frame;
+use crate::hw::{
+    BIT_FAST_TEXT_DELAY, BIT_NO_TEXT_DELAY, BIT_SINGLE_SPACED_LINES, BIT_TEXT_DELAY, LINK_STATE_BATTLING,
+    PAD_A, PAD_B, ch,
+};
+use crate::mem::{Gb, SCREEN_HEIGHT, SCREEN_WIDTH};
+
+/// Adres `wTileMap` (`pokered.sym`).
+pub const W_TILE_MAP: u16 = 0xC3A0;
+/// `SCREEN_WIDTH` jako przesunięcie adresu.
+const ROW: u16 = 20;
+
+/// Ile obrotów pętli oczekiwania (`WaitForTextScrollButtonPress`, `HandleMenuInput.loop2`) mieści się w jednej klatce.
+///
+/// Pętle w asm nie mają `DelayFrame` — kręcą się, aż VBlank zmieni `hJoyPressed`; `HandleDownArrowBlinkTiming`
+/// zmniejsza liczniki migania ▼ w każdym obrocie, więc tempo migania zależy od cykli procesora, których port nie
+/// liczy. Wartość z golden trace'u (`hDownArrowBlinkCount1` co klatkę) — patrz `docs/etapy/ETAP-R5.md`.
+pub const LOOP_ITERATIONS_PER_FRAME: u8 = 42;
+
+/// Obroty pętli bez `DelayFrame` w bieżącej klatce: [`LOOP_ITERATIONS_PER_FRAME`] minus praca VBlank, której port
+/// nie liczy w cyklach — 1 za animację kafelków tilesetu (`UpdateMovingBgTiles`, `hTileAnimations` ≠ 0) i 1 za
+/// każdego widocznego NPC (`PrepareOAMData`, `IMAGEINDEX` ≠ $FF). Golden trace'y: pokój Reda 42, parter z mamą 41,
+/// Pallet Town 40 (D40).
+#[must_use]
+pub fn loop_iterations_per_frame(gb: &Gb) -> u8 {
+    let animated = gb.hram.tile_animations != 0;
+    // `PrepareOAMData` przegląda sprite'y tylko przy `wUpdateSpritesEnabled = 1` (intro i tytuł: $FF).
+    let visible = if gb.wram.update_sprites_enabled == 1 {
+        (1..16_u8)
+            .filter(|n| gb.wram.spr1((n << 4) | crate::hw::sprite1::IMAGE_INDEX) != 0xFF)
+            .count()
+    } else {
+        0
+    };
+    let cost = u8::from(animated).saturating_add(u8::try_from(visible).unwrap_or(u8::MAX));
+    LOOP_ITERATIONS_PER_FRAME.saturating_sub(cost).max(1)
+}
+
+/// `hlcoord x, y`.
+#[must_use]
+pub const fn coord(x: u8, y: u8) -> u16 {
+    W_TILE_MAP + (y as u16) * ROW + x as u16
+}
+
+/// Czyta bajt spod adresu GB (szybko dla `wTileMap`).
+#[must_use]
+pub fn peek(gb: &Gb, address: u16) -> u8 {
+    match address.checked_sub(W_TILE_MAP).map(usize::from) {
+        Some(i) if i < SCREEN_WIDTH * SCREEN_HEIGHT => gb.wram.tile_map.get(i).copied().unwrap_or(0),
+        _ => gb.read_address(address).unwrap_or(0),
+    }
+}
+
+/// Zapisuje bajt pod adresem GB (szybko dla `wTileMap`); adresy poza modelem są pomijane.
+pub fn poke(gb: &mut Gb, address: u16, value: u8) {
+    match address.checked_sub(W_TILE_MAP).map(usize::from) {
+        Some(i) if i < SCREEN_WIDTH * SCREEN_HEIGHT => {
+            if let Some(slot) = gb.wram.tile_map.get_mut(i) {
+                *slot = value;
+            }
+        }
+        _ => {
+            gb.write_address(address, value);
+        }
+    }
+}
+
+/// Źródło bajtów napisu lub tekstu (`de` w `PlaceString`, `hl` w `TextCommandProcessor`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Src {
+    /// Tekst z danych pokered: numer i przesunięcie.
+    Text(u16, usize),
+    /// Pamięć RAM pod adresem GB (np. `wPlayerName`).
+    Ram(u16),
+    /// Stały napis z kodu (np. `PlacePOKeText`), zakodowany przez `charmap`.
+    Bytes(Rc<[u8]>, usize),
+}
+
+impl Src {
+    /// Bajt pod wskaźnikiem (poza tekstem: `@`, czyli koniec).
+    #[must_use]
+    pub fn byte(&self, gb: &Gb) -> u8 {
+        match self {
+            Self::Text(index, offset) => gb
+                .data
+                .text
+                .bytes(*index)
+                .and_then(|b| b.get(*offset))
+                .copied()
+                .unwrap_or(ch::TERMINATOR),
+            Self::Ram(address) => gb.read_address(*address).unwrap_or(ch::TERMINATOR),
+            Self::Bytes(bytes, offset) => bytes.get(*offset).copied().unwrap_or(ch::TERMINATOR),
+        }
+    }
+
+    /// Wskaźnik przesunięty o `n`.
+    #[must_use]
+    pub fn add(&self, n: usize) -> Self {
+        match self {
+            Self::Text(index, offset) => Self::Text(*index, offset.saturating_add(n)),
+            Self::Ram(address) => Self::Ram(address.wrapping_add(u16::try_from(n).unwrap_or(u16::MAX))),
+            Self::Bytes(bytes, offset) => Self::Bytes(Rc::clone(bytes), offset.saturating_add(n)),
+        }
+    }
+
+    /// Słowo little endian pod wskaźnikiem (argument polecenia tekstu).
+    fn word(&self, gb: &Gb) -> u16 {
+        u16::from_le_bytes([self.byte(gb), self.add(1).byte(gb)])
+    }
+}
+
+/// Stały napis z kodu, np. `"POKé@"` → bajty `charmap`.
+fn fixed(gb: &Gb, text: &str) -> Src {
+    let bytes = gb.data.text.encode(text).unwrap_or_else(|| vec![ch::TERMINATOR]);
+    Src::Bytes(Rc::from(bytes), 0)
+}
+
+/// Rysuje ramkę `c`×`b` (wnętrze) z lewym górnym rogiem pod `hl`.
+///
+/// # Źródło asm
+/// `home/text.asm` → `TextBoxBorder` (`.PlaceChars`).
+///
+/// # Zgodność ze sprzętem
+/// Bez klatek. `b = 0` albo `c = 0` w asm oznacza 256 powtórzeń (`dec` bez sprawdzenia przed pętlą) — tak samo tu.
+///
+/// # Uproszczenia
+/// Brak.
+pub fn text_box_border(gb: &mut Gb, hl: u16, b: u8, c: u8) {
+    let count = |n: u8| if n == 0 { 256 } else { u16::from(n) };
+    let place = |gb: &mut Gb, mut at: u16, tile: u8| {
+        for _ in 0..count(c) {
+            poke(gb, at, tile);
+            at = at.wrapping_add(1);
+        }
+        at
+    };
+    poke(gb, hl, ch::BOX_TOP_LEFT);
+    let end = place(gb, hl.wrapping_add(1), ch::BOX_HORIZONTAL);
+    poke(gb, end, ch::BOX_TOP_RIGHT);
+    let mut row = hl;
+    for _ in 0..count(b) {
+        row = row.wrapping_add(ROW);
+        poke(gb, row, ch::BOX_VERTICAL);
+        let end = place(gb, row.wrapping_add(1), ch::SPACE);
+        poke(gb, end, ch::BOX_VERTICAL);
+    }
+    row = row.wrapping_add(ROW);
+    poke(gb, row, ch::BOX_BOTTOM_LEFT);
+    let end = place(gb, row.wrapping_add(1), ch::BOX_HORIZONTAL);
+    poke(gb, end, ch::BOX_BOTTOM_RIGHT);
+}
+
+/// Wypełnia spacjami obszar `c`×`b` od `hl`.
+///
+/// # Źródło asm
+/// `home/copy2.asm` → `ClearScreenArea`.
+///
+/// # Uproszczenia
+/// Brak.
+pub fn clear_screen_area(gb: &mut Gb, hl: u16, b: u8, c: u8) {
+    let mut row = hl;
+    for _ in 0..b.max(1) {
+        for i in 0..u16::from(c.max(1)) {
+            poke(gb, row.wrapping_add(i), ch::SPACE);
+        }
+        row = row.wrapping_add(ROW);
+    }
+}
+
+/// Czeka po literze, chyba że opóźnienie jest wyłączone albo gracz trzyma A lub B.
+///
+/// # Źródło asm
+/// `home/print_text.asm` → `PrintLetterDelay` (`.waitOneFrame`, `.checkButtons`, `.endWait`, `.buttonsNotPressed`).
+///
+/// # Zgodność ze sprzętem
+/// `hFrameCounter` = TEXT SPEED (`wOptions & $F`) przy `BIT_FAST_TEXT_DELAY`, inaczej 1; pętla czyta `Joypad`
+/// i kończy się, gdy VBlank wyzeruje licznik (tyle klatek, ile wynosi licznik). Trzymane A albo B kończy
+/// czekanie po jednym `DelayFrame`. `BIT_NO_TEXT_DELAY` i brak `BIT_TEXT_DELAY` — bez klatek.
+///
+/// # Uproszczenia
+/// Pętla bez `DelayFrame` w asm kręci się do VBlank — tu jeden obrót i drugi odczyt `Joypad` na klatkę (kolejne
+/// odczyty w tej samej klatce zerują `hJoyPressed`/`hJoyReleased`, jak w oryginale). Przyspieszacz PORSCHE „Szybki tekst” (`HostPort::porsche`) działa jak
+/// `BIT_NO_TEXT_DELAY`; w trybie PAIN jest wyłączony.
+///
+/// # Errors
+/// Soft reset z `Joypad`.
+pub async fn print_letter_delay(gb: &mut Gb) -> GameResult {
+    if gb.port.porsche().szybki_tekst
+        || gb.wram.status_flags5 & (1 << BIT_NO_TEXT_DELAY) != 0
+        || gb.wram.letter_printing_delay_flags & (1 << BIT_TEXT_DELAY) == 0
+    {
+        return Ok(());
+    }
+    gb.hram.frame_counter = if gb.wram.letter_printing_delay_flags & (1 << BIT_FAST_TEXT_DELAY) != 0 {
+        gb.wram.options & 0x0F
+    } else {
+        1
+    };
+    loop {
+        joypad(gb).await?;
+        if gb.hram.joy_held & (PAD_A | PAD_B) != 0 {
+            delay_frame(gb).await;
+            return Ok(());
+        }
+        if gb.hram.frame_counter == 0 {
+            return Ok(());
+        }
+        joypad(gb).await?; // pętla bez DelayFrame czyta Joypad dalej w tej samej klatce
+        delay_frame(gb).await;
+    }
+}
+
+/// Co zrobić po `PlaceString` (dla `TextCommand_START`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum After {
+    /// Napis skończył się na `@` pod tym wskaźnikiem — tekst biegnie od następnego bajtu.
+    At(Src),
+    /// `<DONE>`/`<PROMPT>`: koniec przetwarzania tekstu (następne polecenie to `TX_END`).
+    Stop,
+    /// Dalsze polecenia z innego miejsca (`<NULL>` → `TextIDErrorText`).
+    Jump(Src),
+}
+
+/// Wynik `PlaceString`: `bc` (pozycja za ostatnim znakiem) i dalszy ciąg.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Placed {
+    /// `bc` po powrocie.
+    pub bc: u16,
+    /// Gdzie biegnie tekst.
+    pub after: After,
+}
+
+/// Wypisuje napis od `de` do `@` pod `hl` (znaki sterujące jak w oryginale), z opóźnieniem po każdej literze.
+///
+/// # Źródło asm
+/// `home/text.asm` → `PlaceString`, `PlaceNextChar`, `NextChar`, `NullChar`, `PrintPlayerName`, `PrintRivalName`,
+/// `TrainerChar`…`PlacePKMN`, `PlaceCommandCharacter`, `ContText`, `PlaceDexEnd`, `PromptText`, `DoneText`,
+/// `Paragraph`, `PageChar`, `_ContText`, `_ContTextNoPause`.
+///
+/// # Zgodność ze sprzętem
+/// `<NEXT>` przesuwa początek wiersza o 2 wiersze (1 przy `BIT_SINGLE_SPACED_LINES`), `<LINE>` → (1, 16);
+/// `<PARA>`: ▼, `ProtectedDelay3`, `ManualTextScroll`, czyszczenie, 20 klatek; `<CONT>` przez `_ContCharText`
+/// (`<_CONT>`: ▼, czekanie, dwa `ScrollTextUpOneLine` po 5 klatek); `<PROMPT>`: ▼, czekanie, koniec.
+///
+/// # Uproszczenia
+/// `<TARGET>` i `<USER>` (imiona w walce) — etap walk; tu pomijane.
+///
+/// # Errors
+/// Soft reset z `Joypad`.
+#[allow(clippy::too_many_lines)] // jedna tablica znaków sterujących `PlaceNextChar`
+pub async fn place_string(gb: &mut Gb, src: Src, hl: u16) -> GameResult<Placed> {
+    let mut start = hl; // `push hl` na wejściu
+    let mut hl = hl;
+    let mut de = src;
+    loop {
+        let a = de.byte(gb);
+        match a {
+            ch::TERMINATOR => {
+                return Ok(Placed {
+                    bc: hl,
+                    after: After::At(de),
+                });
+            }
+            ch::NEXT => {
+                let step = if gb.hram.ui_layout_flags & (1 << BIT_SINGLE_SPACED_LINES) != 0 {
+                    ROW
+                } else {
+                    2 * ROW
+                };
+                start = start.wrapping_add(step);
+                hl = start;
+            }
+            ch::LINE => {
+                start = coord(1, 16);
+                hl = start;
+            }
+            ch::NULL => {
+                let after = gb
+                    .data
+                    .text
+                    .index("_TextIDErrorText")
+                    .map_or(After::Stop, |i| After::Jump(far_then_end(i)));
+                return Ok(Placed { bc: hl, after });
+            }
+            ch::SCROLL => {
+                cont_text_no_pause(gb).await;
+                hl = coord(1, 16);
+            }
+            ch::UNDERSCORE_CONT => {
+                cont_text(gb).await?;
+                hl = coord(1, 16);
+            }
+            ch::PARA => {
+                poke(gb, coord(18, 16), ch::DOWN_ARROW);
+                delay3(gb).await;
+                manual_text_scroll(gb).await?;
+                clear_screen_area(gb, coord(1, 13), 4, 18);
+                delay_frames(gb, 20).await;
+                hl = coord(1, 14);
+            }
+            ch::PAGE => {
+                poke(gb, coord(18, 16), ch::DOWN_ARROW);
+                delay3(gb).await;
+                manual_text_scroll(gb).await?;
+                clear_screen_area(gb, coord(1, 10), 7, 18);
+                delay_frames(gb, 20).await;
+                start = coord(1, 11);
+                hl = start;
+            }
+            ch::PLAYER
+            | ch::RIVAL
+            | ch::POKE
+            | ch::PC
+            | ch::ROCKET
+            | ch::TM
+            | ch::TRAINER
+            | ch::SIX_DOTS
+            | ch::PKMN => {
+                let name = match a {
+                    ch::PLAYER => Src::Ram(0xD158), // wPlayerName
+                    ch::RIVAL => Src::Ram(0xD34A),  // wRivalName
+                    ch::POKE => fixed(gb, "POKé@"),
+                    ch::PC => fixed(gb, "PC@"),
+                    ch::ROCKET => fixed(gb, "ROCKET@"),
+                    ch::TM => fixed(gb, "TM@"),
+                    ch::TRAINER => fixed(gb, "TRAINER@"),
+                    ch::SIX_DOTS => fixed(gb, "……@"),
+                    _ => fixed(gb, "<PK><MN>@"),
+                };
+                hl = Box::pin(place_string(gb, name, hl)).await?.bc;
+            }
+            ch::CONT => {
+                let text = gb.data.text.index("_ContCharText");
+                if let Some(index) = text {
+                    hl = Box::pin(text_command_processor(gb, Src::Text(index, 0), hl)).await?;
+                }
+            }
+            ch::DEXEND => {
+                poke(gb, hl, ch::DOT);
+                return Ok(Placed {
+                    bc: hl,
+                    after: After::At(de),
+                });
+            }
+            ch::PROMPT => {
+                if gb.wram.link_state != LINK_STATE_BATTLING {
+                    poke(gb, coord(18, 16), ch::DOWN_ARROW);
+                }
+                delay3(gb).await;
+                manual_text_scroll(gb).await?;
+                poke(gb, coord(18, 16), ch::SPACE);
+                return Ok(Placed {
+                    bc: hl,
+                    after: After::Stop,
+                });
+            }
+            ch::DONE => {
+                return Ok(Placed {
+                    bc: hl,
+                    after: After::Stop,
+                });
+            }
+            ch::TARGET | ch::USER => {} // imiona w walce — etap walk
+            _ => {
+                poke(gb, hl, a);
+                hl = hl.wrapping_add(1);
+                print_letter_delay(gb).await?;
+            }
+        }
+        de = de.add(1); // NextChar
+    }
+}
+
+/// `text_far` + `text_end` do tekstu `index` (np. zamiast `TextIDErrorText`).
+fn far_then_end(index: u16) -> Src {
+    let [lo, hi] = index.to_le_bytes();
+    Src::Bytes(Rc::from(vec![0x17, lo, hi, 0x00, 0x50]), 0)
+}
+
+/// `_ContText`: ▼, `ProtectedDelay3`, `ManualTextScroll`, spacja, potem `_ContTextNoPause`.
+async fn cont_text(gb: &mut Gb) -> GameResult {
+    poke(gb, coord(18, 16), ch::DOWN_ARROW);
+    delay3(gb).await;
+    manual_text_scroll(gb).await?;
+    poke(gb, coord(18, 16), ch::SPACE);
+    cont_text_no_pause(gb).await;
+    Ok(())
+}
+
+/// `_ContTextNoPause`: dwa `ScrollTextUpOneLine`.
+async fn cont_text_no_pause(gb: &mut Gb) {
+    scroll_text_up_one_line(gb).await;
+    scroll_text_up_one_line(gb).await;
+}
+
+/// Przesuwa dwa wiersze tekstu w ramce o jeden w górę i czyści dolny wiersz; 5 klatek.
+///
+/// # Źródło asm
+/// `home/text.asm` → `ScrollTextUpOneLine` (`.copyText`, `.clearText`, `.WaitFrame`).
+///
+/// # Uproszczenia
+/// Brak.
+pub async fn scroll_text_up_one_line(gb: &mut Gb) {
+    let (from, to) = (coord(0, 14), coord(0, 13));
+    for i in 0..3 * ROW {
+        let byte = peek(gb, from.wrapping_add(i));
+        poke(gb, to.wrapping_add(i), byte);
+    }
+    for i in 0..ROW - 2 {
+        poke(gb, coord(1, 16).wrapping_add(i), ch::SPACE);
+    }
+    delay_frames(gb, 5).await;
+}
+
+/// Wykonuje polecenia tekstu od `hl`, pisząc pod `bc`; zwraca końcowe `bc`.
+///
+/// # Źródło asm
+/// `home/text.asm` → `TextCommandProcessor`, `NextTextCommand`, `TextCommand_START`, `_RAM`, `_MOVE`, `_BOX`,
+/// `_LOW`, `_PROMPT_BUTTON`, `_SCROLL`, `_START_ASM`, `_PAUSE`, `_SOUND`, `_DOTS`, `_WAIT_BUTTON`, `_FAR`.
+///
+/// # Zgodność ze sprzętem
+/// `wLetterPrintingDelayFlags` = (stare | `BIT_TEXT_DELAY`) xor `hClearLetterPrintingDelayFlags`, przywracane
+/// przy `TX_END`; `wTextDest` = `bc` na wejściu.
+///
+/// # Uproszczenia
+/// - Dźwięki (`TX_SOUND_*`) bez dźwięku i bez czekania na koniec (`WaitForSoundToFinish`) — etap dźwięku.
+/// - `TX_BCD` i `TX_NUM` (liczby) — etapy, w których pojawiają się w tekstach (pieniądze, przedmioty); tu tekst
+///   się kończy i konsola dostaje komunikat.
+/// - `TX_START_ASM`: kod asm wykonuje procedura Rust przypisana do nazwy tekstu ([`crate::engine::text_asm`]).
+///
+/// # Errors
+/// Soft reset z `Joypad`.
+#[allow(clippy::too_many_lines)] // jedna tablica `TextCommandJumpTable`
+pub async fn text_command_processor(gb: &mut Gb, src: Src, bc: u16) -> GameResult<u16> {
+    let saved = gb.wram.letter_printing_delay_flags;
+    gb.wram.letter_printing_delay_flags =
+        (saved | (1 << BIT_TEXT_DELAY)) ^ gb.hram.clear_letter_printing_delay_flags;
+    gb.wram.text_dest = bc;
+    let mut bc = bc;
+    let mut hl = src;
+    loop {
+        let command = hl.byte(gb);
+        let args = hl.add(1);
+        match command {
+            0x50 => break,
+            0x17 => {
+                let index = args.word(gb);
+                hl = args.add(3);
+                bc = Box::pin(text_command_processor(gb, Src::Text(index, 0), bc)).await?;
+            }
+            0x00 => {
+                let placed = Box::pin(place_string(gb, args, bc)).await?;
+                bc = placed.bc;
+                hl = match placed.after {
+                    After::At(de) => de.add(1),
+                    After::Stop => break,
+                    After::Jump(next) => next,
+                };
+            }
+            0x01 => {
+                let address = args.word(gb);
+                hl = args.add(2);
+                bc = Box::pin(place_string(gb, Src::Ram(address), bc)).await?.bc;
+            }
+            0x03 => {
+                bc = args.word(gb);
+                gb.wram.text_dest = bc;
+                hl = args.add(2);
+            }
+            0x04 => {
+                let corner = args.word(gb);
+                let (b, c) = (args.add(2).byte(gb), args.add(3).byte(gb));
+                text_box_border(gb, corner, b, c);
+                hl = args.add(4);
+            }
+            0x05 => {
+                bc = coord(1, 16);
+                hl = args;
+            }
+            0x06 => {
+                if gb.wram.link_state != LINK_STATE_BATTLING {
+                    poke(gb, coord(18, 16), ch::DOWN_ARROW);
+                }
+                manual_text_scroll(gb).await?;
+                if gb.wram.link_state != LINK_STATE_BATTLING {
+                    poke(gb, coord(18, 16), ch::SPACE);
+                }
+                hl = args;
+            }
+            0x07 => {
+                poke(gb, coord(18, 16), ch::SPACE);
+                cont_text_no_pause(gb).await;
+                bc = coord(1, 16);
+                hl = args;
+            }
+            0x08 => {
+                let Src::Text(index, _) = hl else { break };
+                if !crate::engine::text_asm::run(gb, index).await? {
+                    log_unsupported(gb, index, "text_asm");
+                }
+                break; // `jp TextScriptEnd` → `TextScriptEndingText` (`TX_END`)
+            }
+            0x0A => {
+                joypad(gb).await?;
+                if gb.hram.joy_held & (PAD_A | PAD_B) == 0 {
+                    delay_frames(gb, 30).await;
+                }
+                hl = args;
+            }
+            0x0C => {
+                let count = args.byte(gb);
+                for _ in 0..count.max(1) {
+                    poke(gb, bc, ch::ELLIPSIS);
+                    bc = bc.wrapping_add(1);
+                    joypad(gb).await?;
+                    if gb.hram.joy_held & (PAD_A | PAD_B) == 0 {
+                        delay_frames(gb, 10).await;
+                    }
+                }
+                hl = args.add(1);
+            }
+            0x0D => {
+                manual_text_scroll(gb).await?;
+                hl = args;
+            }
+            0x0B | 0x0E..=0x16 => hl = args, // dźwięk bez dźwięku
+            _ => {
+                if let Src::Text(index, _) = hl {
+                    log_unsupported(gb, index, &format!("polecenie ${command:02X}"));
+                }
+                break;
+            }
+        }
+    }
+    gb.wram.letter_printing_delay_flags = saved;
+    Ok(bc)
+}
+
+/// Zapisuje do konsoli hosta informację o niewspieranym poleceniu (bez przerywania gry).
+fn log_unsupported(gb: &Gb, index: u16, what: &str) {
+    let name = gb
+        .data
+        .text
+        .names
+        .get(usize::from(index))
+        .map_or("?", String::as_str);
+    gb.port.log(&format!("[TEKST] {name}: {what} — kolejny etap"));
+}
+
+/// Rysuje standardową ramkę dialogu i wypisuje tekst `src` od (1, 14).
+///
+/// # Źródło asm
+/// `home/window.asm` → `PrintText` (`wTextBoxID = MESSAGE_BOX`, `DisplayTextBoxID`, `UpdateSprites`, `Delay3`),
+/// `PrintText_NoCreatingTextBox`; `engine/menus/text_box.asm` → `DisplayTextBoxID_` dla `MESSAGE_BOX`
+/// (`TextBoxCoordTable`: (0, 12)–(19, 17) → `TextBoxBorder` 18×4).
+///
+/// # Uproszczenia
+/// Brak.
+///
+/// # Errors
+/// Soft reset z `Joypad`.
+pub async fn print_text(gb: &mut Gb, src: Src) -> GameResult {
+    gb.wram.text_box_id = 1; // MESSAGE_BOX
+    text_box_border(gb, coord(0, 12), 4, 18);
+    update_sprites(gb);
+    delay3(gb).await;
+    print_text_no_creating_text_box(gb, src).await
+}
+
+/// Wypisuje tekst od (1, 14) bez rysowania ramki.
+///
+/// # Źródło asm
+/// `home/window.asm` → `PrintText_NoCreatingTextBox` (`bccoord 1, 14` / `jp TextCommandProcessor`).
+///
+/// # Errors
+/// Soft reset z `Joypad`.
+pub async fn print_text_no_creating_text_box(gb: &mut Gb, src: Src) -> GameResult {
+    text_command_processor(gb, src, coord(1, 14)).await?;
+    Ok(())
+}
+
+/// Przełącza migającą ▼ pod `hl` według liczników `hDownArrowBlinkCount1/2`.
+///
+/// # Źródło asm
+/// `home/window.asm` → `HandleDownArrowBlinkTiming` (`.downArrowOn`, `.downArrowOff`).
+///
+/// # Uproszczenia
+/// Brak (tempo wywołań — patrz [`LOOP_ITERATIONS_PER_FRAME`]).
+pub fn handle_down_arrow_blink_timing(gb: &mut Gb, hl: u16) {
+    if peek(gb, hl) == ch::DOWN_ARROW {
+        let c1 = gb.hram.down_arrow_blink_count1();
+        *c1 = c1.wrapping_sub(1);
+        if *c1 != 0 {
+            return;
+        }
+        let c2 = gb.hram.down_arrow_blink_count2();
+        *c2 = c2.wrapping_sub(1);
+        if *c2 != 0 {
+            return;
+        }
+        poke(gb, hl, ch::SPACE);
+        *gb.hram.down_arrow_blink_count1() = 0xFF;
+        *gb.hram.down_arrow_blink_count2() = 0x06;
+    } else {
+        let c1 = gb.hram.down_arrow_blink_count1();
+        if *c1 == 0 {
+            return;
+        }
+        *c1 = c1.wrapping_sub(1);
+        if *c1 != 0 {
+            return;
+        }
+        *c1 = c1.wrapping_sub(1);
+        let c2 = gb.hram.down_arrow_blink_count2();
+        *c2 = c2.wrapping_sub(1);
+        if *c2 != 0 {
+            return;
+        }
+        *c2 = 0x06;
+        poke(gb, hl, ch::DOWN_ARROW);
+    }
+}
+
+/// Czeka na A lub B, migając ▼ w (18, 16).
+///
+/// # Źródło asm
+/// `home/joypad2.asm` → `WaitForTextScrollButtonPress` (liczniki migania zapisane i przywrócone, `.loop`:
+/// `HandleDownArrowBlinkTiming`, `JoypadLowSensitivity`, `CableClub_Run`).
+///
+/// # Zgodność ze sprzętem
+/// Pętla bez `DelayFrame`: w każdej klatce pierwszy obrót widzi nowe przyciski, pozostałe (do
+/// [`LOOP_ITERATIONS_PER_FRAME`]) tylko odliczają miganie.
+///
+/// # Uproszczenia
+/// `TownMapSpriteBlinkingAnimation` i `CableClub_Run` (mapa miasta, kabel) — poza zakresem.
+///
+/// # Errors
+/// Soft reset z `Joypad`.
+pub async fn wait_for_text_scroll_button_press(gb: &mut Gb) -> GameResult {
+    let saved = (
+        *gb.hram.down_arrow_blink_count1(),
+        *gb.hram.down_arrow_blink_count2(),
+    );
+    *gb.hram.down_arrow_blink_count1() = 0;
+    *gb.hram.down_arrow_blink_count2() = 6;
+    loop {
+        handle_down_arrow_blink_timing(gb, coord(18, 16));
+        joypad_low_sensitivity(gb).await?;
+        if gb.hram.joy5 & (PAD_A | PAD_B) != 0 {
+            break;
+        }
+        for _ in 1..loop_iterations_per_frame(gb) {
+            handle_down_arrow_blink_timing(gb, coord(18, 16));
+        }
+        joypad_low_sensitivity(gb).await?; // kolejne obroty w tej samej klatce
+        delay_frame(gb).await;
+    }
+    *gb.hram.down_arrow_blink_count2() = saved.1;
+    *gb.hram.down_arrow_blink_count1() = saved.0;
+    Ok(())
+}
+
+/// Czeka na A lub B (poza walką przez kabel: 65 klatek).
+///
+/// # Źródło asm
+/// `home/joypad2.asm` → `ManualTextScroll` (`WaitForTextScrollButtonPress`, `SFX_PRESS_AB`).
+///
+/// # Uproszczenia
+/// Dźwięk pominięty.
+///
+/// # Errors
+/// Soft reset z `Joypad`.
+pub async fn manual_text_scroll(gb: &mut Gb) -> GameResult {
+    if gb.wram.link_state == LINK_STATE_BATTLING {
+        delay_frames(gb, 65).await;
+        return Ok(());
+    }
+    wait_for_text_scroll_button_press(gb).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::exec::{Step, Task};
+    use crate::mem::tests::test_gb;
+
+    #[test]
+    fn ramka_jak_textboxborder() {
+        let mut gb = test_gb();
+        text_box_border(&mut gb, coord(0, 12), 4, 18);
+        assert_eq!(gb.wram.tile(0, 12), Some(ch::BOX_TOP_LEFT));
+        assert_eq!(gb.wram.tile(19, 12), Some(ch::BOX_TOP_RIGHT));
+        assert_eq!(gb.wram.tile(0, 13), Some(ch::BOX_VERTICAL));
+        assert_eq!(gb.wram.tile(5, 14), Some(ch::SPACE));
+        assert_eq!(gb.wram.tile(19, 17), Some(ch::BOX_BOTTOM_RIGHT));
+        assert_eq!(gb.wram.tile(7, 17), Some(ch::BOX_HORIZONTAL));
+    }
+
+    #[test]
+    fn opoznienie_litery_trwa_tyle_klatek_ile_text_speed() {
+        let mut gb = test_gb();
+        gb.wram.letter_printing_delay_flags = 1 << BIT_FAST_TEXT_DELAY | 1 << BIT_TEXT_DELAY;
+        gb.wram.options = 3;
+        let mut frames = 0;
+        {
+            let mut task = Task::new(async {
+                print_letter_delay(&mut gb).await?;
+                Ok(())
+            });
+            while task.step() == Step::Running {
+                frames += 1;
+            }
+        }
+        assert_eq!(frames, 3);
+        gb.port.set_porsche(crate::port::Porsche { szybki_tekst: true });
+        let mut task = Task::new(async { print_letter_delay(&mut gb).await });
+        assert!(matches!(task.step(), Step::Finished(Ok(()))));
+    }
+
+    #[test]
+    fn miganie_strzalki_przelacza_po_licznikach() {
+        let mut gb = test_gb();
+        poke(&mut gb, coord(18, 16), ch::DOWN_ARROW);
+        *gb.hram.down_arrow_blink_count1() = 0;
+        *gb.hram.down_arrow_blink_count2() = 6;
+        // włączona: 256 × 6 obrotów do zgaszenia (licznik 2 maleje przy każdym zejściu licznika 1 do zera)
+        let mut n = 0;
+        while gb.wram.tile(18, 16) == Some(ch::DOWN_ARROW) {
+            handle_down_arrow_blink_timing(&mut gb, coord(18, 16));
+            n += 1;
+        }
+        assert_eq!(n, 256 * 6);
+    }
+}

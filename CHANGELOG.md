@@ -1,0 +1,198 @@
+# Changelog
+
+[Wersja PL](#wersja-pl) | [Wersja ENG](#wersja-eng)
+
+## Wersja PL
+
+### [0.1.0] - 2026-11-28
+
+#### Bezpieczeństwo
+- Przegląd przed publikacją: zapis PNG w `rustred-headless` atomowo z uprawnieniami 0600, wyjątek `cargo audit` zgodny
+  z `deny.toml`, obrazy w repozytorium bez metadanych (EXIF/ICC/C2PA), historia od nowa (jeden commit).
+
+#### Dodano
+- Skrypt `scripts/pobierz-pokered.sh` (i `.ps1` dla Windows): pobiera pret/pokered na przypiętym commicie `3c81434`;
+  launcher wskazuje go, gdy brakuje danych gry. Zrzuty okna w `assets/`.
+- ETAP R7a: gra od włączenia konsoli 1:1 z asm — ekran copyright, logo Game Freak ze spadającą gwiazdą, walka Nidorino
+  z Gengarem, ekran tytułowy (odbicie logo, wjazd wersji, kolejne Pokémony, krzyk) i menu główne (NEW GAME / OPTION);
+  „Odpal grę” startuje od ekranu copyright, soft reset wraca do tytułu. Golden trace'y od włączenia konsoli (1496
+  i 1810 klatek, z całym VRAM i OAM) zgodne z emulatorem. Opis: [docs/etapy/ETAP-R7a.md](docs/etapy/ETAP-R7a.md).
+- ETAP R6: NPC 1:1 z asm — wczytanie z `object_event`, losowe kroki i obroty, limit oddalenia z błędami oryginału,
+  obiekty przełączane (Oak ukryty na starcie), rozmowa z obrotem NPC do gracza; golden trace rozmowy z mamą
+  (1615 klatek) i NPC we wszystkich dotychczasowych trace'ach zgodne z emulatorem. Opis:
+  [docs/etapy/ETAP-R6.md](docs/etapy/ETAP-R6.md).
+- ETAP R5: silnik tekstu 1:1 z asm (ramki, `PlaceString`, `TextCommandProcessor`, `PrintLetterDelay` z TEXT SPEED,
+  migające ▼), tabliczki, regały i ukryte teksty, menu START (`HandleMenuInput`) i ekran OPTION; golden trace'y menu
+  START (419 klatek), tekst w pokoju Reda (613) i tabliczka w Pallet Town (688) zgodne z emulatorem.
+- ETAP R5: przełącznik **PAIN | PORSCHE** (domyślnie PORSCHE) w oknie głównym pod opisem, #24 Szybki tekst w Ustawieniach; komunikaty silnika
+  w konsoli. Opis: [docs/etapy/ETAP-R5.md](docs/etapy/ETAP-R5.md).
+- ETAP W: wygląd launchera jak PyRed [Hardware] / Strings Finder — panel boczny 300 px z falami, logo konsoli i kartą
+  stanu gry (mapa, pozycja, `wLastMap`), karty z cieniem, akcent `#ed458c`, tryb jasny (domyślny) i ciemny, PL/EN
+  w prawym górnym rogu, fonty systemowe SF Pro / SF Mono, osobne okna Ustawień i „O projekcie”. Opis:
+  [docs/etapy/ETAP-W.md](docs/etapy/ETAP-W.md).
+- Tryb zrzutów okna (funkcja Cargo `zrzuty`, tylko dev) do porównań ze wzorcami w `docs/design/`.
+- ETAP W0: specyfikacja wyglądu launchera ([docs/DESIGN_SPEC.md](docs/DESIGN_SPEC.md)) — paleta, wymiary,
+  typografia i kontrolki 1:1 ze Strings Finder v1.0.3 i MacPeach v1.0.1; wzorce graficzne w
+  [docs/design/](docs/design/README.md); plan przebudowy wyglądu (etap W) w [docs/PLAN.md](docs/PLAN.md).
+- ETAP R4: warpy i przejścia między mapami 1:1 z asm — schody, drzwi z krokiem wyjścia (`PlayerStepOutFromDoor`),
+  wyjścia `LAST_MAP`, ściemnienie, pół sekundy bez wejścia po warpie, połączenia map (`CheckMapConnections`),
+  `EnterMap`, `LoadMapData`, `LoadMapHeader`, `LoadTilesetHeader`; golden trace'y dom Reda (834 klatki) i Pallet Town ↔
+  Route 1 (412 klatek) zgodne z emulatorem.
+- ETAP R4: LOKACJE w launcherze — 220 miejsc z grafu warpów, wyszukiwarka, teleport. Opis:
+  [docs/etapy/ETAP-R4.md](docs/etapy/ETAP-R4.md).
+- ETAP R3: chodzenie po mapie 1:1 z asm — `OverworldLoop` (dwie klatki na iterację, obrót o 180° w miejscu, chodzenie
+  w miejscu przy ścianie), `JoypadOverworld` z symulowanymi przyciskami, `CollisionCheckOnLand`, `CheckTilePassable`,
+  pary kafelków, `HandleLedges` i skok (`_HandleMidJump`), `AdvancePlayerSprite` z przewijaniem i przerysowaniem wiersza
+  lub kolumny w VBlank, `UpdatePlayerSprite` (animacja, trawa zasłaniająca nogi), `DetectCollisionBetweenSprites`,
+  pełny `PrepareOAMData`, OAM DMA, paski sąsiednich map w `LoadTileBlockMap`.
+- ETAP R3: obraz LCD — tło z przewinięciem i sprite'y (odbicia, palety, priorytet trawy, 10 sprite'ów na linię).
+- ETAP R3: launcher `rustred` (okno `eframe`/`egui`) — gra w osobnym wątku w tempie 59,7275 kl./s, sterowanie z klawiatury,
+  Odpal grę, Zatrzymaj grę, Pauza / Graj dalej, Ustawienia (prędkość, powiększenie 3×, tryb ciemny, PL/EN), konsola,
+  O projekcie; trzymana spacja = 4×. Start w pokoju Reda.
+- ETAP R3: golden trace'y — narzędzie deweloperskie `rustred-golden` (emulator `boytacean`, ROM sprawdzany SHA-1 z
+  `roms.sha1`) i testy porównujące port z emulatorem w każdej klatce: Pallet Town (626 klatek) i Route 1 (494 klatki).
+- Opis etapu: [docs/etapy/ETAP-R3.md](docs/etapy/ETAP-R3.md).
+- ETAP R2: silnik bez okna — zegar 59,7275 kl./s bez dryfu, model `DelayFrame` (`async`/`.await`), joypad 1:1
+  (`ReadJoypad`, `Joypad`, `TrySoftReset`, `JoypadLowSensitivity`), pamięć gry z adresami z `pokered.sym`, palety
+  i fade’y (`GBPalNormal`, `LoadGBPal`, `GBFadeOutToBlack` i in.), `Random`, `TrackPlayTime`, widok mapy
+  (`LoadTileBlockMap`, `LoadCurrentMapView`) i render tła.
+- ETAP R2: wczytywanie danych z pokered — stałe, palety, 223 mapy, 24 tilesety (ok. 40 ms).
+- `rustred-headless render` (mapa do PNG) i `rustred-headless pomiar`.
+- Opis etapu i pomiary Python vs Rust: [docs/etapy/ETAP-R2.md](docs/etapy/ETAP-R2.md); mapa procedur:
+  [docs/asm-do-rust.md](docs/asm-do-rust.md).
+- ETAP R1: szkielet repozytorium — workspace Cargo (`rustred-asm`, `rustred-core`, `rustred-launcher`, `rustred-headless`),
+  Rust 1.100.0 przypięty w `rust-toolchain.toml`, `Cargo.lock`.
+- Dokumentacja: plan przeniesienia z pomiarami PyRed ([docs/PLAN.md](docs/PLAN.md)), decyzje projektowe
+  ([docs/DECYZJE.md](docs/DECYZJE.md)), decyzje o przyciskach launchera, w tym tryby PAIN / PORSCHE
+  ([docs/DECYZJE-MENU.md](docs/DECYZJE-MENU.md)), opis etapu ([docs/etapy/ETAP-R1.md](docs/etapy/ETAP-R1.md)).
+- CI (przygotowane): rustfmt, clippy, testy na Linuksie, macOS i Windows, rustdoc, cargo-deny, cargo-audit, gitleaks,
+  CodeQL, OpenSSF Scorecard, Dependabot; workflow wydań z `SHA256SUMS` i atestacją pochodzenia.
+
+#### Zmieniono
+- Nazewnictwo: opcja #25 to „Jakość PAIN / BEST” (dawniej OG / BEST); w kodzie i dokumentach nie ma już „turbo” ani „fast”
+  jako nazw trybu lub przyspieszaczy. Plan: przełącznik PAIN/PORSCHE w ETAPIE R5, każdy brakujący element launchera
+  przypisany do kroku ([docs/PLAN.md](docs/PLAN.md)).
+- ETAP R3, względem PyRed: krok trwa 17 klatek (klatka „lag” jak na GB; przy skoku z półki 16), początek skoku trwa
+  klatkę dłużej (kopia grafiki cienia w VBlank), sprite'y są o klatkę za stanem gry (OAM DMA), na brzegu mapy widać
+  sąsiednią mapę; stuknięcie krótsze niż klatka liczy się raz (PyRed: 3 odczyty).
+- `rustred-headless render` rysuje też gracza; `pomiar` mierzy `OverworldLoop` i pełny obraz.
+- Względem PyRed zachowanie jak w asm: `TrySoftReset` czeka klatkę (licznik nie wraca do 16),
+  `CountDownIgnoreInputBitReset` czyści też `BIT_UNKNOWN_5_1/5_2` i `hJoyHeld/Pressed`, fade’y ustawiają `rOBP1`,
+  `DelayFrames(0)` = 256 klatek, losowość z `Random_` zamiast generatora Pythona.
+
+#### Naprawiono
+- Długość paska sąsiedniej mapy z ujemnym przesunięciem (makro `connection`: `_len − _src`; np. Route 1 → Viridian City).
+
+#### Bezpieczeństwo
+- ETAP R3: parsery tabel (`db`, `coll_tiles`, `SpriteFacingAndAnimationTable`, `connection`) z limitami, arytmetyką
+  `checked_*` i testami `proptest`; parsery skryptów wejść i trace'ów bez paniki (limity linii, klatek, kolumn).
+- Launcher bez sieci, schowka, otwierania linków i zapisu plików; konsola czyści znaki sterujące (CWE-150).
+- `deny.toml`: graf zależności tylko dla platform wydań; wyjątek licencji tylko dla fontów egui; wyjątek advisory
+  `chrono` (brak opiekuna) tylko dla narzędzia deweloperskiego. Workflow wydań pakuje jawną listę binarek.
+- Model zagrożeń ([docs/bezpieczenstwo/model-zagrozen.md](docs/bezpieczenstwo/model-zagrozen.md)) i `SECURITY.md`.
+- `#![forbid(unsafe_code)]` w każdym crate; clippy zabrania `unwrap`, `expect`, `panic` i `print` poza testami,
+  w parserach także indeksowania bez sprawdzenia i arytmetyki bez kontroli przepełnień.
+- `deny.toml`: tylko crates.io, licencje zgodne z MIT, znane podatności i crate'y niewspierane jako błąd,
+  zakaz zależności sieciowych.
+- Parser wyrażeń RGBDS bez `eval` (arytmetyka z kontrolą przepełnień, limity długości i głębokości) — zamyka
+  znalezisko PY-1 z PyRed (zawieszenie na `9**9**9`).
+- Odczyt plików: tylko zwykłe pliki, limit rozmiaru na typ, ścieżki nie wychodzą poza katalog pokered (symlinki, `..`) —
+  zamyka PY-2 (zawieszenie na FIFO); testy regresji w `crates/asm/tests/bezpieczenstwo.rs`.
+- `.gitignore` chroni przed dodaniem danych Nintendo (pokered, ROM-y, `.sav`, `.sym`), zrzutów ekranu i plików
+  z lokalnymi ścieżkami.
+
+## Wersja ENG
+
+### [0.1.0] - 2026-11-28
+
+#### Security
+- Pre-publication review: `rustred-headless` writes PNG files atomically with 0600 permissions, `cargo audit` exception
+  matching `deny.toml`, images in the repository without metadata (EXIF/ICC/C2PA), history started anew (one commit).
+
+#### Added
+- `scripts/pobierz-pokered.sh` (and `.ps1` for Windows): downloads pret/pokered at the pinned commit `3c81434`; the
+  launcher points to it when the game data is missing. Window screenshots in `assets/`.
+- Stage R7a: the game from power-on, ported 1:1 from asm — copyright screen, Game Freak logo with the shooting star,
+  Nidorino vs Gengar fight, title screen (logo bounce, version slide-in, rotating Pokémon, cry) and the main menu
+  (NEW GAME / OPTION); “Run game” starts at the copyright screen, soft reset returns to the title. Golden traces from
+  power-on (1496 and 1810 frames, including all VRAM and OAM) match the emulator. Details (Polish):
+  [docs/etapy/ETAP-R7a.md](docs/etapy/ETAP-R7a.md).
+- Stage R6: NPCs ported 1:1 from asm — loading from `object_event`, random steps and turns, the original's buggy
+  wander limit, toggleable objects (Oak hidden at the start), talking with the NPC turning to the player; a golden trace
+  of talking to Mom (1615 frames) and NPCs in all earlier traces match the emulator. Details (Polish):
+  [docs/etapy/ETAP-R6.md](docs/etapy/ETAP-R6.md).
+- Stage R5: text engine ported 1:1 from asm (boxes, `PlaceString`, `TextCommandProcessor`, `PrintLetterDelay` with TEXT
+  SPEED, blinking ▼), signs, bookshelves and hidden texts, the START menu (`HandleMenuInput`) and the OPTION screen;
+  golden traces of the START menu (419 frames), text in Red's room (613) and a Pallet Town sign (688) match the emulator.
+- Stage R5: **PAIN | PORSCHE** switch in the main window under the description (PORSCHE by default), #24 Instant text in Settings; engine messages in the
+  console. Details (Polish): [docs/etapy/ETAP-R5.md](docs/etapy/ETAP-R5.md).
+- Stage W: launcher styled like PyRed [Hardware] / Strings Finder — 300 px sidebar with waves, console logo and a
+  game-state card (map, position, `wLastMap`), shadowed cards, `#ed458c` accent, light (default) and dark mode, PL/EN in
+  the top-right corner, SF Pro / SF Mono system fonts, separate Settings and About windows. Details:
+  [docs/etapy/ETAP-W.md](docs/etapy/ETAP-W.md).
+- Window screenshot mode (Cargo feature `zrzuty`, development only) for comparison with `docs/design/`.
+- Stage W0: launcher appearance specification ([docs/DESIGN_SPEC.md](docs/DESIGN_SPEC.md)) — palette, sizes,
+  typography and controls 1:1 with Strings Finder v1.0.3 and MacPeach v1.0.1; reference screenshots in
+  [docs/design/](docs/design/README.md); appearance rebuild plan (stage W) in [docs/PLAN.md](docs/PLAN.md).
+- Stage R4: warps and map transitions ported 1:1 from asm — stairs, doors with the step-out (`PlayerStepOutFromDoor`),
+  `LAST_MAP` exits, fade, half a second of ignored input after a warp, map connections (`CheckMapConnections`),
+  `EnterMap`, `LoadMapData`, `LoadMapHeader`, `LoadTilesetHeader`; golden traces of Red's house (834 frames) and
+  Pallet Town ↔ Route 1 (412 frames) match the emulator.
+- Stage R4: LOCATIONS in the launcher — 220 places from the warp graph, search, teleport.
+- Stage R3: walking around the map ported 1:1 from asm — `OverworldLoop` (two frames per iteration, 180° turn in place,
+  walking in place against a wall), `JoypadOverworld` with simulated buttons, `CollisionCheckOnLand`, `CheckTilePassable`,
+  tile pairs, `HandleLedges` and the jump (`_HandleMidJump`), `AdvancePlayerSprite` with scrolling and row/column redraw
+  in VBlank, `UpdatePlayerSprite` (animation, grass covering the legs), `DetectCollisionBetweenSprites`, full
+  `PrepareOAMData`, OAM DMA, neighbouring map strips in `LoadTileBlockMap`.
+- Stage R3: LCD image — scrolled background and sprites (flips, palettes, grass priority, 10 sprites per line).
+- Stage R3: the `rustred` launcher (`eframe`/`egui` window) — the game in its own thread at 59.7275 fps, keyboard
+  controls, Run game, Stop game, Pause / Continue, Settings (speed, 3× zoom, dark mode, PL/EN), console, About; holding
+  Space = 4×. Starts in Red's room.
+- Stage R3: golden traces — the `rustred-golden` developer tool (`boytacean` emulator, ROM checked against the SHA-1 in
+  `roms.sha1`) and tests comparing the port with the emulator in every frame: Pallet Town (626 frames) and Route 1
+  (494 frames).
+- Stage R2: windowless engine — drift-free 59.7275 fps clock, `DelayFrame` model (`async`/`.await`), 1:1 joypad
+  (`ReadJoypad`, `Joypad`, `TrySoftReset`, `JoypadLowSensitivity`), game memory with `pokered.sym` addresses,
+  palettes and fades, `Random`, `TrackPlayTime`, map view (`LoadTileBlockMap`, `LoadCurrentMapView`) and background
+  rendering.
+- Stage R2: loading pokered data — constants, palettes, 223 maps, 24 tilesets (about 40 ms).
+- `rustred-headless render` (map to PNG) and `rustred-headless pomiar` (measurements).
+- Stage R1: repository skeleton — Cargo workspace (`rustred-asm`, `rustred-core`, `rustred-launcher`, `rustred-headless`),
+  Rust 1.100.0 pinned in `rust-toolchain.toml`, `Cargo.lock`.
+- Documentation (Polish): porting plan with PyRed measurements, design decisions, launcher button decisions including
+  the PAIN / PORSCHE modes, stage description.
+- CI (prepared): rustfmt, clippy, tests on Linux, macOS and Windows, rustdoc, cargo-deny, cargo-audit, gitleaks, CodeQL,
+  OpenSSF Scorecard, Dependabot; a release workflow with `SHA256SUMS` and a provenance attestation.
+
+#### Changed
+- Naming: option #25 is “Quality PAIN / BEST” (formerly OG / BEST); “turbo” and “fast” are no longer used as names of
+  the mode or speed-ups in code and docs. Plan: PAIN/PORSCHE switch in stage R5, every missing launcher element assigned
+  to a step ([docs/PLAN.md](docs/PLAN.md)).
+- Stage R3, compared with PyRed: a step takes 17 frames (a “lag” frame as on the GB; 16 when jumping a ledge), the start of
+  a jump takes one frame longer (shadow graphics copied in VBlank), sprites are one frame behind the game state (OAM DMA),
+  the neighbouring map is visible at the map edge; a tap shorter than a frame counts once (PyRed: 3 reads).
+- `rustred-headless render` also draws the player; `pomiar` measures `OverworldLoop` and the full image.
+- Compared with PyRed, behaviour now follows the asm: `TrySoftReset` waits a frame (the counter is not reset),
+  `CountDownIgnoreInputBitReset` also clears `BIT_UNKNOWN_5_1/5_2` and `hJoyHeld/Pressed`, fades set `rOBP1`,
+  `DelayFrames(0)` waits 256 frames, randomness comes from `Random_` instead of Python’s generator.
+
+#### Fixed
+- The length of a neighbouring map strip with a negative offset (`connection` macro: `_len − _src`; e.g. Route 1 →
+  Viridian City).
+
+#### Security
+- Stage R3: table parsers (`db`, `coll_tiles`, `SpriteFacingAndAnimationTable`, `connection`) with limits, `checked_*`
+  arithmetic and `proptest` tests; input-script and trace parsers never panic (line, frame and column limits).
+- The launcher has no network, clipboard, link opening or file writes; the console strips control characters (CWE-150).
+- `deny.toml`: dependency graph limited to release platforms; a license exception only for the egui fonts; an advisory
+  exception for `chrono` (unmaintained) only for the developer tool. The release workflow packages an explicit binary list.
+- Threat model and `SECURITY.md`.
+- `#![forbid(unsafe_code)]` in every crate; clippy forbids `unwrap`, `expect`, `panic` and `print` outside tests, and
+  in the parsers also unchecked indexing and arithmetic without overflow checks.
+- `deny.toml`: crates.io only, MIT-compatible licenses, known vulnerabilities and unmaintained crates are errors,
+  network dependencies are banned.
+- RGBDS expression parser without `eval` (overflow-checked arithmetic, length and depth limits) — fixes PyRed
+  finding PY-1 (hang on `9**9**9`).
+- File reading: regular files only, a size limit per type, paths cannot leave the pokered directory (symlinks, `..`) —
+  fixes PY-2 (hang on a FIFO); regression tests in `crates/asm/tests/bezpieczenstwo.rs`.
+- `.gitignore` prevents adding Nintendo data (pokered, ROMs, `.sav`, `.sym`), screenshots and files with local paths.

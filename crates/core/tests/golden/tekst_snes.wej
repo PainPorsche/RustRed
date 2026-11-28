@@ -1,0 +1,23 @@
+# Golden trace: napis przy SNES w pokoju Reda — ukryty obiekt, tekst predef, <PLAYER>, <CONT> (ETAP R5).
+# Nagranie: rustred-golden nagraj --skrypt crates/core/tests/golden/tekst_snes.wej --out crates/core/tests/golden/tekst_snes.csv
+#
+# Przygotowanie (tylko emulator): intro jak w pallet_town.wej, gracz w pokoju Reda (3,6); SNES w (3,5)
+A 1, - 1 x 1600
+- 120
+start
+# --- nagrywane ---
+- 10
+# obrót w górę w miejscu i A
+UP 2, - 30
+A 1
+# litery, ▼ i przewijanie (<CONT>), koniec tekstu, zamknięcie okna
+- 150
+A 1
+- 150
+A 1
+- 150
+A 1
+- 80
+# po zamknięciu: krok w lewo
+LEFT 16
+- 20

@@ -1,0 +1,35 @@
+# Golden trace: menu START i OPTION w pokoju Reda (ETAP R5).
+# Nagranie: rustred-golden nagraj --skrypt crates/core/tests/golden/menu_start.wej --out crates/core/tests/golden/menu_start.csv
+#
+# Przygotowanie (tylko emulator): intro jak w pallet_town.wej, gracz w pokoju Reda (3,6)
+A 1, - 1 x 1600
+- 120
+start
+# --- nagrywane ---
+- 10
+# menu START (bez POKéDEX: POKéMON, ITEM, imię, SAVE, OPTION, EXIT)
+START 3
+- 50
+# kursor na OPTION i wejście
+DOWN 1, - 8 x 4
+A 1
+- 40
+# TEXT SPEED: MEDIUM → SLOW, BATTLE ANIMATION: ON → OFF, CANCEL
+RIGHT 1, - 8
+DOWN 1, - 8
+RIGHT 1, - 8
+DOWN 1, - 8
+DOWN 1, - 8
+A 1
+- 40
+# w górę do POKéMON i zawinięcie na EXIT, w dół z EXIT na POKéMON (zawija RedisplayStartMenu)
+UP 1, - 8 x 5
+DOWN 1, - 8
+# POKéMON przy pustej drużynie: menu rysuje się od nowa
+A 1
+- 40
+# B zamyka menu (ramki tekstu 4 klatki, CloseTextDisplay)
+B 1
+- 60
+RIGHT 16
+- 20

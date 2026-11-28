@@ -1,0 +1,92 @@
+//! `home/hidden_events.asm`, `engine/events/hidden_events/bookshelves.asm`, `engine/events/card_key.asm`:
+//! A przy ukrytym obiekcie, półce albo drzwiach na kartę (ETAP R5).
+
+use crate::data::HiddenFunction;
+use crate::engine::overworld::hidden_events::check_for_hidden_event;
+use crate::exec::GameResult;
+use crate::home::text::{coord, peek};
+use crate::home::text_script::print_predef_text_id;
+use crate::home::window::enable_auto_text_box_drawing;
+use crate::hw::{PAD_A, SPRITE_FACING_UP, sprite1};
+use crate::mem::Gb;
+
+/// A w `OverworldLoop`: ukryty obiekt, potem półka/rzeźba, potem drzwi na kartę; wynik w `hItemAlreadyFound`
+/// (0 = coś obsłużono, `$FF` = nic).
+///
+/// # Źródło asm
+/// `home/hidden_events.asm` → `CheckForHiddenEventOrBookshelfOrCardKeyDoor` (`.hiddenEventNotFound`,
+/// `.nothingFound`, `.done`).
+///
+/// # Uproszczenia
+/// Procedury ukrytych obiektów inne niż tekst predef (`call EnableAutoTextBoxDrawing` + `tx_pre_jump`), np. PC,
+/// ukryte przedmioty, kosze w Vermilion — kolejne etapy: komunikat w konsoli, A uznane za obsłużone (jak po
+/// wykonaniu procedury).
+///
+/// # Errors
+/// Soft reset z `Joypad`.
+pub async fn check_for_hidden_event_or_bookshelf_or_card_key_door(gb: &mut Gb) -> GameResult {
+    if gb.hram.joy_held & PAD_A == 0 {
+        gb.hram.item_already_found = 0xFF;
+        return Ok(());
+    }
+    if let Some(function) = check_for_hidden_event(gb) {
+        match function {
+            HiddenFunction::PredefText(id) => {
+                enable_auto_text_box_drawing(gb);
+                print_predef_text_id(gb, id).await?;
+            }
+            HiddenFunction::Other(name) => gb.port.log(&format!("[A] ukryty obiekt: {name} — kolejny etap")),
+        }
+        gb.hram.item_already_found = 0;
+        return Ok(());
+    }
+    print_bookshelf_text(gb).await?;
+    gb.hram.item_already_found = if gb.hram.interacted_with_bookshelf == 0 {
+        0
+    } else {
+        0xFF
+    };
+    Ok(())
+}
+
+/// Tekst półki albo rzeźby przed graczem patrzącym w górę (kafelek (8, 7) ekranu i tileset w `BookshelfTileIDs`).
+///
+/// # Źródło asm
+/// `engine/events/hidden_events/bookshelves.asm` → `PrintBookshelfText` (`.loop`, `.noMatch` → `PrintCardKeyText`).
+///
+/// # Errors
+/// Soft reset z `Joypad`.
+pub async fn print_bookshelf_text(gb: &mut Gb) -> GameResult {
+    if gb.wram.spr1(sprite1::FACING_DIRECTION) == SPRITE_FACING_UP {
+        let (tileset, tile) = (gb.wram.cur_map_tileset, peek(gb, coord(8, 7)));
+        let shelf = gb
+            .data
+            .text
+            .bookshelves
+            .iter()
+            .find(|b| b.tileset == tileset && b.tile == tile)
+            .copied();
+        if let Some(shelf) = shelf {
+            enable_auto_text_box_drawing(gb);
+            print_predef_text_id(gb, shelf.text).await?;
+            gb.hram.interacted_with_bookshelf = 0;
+            return Ok(());
+        }
+    }
+    gb.hram.interacted_with_bookshelf = 0xFF;
+    print_card_key_text(gb);
+    Ok(())
+}
+
+/// Drzwi na kartę w Silph Co.
+///
+/// # Źródło asm
+/// `engine/events/card_key.asm` → `PrintCardKeyText` (poza mapami z `SilphCoMapList` — od razu powrót).
+///
+/// # Uproszczenia
+/// W Silph Co (poza zakresem PyRed po ETAPIE 5) — komunikat w konsoli.
+pub fn print_card_key_text(gb: &mut Gb) {
+    if gb.data.text.card_key_maps.contains(&gb.wram.cur_map) {
+        gb.port.log("[A] drzwi na kartę (Silph Co) — kolejny etap");
+    }
+}

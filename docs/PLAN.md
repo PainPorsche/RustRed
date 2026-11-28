@@ -1,0 +1,422 @@
+# RustRed [Hardware] — plan kroków i stan
+
+Stan na 2026-11-27, sprawdzony w kodzie (`git log`, pliki w `crates/`, `cargo test --workspace` z `POKERED_DIR`:
+137 testów, 0 nieudanych; `cargo clippy -D warnings` bez uwag). Postęp i zasady pracy: [PROGRESS.md](PROGRESS.md).
+
+Etapy przygotowawcze (przed krokami 1–12):
+- [x] **R0a — Rozpoznanie**: przeczytanie PyRed, pokered, repozytoriów MacPeach i strings_finder, `cybersec.md`;
+  szkic planu z pomiarami, inwentarzem, uproszczeniami i modelem zagrożeń (sekcje 0–9 niżej).
+- [x] **R0b — Przegląd przycisków launchera**: pytania o każdy przycisk; decyzje w [DECYZJE-MENU.md](DECYZJE-MENU.md).
+
+[NIEPEWNE] Numeracja „12 kroków”: kroki 1–3 pochodzą z promptu właściciela (R1–R3), kroki 4–12 to moja propozycja
+kolejności z raportu po R3 (R4–R12); właściciel nie zatwierdził jej formalnie, ale polecił „zacznij etap R4”.
+
+## Kroki
+
+1. [x] **R1 — Szkielet repo i bezpieczeństwo (bez logiki gry).** `git init`, `.gitignore` przed pierwszym `git add`
+   (pokered/, ROM-y, `*.sav`, `target/`, zrzuty, katalog referencji, `.DS_Store`, `.idea/`), sprawdzenie `git status`
+   i gitleaks; workspace, `rust-toolchain.toml`, lints, `deny.toml`, `SECURITY.md`, `LICENSE` (MIT — tylko kod
+   właściciela), README PL/ENG, `CHANGELOG.md`, `docs/` (PLAN, DECYZJE, DECYZJE-MENU, bezpieczeństwo), workflowy CI
+   i Dependabot (przygotowane, nieuruchomione). Commit `ETAP R1: …` + `ETAP R1 — dokumentacja`.
+   — commity `9fe9121`, `1cd5b24`.
+2. [x] **R2 — Fundament sprzętowy.** Zegar 59,7275 kl./s i pętla stałego kroku; model `DelayFrame` z testem liczby
+   klatek; joypad 1:1 (`home/joypad.asm`, `engine/joypad.asm`, `home/joypad2.asm`) z testami na sekwencjach wejść;
+   pamięć gry (WRAM/HRAM), palety `rBGP`/`rOBP0` + fade'y, `wTileMap`; bezpieczny parser pokered + `proptest`; render
+   mapy (np. `PalletTown`, `ViridianCity`) headless do PNG i porównanie z renderem starego projektu oraz z emulatorem
+   (zrzuty lokalnie, poza repo); pomiar czasu startu i klatki vs Python.
+   — commity `d598f34`, `6aa2b8f`, `dc99355`, `33cb870`.
+3. [x] **R3 — Chodzenie klatka w klatkę.** `OverworldLoop`, `AdvancePlayerSprite`, obrót w miejscu, kolizje,
+   chodzenie w miejscu, `UpdatePlayerSprite`, trawa zasłaniająca nogi, półki (`HandleLedges`); narzędzie golden trace
+   + testy: przejście po Pallet Town i Route 1 ze skryptem wejść, porównanie zmiennych RAM klatka po klatce z emulatorem;
+   minimalny launcher: okno, gra na środku, sterowanie z klawiatury (strzałki/WASD, Z/J = A, X/K = B, Enter = START,
+   Backspace/prawy Shift = SELECT) i tylko przyciski z R0b, które już działają. Po R3 stop i raport.
+   — commity `8fe1693`, `6bd7ef9`, `ad8a749`. Uwaga: egui nie odróżnia prawego Shift — SELECT to każdy Shift.
+4. [x] **R4 — Drzwi i przejścia między mapami (dom Reda ↔ Pallet ↔ Route 1), razem z LOKACJAMI.** Warpy (schody,
+   drzwi, `LAST_MAP`, krok wyjścia z drzwi), połączenia map, `EnterMap`/`LoadMapData`/`LoadMapHeader`; golden trace'y
+   dom Reda i Pallet ↔ Route 1; lista LOKACJI z teleportem w launcherze.
+   — commity `3c96dce`, `c0a4e9d`. Zakres opisany w [etapy/ETAP-R4.md](etapy/ETAP-R4.md).
+5. [x] **R5 — Tekst, tabliczki, podstawy menu START i przełącznik PAIN/PORSCHE.** (po etapie W — niżej)
+   Ramki i drukowanie tekstu 1:1 z asm (`TextBoxBorder`, `PrintText`, `PrintLetterDelay` z TEXT SPEED z `wOptions`,
+   migające ▼ z `hDownArrowBlinkCount1/2`), tabliczki (A), podstawy menu START (`HandleMenuInput`).
+   **Przełącznik PAIN | PORSCHE** w Ustawieniach (nazwy dokładnie takie, w tej kolejności; domyślnie PORSCHE): na tym
+   etapie steruje przyspieszaczem **#24 Szybki tekst** (sam domyślnie wyłączony, włączany przez PORSCHE); każdy
+   przyspieszacz da się przełączyć osobno; zatrzask klawiszy nie należy do trybu. Decyzja właściciela 2026-11-27.
+6. [x] **R6 — NPC (ruch losowy).** `UpdateNPCSprite`, `TryWalking`, kolizje i limit oddalenia (z błędami oryginału),
+   obiekty przełączane, rozmowa z NPC; karta stanu gry i LOKACJE bez zmian. Ruch skryptowy przeniesiony do R8 (D45).
+7. **R7 — Intro** (podział na R7a/R7b — decyzja właściciela, D48). Start „Odpal grę” od ekranu copyright jak w PyRed.
+   - [x] **R7a — Włączenie konsoli, intro, tytuł, menu główne.** `Init`, `LoadSGB` (DMG), copyright, logo Game Freak ze
+     spadającą gwiazdą, walka Nidorino z Gengarem, ekran tytułowy, menu główne bez zapisu (NEW GAME / OPTION); golden
+     od włączenia konsoli. — commity `d129932` + dokumentacja, raport [etapy/ETAP-R7a.md](etapy/ETAP-R7a.md).
+   - [ ] **R7b — Przemowa Oaka i imiona.** `StartNewGame`, `OakSpeech`, `FadeInIntroPic`, `MovePicLeft`, wybór imion
+     (RED/ASH/JACK, BLUE/GARY/JOHN), ekran wpisywania imienia, zmniejszenie Reda i wejście do pokoju (zastępuje most
+     `init_new_game` w launcherze).
+8. [ ] **R8 — Fabuła Pallet i laboratorium Oaka.** Skrypty map z PyRed (Oak, rywal, paczka), flagi `EVENT_*`, ruch
+   skryptowy NPC (`wNPCMovementDirections`, `DoScriptedNPCMovement`, D45), leczenie u mamy.
+9. [ ] **R9 — Dzikie walki.** `TryDoWildEncounter`, wzór obrażeń Gen 1; w launcherze **#16 Dzika walka** (losowanie slotu
+   `WildMonEncounterSlotChances` bieżącej mapy, na mapie bez dzikich — komunikat) i **#18 Następny dziki** (teleport po
+   kolei na każde pole trawy bieżącej mapy, w kółko); do przełącznika PAIN/PORSCHE dochodzą **#27 Szybkie walki**,
+   **#28 przyspieszenie animacji ataków** (domyślnie 4×; wł./wył. tylko w OPTION gry), **#29 A pomija** przejście,
+   animacje i pasek HP.
+10. [ ] **R10 — Trenerzy i rywal.** `CheckTrainerSight`, walki z trenerami; w launcherze **„Następny przeciwnik”** (nowy
+    przycisk: teleport przed kolejnego niepokonanego trenera, tylko w bieżącej lokacji).
+11. [ ] **R11 — Prawdziwe `.sav` (Zapisz, Wczytaj, CONTINUE).** **#2 Zapisz grę** i SAVE z menu START (`SaveMainData`,
+    `CalcCheckSum`, zapis atomowy 0600), **#3 Wczytaj grę** i CONTINUE (walidacja sumy i zakresów); **zapamiętywanie
+    ustawień launchera** (motyw, język, prędkość, powiększenie, PAIN/PORSCHE, przyspieszacze) — zapis atomowy, walidacja.
+12. [ ] **R12 — Pełny launcher.** **#11 + #17 + #20 kolejka „Następne kroki gry”** (etapy intra, potem wszystkie kroki do
+    Hall of Fame; kliknięty krok znika do „Wykonane”, „od nowa”; teleport + flagi `EVENT_*`; kroki jeszcze nieobsługiwane
+    oznaczone) i **„Następna interakcja”** (pierwszy krok kolejki); **#4 Walkthrough** (40 kroków, 12 rozdziałów,
+    teleport, odhaczanie, siatka „contributions”, okno niemodalne); **#13 nakładka debugowania F1**; **#19 edytor save'ów**
+    (E1 źródła „Gra na żywo”/„Plik .sav…”, E2 Wczytaj do gry, E3 Zapisz, E4 Zastosuj/Dodaj, E5 Ulecz, E6 Usuń, E7 lista
+    gatunków wg Pokédexu, E8 pola z walidacją, E9 listy z wyszukiwarką bez blokowania); **#10 osobne okno** (ta sama gra,
+    ten sam proces); **#25 Jakość PAIN / BEST** (palety SGB); sprawdzenie LOKACJI 220 vs 221.
+
+Każdy element launchera z `DECYZJE-MENU.md`, którego jeszcze nie ma, jest przypisany do kroku powyżej (stan w
+[PROGRESS.md](PROGRESS.md) → „Decyzje R0b w kodzie”). Szczegółowy zakres powstaje na początku każdego kroku.
+
+## Etap W — Przywrócenie wyglądu Strings Finder/MacPeach
+
+Wstawiony przed R5 na polecenie właściciela (2026-11-27): obecny wygląd launchera (domyślne style egui) jest błędny.
+Zmieniamy **wyłącznie wygląd**; funkcje przycisków (`DECYZJE-MENU.md`) i logika gry bez zmian. Wartości:
+[DESIGN_SPEC.md](DESIGN_SPEC.md), zrzuty: [design/](design/README.md). Każdy krok: zrzut okna jasny/ciemny × PL/EN,
+porównanie ze wzorcem, różnice do `PROGRESS.md`, potem commity `ETAP Wn: …` + `ETAP Wn — dokumentacja`.
+
+0. [x] **W0 — Specyfikacja wyglądu (bez zmian kodu).** `DESIGN_SPEC.md`, `docs/design/` (8 zrzutów + opis),
+   ten plan. Odpowiedzi P1–P8 przyszły 2026-11-27 (§12). Raport: [etapy/ETAP-W0.md](etapy/ETAP-W0.md).
+   — commity `0f1f105` + dokumentacja.
+1. [x] **W1 — `motyw.rs` i narzędzie zrzutów.** Paleta jasna/ciemna 1:1 z §2, stałe §3, czcionki §4 (wg P2),
+   funkcje `zmieszaj`, zaokrąglony prostokąt, gradient poziomy/pionowy, cień 5-warstwowy, Bézier fal, logo (P3),
+   ikony §9 jako funkcje `Painter`; tryb zrzutów (P8). Test jednostkowy: każdy kolor palety = hex z §2 (bajt w bajt),
+   `zmieszaj` = wynik Pythona dla kilku par. Akceptacja: test palety przechodzi; zrzut arkusza ikon i próbki kolorów.
+2. [x] **W2 — Panel boczny.** 300 px, nagłówek 202 px z gradientem i falami, logo, nazwa, wersja; karta stanu gry
+   (Status/Pozycja/wLastMap/Mapy, odczyt z wątku gry); pozycje „Odpal grę” (aktywna) i „Zatrzymaj grę”; separator;
+   pozycje dolne (P6); przewijanie. Akceptacja: zrzut zgodny z `docs/design/strings_finder_pl.png` (panel) i
+   `strings_finder_en.png` (ciemny) — wymiary w px logicznych jak §3.4, kolory jak §2.
+3. [x] **W3 — Obszar główny.** Okno bez paska tytułu (macOS), rozmiar R1, tło `tlo`, PL|EN i księżyc/słońce w prawym
+   górnym rogu (przełączanie bez restartu), tytuł z drugim słowem w akcencie i podtytuł (P7), przewijanie pionowe.
+   Akceptacja: zrzut zgodny z górą `docs/design/strings_finder_pl.png` i `strings_finder_en.png`.
+4. [x] **W4 — Karty i kontrolki.** `Karta` (promień 16, cień 8/3), nagłówki sekcji, karta gry (ramka ekranu,
+   etykietki Pauza/Graj dalej, licznik klatek, podpowiedź sterowania), karta LOKACJE z `PoleTekstowe` i listą,
+   pusty stan; Licznik, PoleWyboru, Etykietka, pasek przewijania. Akceptacja: zrzut zgodny z kartą „Parametry”
+   i etykietkami w `docs/design/strings_finder_*.png`.
+5. [x] **W5 — Konsola.** Karta pod grą (wysokość 200, `odstep=6`), nagłówek „KONSOLA GRY” + „Wyczyść”, tło wg P4,
+   monospace `kod`, wyróżnienia `akcent`/`tekst_drugi`, pusta konsola. Akceptacja: zrzut zgodny z kartą „WYNIKI”
+   w `docs/design/strings_finder_*.png`.
+6. [x] **W6 — Ustawienia i „O projekcie”.** Wg P5: karta z Licznikiem/etykietkami prędkości i powiększenia (bez
+   języka i motywu — są w rogu), „O projekcie” w stylu karty. Akceptacja: zrzut zgodny ze stylem kart
+   `docs/design/macpeach_*.png` (przyciski, odznaki) i `strings_finder_*.png` (kontrolki).
+7. [x] **W7 — Porównanie zrzutów i poprawki.** Komplet 4 zrzutów (jasny/ciemny × PL/EN) w `zrzuty/` obok wzorców,
+   lista różnic w `PROGRESS.md`, poprawki do zera różnic poza celowymi (opisanymi w `DESIGN_SPEC.md` §12).
+   Akceptacja: właściciel ogląda i zatwierdza.
+
+   W1–W7 — commit `72ebb25` + dokumentacja; decyzje P1–P8 w `DESIGN_SPEC.md` §12, porównanie zrzutów w
+   [etapy/ETAP-W.md](etapy/ETAP-W.md). Zrzuty: funkcja `zrzuty` (wdrożona wg propozycji; okna pomocnicze osadzane).
+
+**Zrzuty okna** (do ustalenia w P8; propozycja): funkcja Cargo `zrzuty` w `rustred-launcher` (tylko dev), zmienne
+`RUSTRED_ZRZUT=<plik.png>`, `RUSTRED_MOTYW=jasny|ciemny`, `RUSTRED_JEZYK=pl|en`; po pierwszych klatkach
+`ViewportCommand::Screenshot` → zapis PNG (`png` jest już w workspace) do `zrzuty/` i zamknięcie okna. Bez
+`screencapture` (wymaga zgody TCC) i bez nowych zależności.
+
+---
+
+# Szkic z ETAPU R0a (historyczny)
+
+> Status: **szkic do akceptacji**. Powstał w ETAPIE R0a (tylko czytanie i pomiary). Repozytorium git
+> jeszcze nie istnieje. Decyzje oznaczone „→ DECYZJE.md” trafią do `docs/DECYZJE.md` w ETAPIE R1.
+
+## 0. Źródła, z których powstał plan
+
+| Co | Gdzie / wersja |
+|---|---|
+| Stary projekt (specyfikacja, tylko odczyt) | `PyRed [Hardware]` (osobny katalog poza repo), HEAD `50f323e` (ETAP 5); lokalna kopia poza gitem jest identyczna |
+| pret/pokered (źródło prawdy, tylko odczyt) | `pokered/` w repozytorium (w `.gitignore`; w R0a czytany z kopii w PyRed), commit `3c814341c81307b3193a9ea890ff3a197b09b4e3`; lokalnie zbudowane `pokered.gbc` i `pokered.sym` |
+| Wzorce repozytoriów | MacPeach `4ad7aaa`, strings_finder `8facce9` (sklonowane tylko do odczytu w katalogu tymczasowym) |
+| Zasady bezpieczeństwa | prywatne wytyczne właściciela (`cybersec.md`, poza repo) |
+| Narzędzia lokalnie | Rust 1.100.0 (Homebrew, **bez rustup**), clippy 0.1.100, rustfmt 1.11.0, gitleaks, rgbasm; PyBoy 2.9.0 w `.venv` starego projektu; **brak** cargo-deny, cargo-audit, cargo-fuzz |
+
+Przeczytane: cały `pyred/` (~9,8 tys. linii, bez `legacy/` — pierwszy prototyp spoza zakresu), `tools/reference.py`,
+README i prompt ETAPU 5; w pokered: struktura `home/ engine/ data/ maps/ ram/ macros/ constants/` oraz procedury
+`VBlank`, `DelayFrame`, `Random`/`Random_`, `GBFadeOutToBlack`, etykiety `home/overworld.asm`.
+
+---
+
+## 1. Obecna architektura PyRed (skrót)
+
+```
+launcher (tkinter, jeden proces)                       osobne okno (pygame, drugi proces)
+  AplikacjaLauncher ── WbudowanaGra.petla()  after(12 ms)     Game.run()  clock.tick(60)
+        │                    │  redirect_stdout → konsola           │
+        │                    ▼                                      ▼
+        │              Engine.step()  = VBlank + next(generator)  ← to samo
+        │              Engine.draw()  → pygame.Surface 160×144
+        │                    │  tobytes → PPM → tk.PhotoImage → copy -zoom N
+        ▼
+  .pyred/{zapis,stan,postep,launcher}.json   (zapis bezpośrednio, 0644)
+
+Engine ─ Intro (generator) ─► Overworld.loop() (generator, OverworldLoop)
+           │                     ├─ LedgesMixin, WarpsMixin, MapObjects (NPC)
+           │                     ├─ TextPrinter (generator), StartMenu, WildBattle/TrainerBattle
+           │                     └─ story_scripts (Oak, rywal, paczka)
+           └─ asm.py: parsery pokered (regex + eval), lru_cache, ładowanie leniwe
+```
+
+`DelayFrame` = `yield`; `Engine.step()` = `vblank()` + `next(main)`. Dane pokered są parsowane leniwie
+przy pierwszym użyciu (stąd skoki czasu klatki — niżej).
+
+---
+
+## 2. Dlaczego Python „nie jest płynny” — pomiary (nie zgadywanie)
+
+Pomiar na **kopii** kodu w katalogu tymczasowym poza repo (stary projekt i jego `.pyred/` nietknięte — sprawdzone `git status`
+i `ls -la .pyred` przed i po), Python 3.14.7, pygame-ce 2.5.8, `SDL_VIDEODRIVER=dummy`, chodzenie po Pallet Town,
+1200 klatek. Skrypty pomiarowe (`pomiar.py`, `pomiar2.py`) leżały w katalogu tymczasowym, poza repo.
+
+| Pomiar | Wynik |
+|---|---|
+| `import pygame` + `pygame.init()` | 385 ms |
+| `import pyred.engine` (parsuje joypad, palety, charmap) | 118 ms |
+| `import pyred.launcher.app` | 270–296 ms |
+| `read_locations()` (lista 221 lokacji) | 130–337 ms |
+| `Engine(PalletTown)` + 1. klatka + 1. render | 48 ms |
+| **Logika klatki** `Engine.step()` | śr. **0,060 ms**, mediana 0,009 ms, p95 0,069 ms, **max 36,3 ms** (pierwsze ładowanie) |
+| **Render klatki** `Engine.draw()` | śr. **0,075 ms**, p95 0,112 ms |
+| Konwersja do PPM | śr. 0,18 ms |
+| **Tk: PhotoImage(PPM) + `copy -zoom 3`** | śr. **3,39 ms**, p95 4,27 ms (bez wyświetlania na ekranie) |
+| `redirect_stdout` (pusty) | 0,001 ms — **pomijalne** |
+| Pierwsze `read_texts()` (pierwsza tabliczka/rozmowa) | **226 ms** jednorazowo |
+| Pierwsze wejście na nową mapę/tileset (PNG czytany piksel po pikselu `get_at`) | 7–12 ms; z pamięci podręcznej 0,6 ms |
+| `save_state()` — zapis `stan.json` **po każdym kroku** gracza | 0,22 ms (operacja dyskowa w pętli gry) |
+| **Rytm `after(12 ms)`** | 392 ticki / 5 s, odstęp mediana 12,7 ms; **24% ticków bez żadnej klatki gry, 76% z jedną** |
+
+**Wnioski:**
+1. **Główna przyczyna zacięć to taktowanie, nie CPU.** Tick Tk co ~12,7 ms nie zgadza się z klatką GB (16,74 ms),
+   więc nowa klatka pojawia się na ekranie raz po 12,7 ms, raz po 25,4 ms (nierówny rytm, „judder”).
+   Pętla nie jest zsynchronizowana z odświeżaniem monitora (brak vsync).
+2. **Skoki jednorazowe**: 226 ms przy pierwszym tekście, 36 ms przy pierwszym ładowaniu, 7–12 ms przy każdej nowej mapie.
+   Wynikają z leniwego parsowania (regex po wszystkich `text/*.asm`, `scripts/*.asm`) i z dekodowania PNG piksel po pikselu.
+3. **Przenoszenie obrazu do Tk** kosztuje ~3,4 ms na każde narysowanie (~20% budżetu klatki) i działa w tym samym wątku co UI.
+4. Hipoteza „`redirect_stdout` co klatkę” — **odrzucona** (1 µs). Hipoteza „PPM → Tk co klatkę” — **potwierdzona jako koszt**, ale nie jako główna przyczyna.
+5. Gra jest w tym samym wątku co Tk: każde okno, które łapie zdarzenia (np. `ttk.Combobox` z globalnym „grab” w edytorze
+   save'ów), zatrzymuje albo zakłóca pętlę gry.
+
+**Nie zmierzono:** czasu budowy okna launchera, kosztu rysowania na widocznym ekranie (z kompozytorem macOS),
+kosztu `odswiez_hud()` i dopisywania linii do konsoli Tk. Zmierzę to razem z Rustem w R2/R3 tą samą metodą.
+
+**Konsekwencje dla Rusta:** dane parsowane raz przy starcie (zero leniwego I/O w pętli), PNG dekodowane biblioteką,
+pętla gry w stałym kroku z akumulatorem, obraz jako tekstura GPU 160×144 skalowana „nearest”, gra w osobnym wątku
+niezależnym od okien. Uwaga: monitor 60 Hz i gra 59,7275 kl./s dają nieuniknione powtórzenie jednej klatki co ~3,7 s
+(dotyczy każdego emulatora bez VRR). To opiszę w dokumentacji.
+
+---
+
+## 3. Inwentarz: procedura asm ↔ Python ↔ planowany moduł Rust
+
+Konwencja: `core::home::<plik>` dla `home/<plik>.asm`, `core::engine::<ścieżka>` dla `engine/…`. Etap = kiedy przenoszę.
+
+| Plik:etykieta asm | Python (PyRed) | Rust (plan) | Etap |
+|---|---|---|---|
+| `home/vblank.asm:VBlank` (część: `Random`, `hFrameCounter`, `ReadJoypad`) | `Engine.vblank`, `Joypad.vblank` | `core::home::vblank::vblank` | R2 |
+| `home/vblank.asm:DelayFrame`, `home/delay.asm:DelayFrames` | `yield`, `delay_frames` | `core::exec::delay_frame(s)` | R2 |
+| `home/random.asm:Random`, `engine/math/random.asm:Random_` | **brak** (moduł `random` Pythona) | `core::home::random` | R2 |
+| `home/joypad.asm:ReadJoypad` | `Joypad.read_joypad` | `core::home::joypad::read_joypad` | R2 |
+| `engine/joypad.asm:_Joypad` (+ soft reset) | `Joypad.update` | `core::engine::joypad::joypad` | R2 |
+| `home/joypad2.asm:JoypadLowSensitivity` | `Joypad.low_sensitivity` | `core::home::joypad2::joypad_low_sensitivity` | R2 |
+| `home/palettes.asm:GBPalNormal`, `home/fade.asm:LoadGBPal`, `GBFadeOutToBlack`, `GBFadeIn/OutToWhite`, `FadePal1–8` | `Lcd`, `play_map_change_sound`, `Intro.fade*` | `core::home::{palettes,fade}` | R2 |
+| `engine/play_time.asm:CountDownIgnoreInputBitReset` | `count_down_ignore_input` | `core::engine::play_time` | R2 |
+| `home/overworld.asm:OverworldLoop`, `OverworldLoopLessDelay` | `Overworld.loop` | `core::home::overworld::overworld_loop` | R3 |
+| `home/overworld.asm:AdvancePlayerSprite` | `advance_player_sprite` + `scroll_offset` | `core::home::overworld::advance_player_sprite` | R3 |
+| `home/overworld.asm:CollisionCheckOnLand`, `CheckTilePassable` | `collision_check_on_land`, `check_tile_passable` | `core::home::overworld` | R3 |
+| `home/overworld.asm:JoypadOverworld` | `joypad_overworld` | `core::home::overworld::joypad_overworld` | R3 |
+| `engine/overworld/player_state.asm:_GetTileAndCoordsInFrontOfPlayer` (+ `IsPlayerFacingEdgeOfMap`, `IsWarpTileInFrontOfPlayer`, `IsPlayerStandingOnDoorTileOrWarpTile`) | `Overworld`/`WarpsMixin` | `core::engine::overworld::player_state` | R3 / warpy |
+| `engine/overworld/movement.asm:UpdatePlayerSprite` | `Player.update_sprite` | `core::engine::overworld::movement::update_player_sprite` | R3 |
+| `data/sprites/facings.asm:SpriteFacingAndAnimationTable` | `read_facing_table` | `asm::sprites` (parser) + `core::gfx` | R3 |
+| `engine/overworld/ledges.asm:HandleLedges`, `engine/overworld/player_animations.asm:_HandleMidJump`, `PlayerJumpingYScreenCoords`, `LoadHoppingShadowOAM` | `LedgesMixin` | `core::engine::overworld::{ledges,player_animations}` | R3 |
+| `home/overworld.asm:CheckWarpsNoCollision`, `CheckWarpsCollision`, `WarpFound1/2`, `ExtraWarpCheck`, `PlayMapChangeSound`, `IgnoreInputForHalfSecond`, `EnterMap`, `LoadMapData` | `WarpsMixin` | `core::home::overworld` (warpy) | po R3 |
+| `engine/overworld/doors.asm:IsPlayerStandingOnDoorTile`, `engine/overworld/auto_movement.asm:PlayerStepOutFromDoor` | `WarpsMixin` | `core::engine::overworld::{doors,auto_movement}` | po R3 |
+| `engine/overworld/movement.asm:UpdateNPCSprite`, `TryWalking`, `CanWalkOntoTile`, `UpdateSpriteInWalkingAnimation`, `MakeNPCFacePlayer` | `MapObjects` | `core::engine::overworld::movement` | po R3 |
+| `home/text.asm` (`TextBoxBorder`, `PlaceString`, `TextCommandProcessor`, `<LINE>/<PARA>/<CONT>/<PROMPT>/<DONE>`), `home/print_text.asm:PrintLetterDelay`, `home/joypad2.asm:WaitForTextScrollButtonPress` | `text.py` | `core::home::{text,print_text,joypad2}` | po R3 |
+| `home/window.asm:HandleMenuInput` | `handle_menu_input` (uproszczone) | `core::home::window` | po R3 |
+| `engine/movie/title.asm`, `engine/movie/oak_speech/*.asm`, `engine/menus/naming_screen.asm`, `engine/menus/main_menu.asm` | `intro.py` | `core::engine::movie`, `core::engine::menus` | po R3 |
+| `engine/menus/start_menu.asm` i podmenu, `engine/menus/pokedex.asm` | `menus.py`, `pokedex.py` | `core::engine::menus` | po R3 |
+| `engine/battle/core.asm` (`CalculateDamage`, `CriticalHitTest`, `TryRunningFromBattle`…), `engine/battle/wild_encounters.asm:TryDoWildEncounter` | `battle.py` | `core::engine::battle` | po R3 |
+| `engine/pokemon/*` (`CalcStat`, EXP) | `pokemon.py` | `core::engine::pokemon` | po R3 |
+| `engine/overworld/trainer_sight.asm`, `home/trainers.asm` | `trainers.py`, `check_trainer_sight` | `core::engine::overworld::trainer_sight` | po R3 |
+| `engine/menus/save.asm:SaveMainData`, `CalcCheckSum` | `savfile.py` | `core::sav` (+ `asm::sym`) | po R3 |
+| `scripts/PalletTown.asm`, `scripts/OaksLab.asm`, `scripts/ViridianMart.asm` | `story_scripts.py` | `core::scripts::*` | po R3 |
+| `engine/gfx/palettes.asm:SetPal_Overworld`, `data/sgb/sgb_palettes.asm` | `sgb.py` (opcja BEST) | `core::engine::gfx::palettes` | po R0b |
+| Parsery: `macros/const.asm`, `constants/*`, `data/maps/headers|objects/*`, `maps.asm` + `.blk`, `gfx/tilesets.asm`, `data/tilesets/*`, `data/sprites/*`, `data/maps/toggleable_objects.asm`, `data/events/hidden_events.asm`, `constants/charmap.asm`, `pokered.sym` | `asm.py` + parsery w modułach | crate `asm` | R2 (+ dopisywane w kolejnych) |
+| — (tylko PyRed): walkthrough, „następny trener/dziki”, lokacje, teleport, launcher | `walkthrough.py`, `story.py`, `locations.py`, `launcher/*` | crate `launcher` — **po decyzjach R0b** | R3+ |
+
+---
+
+## 4. Uproszczenia Pythona względem asm — co naprawić przy porcie
+
+Źródło: docstringi i komentarze w `pyred/` plus moja lektura asm. „Naprawić” = Rust zrobi to jak asm; „zostaje” = świadomie
+poza zakresem (to nowa funkcja z planu ETAPU 6+ albo narzędzie testowe).
+
+| # | Uproszczenie (plik:linia) | Wpływ na wierność | Decyzja |
+|---|---|---|---|
+| U1 | **RNG**: moduł `random` Pythona zamiast `Random`/`Random_` (`hRandomAdd`, `hRandomSub` mieszane z `rDIV` w każdym VBlank) — `objects.py:59,122,134,186`, `battle.py:340–526`, `pokemon.py:153`, `intro.py:298` | rozkład i sekwencje losowe inne niż w grze; brak powtarzalności | **naprawić w R2**: `Random_` 1:1 z jawnym źródłem `rDIV` i ziarnem. Uwaga: `rDIV` zależy od cykli CPU, więc w porcie wysokiego poziomu **nie da się** odtworzyć tej samej sekwencji co na GB bez emulacji procesora. Do porównań z emulatorem: wstrzykiwanie `hRandomAdd/Sub` z golden trace'u (§7) |
+| U2 | `TrySoftReset`: zamiast „czekaj klatkę i czytaj ponownie” zerowane przyciski (`hardware/joypad.py:99`) | możliwa różnica w liczbie klatek przy A+B+START+SELECT | naprawić w R2 (sprawdzę asm) |
+| U3 | `rOBP1` ignorowane w fade'ach (`palette.py:44`) | brak przy sprite'ach z OBP1 | naprawić w R2 (tanie) |
+| U4 | Ekran budowany z współrzędnych zamiast `wTileMap`/vBGMap 32×32 + `hSCX/hSCY` + `RedrawRowOrColumn` (`overworld.py:227,628`) | możliwe różnice pikseli w trakcie kroku | naprawić w R3: model BG map + SCX/SCY, porównanie zrzutów z PyBoy |
+| U5 | Brak `wOverworldMap` z ramką `MAP_BORDER` — zwracany border block poza mapą (`map.py:87–97`) | dla odczytu kafelków poza mapą zgodne tylko bez połączeń | R3: model jak w asm (ramka 3 bloki); **połączenia map poza zakresem** |
+| U6 | `JoypadOverworld`: pominięte skrypty map, Cycling Road, `wOverrideSimulatedJoypadStatesMask` (`overworld.py:132`) | mask wpływa na wyjście z drzwi/skoki | R3: mask; reszta poza zakresem |
+| U7 | `CollisionCheckOnLand`: brak `TilePairCollisionsLand`, brak SFX (`overworld.py:186`) | kolizje par kafelków (np. jaskinie) | R3: `TilePairCollisionsLand`; dźwięk poza zakresem |
+| U8 | Obrót przez kierunek pośredni (`holdIntermediateDirectionLoop`) pominięty jako „niewidoczny” (`overworld.py:311`) | do sprawdzenia, czy zmienia liczbę klatek | R3: zweryfikować golden trace'em |
+| U9 | NPC: „nieruchomość” zgadywana z liczby kafelków arkusza (`objects.py:49`), kolizje i limit oddalenia odtworzone ręcznie | zachowanie NPC | po R3 (etap NPC), 1:1 z `movement.asm` |
+| U10 | `HandleMenuInput` uproszczone, miganie ▼ „co 32 klatki” zamiast liczników `hDownArrowBlinkCount1/2` (`text.py:315,446`) | rytm migania, kursor | etap tekstu |
+| U11 | Teksty z regexów; `text_asm`, `sound_*`, `text_decimal`, `text_bcd` pomijane (`text.py:246`) | część tekstów nie działa | etap tekstu: parser poleceń tekstu bez regexów; `text_asm` tylko tam, gdzie PyRed już ma skrypt |
+| U12 | Warpy: bez wyjątku `SS_ANNE_BOW`, bez warp padów, `enter_map` bez klatek „lag” z `LoadMapData` (`DisableLCD`…`EnableLCD`, `DelayFrame` w `home/overworld.asm:2297–2398`) (`warps.py:74,136`) | liczba klatek przejścia | etap warpów: liczba klatek z golden trace'u; warp pady poza zakresem |
+| U13 | Fabuła: marsz Oaka zastąpiony przejściem ekranu, rywal nie wraca (`story_scripts.py:1,32`) | widoczne | przenieść tak, jak jest (bez nowych funkcji); naprawa = osobna prośba |
+| U14 | Walka: uproszczone animacje i przejście, brak `BattleRandom`, efekty ruchów (`battle.py:1,145,206`) | widoczne | przenieść tak, jak jest; `BattleRandom` przy porcie walki |
+| U15 | Intro bez animacji Game Freak i OPTION w menu głównym (`intro.py:13`) | widoczne | poza zakresem (nowa funkcja) |
+| U16 | Zapasowa pozycja startowa `passable_step_near_center` (`map.py:115`) | tylko narzędzie | zostaje jako narzędzie testowe |
+| U17 | **Zatrzask klawiszy** w launcherze: każde stuknięcie trzymane ≥ 3 odczyty joypada (`game_view.py:57,87`) | **zmienia semantykę wejścia**: stuknięcie krótsze niż klatka na GB ginie, a tu trwa 3 klatki — może zamienić „obrót w miejscu” w krok | **pytanie w R0b** |
+| U18 | Pętla gry: maks. 4 klatki nadrabiania, nadmiar czasu wyrzucany, prędkość 2×/4× (`game_view.py:159–175`) | OK jako narzędzie | R2: ten sam model w Ruście (limit nadrabiania) |
+
+---
+
+## 5. Model zagrożeń (Krok 1 z `cybersec.md`)
+
+**Typ aplikacji:** aplikacja desktopowa (Rust, jeden proces, okno), dystrybucja: źródła + binarki z GitHub Releases
+(macOS/Linux/Windows; workflow przygotowany, nieuruchamiany). Bez sieci, bez uprawnień administratora, bez powłoki,
+bez procesów potomnych. Dane Nintendo **nie** są w binarce — czytane z lokalnej kopii pokered.
+
+**Zasoby:** pliki użytkownika (zapisy `.sav`/JSON, ustawienia, postęp), dostępność aplikacji (CPU, RAM, brak zawieszeń),
+treść pokazywana w UI/konsoli, integralność wydań (binarka nie jest podmieniona).
+
+**Granice zaufania (dane niezaufane):**
+1. katalog pokered (`POKERED_DIR` albo wybór w UI) — ktoś może podsunąć zmodyfikowany klon,
+2. pliki `.sav` (mogą pochodzić z internetu),
+3. JSON z ustawieniami/postępem/zapisem w katalogu danych aplikacji,
+4. zmienne środowiskowe, ścieżki z okien wyboru pliku,
+5. łańcuch dostaw: crates.io, GitHub Actions, narzędzie golden trace (PyBoy — tylko u dewelopera, nie w binarce).
+
+**Atakujący:** autor złośliwego forka pokered; autor złośliwego `.sav`; przejęta zależność (crate, akcja GitHuba);
+podrobiona binarka. Inny proces na tym samym koncie ma i tak dostęp do plików użytkownika, więc nie jest realnym
+wektorem — ale JSON-y i tak walidujemy (uszkodzenie ≠ panika).
+
+**macOS:** pokered w `~/Documents` może wywołać zapytanie TCC o dostęp do folderu Dokumenty przy uruchomieniu z Findera.
+To normalne zachowanie systemu, opiszę je w README.
+
+### 5.1. Znaleziska w starym kodzie (Python) — powód wymagań dla Rusta
+
+Tylko potwierdzone albo wprost oznaczone. PoC w katalogu tymczasowym, na kopii kodu, z limitem czasu.
+
+| # | Waga | Plik:linia | Problem + CWE | Scenariusz ataku | Jak potwierdzono | Poprawka w Ruście |
+|---|---|---|---|---|---|---|
+| PY-1 | średnia | `pyred/asm.py:40-46` | `eval` z białą listą znaków przepuszcza `**` i `<<` bez limitu — CWE-400 (wykonanie kodu zablokowane, CWE-95 nie występuje) | Ktoś publikuje fork pokered z `DEF X EQU 9**9**9**9` w `constants/hardware.inc`; użytkownik go klonuje → PyRed zawiesza się przy imporcie; `1<<10**11` → ok. 12,5 GB RAM | `evaluate('9**9**9')` i `'9**9**9**9'`: brak wyniku w 10 s, proces zabity (kod 142); `'1<<10**9'`: 0,07 s, 141 MB (pamięć rośnie liniowo z wykładnikiem); regex akceptuje `9**9**9**9` | własny parser wyrażeń: `checked_*` na `i64`, limit długości i głębokości, przesunięcie ≤ 63, brak potęgowania (RGBDS używa `**` rzadko — obsłużę z limitem, jeśli wystąpi w pokered), błąd zamiast paniki |
+| PY-2 | niska | `pyred/savfile.py:82-84` (wołane z `launcher/save_editor.py:242-248`) | odczyt całego pliku bez sprawdzenia typu i rozmiaru — CWE-400, CWE-20 | użytkownik wskaże w oknie wyboru FIFO, urządzenie albo ogromny plik → zawieszenie lub wyczerpanie pamięci | FIFO bez pisarza: `SavFile.load` zawieszone, zabite po 5 s (kod 142). `/dev/zero` nie testowane celowo (wyczerpałoby pamięć) | tylko zwykły plik (`metadata().is_file()` przed otwarciem i `File::metadata` po), rozmiar dokładnie 32 KiB, odczyt `take(limit)` |
+| PY-3 | niska | `pyred/savfile.py:75-79`, `87-95`; `launcher/save_editor.py:361-364` | brak walidacji sumy kontrolnej i zakresów przy odczycie `.sav` — CWE-20 | `.sav` z internetu z losowymi bajtami jest pokazywany jako poprawny; „Wczytaj do gry” teleportuje na `(x, y)` z pliku bez sprawdzenia zakresu | plik 40 000 B losowych bajtów przyjęty, `checksum_ok() = False`, imię gracza `'Xぞぷヅ?ぉU9ぱ??'` | `CalcCheckSum` przy odczycie, zakresy gatunków/ruchów/poziomów/długości imion/pozycji, czytelny błąd w UI |
+| PY-4 | niska | `engine.py:256`, `overworld/warps.py:241`, `launcher/app.py:1153,1345`, `launcher/walkthrough_window.py:31`, `launcher/save_editor.py:344`, `savfile.py:219` | zapis plików bez pliku tymczasowego i `rename`, uprawnienia 0644 — CWE-732 (+ utrata danych przy przerwanym zapisie) | przerwanie zapisu (awaria, zabicie procesu, pełny dysk) zostawia ucięty `zapis.json` → przy odczycie „brak zapisu” | uprawnienia 0644 potwierdzone (`ls -la .pyred`); ucięcia nie odtwarzałem | zapis atomowy (temp w tym samym katalogu + `fsync` + `rename`), `0600` |
+| PY-5 | niska, **do weryfikacji** | `overworld/map.py:26` → `asm.py:276,295` | etykieta mapy z `stan.json`/`zapis.json` trafia do ścieżki bez walidacji — CWE-22 | zmieniony `stan.json` z `"map": "../../../x"` → odczyt pliku `.asm` spoza pokered; skutek ograniczony do odczytu i błędu parsowania | tylko analiza kodu | etykiety tylko z `MapHeaderPointers` (biała lista); ścieżki `canonicalize` + sprawdzenie prefiksu |
+
+Nie dotyczy / dobrze w starym kodzie: brak sieci, brak `shell=True` (`Popen` z listą argumentów, `app.py:1384`),
+brak `pickle`/`yaml`, brak sekretów. `Popen` dziedziczy całe środowisko, ale bez granicy uprawnień (ten sam użytkownik)
+to nie jest podatność. W Ruście procesów potomnych nie będzie wcale (decyzja R0b o „Osobnym oknie”).
+
+---
+
+## 6. Propozycja architektury Rust
+
+### 6.1. Workspace
+
+| Crate | Zawartość | Zależności (plan, każda → DECYZJE.md) |
+|---|---|---|
+| `crates/asm` | bezpieczne parsery pokered: wyrażenia RGBDS, `DEF/EQU`, `const_def`, makra map, `object_event`, `INCBIN`, `.blk`, PNG 2-bit, `pokered.sym`; bezpieczny odczyt plików (typ, rozmiar, `canonicalize`, prefiks) | `png` (dekoder z limitami) |
+| `crates/core` | silnik bez okna i bez I/O: zegar, wykonawca `DelayFrame`, joypad, `Wram`/`Hram`, palety, `wTileMap` 20×18 + BG map 32×32, overworld; deterministyczny (ziarno `rDIV` jawnie) | brak (tylko `std`) |
+| `crates/launcher` | okno: launcher + gra na środku, jeden proces | `eframe`/`egui` |
+| `crates/headless` | N klatek ze skryptem wejść, zrzut PNG, eksport trace'u CSV, porównanie z golden CSV | `png` (koder) |
+| dev | testy | `proptest`, `tempfile` |
+
+Bez `clap`, `rand`, `serde` na start (argumenty i CSV ręcznie; JSON dopiero przy zapisach — wtedy `serde_json`
+z limitem rozmiaru wejścia). `cargo tree` w R1 potwierdzi brak zależności sieciowych.
+
+### 6.2. `DelayFrame` — propozycja: `async fn` + własny wykonawca (droga a)
+
+- `async fn overworld_loop(g: &Game)` … `delay_frame().await` — kod czyta się 1:1 jak asm (`call DelayFrame`),
+  zagnieżdżone procedury (`PrintText` → `PrintLetterDelay`) to zwykłe `.await`, jak `yield from` w Pythonie.
+- Wykonawca: jedna przyszłość, `poll` raz na klatkę po `vblank()`; `Waker` z `std::task::Wake` (bez `unsafe`, bez tokio).
+  `delay_frame()` zwraca `Pending` raz, potem `Ready`.
+- Stan gry poza przyszłością (`Rc<RefCell<…>>` albo uchwyt `Ctx` z krótkimi pożyczkami); lint
+  `clippy::await_holding_refcell_ref` jako `deny` pilnuje, żeby żadna pożyczka nie przetrwała `await`. Render czyta stan
+  między klatkami.
+- Teleport, soft reset, „Pomiń do” = porzucenie przyszłości i utworzenie nowej (jak `self.main = …` w Pythonie).
+- Wada: przyszłości nie da się serializować (save-state w środku procedury) — PyRed też tego nie robi.
+- **PoC w R2**: `overworld_loop` w wersji minimalnej + test „krok = 16 klatek, iteracja = 2 `DelayFrame`”; jeśli
+  pożyczki okażą się nieczytelne, fallback (b) jawne maszyny stanów. Wybór z uzasadnieniem → DECYZJE.md.
+
+### 6.3. Zegar i pętla
+
+`CPU_HZ = 4_194_304`, `CYCLES_PER_FRAME = 70_224` → 59,7275 kl./s, akumulator w `u64` nanosekund (bez dryfu float),
+limit nadrabiania (np. 4 klatki), opcje 1×/2×/4× i „PŁYNNE 60” tylko jeśli przetrwają R0b. **Gra w osobnym wątku**
+(`std::thread`): wejście jako atomowy bajt przycisków, gotowa klatka 160×144 przez podwójny bufor; UI tylko rysuje
+ostatnią klatkę. Dzięki temu żadne okno ani dialog nie zatrzyma gry (problem z `ttk.Combobox`).
+
+### 6.4. Pamięć gry
+
+`struct Wram` / `struct Hram` z polami nazwanymi jak etykiety (`wXCoord` → `x_coord: u8`), w rustdoc pełna nazwa
+i adres z `pokered.sym` (commit `3c81434`), plus tabela `pole → symbol` dla trace'ów i `.sav`. Test sprawdza adresy
+z lokalnym `pokered.sym`, jeśli jest (inaczej pomijany z komunikatem). Arytmetyka `u8`/`u16`, `wrapping_*` tylko tam,
+gdzie asm się przekręca (z komentarzem), `overflow-checks = true` w dev/test. Błędy oryginału zachowane.
+
+### 6.5. GUI
+
+`eframe/egui`: tekstura 160×144 z filtrem „nearest”, skala całkowita 1–4×, motyw jak launcher (akcent `#ed458c`,
+panel boczny z falami, karty, PL/EN, tryb ciemny). Bez modalnych blokad; wybór pliku (później) asynchronicznie.
+
+### 6.6. Bezpieczeństwo w kodzie (wymagania od pierwszego commita)
+
+`#![forbid(unsafe_code)]` w każdym crate; `#![deny(missing_docs)]` + `clippy::missing_docs_in_private_items`;
+clippy `-D warnings`, `unwrap_used`, `expect_used`, `panic`, a w parserach dodatkowo `indexing_slicing`
+i `arithmetic_side_effects` (poza testami). Limity rozmiaru: `.asm` ≤ 2 MiB, `.png` ≤ 1 MiB, `.blk` ≤ 64 KiB,
+`.sav` = 32 KiB, `pokered.sym` ≤ 4 MiB (lokalny ma 692 KiB). `proptest` dla parserów. Napisy z `.sav`/JSON czyszczone
+ze znaków sterujących przed wypisaniem (CWE-150).
+
+---
+
+## 7. Golden trace (dowód „jak na Game Boyu”)
+
+1. Skrypt wejść: tekst `klatka;przyciski` (np. `0-15;RIGHT`, `16;—`).
+2. Emulator w Ruście (`crates/golden`, kandydat `mizu-core`, §9) + `pokered.gbc` z lokalnej kompilacji → CSV z RAM
+   na klatkę: `wXCoord`, `wYCoord`, `wWalkCounter`, `wPlayerDirection`, `wPlayerMovingDirection`, `hJoyHeld`,
+   `wCurMap`, `hRandomAdd`, `hRandomSub`, … (adresy z `pokered.sym`).
+3. Punkt startu: emulator dochodzi skryptem do pokoju Reda / Pallet Town; Rust startuje z tym samym stanem
+   (mapa, pozycja, kierunek). Fazy wyrównuję po pierwszej klatce z `wWalkCounter = 7` (OverworldLoop co 2 klatki).
+4. Losowość: Rust w trybie testu przyjmuje `hRandomAdd/Sub` z CSV w każdym VBlank (U1).
+5. Do repo trafiają tylko skrypty wejść i CSV z liczbami; ROM i zrzuty — nigdy (`.gitignore`).
+6. Pallet Town i Route 1 łączy **połączenie map** (poza zakresem) — więc w R3 dwa osobne trace'y (start na każdej mapie),
+   bez przechodzenia przez krawędź.
+
+---
+
+## 8. Plan etapów (z promptu, z doprecyzowaniem)
+
+- **R0b** — pytania o każdy przycisk launchera (29 pozycji + osobno przyciski edytora save'ów i okna walkthrough)
+  + zatrzask klawiszy (U17). Lista z kodem się zgadza (numery linii z `app.py` sprawdzone); poza listą jest jeszcze
+  przycisk „⚙ Ustawienia” (`app.py:874`, czysto interfejs) i opcja „Pokaż przycisk prędkości” (część #9).
+- **R1** — repo, `.gitignore` przed pierwszym `git add`, workspace, lints, `deny.toml`, `SECURITY.md`, LICENSE MIT,
+  README/CHANGELOG PL+ENG, `docs/`, workflowy CI/Release/CodeQL/Scorecard/Dependabot (nieuruchomione).
+- **R2** — zegar + PoC `DelayFrame`, joypad 1:1, `Wram/Hram`, palety + fade'y, `Random_`, parser pokered + `proptest`,
+  render PalletTown/ViridianCity do PNG i porównanie z PyRed i PyBoy (lokalnie), pomiary Python vs Rust.
+- **R3** — chodzenie klatka w klatkę + golden trace + minimalny launcher. **Stop i raport.**
+
+## 9. Odpowiedzi właściciela (2026-11-27)
+
+1. **Repo:** osobny katalog projektu, kod od zera; PyRed służy wyłącznie jako przykład.
+   Stary projekt i `pokered/` są wykluczone z gita (przed pierwszym `git add`).
+2. **pokered:** świeży klon pret/pokered w `pokered/` (ten sam commit `3c81434` co w PyRed), zbudowany lokalnie
+   `make red` (rgbds 1.0.4) — SHA1 `pokered.gbc` = `ea9bcae6…`, zgodny z `roms.sha1`. Poza gitem.
+3. **Golden trace bez Pythona:** narzędzie w Ruście. Kandydat: crate `mizu-core` 1.3.0 (MIT, dokładny emulator DMG/CGB)
+   jako zależność **tylko narzędzia** `crates/golden` (nie trafia do binarki aplikacji). API (odczyt RAM, wejścia na klatkę)
+   sprawdzę PoC-iem w R3; jeśli się nie nada — inny crate albo własny minimalny emulator SM83 do śledzenia RAM
+   (decyzja → DECYZJE.md). PyBoy nie jest używany.
+4. **Narzędzia zainstalowane:** rustup 1.29.3 (Homebrew, keg-only, `/usr/local/opt/rustup/bin`), Rust 1.100.0
+   z clippy i rustfmt jako domyślny toolchain, `cargo-deny` i `cargo-audit` w `~/.cargo/bin`. `rust-toolchain.toml`
+   przypina `1.100.0`. Żeby `cargo` z rustup był domyślny w terminalu, trzeba dopisać do `~/.zprofile`:
+   `export PATH="/usr/local/opt/rustup/bin:$HOME/.cargo/bin:$PATH"` (nie zmieniałem tego pliku).
+5. **Dokumentacja:** README i CHANGELOG dwujęzycznie (PL, potem ENG); układ i ton jak w MacPeach/strings_finder
+   (sekcje „Wersja PL / Wersja ENG”, `SECURITY.md` dwujęzyczny, `docs/bezpieczenstwo/`, testy regresji po jednym na
+   znalezisko, akcje przypięte do SHA, `permissions` minimalne, Dependabot, gitleaks, CodeQL, Scorecard, wydania
+   z `SHA256SUMS` i atestacją). Commity lokalnie po każdym kroku; **bez** pushowania i bez repo na GitHubie.
+6. **Przyciski launchera:** `docs/DECYZJE-MENU.md` (ETAP R0b), m.in. tryb **PAIN/PORSCHE**.

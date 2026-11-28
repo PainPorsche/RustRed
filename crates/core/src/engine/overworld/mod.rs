@@ -1,0 +1,16 @@
+//! Procedury z `engine/overworld/` pokered: ruch gracza po mapie (ETAP R3).
+
+pub mod auto_movement;
+pub mod clear_variables;
+pub mod doors;
+pub mod hidden_events;
+pub mod ledges;
+pub mod map_sprites;
+pub mod movement;
+pub mod npc_movement;
+pub mod player_animations;
+pub mod player_state;
+pub mod sprite_collisions;
+pub mod tilesets;
+pub mod toggleable_objects;
+pub mod turn_sprite;

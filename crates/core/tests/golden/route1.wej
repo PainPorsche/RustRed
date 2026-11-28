@@ -1,0 +1,44 @@
+# Golden trace: Route 1 — trawa zasłaniająca nogi, kolizja z półką od dołu, skok przez półkę (ETAP R3).
+# Nagranie: rustred-golden nagraj --skrypt crates/core/tests/golden/route1.wej --out crates/core/tests/golden/route1.csv
+#
+# Przygotowanie (tylko emulator, nie jest nagrywane): jak w pallet_town.wej aż do wyjścia z domu
+A 1, - 1 x 1600
+- 120
+RIGHT 40
+UP 80
+RIGHT 40
+- 60
+DOWN 80
+LEFT 64
+DOWN 40
+- 120
+poke wSprite02StateData2+6 255
+poke wSprite03StateData2+6 255
+# Oak nie zatrzymuje gracza na północy Pallet Town (skrypt mapy to późniejszy etap)
+zdarzenie EVENT_FOLLOWED_OAK_INTO_LAB
+# (5,6) → (10,6) → na północ przez połączenie map do Route 1 (10,35)
+RIGHT 80
+UP 120
+- 60
+# bez dzikich walk (port nie ma jeszcze walk) i bez ruchu dwóch chłopców
+poke wGrassRate 0
+poke wSprite01StateData2+6 255
+poke wSprite02StateData2+6 255
+- 30
+start
+# --- nagrywane: gracz w (10,35) w trawie, twarzą w górę ---
+- 20
+# przez trawę na północ aż pod półkę (10,27): chodzenie w miejscu
+UP 128
+UP 30
+# obejście półki po lewej: (8,28) → (8,26) → (10,26)
+LEFT 32
+UP 32
+RIGHT 32
+- 10
+# obrót w dół i skok przez półkę (10,27) → (10,28), dalej w dół do trawy
+DOWN 1, - 20
+DOWN 80
+- 40
+LEFT 16, - 2, RIGHT 16, - 2
+DOWN 3, - 30

@@ -1,0 +1,21 @@
+[package]
+name = "rustred-headless"
+description = "RustRed bez okna: N klatek ze skryptem wejść, zrzuty i trace"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "rustred-headless"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+png = "0.18.1"
+rustred-asm = { version = "0.1.0", path = "../asm" }
+rustred-core = { version = "0.1.0", path = "../core" }

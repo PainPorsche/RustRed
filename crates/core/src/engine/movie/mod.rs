@@ -1,0 +1,6 @@
+//! `engine/movie/`: intro, ekran copyright i ekran tytułowy (ETAP R7a).
+
+pub mod intro;
+pub mod splash;
+pub mod title;
+pub mod title2;

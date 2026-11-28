@@ -1,0 +1,9 @@
+# W testach wolno używać unwrap/expect/panic i indeksowania — błąd testu to i tak przerwanie.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-indexing-slicing-in-tests = true
+allow-print-in-tests = true
+
+# Nazwy własne w rustdoc (".." zachowuje domyślną listę clippy).
+doc-valid-idents = ["RustRed", "PyRed", "PyBoy", "GameBoy", "VBlank", "HBlank", "MacPeach", "PainPorsche", ".."]

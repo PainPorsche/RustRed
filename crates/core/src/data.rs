@@ -1,0 +1,496 @@
+//! Dane gry potrzebne silnikowi, wczytane z pokered przez crate `rustred-asm`.
+//!
+//! Silnik nie czyta plików; dostaje gotowe struktury. Dzięki temu dane Nintendo nie są w programie, a testy
+//! silnika mogą podać własne wartości.
+
+/// Palety `FadePal1`…`FadePal8` z `home/fade.asm`: po trzy bajty (`rBGP`, `rOBP0`, `rOBP1`), w kolejności
+/// z ROM-u (kolejne etykiety leżą jedna za drugą, procedury fade'ów chodzą po nich wskaźnikiem).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct FadePalettes(pub [u8; 24]);
+
+impl FadePalettes {
+    /// Bajt pod przesunięciem `offset` od `FadePal1` (0 = `rBGP` z `FadePal1`); `None` poza tabelą.
+    #[must_use]
+    pub fn byte(&self, offset: usize) -> Option<u8> {
+        self.0.get(offset).copied()
+    }
+}
+
+/// Wartości rejestrów ustawiane przez `GBPalNormal` (`home/palettes.asm`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NormalPalette {
+    /// `rBGP` (w pokered `%11100100`).
+    pub bgp: u8,
+    /// `rOBP0` (w pokered `%11010000`).
+    pub obp0: u8,
+}
+
+/// Wszystkie dane gry używane przez silnik (ETAPY R2–R3).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GameData {
+    /// `FadePal1`…`FadePal8`.
+    pub fade_palettes: FadePalettes,
+    /// `GBPalNormal`.
+    pub normal_palette: NormalPalette,
+    /// Mapy (indeks = kolejność wczytania; szukaj po [`GameData::map`]).
+    pub maps: Vec<MapData>,
+    /// Tilesety (indeks = numer tilesetu, `constants/tileset_constants.asm`).
+    pub tilesets: Vec<TilesetData>,
+    /// Tabele i grafika chodzenia po mapie (ETAP R3).
+    pub overworld: OverworldData,
+    /// Teksty, mapa znaków, czcionka i tabele tekstów spoza map (ETAP R5).
+    pub text: TextData,
+    /// Arkusze sprite'ów i zestawy sprite'ów map zewnętrznych (`InitMapSprites`, ETAP R5).
+    pub sprites: SpriteData,
+    /// Grafiki i tabele intro, ekranu tytułowego i obrazki Pokémonów z tytułu (ETAP R7a).
+    pub intro: IntroData,
+}
+
+/// Obrazek Pokémona z przodu (`gfx/pokemon/front/*.png`): wymiary w kafelkach i kafelki wiersz po wierszu.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct MonPic {
+    /// Numer gatunku (`constants/pokemon_constants.asm`).
+    pub species: u8,
+    /// Nazwa stałej gatunku, np. `CHARMANDER`.
+    pub name: String,
+    /// Szerokość w kafelkach (górna połowa `wMonHSpriteDim`).
+    pub width: u8,
+    /// Wysokość w kafelkach.
+    pub height: u8,
+    /// Kafelki od lewej do prawej, z góry na dół.
+    pub tiles: Vec<Tile>,
+}
+
+/// Wpis OAM (`dbsprite`): Y, X, kafelek, atrybuty.
+pub type OamEntry = [u8; 4];
+
+/// Dane intro (`engine/movie/intro.asm`, `splash.asm`, `title.asm`, `title2.asm`) — ETAP R7a.
+///
+/// Grafiki są w kolejności kafelków `.2bpp` po regułach `Makefile` (`--columns`, `tools/gfx`
+/// `--remove-duplicates`/`--trim-whitespace`).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct IntroData {
+    /// `NintendoCopyrightLogoGraphics` + `GameFreakLogoGraphics` (`gfx/splash/copyright.png`,
+    /// `gfx/title/gamefreak_inc.png`) — leżą w ROM-ie jedna za drugą.
+    pub copyright: Vec<Tile>,
+    /// Liczba kafelków `NintendoCopyrightLogoGraphics`.
+    pub copyright_logo_len: usize,
+    /// `CopyrightTextString` (`$4E` = `next`, `$50` = `@`).
+    pub copyright_text: Vec<u8>,
+    /// `GameFreakIntro`: `gamefreak_presents.png`, `gamefreak_logo.png` i pusty kafelek.
+    pub gamefreak_intro: Vec<Tile>,
+    /// `FightIntroBackMon`: `gengar.png` (kolumnami, bez powtórzeń) i pusty kafelek.
+    pub gengar: Vec<Tile>,
+    /// `FightIntroFrontMon`: `red_nidorino_1/2/3.png` (kolumnami).
+    pub nidorino: Vec<Tile>,
+    /// Liczba kafelków jednej klatki Nidorino (`FightIntroFrontMon2 − FightIntroFrontMon`).
+    pub nidorino_frame_len: u8,
+    /// `GengarIntroTiles1–3` (`gfx/intro/gengar_*.tilemap`, 7×7).
+    pub gengar_tilemaps: Vec<Vec<u8>>,
+    /// `IntroNidorinoAnimation0–7`: pary (ΔY, ΔX) do `ANIMATION_END`.
+    pub nidorino_animations: Vec<Vec<(u8, u8)>>,
+    /// Kafelki 3 i 19 `MoveAnimationTiles1` (gwiazda) i `FallingStar`.
+    pub star_tiles: Vec<Tile>,
+    /// `GameFreakLogoOAMData`.
+    pub gamefreak_logo_oam: Vec<OamEntry>,
+    /// `GameFreakShootingStarOAMData`.
+    pub shooting_star_oam: Vec<OamEntry>,
+    /// `SmallStarsOAM`.
+    pub small_star_oam: OamEntry,
+    /// `SmallStarsWaveCoordsPointerTable`: fale (Y, X) gwiazdek; pusta fala = `SmallStarsEmptyWave`.
+    pub small_star_waves: Vec<Vec<(u8, u8)>>,
+    /// `PokemonLogoGraphics` (`gfx/title/pokemon_logo.png`).
+    pub pokemon_logo: Vec<Tile>,
+    /// `Version_GFX` (`gfx/title/red_version.png`, 1bpp — oba bity takie same).
+    pub version: Vec<Tile>,
+    /// `PlayerCharacterTitleGraphics` (`gfx/title/player.png`).
+    pub player: Vec<Tile>,
+    /// `DisplayTitleScreen.tileScreenCopyrightTiles`.
+    pub title_copyright_tiles: Vec<u8>,
+    /// `.TitleScreenPokemonLogoYScrolls`: pary (przesunięcie, liczba klatek) bez końcowego 0.
+    pub logo_y_scrolls: Vec<(u8, u8)>,
+    /// `VersionOnTitleScreenText` (wersja RED, z `@`).
+    pub version_text: Vec<u8>,
+    /// `TitleScroll_In`, `TitleScroll_Out`, `TitleScroll_WaitBall` (bajty `$sd` bez końcowego 0).
+    pub title_scroll: [Vec<u8>; 3],
+    /// `TitleBallYTable` (z zerami jak w ROM-ie).
+    pub title_ball_y: Vec<u8>,
+    /// `TitleMons` (wersja RED).
+    pub title_mons: Vec<u8>,
+    /// `STARTER1`–`STARTER3`.
+    pub starters: [u8; 3],
+    /// Obrazki z przodu Pokémonów z `TitleMons`.
+    pub mon_pics: Vec<MonPic>,
+}
+
+impl IntroData {
+    /// Obrazek gatunku `species`.
+    #[must_use]
+    pub fn mon_pic(&self, species: u8) -> Option<&MonPic> {
+        self.mon_pics.iter().find(|p| p.species == species)
+    }
+}
+
+/// Treść tekstu w bajtach jak w ROM-ie (`TX_*`, znaki z `charmap`), albo powód, dla którego nie da się jej odtworzyć.
+///
+/// `TX_FAR` ma postać `$17, lo, hi, $00`: zamiast adresu i banku — numer tekstu w [`TextData::bodies`]. Bajt
+/// `TX_START_ASM` ($08) kończy część tekstową; dalszy kod asm silnik wykonuje procedurą przypisaną do nazwy tekstu.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TextBody {
+    /// Bajty tekstu.
+    Bytes(Vec<u8>),
+    /// Tekst, którego parser nie umie zakodować (np. `text_ram` bez `pokered.sym`); powód do konsoli.
+    Unsupported(String),
+}
+
+/// Półka z książkami albo rzeźba (`BookshelfTileIDs`): tileset, kafelek przed graczem, tekst.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Bookshelf {
+    /// Numer tilesetu.
+    pub tileset: u8,
+    /// Kafelek na współrzędnych (8, 7) ekranu (przed graczem patrzącym w górę).
+    pub tile: u8,
+    /// Numer tekstu predef (`db_tx_pre`, indeks w [`TextData::predefs`] + 1).
+    pub text: u8,
+}
+
+/// Teksty i grafiki tekstu wczytane z pokered.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct TextData {
+    /// Nazwy etykiet tekstów (indeks = numer tekstu).
+    pub names: Vec<String>,
+    /// Treści tekstów.
+    pub bodies: Vec<TextBody>,
+    /// `charmap`: napis → bajt (do kodowania imion i napisów menu).
+    pub charmap: Vec<(String, u8)>,
+    /// Czcionka 1bpp (`gfx/font/font.png`, 128 kafelków; kopiowana do `vFont` = kafelki $80–$FF).
+    pub font: Vec<Tile>,
+    /// Kafelki ramek tekstu (`gfx/font/font_extra.png`, 32 kafelki od `vChars2` $60).
+    pub text_box_tiles: Vec<Tile>,
+    /// Półki i rzeźby.
+    pub bookshelves: Vec<Bookshelf>,
+    /// Mapy z drzwiami na kartę (`SilphCoMapList`).
+    pub card_key_maps: Vec<u8>,
+    /// `TextPredefs`: numer tekstu dla każdego tekstu predef (id predef = indeks + 1).
+    pub predefs: Vec<u16>,
+}
+
+impl TextData {
+    /// Numer tekstu o etykiecie `name`.
+    #[must_use]
+    pub fn index(&self, name: &str) -> Option<u16> {
+        self.names
+            .iter()
+            .position(|n| n == name)
+            .and_then(|i| u16::try_from(i).ok())
+    }
+
+    /// Bajty tekstu o numerze `index`.
+    #[must_use]
+    pub fn bytes(&self, index: u16) -> Option<&[u8]> {
+        match self.bodies.get(usize::from(index))? {
+            TextBody::Bytes(b) => Some(b),
+            TextBody::Unsupported(_) => None,
+        }
+    }
+
+    /// Koduje napis według `charmap` (najdłuższe dopasowanie); `None`, gdy znaku nie ma w mapie.
+    #[must_use]
+    pub fn encode(&self, text: &str) -> Option<Vec<u8>> {
+        let mut out = Vec::new();
+        let mut rest = text;
+        while !rest.is_empty() {
+            let (len, byte) = self
+                .charmap
+                .iter()
+                .filter(|(s, _)| !s.is_empty() && rest.starts_with(s.as_str()))
+                .map(|(s, b)| (s.len(), *b))
+                .max_by_key(|(l, _)| *l)?;
+            out.push(byte);
+            rest = rest.get(len..)?;
+        }
+        Some(out)
+    }
+}
+
+/// Arkusz sprite'a (`SpriteSheetPointerTable`): grafika i liczba kafelków jednej połowy (`overworld_sprite X, n`).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct SpriteSheet {
+    /// Etykieta grafiki, np. `OakSprite`.
+    pub label: String,
+    /// Kafelki od etykiety w ROM-ie: PNG (stojąca połowa, potem chodząca), a gdy grafika ma tylko jedną połowę —
+    /// dalej początek następnych grafik tej sekcji (tyle kopiuje `LoadMapSpriteTilePatterns`).
+    pub tiles: Vec<Tile>,
+    /// Liczba kafelków w połowie (12 dla postaci, 4 dla obiektów nieruchomych).
+    pub tile_count: u8,
+}
+
+/// Sprite'y map: arkusze i zestawy dla map zewnętrznych.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct SpriteData {
+    /// Arkusze w kolejności numerów `SPRITE_*` (indeks 0 = `SPRITE_RED` = 1).
+    pub sheets: Vec<SpriteSheet>,
+    /// `MapSpriteSets`: zestaw dla każdej mapy zewnętrznej (numer mapy = indeks).
+    pub map_sprite_sets: Vec<u8>,
+    /// `SpriteSets`: po `SPRITE_SET_LENGTH` (11) numerów sprite'ów na zestaw.
+    pub sprite_sets: Vec<[u8; 11]>,
+    /// `SplitMapSpriteSets`: (podział `EAST_WEST`/`NORTH_SOUTH`, linia, zestaw zachód/północ, zestaw wschód/południe).
+    pub split_sets: Vec<[u8; 4]>,
+    /// `ToggleableObjectStates` (`data/maps/toggleable_objects.asm`) w kolejności globalnych indeksów (ETAP R6).
+    pub toggleable: Vec<ToggleableObject>,
+}
+
+/// Wpis `toggle_object_state`: obiekt mapy, który skrypty mogą pokazać albo ukryć.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ToggleableObject {
+    /// Numer mapy (`toggleable_objects_for`).
+    pub map: u8,
+    /// Numer obiektu na mapie (od 1, jak `object_const_def`; = numer sprite'a).
+    pub object: u8,
+    /// `OFF` na starcie gry (`InitializeToggleableObjectsFlags` ustawia flagę).
+    pub off: bool,
+}
+
+/// `object_event` z `data/maps/objects/<Mapa>.asm` w układzie bajtów z ROM-u (czytanym przez `LoadMapHeader`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ObjectEvent {
+    /// `SPRITE_*` (`SPRITESTATEDATA1_PICTUREID`).
+    pub sprite: u8,
+    /// Y + 4 (`SPRITESTATEDATA2_MAPY`).
+    pub y: u8,
+    /// X + 4 (`SPRITESTATEDATA2_MAPX`).
+    pub x: u8,
+    /// `STAY`/`WALK` (`SPRITESTATEDATA2_MOVEMENTBYTE1`).
+    pub movement1: u8,
+    /// Kierunek albo zakres ruchu (`wMapSpriteData` bajt 0).
+    pub movement2: u8,
+    /// Numer tekstu z flagami `TRAINER`/`ITEM`.
+    pub text: u8,
+    /// Klasa i numer trenera albo przedmiot i 0 (`wMapSpriteExtraData`); zwykły NPC: 0, 0.
+    pub extra: [u8; 2],
+}
+
+/// Wpis `<Mapa>_TextPointers` (numer tekstu mapy = indeks + 1).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum MapText {
+    /// Tekst o numerze w [`TextData::bodies`].
+    Text(u16),
+    /// Etykieta, której tekstu nie udało się znaleźć (np. kod asm bez `text_*`).
+    Missing(String),
+}
+
+/// Tabliczka (`bg_event x, y, TEXT_…`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Sign {
+    /// X w kratkach.
+    pub x: u8,
+    /// Y w kratkach.
+    pub y: u8,
+    /// Numer tekstu mapy (1 = pierwszy wpis `TextPointers`).
+    pub text_id: u8,
+}
+
+/// Procedura ukrytego obiektu (`hidden_event … , Funkcja, argument`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum HiddenFunction {
+    /// `call EnableAutoTextBoxDrawing` + `tx_pre_jump Tekst` — pokazuje tekst predef o tym numerze
+    /// (`PrintPredefTextID`).
+    PredefText(u8),
+    /// Inna procedura (np. PC, przedmioty) — kolejne etapy; nazwa do konsoli.
+    Other(String),
+}
+
+/// Ukryty obiekt mapy (`HiddenEventMaps`/`HiddenEventPointers`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HiddenEvent {
+    /// X w kratkach.
+    pub x: u8,
+    /// Y w kratkach.
+    pub y: u8,
+    /// Procedura.
+    pub function: HiddenFunction,
+    /// Argument procedury (`wHiddenEventFunctionArgument`).
+    pub argument: u8,
+    /// Bank ROM procedury z `pokered.sym` (`wHiddenEventFunctionRomBank`); 0 bez pliku symboli.
+    pub bank: u8,
+}
+
+/// Wpis `SpriteFacingAndAnimationTable` (`data/sprites/facings.asm`): cztery kafelki i układ OAM.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct FacingEntry {
+    /// Numery kafelków (`.StandingDown` itd.): lewy górny, prawy górny, lewy dolny, prawy dolny.
+    pub tiles: [u8; 4],
+    /// Cztery wpisy OAM (`.NormalOAM`/`.FlippedOAM`): przesunięcie Y, przesunięcie X, atrybuty
+    /// (z bitami `UNDER_GRASS` i `FACING_END` z `constants/oam_constants.asm`).
+    pub oam: [[u8; 3]; 4],
+}
+
+/// Dane chodzenia po mapie z pokered (ETAP R3).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OverworldData {
+    /// `RedSprite` (`gfx/sprites/red.png`): 24 kafelki — 12 trafia do VRAM od kafelka $00, 12 od $80
+    /// (`LoadPlayerSpriteGraphicsCommon`).
+    pub player_sprite: Vec<Tile>,
+    /// `LedgeHoppingShadow` (`gfx/overworld/shadow.png`, 1 bit na piksel): cień przy skoku z półki.
+    pub ledge_shadow: Tile,
+    /// `LedgeHoppingShadowOAMBlock` (`engine/overworld/ledges.asm`): 4 × (kafelek, atrybuty).
+    pub ledge_shadow_oam: Vec<[u8; 2]>,
+    /// `TilePairCollisionsLand` (`data/tilesets/pair_collision_tile_ids.asm`): tileset, kafelek 1, kafelek 2.
+    pub tile_pair_collisions_land: Vec<[u8; 3]>,
+    /// `LedgeTiles` (`data/tilesets/ledge_tiles.asm`): kierunek sprite'a, kafelek pod graczem, kafelek półki,
+    /// wymagany przycisk.
+    pub ledge_tiles: Vec<[u8; 4]>,
+    /// `PlayerJumpingYScreenCoords` (`engine/overworld/player_animations.asm`): Y sprite'a w kolejnych klatkach skoku.
+    pub player_jumping_y_screen_coords: Vec<u8>,
+    /// `SpriteFacingAndAnimationTable`: 32 wpisy (16 dla sprite'ów z kierunkiem, 16 dla nieruchomych).
+    pub sprite_facing: Vec<FacingEntry>,
+    /// `WarpTileListPointers` (`data/tilesets/warp_carpet_tile_ids.asm`): kafelki „dywanu” przed graczem dla kierunku
+    /// w dół, w górę, w lewo, w prawo.
+    pub warp_carpet_tiles: Vec<Vec<u8>>,
+    /// `DungeonTilesets` (`data/tilesets/dungeon_tilesets.asm`).
+    pub dungeon_tilesets: Vec<u8>,
+    /// `WarpPadAndHoleData` (`data/tilesets/warp_pad_hole_tile_ids.asm`): tileset, kafelek, wartość
+    /// `wStandingOnWarpPadOrHole`.
+    pub warp_pad_hole: Vec<[u8; 3]>,
+    /// `FlyWarpDataPtr` (`data/maps/special_warps.asm`): mapa, X, Y — punkt lądowania lotu (start LOKACJI miast).
+    pub fly_warps: Vec<(u8, u8, u8)>,
+}
+
+impl Default for OverworldData {
+    /// Puste tabele (testy jednostkowe silnika podają własne wartości).
+    fn default() -> Self {
+        Self {
+            player_sprite: Vec::new(),
+            ledge_shadow: [0; 64],
+            ledge_shadow_oam: Vec::new(),
+            tile_pair_collisions_land: Vec::new(),
+            ledge_tiles: Vec::new(),
+            player_jumping_y_screen_coords: Vec::new(),
+            sprite_facing: Vec::new(),
+            warp_carpet_tiles: Vec::new(),
+            dungeon_tilesets: Vec::new(),
+            warp_pad_hole: Vec::new(),
+            fly_warps: Vec::new(),
+        }
+    }
+}
+
+impl GameData {
+    /// Mapa o numerze `id` (`wCurMap`).
+    #[must_use]
+    pub fn map(&self, id: u8) -> Option<&MapData> {
+        self.maps.iter().find(|m| m.id == id)
+    }
+
+    /// Mapa o etykiecie `label` (np. `PalletTown`).
+    #[must_use]
+    pub fn map_by_label(&self, label: &str) -> Option<&MapData> {
+        self.maps.iter().find(|m| m.label == label)
+    }
+
+    /// Tileset o numerze `id`.
+    #[must_use]
+    pub fn tileset(&self, id: u8) -> Option<&TilesetData> {
+        self.tilesets.get(usize::from(id))
+    }
+}
+
+/// Mapa z pokered: wymiary, tileset, blok obramowania i numery bloków (`maps/<Mapa>.blk`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MapData {
+    /// Etykieta mapy, np. `PalletTown`.
+    pub label: String,
+    /// Stała mapy, np. `PALLET_TOWN` (numer = indeks w `MapHeaderPointers`).
+    pub const_name: String,
+    /// Numer mapy (`wCurMap`).
+    pub id: u8,
+    /// Szerokość w blokach 32×32 (`wCurMapWidth`).
+    pub width: u8,
+    /// Wysokość w blokach (`wCurMapHeight`).
+    pub height: u8,
+    /// Numer tilesetu (`wCurMapTileset`).
+    pub tileset: u8,
+    /// Blok obramowania z `data/maps/objects/<Mapa>.asm` (`wMapBackgroundTile`).
+    pub border_block: u8,
+    /// `width × height` numerów bloków, wiersz po wierszu (z „przelaniem” do następnego `INCBIN`, jak w ROM-ie).
+    pub blocks: Vec<u8>,
+    /// Połączenia z sąsiednimi mapami (`connection` w `data/maps/headers/<Mapa>.asm`) — w R3 tylko do rysowania
+    /// pasków sąsiednich map w ramce `wOverworldMap`.
+    pub connections: Vec<MapConnection>,
+    /// Warpy (`warp_event` w `data/maps/objects/<Mapa>.asm`) w układzie `wWarpEntries`: Y, X, numer warpu docelowego
+    /// (od 0), mapa docelowa (`LAST_MAP` = $FF).
+    pub warps: Vec<[u8; 4]>,
+    /// Liczba NPC i przedmiotów na mapie (`object_event`; `wNumSprites` po `LoadMapHeader`).
+    pub object_count: u8,
+    /// `<Mapa>_TextPointers` (ETAP R5).
+    pub texts: Vec<MapText>,
+    /// Tabliczki (`bg_event`) w kolejności z pliku obiektów.
+    pub signs: Vec<Sign>,
+    /// Ukryte obiekty mapy.
+    pub hidden_events: Vec<HiddenEvent>,
+    /// NPC, trenerzy i przedmioty (`object_event`) w kolejności z pliku (ETAP R6).
+    pub objects: Vec<ObjectEvent>,
+}
+
+/// Kierunek połączenia map.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ConnectionDirection {
+    /// `north`.
+    North,
+    /// `south`.
+    South,
+    /// `west`.
+    West,
+    /// `east`.
+    East,
+}
+
+/// Dane połączenia policzone jak makro `connection` (`macros/scripts/maps.asm`) przy asemblacji.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MapConnection {
+    /// Kierunek.
+    pub direction: ConnectionDirection,
+    /// Numer sąsiedniej mapy (`db \3`).
+    pub map: u8,
+    /// Przesunięcie w blokach sąsiedniej mapy (`\2_Blocks + _blk`).
+    pub source: u16,
+    /// Przesunięcie w `wOverworldMap` (`wOverworldMap + _map`).
+    pub dest: u16,
+    /// Długość paska w blokach (`_len`).
+    pub length: u8,
+    /// Szerokość sąsiedniej mapy w blokach (`\3_WIDTH`).
+    pub connected_width: u8,
+    /// Wyrównanie Y przy wejściu na sąsiednią mapę (`_y`, bajt ze znakiem jak `db`).
+    pub y_align: u8,
+    /// Wyrównanie X (`_x`).
+    pub x_align: u8,
+    /// Przesunięcie lewego górnego rogu widoku sąsiedniej mapy w `wOverworldMap` (`_win`).
+    pub window: u16,
+}
+
+/// Kafelek 8×8 jako 64 indeksy kolorów 0–3 (0 = najjaśniejszy), wiersz po wierszu — to, co leży w VRAM.
+pub type Tile = [u8; 64];
+
+/// Tileset z pokered: grafika kafelków, bloki 4×4 kafelki i dane z `Tilesets` (`tileset_headers.asm`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TilesetData {
+    /// Nazwa z `tileset_headers.asm`, np. `Overworld`.
+    pub name: String,
+    /// Kafelki z `gfx/tilesets/<nazwa>.png` w kolejności VRAM (numer kafelka = indeks).
+    pub tiles: Vec<Tile>,
+    /// Bloki z `gfx/blocksets/<nazwa>.bst`: po 16 numerów kafelków (4 wiersze po 4).
+    pub blocks: Vec<[u8; 16]>,
+    /// Kafelek trawy (`wGrassTile`); `None` = brak (`-1`).
+    pub grass_tile: Option<u8>,
+    /// Kafelki lady (counter tiles), przez które się rozmawia.
+    pub counter_tiles: Vec<u8>,
+    /// Kafelki, po których można chodzić (`<Nazwa>_Coll` z `data/tilesets/collision_tile_ids.asm`, bez
+    /// końcowego `-1`).
+    pub collision: Vec<u8>,
+    /// Kafelki drzwi (`DoorTileIDPointers` w `data/tilesets/door_tile_ids.asm`); pusta lista = tileset bez drzwi.
+    pub door_tiles: Vec<u8>,
+    /// Kafelki warpów (`WarpTileIDPointers` w `data/tilesets/warp_tile_ids.asm`).
+    pub warp_tiles: Vec<u8>,
+    /// Animacja kafelków w VBlank (`TILEANIM_*`: 0 brak, 1 woda, 2 woda i kwiaty → `hTileAnimations`).
+    pub animations: u8,
+}

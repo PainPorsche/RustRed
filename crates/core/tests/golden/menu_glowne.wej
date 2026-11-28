@@ -1,0 +1,19 @@
+# Golden trace: przerwanie intro przyciskami, ekran tytułowy, menu główne bez zapisu (NEW GAME / OPTION),
+# OPTION, powrót B do ekranu tytułowego i wybór NEW GAME (ETAP R7a).
+# Nagranie: rustred-golden nagraj --skrypt crates/core/tests/golden/menu_glowne.wej --out crates/core/tests/golden/menu_glowne.csv
+start wlaczenie
+- 330
+# A w trakcie lotu spadającej gwiazdy, potem A w walce Nidorino z Gengarem
+A 2, - 45
+A 2, - 300
+# START na ekranie tytułowym (po odbiciu logo i wjeździe wersji) — krzyk Charmandera i menu
+START 2, - 200
+# OPTION: w dół, A; TEXT SPEED w lewo; B wychodzi
+DOWN 2, - 30
+A 2, - 60
+LEFT 2, - 30
+B 2, - 80
+# B w menu głównym → znów ekran tytułowy; A → menu; A na NEW GAME
+B 2, - 500
+A 2, - 200
+A 2, - 15

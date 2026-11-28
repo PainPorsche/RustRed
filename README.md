@@ -1,0 +1,365 @@
+# RustRed
+
+[Wersja PL](#wersja-pl) | [Wersja ENG](#wersja-eng)
+
+## Wersja PL
+
+Pokémon Red przeniesiony do Rusta z dekompilacji [pret/pokered](https://github.com/pret/pokered). Celem jest gra, która
+zachowuje się **dokładnie jak na Game Boyu**: ta sama liczba klatek (59,7275 kl./s), te same zmienne pamięci, te same
+błędy oryginału. Każda procedura w Ruście wskazuje plik i etykietę `.asm`, z której pochodzi, a dane gry (mapy, grafiki,
+teksty, Pokemony) są czytane w czasie działania z lokalnej kopii pokered — nie ma ich w programie ani w repozytorium.
+
+RustRed zastępuje projekt PyRed [Hardware] (Python), który służy tylko jako przykład; kod powstaje od zera.
+
+![RustRed — okno w trybie jasnym (PL)](assets/zrzut_pl.png)
+
+> **Stan: ETAP R7a — intro i ekran tytułowy.** „Odpal grę” włącza konsolę: ekran copyright, logo Game Freak, walka
+> Nidorino z Gengarem, ekran tytułowy i menu główne. Po NEW GAME (do czasu przemowy Oaka, R7b) gra zaczyna się w pokoju
+> Reda: można chodzić po całym świecie (schody, drzwi, przejścia map, LOKACJE), czytać tabliczki, rozmawiać z NPC,
+> otwierać menu START i OPTION — dokładnie jak na Game Boyu, co potwierdza porównanie z emulatorem klatka po klatce.
+> Przełącznik PAIN | PORSCHE (szybki tekst) pod opisem w oknie. Fabuła i walki to kolejne etapy. Plan:
+> [docs/PLAN.md](docs/PLAN.md).
+
+### Funkcje
+
+Planowane (zakres = to, co miał PyRed po ETAPIE 5, decyzje w [docs/DECYZJE-MENU.md](docs/DECYZJE-MENU.md)):
+
+- gra od ekranu copyright przez intro, chodzenie, warpy, NPC, tekst, menu START, dzikie walki i trenerów do fabuły w laboratorium Oaka,
+- tryby **PAIN** (najwierniej oryginałowi, bez przyspieszeń) i **PORSCHE** (domyślny: szybkie walki, szybki tekst, animacje 4×),
+- launcher z grą na środku, konsolą, listą lokacji, kolejką kroków gry, nakładką debugowania i podglądem save'ów `.sav`,
+- dowód zgodności: testy porównujące zmienne RAM klatka po klatce z emulatorem („golden trace”).
+
+Działa teraz (szczegóły: [docs/etapy/ETAP-R3.md](docs/etapy/ETAP-R3.md)):
+
+- **chodzenie po mapie** przeniesione 1:1 z asm (`OverworldLoop`, kolizje, obrót w miejscu, chodzenie w miejscu przy ścianie,
+  trawa zasłaniająca nogi, skoki z półek, przewijanie ekranu, animacja gracza) — w golden trace'ach Pallet Town i Route 1
+  każda z 64 kolumn RAM w każdej klatce jest taka sama jak w emulatorze, łącznie z klatką „lag” na początku kroku,
+- **tekst i menu** (ETAP R5, [docs/etapy/ETAP-R5.md](docs/etapy/ETAP-R5.md)): tabliczki, regały i ukryte teksty litera po
+  literze z TEXT SPEED i migającym ▼, menu START i ekran OPTION — zgodne z emulatorem w każdej klatce,
+- **NPC** (ETAP R6, [docs/etapy/ETAP-R6.md](docs/etapy/ETAP-R6.md)): losowy ruch i obroty z limitem oddalenia jak w
+  oryginale (z jego błędami), rozmowa z obrotem do gracza, obiekty ukrywane przez fabułę,
+- **intro i ekran tytułowy** (ETAP R7a, [docs/etapy/ETAP-R7a.md](docs/etapy/ETAP-R7a.md)): od włączenia konsoli przez
+  ekran copyright, logo Game Freak ze spadającą gwiazdą, walkę Nidorino z Gengarem (A/START przerywa) do ekranu
+  tytułowego i menu głównego — zgodne z emulatorem w każdej klatce, łącznie z całą pamięcią obrazu,
+- **launcher** w wyglądzie Strings Finder / PyRed [Hardware] (panel boczny z falami, karty, akcent `#ed458c`, tryb jasny
+  i ciemny, PL/EN w prawym górnym rogu, fonty systemowe SF Pro): gra na środku, karta stanu gry (mapa, pozycja,
+  `wLastMap`), Odpal grę / Zatrzymaj grę, Pauza, przełącznik PAIN | PORSCHE, Ustawienia (prędkość 1×/2×/4×, powiększenie,
+  Szybki tekst), konsola, LOKACJE;
+  trzymana spacja = 4×,
+- wczytanie danych z pokered (stałe, palety, 223 mapy, 24 tilesety, tabele ruchu, grafika gracza) w ok. 40 ms.
+
+Uruchomienie (z katalogu repozytorium, w którym jest `pokered/`, albo ze zmienną `POKERED_DIR`):
+
+```
+cargo run --release --bin rustred
+```
+
+Sterowanie: strzałki/WASD — ruch, Z/J — A, X/K — B, Enter — START, Backspace/Shift — SELECT, trzymana spacja — 4×.
+
+Bez okna (zrzut ekranu do PNG i pomiary):
+
+```
+cargo run --release -p rustred-headless -- render --map PalletTown --x 5 --y 6 --out zrzuty/pallet.png --scale 2
+cargo run --release -p rustred-headless -- pomiar
+cargo run --release -p rustred-headless -- intro --klatki 1200 --out zrzuty/tytul.png --scale 2
+```
+
+### Etapy rozwoju
+
+Program powstaje etapami; po każdym jest raport w [docs/etapy/](docs/etapy/), a szczegółowy plan w
+[docs/PLAN.md](docs/PLAN.md). Każdy etap gry przenosi procedury z asm 1:1 i kończy się testami „golden trace”
+porównującymi pamięć z emulatorem klatka po klatce.
+
+| Etap | Co robi | Stan |
+|---|---|---|
+| R0a | Rozpoznanie: przegląd PyRed i pokered, plan, model zagrożeń | ✅ 2026-11-27 |
+| R0b | Decyzje o każdym przycisku launchera ([docs/DECYZJE-MENU.md](docs/DECYZJE-MENU.md)) | ✅ 2026-11-27 |
+| R1 | Szkielet repozytorium i bezpieczeństwo: workspace, lints, `deny.toml`, CI, SECURITY.md, licencja | ✅ 2026-11-27 |
+| R2 | Fundament sprzętowy: zegar 59,7275 kl./s, `DelayFrame`, joypad, palety, parsery pokered, render mapy | ✅ 2026-11-27 |
+| R3 | Chodzenie klatka w klatkę: `OverworldLoop`, kolizje, półki, przewijanie; pierwszy launcher; golden trace | ✅ 2026-11-27 |
+| R4 | Drzwi, schody i przejścia między mapami; LOKACJE z teleportem | ✅ 2026-11-27 |
+| W | Wygląd launchera jak Strings Finder / MacPeach: panel z falami, karty, tryb jasny i ciemny, PL/EN | ✅ 2026-11-27 |
+| R5 | Tekst litera po literze, tabliczki, menu START, ekran OPTION, przełącznik PAIN \| PORSCHE | ✅ 2026-11-28 |
+| R6 | NPC: losowy ruch i obroty (z błędami oryginału), obiekty przełączane, rozmowa | ✅ 2026-11-28 |
+| R7a | Włączenie konsoli: ekran copyright, logo Game Freak, walka Nidorino z Gengarem, ekran tytułowy, menu główne | ✅ 2026-11-28 (v0.1.0) |
+| R7b | Przemowa Oaka, wybór i wpisywanie imion, wejście do pokoju Reda | następny |
+| R8 | Fabuła Pallet Town i laboratorium Oaka: skrypty map, flagi zdarzeń, ruch skryptowy NPC, leczenie u mamy | planowany |
+| R9 | Dzikie walki (wzór obrażeń Gen 1); w launcherze Dzika walka i Następny dziki; przyspieszacze walk w PORSCHE | planowany |
+| R10 | Trenerzy i rywal (`CheckTrainerSight`); w launcherze „Następny przeciwnik” | planowany |
+| R11 | Prawdziwe pliki `.sav`: Zapisz, Wczytaj, CONTINUE (walidacja); zapamiętywanie ustawień launchera | planowany |
+| R12 | Pełny launcher: kolejka kroków gry, Walkthrough, nakładka F1, edytor save'ów, osobne okno, jakość PAIN / BEST | planowany |
+
+### Instalacja
+
+Wydań jeszcze nie ma. Po pierwszym wydaniu pliki będą w Releases razem z `SHA256SUMS` i atestacją pochodzenia:
+
+```
+shasum -a 256 -c SHA256SUMS
+gh attestation verify rustred-<wersja>-macos-universal.tar.gz --repo PainPorsche/RustRed
+```
+
+Do gry potrzebna będzie lokalna kopia pokered (patrz „Budowanie”).
+
+### Budowanie
+
+Wymagany Rust 1.100.0 (przez [rustup](https://rustup.rs); wersję wybiera plik `rust-toolchain.toml`).
+
+```
+git clone https://github.com/PainPorsche/RustRed.git
+cd RustRed
+scripts/pobierz-pokered.sh          # Windows: powershell -ExecutionPolicy Bypass -File scripts\pobierz-pokered.ps1
+cargo build --release
+cargo test --workspace
+```
+
+Skrypt `scripts/pobierz-pokered.sh` klonuje [pret/pokered](https://github.com/pret/pokered) do `pokered/` i ustawia
+commit `3c814341c81307b3193a9ea890ff3a197b09b4e3`, z którym zgodny jest RustRed (sprawdza go po pobraniu).
+
+Katalog `pokered/` jest w `.gitignore`. Budowanie ROM-u w pokered (`make red`, wymaga [rgbds](https://rgbds.gbdev.io))
+jest potrzebne tylko do nagrywania nowych golden trace'ów narzędziem deweloperskim `rustred-golden`; ROM nigdy nie trafia
+do repozytorium (są w nim tylko skrypty wejść i CSV z liczbami, `crates/core/tests/golden/`):
+
+```
+cargo run --release -p rustred-golden -- nagraj --skrypt crates/core/tests/golden/route1.wej --out crates/core/tests/golden/route1.csv
+```
+
+Zrzut okna do porównania ze wzorcami wyglądu (tylko build deweloperski, plik w `zrzuty/`, poza gitem):
+`RUSTRED_ZRZUT=jasny_pl cargo run -p rustred-launcher --features zrzuty` (opcje: `RUSTRED_MOTYW=ciemny`,
+`RUSTRED_JEZYK=en`, `RUSTRED_OKNO=ustawienia|o_projekcie`, `RUSTRED_GRA=1`, `RUSTRED_PRZEWIN=1`).
+
+Na Linuksie okno wymaga bibliotek systemowych X11/Wayland i OpenGL (zwykle są w środowisku graficznym).
+
+### Połączenia sieciowe
+
+Brak. Program nie łączy się z siecią ani bezpośrednio, ani przez zależności (crate'y sieciowe są zakazane w `deny.toml`,
+co sprawdza CI). Budowanie pobiera zależności z crates.io przez `cargo`: w programie są `png` (dekoder/koder PNG) i `eframe`/`egui`
+(okno; bez schowka, linków i zapisu ustawień); do testów `proptest` i `tempfile`; narzędzie deweloperskie `rustred-golden`
+używa emulatora `boytacean` (nie trafia do wydań). Każda zależność jest opisana w [docs/DECYZJE.md](docs/DECYZJE.md).
+Jedyne połączenie to uruchomiony ręcznie skrypt `scripts/pobierz-pokered.sh`: `git clone` z github.com (pret/pokered).
+
+### Cofanie zmian
+
+Okno niczego nie zapisuje (ustawienia działają do zamknięcia), a `rustred-headless` zapisuje tylko plik PNG wskazany
+w `--out`. Pobrane dane gry to katalog `pokered/` — usuwa się go razem z repozytorium. Od momentu, gdy pojawią się trwałe ustawienia i zapisy, będą one tylko w jednym katalogu danych
+aplikacji (opis i sposób usunięcia zostaną dopisane tutaj). Program nie zmienia ustawień systemu, nie instaluje
+usług ani rozszerzeń.
+
+### Bezpieczeństwo i standardy
+
+Pliki pokered, pliki `.sav`, JSON z ustawieniami i ścieżki wybrane w oknie są traktowane jako **niezaufane**.
+
+| Zagrożenie | Zabezpieczenie |
+|---|---|
+| Złośliwe wyrażenie w zmodyfikowanym pokered zawiesza program (CWE-400; w PyRed `9**9**9` przez `eval`) | własny parser wyrażeń RGBDS bez `eval`, arytmetyka `checked_*`, limity długości i głębokości |
+| Plik specjalny lub ogromny plik (CWE-400, 770; w PyRed FIFO zawieszało odczyt `.sav`) | tylko zwykłe pliki, limit rozmiaru na typ, `.sav` dokładnie 32 KiB |
+| Ścieżka poza katalogiem pokered (CWE-22, 59) | `canonicalize` i sprawdzenie, że ścieżka nie wychodzi poza katalog |
+| Uszkodzony `.sav` (CWE-20) | suma kontrolna `CalcCheckSum` i zakresy pól |
+| Znaki sterujące z imion w konsoli (CWE-150) | czyszczenie przed wypisaniem |
+| Ucięty zapis, złe uprawnienia (CWE-732) | zapis atomowy, `0600` |
+
+Program nie używa `unsafe` (`#![forbid(unsafe_code)]` w każdym crate), nie uruchamia powłoki ani innych procesów.
+
+**Standardy i praktyki:**
+
+- **Rust API Guidelines / rustdoc**: każda funkcja, struktura i pole opisane (`missing_docs` i `missing_docs_in_private_items` jako błąd), `cargo doc` bez ostrzeżeń w CI.
+- **OWASP Secure Coding Practices / CWE Top 25**: walidacja wejścia i ograniczenie zasobów (tabela wyżej); clippy zabrania `unwrap`, `expect` i `panic` poza testami.
+- **OpenSSF Scorecard**: akcje przypięte do SHA, minimalne uprawnienia workflowów, Dependabot (cargo i GitHub Actions), gitleaks, CodeQL (Rust i workflowy).
+- **NIST SSDF (SP 800-218) / SLSA**: `Cargo.lock` w repozytorium, Rust przypięty w `rust-toolchain.toml`, `cargo-deny` (licencje, advisories, tylko crates.io) i `cargo-audit`; wydania budowane z taga w GitHub Actions z `SHA256SUMS` i atestacją pochodzenia.
+- **Testy**: `cargo test` na Linuksie, macOS i Windows; testy `proptest` dla parserów, testy regresji bezpieczeństwa, od ETAPU R3 golden trace'y — porównanie z emulatorem klatka po klatce.
+
+Model zagrożeń: [docs/bezpieczenstwo/model-zagrozen.md](docs/bezpieczenstwo/model-zagrozen.md). Zgłaszanie podatności:
+[SECURITY.md](SECURITY.md). Nie zrobiono jeszcze: podpisanych commitów i tagów, notaryzacji Apple.
+
+Pełną listę zmian zawiera [CHANGELOG.md](CHANGELOG.md).
+
+### Podziękowania
+
+- **[pret/pokered](https://github.com/pret/pokered)** — dekompilacja Pokémon Red/Blue przygotowana przez zespół
+  i społeczność **pret**. Kod RustRed jest przepisywany na podstawie ich plików `.asm`, a dane gry są wczytywane
+  z lokalnej kopii ich repozytorium. Pliki pokered **nie** są dołączone do tego repozytorium.
+- Wygląd launchera pochodzi z projektów **Strings Finder** i **MacPeach** tego samego autora.
+
+Pokémon © Nintendo, Creatures Inc., GAME FREAK inc. To niekomercyjny projekt edukacyjny, niezwiązany z tymi firmami.
+Licencja MIT obejmuje wyłącznie kod tego repozytorium.
+
+## Wersja ENG
+
+Pokémon Red ported to Rust from the [pret/pokered](https://github.com/pret/pokered) disassembly. The goal is a game that
+behaves **exactly like on a Game Boy**: the same number of frames (59.7275 fps), the same memory variables, the same bugs
+of the original. Every Rust procedure names the `.asm` file and label it comes from, and the game data (maps, graphics,
+text, Pokémon) is read at run time from a local pokered copy — it is not in the program or in the repository.
+
+RustRed replaces the PyRed [Hardware] project (Python), which serves only as an example; the code is written from scratch.
+
+![RustRed — window in dark mode (EN)](assets/zrzut_en.png)
+
+> **Status: stage R7a — intro and title screen.** “Run game” powers on the console: copyright screen, Game Freak logo,
+> Nidorino vs Gengar fight, title screen and main menu. After NEW GAME (until Oak's speech, R7b) the game starts in
+> Red's room: you can walk around the whole world (stairs, doors, map transitions, LOCATIONS), read signs, talk to NPCs,
+> open the START menu and OPTION — exactly like on a Game Boy, confirmed by a frame-by-frame comparison with an
+> emulator. A PAIN | PORSCHE switch (instant text) sits under the description. The story and battles are the next
+> stages. Plan (Polish): [docs/PLAN.md](docs/PLAN.md).
+
+### Features
+
+Planned (scope = what PyRed had after its stage 5, decisions in [docs/DECYZJE-MENU.md](docs/DECYZJE-MENU.md)):
+
+- the game from the copyright screen through the intro, walking, warps, NPCs, text, START menu, wild and trainer battles up to the story in Oak's lab,
+- **PAIN** (most faithful to the original, no speed-ups) and **PORSCHE** (default: quick battles, instant text, 4× animations) modes,
+- a launcher with the game in the middle, a console, a location list, a game-steps queue, a debug overlay and a `.sav` viewer,
+- proof of accuracy: tests that compare RAM variables frame by frame with an emulator (“golden trace”).
+
+Working now (details in Polish: [docs/etapy/ETAP-R3.md](docs/etapy/ETAP-R3.md)):
+
+- **walking around the map** ported 1:1 from asm (`OverworldLoop`, collisions, turning in place, walking in place against
+  a wall, grass covering the legs, ledge jumps, screen scrolling, player animation) — in the Pallet Town and Route 1 golden
+  traces each of 64 RAM columns matches the emulator in every frame, including the “lag” frame at the start of a step,
+- **text and menus** (stage R5): signs, bookshelves and hidden texts letter by letter with TEXT SPEED and a blinking ▼,
+  the START menu and the OPTION screen — matching the emulator in every frame,
+- **NPCs** (stage R6): random walking and turning with the original's wander limit (bugs included), talking with the
+  NPC turning to the player, objects hidden by the story,
+- **intro and title screen** (stage R7a): from power-on through the copyright screen, the Game Freak logo with the
+  shooting star and the Nidorino vs Gengar fight (A/START skips) to the title screen and main menu — matching the
+  emulator in every frame, including all video memory,
+- a **launcher** styled like Strings Finder / PyRed [Hardware] (sidebar with waves, cards, `#ed458c` accent, light and
+  dark mode, PL/EN in the top-right corner, SF Pro system fonts): the game in the middle, a game-state card (map,
+  position, `wLastMap`), Run game / Stop game, Pause, PAIN | PORSCHE switch, Settings (speed 1×/2×/4×, zoom, Instant text), a
+  console, LOCATIONS;
+  holding Space = 4×,
+- loading pokered data (constants, palettes, 223 maps, 24 tilesets, movement tables, player graphics) in about 40 ms.
+
+Running (from the repository directory that contains `pokered/`, or with the `POKERED_DIR` variable):
+
+```
+cargo run --release --bin rustred
+```
+
+Controls: arrows/WASD — move, Z/J — A, X/K — B, Enter — START, Backspace/Shift — SELECT, hold Space — 4×.
+
+Without a window (screenshot to PNG and measurements):
+
+```
+cargo run --release -p rustred-headless -- render --map PalletTown --x 5 --y 6 --out zrzuty/pallet.png --scale 2
+cargo run --release -p rustred-headless -- pomiar
+cargo run --release -p rustred-headless -- intro --klatki 1200 --out zrzuty/tytul.png --scale 2
+```
+
+### Development stages
+
+The program is built in stages; each one has a report (in Polish) in [docs/etapy/](docs/etapy/), and the detailed plan
+is in [docs/PLAN.md](docs/PLAN.md). Every game stage ports asm routines 1:1 and ends with “golden trace” tests that
+compare memory with an emulator frame by frame.
+
+| Stage | What it does | Status |
+|---|---|---|
+| R0a | Reconnaissance: review of PyRed and pokered, plan, threat model | ✅ 2026-11-27 |
+| R0b | Decisions on every launcher button ([docs/DECYZJE-MENU.md](docs/DECYZJE-MENU.md)) | ✅ 2026-11-27 |
+| R1 | Repository skeleton and security: workspace, lints, `deny.toml`, CI, SECURITY.md, license | ✅ 2026-11-27 |
+| R2 | Hardware foundation: 59.7275 fps clock, `DelayFrame`, joypad, palettes, pokered parsers, map rendering | ✅ 2026-11-27 |
+| R3 | Frame-accurate walking: `OverworldLoop`, collisions, ledges, scrolling; first launcher; golden traces | ✅ 2026-11-27 |
+| R4 | Doors, stairs and map transitions; LOCATIONS with teleport | ✅ 2026-11-27 |
+| W | Launcher look like Strings Finder / MacPeach: sidebar with waves, cards, light and dark mode, PL/EN | ✅ 2026-11-27 |
+| R5 | Letter-by-letter text, signs, START menu, OPTION screen, PAIN \| PORSCHE switch | ✅ 2026-11-28 |
+| R6 | NPCs: random walking and turning (original bugs included), toggleable objects, talking | ✅ 2026-11-28 |
+| R7a | Power-on: copyright screen, Game Freak logo, Nidorino vs Gengar fight, title screen, main menu | ✅ 2026-11-28 (v0.1.0) |
+| R7b | Oak's speech, choosing and typing names, entering Red's room | next |
+| R8 | Pallet Town and Oak's lab story: map scripts, event flags, scripted NPC movement, healing at mom's | planned |
+| R9 | Wild battles (Gen 1 damage formula); Wild battle and Next wild in the launcher; battle speed-ups in PORSCHE | planned |
+| R10 | Trainers and the rival (`CheckTrainerSight`); “Next opponent” in the launcher | planned |
+| R11 | Real `.sav` files: Save, Load, CONTINUE (validated); remembered launcher settings | planned |
+| R12 | Full launcher: game-steps queue, Walkthrough, F1 overlay, save editor, separate window, PAIN / BEST quality | planned |
+
+### Installation
+
+There are no releases yet. After the first release the files will be in Releases together with `SHA256SUMS` and a build
+provenance attestation:
+
+```
+shasum -a 256 -c SHA256SUMS
+gh attestation verify rustred-<version>-macos-universal.tar.gz --repo PainPorsche/RustRed
+```
+
+Playing will require a local pokered copy (see “Building”).
+
+### Building
+
+Requires Rust 1.100.0 (via [rustup](https://rustup.rs); the version is selected by `rust-toolchain.toml`).
+
+```
+git clone https://github.com/PainPorsche/RustRed.git
+cd RustRed
+scripts/pobierz-pokered.sh          # Windows: powershell -ExecutionPolicy Bypass -File scripts\pobierz-pokered.ps1
+cargo build --release
+cargo test --workspace
+```
+
+The `scripts/pobierz-pokered.sh` script clones [pret/pokered](https://github.com/pret/pokered) into `pokered/` and checks
+out commit `3c814341c81307b3193a9ea890ff3a197b09b4e3`, which RustRed is built against (and verifies it after download).
+
+The `pokered/` directory is in `.gitignore`. Building the ROM in pokered (`make red`, needs [rgbds](https://rgbds.gbdev.io))
+is only needed to record new golden traces with the `rustred-golden` developer tool; the ROM never goes into the repository
+(it only holds input scripts and CSV files with numbers, `crates/core/tests/golden/`):
+
+```
+cargo run --release -p rustred-golden -- nagraj --skrypt crates/core/tests/golden/route1.wej --out crates/core/tests/golden/route1.csv
+```
+
+Window screenshot for comparison with the design references (development build only, file in `zrzuty/`, outside git):
+`RUSTRED_ZRZUT=light_pl cargo run -p rustred-launcher --features zrzuty` (options: `RUSTRED_MOTYW=ciemny`,
+`RUSTRED_JEZYK=en`, `RUSTRED_OKNO=ustawienia|o_projekcie`, `RUSTRED_GRA=1`, `RUSTRED_PRZEWIN=1`).
+
+On Linux the window needs the system X11/Wayland and OpenGL libraries (usually present in a desktop environment).
+
+### Network connections
+
+None. The program does not connect to the network, neither directly nor through dependencies (network crates are banned
+in `deny.toml`, checked in CI). Building downloads dependencies from crates.io through `cargo`: the program uses `png` (PNG
+decoder/encoder) and `eframe`/`egui` (the window; without clipboard, links or saved settings); the tests also use `proptest`
+and `tempfile`; the `rustred-golden` developer tool uses the `boytacean` emulator (not shipped in releases). Every dependency
+is justified in [docs/DECYZJE.md](docs/DECYZJE.md). The only connection is the manually run `scripts/pobierz-pokered.sh`
+script: `git clone` from github.com (pret/pokered).
+
+### Undoing changes
+
+The window writes nothing (settings last until it is closed), and `rustred-headless` only writes the PNG file given to
+`--out`. The downloaded game data is the `pokered/` directory — it is removed together with the repository. Once persistent settings and saves exist, they will live in a single application data directory (its
+location and how to remove it will be added here). The program does not change system settings and does
+not install services or extensions.
+
+### Security and standards
+
+pokered files, `.sav` files, settings JSON and paths chosen in a dialog are treated as **untrusted**.
+
+| Threat | Protection |
+|---|---|
+| A malicious expression in a modified pokered hangs the program (CWE-400; in PyRed `9**9**9` via `eval`) | a custom RGBDS expression parser without `eval`, `checked_*` arithmetic, length and depth limits |
+| A special or huge file (CWE-400, 770; in PyRed a FIFO hung `.sav` loading) | regular files only, a size limit per type, `.sav` exactly 32 KiB |
+| A path outside the pokered directory (CWE-22, 59) | `canonicalize` and a check that the path stays inside |
+| A corrupted `.sav` (CWE-20) | `CalcCheckSum` checksum and field ranges |
+| Control characters from names in the console (CWE-150) | sanitised before printing |
+| A truncated save, wrong permissions (CWE-732) | atomic writes, `0600` |
+
+The program uses no `unsafe` (`#![forbid(unsafe_code)]` in every crate) and runs no shell or other processes.
+
+**Standards and practices:**
+
+- **Rust API Guidelines / rustdoc**: every function, struct and field documented (`missing_docs` and `missing_docs_in_private_items` are errors), warning-free `cargo doc` in CI.
+- **OWASP Secure Coding Practices / CWE Top 25**: input validation and resource limits (table above); clippy forbids `unwrap`, `expect` and `panic` outside tests.
+- **OpenSSF Scorecard**: actions pinned to SHAs, minimal workflow permissions, Dependabot (cargo and GitHub Actions), gitleaks, CodeQL (Rust and workflows).
+- **NIST SSDF (SP 800-218) / SLSA**: committed `Cargo.lock`, Rust pinned in `rust-toolchain.toml`, `cargo-deny` (licenses, advisories, crates.io only) and `cargo-audit`; releases built from a tag in GitHub Actions with `SHA256SUMS` and a provenance attestation.
+- **Tests**: `cargo test` on Linux, macOS and Windows; `proptest` tests for the parsers, security regression tests, and from stage R3 golden traces — a frame-by-frame comparison with an emulator.
+
+Threat model (Polish): [docs/bezpieczenstwo/model-zagrozen.md](docs/bezpieczenstwo/model-zagrozen.md). Reporting a
+vulnerability: [SECURITY.md](SECURITY.md). Not done yet: signed commits and tags, Apple notarization.
+
+The full list of changes is in [CHANGELOG.md](CHANGELOG.md).
+
+### Acknowledgements
+
+- **[pret/pokered](https://github.com/pret/pokered)** — the Pokémon Red/Blue disassembly by the **pret** team and
+  community. RustRed is rewritten from their `.asm` files, and the game data is loaded from a local copy of their
+  repository. pokered files are **not** included in this repository.
+- The launcher look comes from **Strings Finder** and **MacPeach** by the same author.
+
+Pokémon © Nintendo, Creatures Inc., GAME FREAK inc. This is a non-commercial educational project, not affiliated with
+these companies. The MIT license covers only the code in this repository.

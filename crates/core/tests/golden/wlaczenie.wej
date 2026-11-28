@@ -1,0 +1,7 @@
+# Golden trace: włączenie konsoli bez przycisków — CheckSGB, copyright, logo Game Freak ze spadającą gwiazdą,
+# walka Nidorino z Gengarem, ekran tytułowy z odbiciem logo, wjazdem wersji, zjazdem Charmandera i podskokiem
+# Poké Balla (ETAP R7a). Kończy się przed pierwszą losową zmianą Pokémona: jej dekompresja przy grającej muzyce
+# trwa ±1 klatkę zależnie od silnika dźwięku (D49).
+# Nagranie: rustred-golden nagraj --skrypt crates/core/tests/golden/wlaczenie.wej --out crates/core/tests/golden/wlaczenie.csv
+start wlaczenie
+- 1496
