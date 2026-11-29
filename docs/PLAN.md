@@ -64,7 +64,8 @@ kolejności z raportu po R3 (R4–R12); właściciel nie zatwierdził jej formal
    kolei na każde pole trawy bieżącej mapy, w kółko); do przełącznika PAIN/PORSCHE dochodzą **#27 Szybkie walki**,
    **#28 przyspieszenie animacji ataków** (domyślnie 4×; wł./wył. tylko w OPTION gry), **#29 A pomija** przejście,
    animacje i pasek HP.
-10. [ ] **R10 — Trenerzy i rywal.** `CheckTrainerSight`, walki z trenerami; w launcherze **„Następny przeciwnik”** (nowy
+10. [ ] **R10 — Trenerzy i rywal.** `CheckTrainerSight`, walki z trenerami, w tym walka z rywalem w laboratorium
+    (`OaksLabRivalStartBattleScript`/`OaksLabRivalEndBattleScript` — kroki 11–12 wstrzymane w R8b, D59); w launcherze **„Następny przeciwnik”** (nowy
     przycisk: teleport przed kolejnego niepokonanego trenera, tylko w bieżącej lokacji).
 11. [ ] **R11 — Prawdziwe `.sav` (Zapisz, Wczytaj, CONTINUE).** **#2 Zapisz grę** i SAVE z menu START (`SaveMainData`,
     `CalcCheckSum`, zapis atomowy 0600), **#3 Wczytaj grę** i CONTINUE (walidacja sumy i zakresów); **zapamiętywanie

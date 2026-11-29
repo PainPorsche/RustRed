@@ -150,9 +150,9 @@ Pełna lista z uzasadnieniami: [DECYZJE.md](DECYZJE.md) (D1–D51) i [DECYZJE-ME
 - R8b: VBlanki w `AddPartyMon` (`CalcStat`), w `_Joypad` po nim i zerowanie `wSpriteFlipped` w dekompresji z emulatora
   (D60); w grze przybliżenie z trace'u `starter`. Czas dekompresji odbitego obrazka zmierzony tylko dla CHARMANDERA,
   dźwięk `get_key_item` 121 klatek. Walka z rywalem (krok 11) — R10.
-- Nieprzeniesione: skrypty map poza pokojem Reda, Pallet Town i laboratorium, NPC (sloty puste, `wNumSprites`
-  tylko liczba), tabliczki, teksty i menu START (A/START nic nie pokazują), walki i dzikie Pokémony, dźwięk, rower,
-  Surf, lot, okno `rWY`, animacje wody i kwiatów, czas pracy przy wyłączonym LCD.
+- Nieprzeniesione: skrypty map poza pokojem Reda, Pallet Town i laboratorium (R8c: paczka, Pokédex, mama), walki
+  i dzikie Pokémony (R9–R10, w tym walka z rywalem w laboratorium), dźwięk, rower, Surf, lot, czas pracy przy
+  wyłączonym LCD.
 - Tryb PAIN/PORSCHE, zapis/odczyt `.sav`, Walkthrough, nakładka F1, kolejka kroków, edytor save'ów, osobne okno —
   jeszcze nie ma (kroki 9, 11, 12).
 - Ustawienia launchera nie są zapisywane (do zamknięcia okna).
