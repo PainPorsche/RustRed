@@ -279,7 +279,7 @@ async fn overworld_iteration(gb: &mut Gb, lag: &mut bool) -> GameResult<Next> {
         }
         if gb.wram.walk_counter != 0 {
             // .moveAhead
-            update_sprites(gb);
+            crate::home::update_sprites::update_sprites_split(gb).await;
         } else {
             joypad_overworld(gb).await?;
             gb.wram.status_flags3 &= !(1 << BIT_WARP_FROM_CUR_SCRIPT);
@@ -295,7 +295,7 @@ async fn overworld_iteration(gb: &mut Gb, lag: &mut bool) -> GameResult<Next> {
             }
             if buttons & PAD_A != 0 {
                 if gb.wram.status_flags5 & (1 << BIT_UNKNOWN_5_2) != 0 {
-                    no_direction_buttons_pressed(gb);
+                    no_direction_buttons_pressed(gb).await;
                     return Ok(Next::OverworldLoop);
                 }
                 if is_player_character_being_controlled_by_game(gb) {
@@ -321,7 +321,7 @@ async fn overworld_iteration(gb: &mut Gb, lag: &mut bool) -> GameResult<Next> {
             } else if held & PAD_RIGHT != 0 {
                 (PLAYER_DIR_RIGHT, None, Some(1))
             } else {
-                no_direction_buttons_pressed(gb);
+                no_direction_buttons_pressed(gb).await;
                 return Ok(Next::OverworldLoop);
             };
             if let Some(step) = y_step {
@@ -341,7 +341,7 @@ async fn overworld_iteration(gb: &mut Gb, lag: &mut bool) -> GameResult<Next> {
             }
             // .noDirectionChange
             gb.wram.player_moving_direction = gb.wram.player_direction;
-            update_sprites(gb);
+            crate::home::update_sprites::update_sprites_split(gb).await;
             // Model kosztu klatki (D32): pełne sprawdzenie kolizji (bez skoku i symulowanych przycisków), co najmniej
             // jeden NPC na mapie (UpdateSprites) i widok — razem więcej niż klatka.
             *lag = gb.wram.movement_flags & (1 << BIT_LEDGE_OR_FISHING) == 0
@@ -388,9 +388,9 @@ async fn overworld_iteration(gb: &mut Gb, lag: &mut bool) -> GameResult<Next> {
 ///
 /// # Źródło asm
 /// `home/overworld.asm` → `OverworldLoop.noDirectionButtonsPressed`.
-fn no_direction_buttons_pressed(gb: &mut Gb) {
+async fn no_direction_buttons_pressed(gb: &mut Gb) {
     gb.wram.misc_flags &= !(1 << BIT_TURNING);
-    update_sprites(gb);
+    crate::home::update_sprites::update_sprites_split(gb).await;
     gb.wram.check_for_180_degree_turn = 1;
     let moving = gb.wram.player_moving_direction;
     if moving != 0 {
@@ -454,14 +454,14 @@ async fn display_dialogue(gb: &mut Gb) -> GameResult {
 /// `wMovementFlags` jak w asm.
 ///
 /// # Uproszczenia
-/// `RunMapScript` tylko z wyjściem z drzwi ([`run_map_script`]).
+/// `RunMapScript`: ruch skryptowy i skrypty przeniesionych map ([`run_map_script`]).
 ///
 /// # Errors
 /// Soft reset z `Joypad`.
 pub async fn joypad_overworld(gb: &mut Gb) -> GameResult {
     gb.wram.set_spr1(sprite1::Y_STEP_VECTOR, 0);
     gb.wram.set_spr1(sprite1::X_STEP_VECTOR, 0);
-    run_map_script(gb);
+    run_map_script(gb).await?;
     joypad(gb).await?;
     if gb.wram.status_flags7 & (1 << BIT_TRAINER_BATTLE) == 0
         && Some(gb.wram.cur_map) == route17(gb)
@@ -793,7 +793,25 @@ pub async fn advance_player_sprite(gb: &mut Gb, lag: bool) {
         // .updateMapView: po pełnym sprawdzeniu kolizji LoadCurrentMapView nie mieści się w klatce — VBlank
         // przychodzi w jego trakcie (klatka „lag”); przerwanie tuż po nim, przed przerysowaniem i przewinięciem.
         load_current_map_view(gb);
-        if lag {
+        // W testach zgodności klatki lag pochodzą z golden trace'u (D57; w laboratorium `LoadCurrentMapView` potrafi
+        // przerwać kilka VBlanków z rzędu), w grze — z heurystyki D32.
+        if gb.view_interrupts.is_some() {
+            // Pierwsze przerwanie: wywołanie zaczęło się w tej klatce (n ≥ 1); kolejne: ta sama kopia (n = 0).
+            let mut continued = false;
+            loop {
+                let row = gb.trace.as_ref().map_or(usize::MAX, |t| t.rows.len());
+                let found = gb.view_interrupts.as_mut().and_then(|list| {
+                    list.iter()
+                        .position(|&(r, n)| r == row && (n == 0) == continued)
+                        .map(|i| list.remove(i))
+                });
+                if found.is_none() {
+                    break;
+                }
+                vblank_interrupt(gb).await;
+                continued = true;
+            }
+        } else if lag {
             vblank_interrupt(gb).await;
         }
         match (b, c) {

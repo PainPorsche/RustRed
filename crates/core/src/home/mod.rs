@@ -16,6 +16,7 @@ pub mod oam;
 pub mod overworld;
 pub mod overworld_maps;
 pub mod palettes;
+pub mod pathfinding;
 pub mod pics;
 pub mod pokemon;
 pub mod random;

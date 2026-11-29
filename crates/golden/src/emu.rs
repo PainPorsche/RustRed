@@ -49,6 +49,18 @@ pub struct RecordPlan {
     pub random_done: u16,
     /// Adresy `hRandomAdd` i `hRandomSub`.
     pub random_vars: (u16, u16),
+    /// `_UpdateSprites` (bank 1): początek pętli sprite'ów.
+    pub update_sprites: u16,
+    /// `_UpdateSprites.skipSprite`: za powrotem z `call .updateCurrentSprite` (adres powrotu = −3).
+    pub update_sprites_skip: u16,
+    /// `hCurrentSpriteOffset`.
+    pub current_sprite_offset: u16,
+    /// `DelayFrame` (VBlank w jej `halt` = zwykła klatka).
+    pub delay_frame: u16,
+    /// Adres powrotu za `call DrawTileBlock` w `LoadCurrentMapView.rowInnerLoop`.
+    pub draw_tile_block_return: u16,
+    /// `LoadCurrentMapView` i `AdvancePlayerSprite` (koniec jej kodu) — zakres adresów (bank 0).
+    pub load_current_map_view: (u16, u16),
 }
 
 /// Gdzie dopisywać wyniki `Random`: lista (numer wiersza, `hRandomAdd`, `hRandomSub`) i bieżący numer wiersza.
@@ -60,6 +72,10 @@ pub struct Emulator {
     gb: GameBoy,
     /// Przyciski trzymane teraz (bity `PAD_*`).
     held: u8,
+    /// Wejścia w `_UpdateSprites` od ostatniego VBlank (D57).
+    update_sprites_calls: u8,
+    /// Wejścia w `LoadCurrentMapView` od ostatniego VBlank (D57).
+    view_calls: u8,
 }
 
 /// Przyciski `PAD_*` i odpowiadające im klawisze emulatora.
@@ -80,7 +96,12 @@ impl Emulator {
         let mut gb = GameBoy::new(Some(GameBoyMode::Dmg));
         gb.load(true).map_err(|e| format!("emulator: {e:?}"))?;
         gb.load_rom(rom, None).map_err(|e| format!("ROM: {e:?}"))?;
-        Ok(Self { gb, held: 0 })
+        Ok(Self {
+            gb,
+            held: 0,
+            update_sprites_calls: 0,
+            view_calls: 0,
+        })
     }
 
     /// Ustawia przyciski na następną klatkę.
@@ -98,12 +119,22 @@ impl Emulator {
     /// Wykonuje kod do wejścia w następne przerwanie VBlank; przy `randoms` zapisuje wynik każdego `Random`.
     fn next_vblank(&mut self, plan: &RecordPlan, mut randoms: Option<RandomLog<'_>>) -> Result<(), String> {
         let mut cycles: u64 = 0;
+        self.update_sprites_calls = 0;
+        self.view_calls = 0;
+        let mut last_pc = 0;
         loop {
             cycles += u64::from(self.gb.clock());
             let pc = self.gb.cpu_i().pc();
             if pc == VBLANK_VECTOR {
                 return Ok(());
             }
+            if pc == plan.update_sprites && last_pc != pc && plan.update_sprites != 0 {
+                self.update_sprites_calls = self.update_sprites_calls.saturating_add(1);
+            }
+            if pc == plan.load_current_map_view.0 && last_pc != pc && pc != 0 {
+                self.view_calls = self.view_calls.saturating_add(1);
+            }
+            last_pc = pc;
             if pc == plan.random_done
                 && let Some((list, key)) = randoms.as_mut()
             {
@@ -145,6 +176,60 @@ impl Emulator {
             }
         }
         Ok(())
+    }
+
+    /// Klatka, w której VBlank przerwał kod poza `DelayFrame`: liczba wejść w `_UpdateSprites` od poprzedniego
+    /// VBlank i — gdy przerwane jest ostatnie z nich — sprite (`hCurrentSpriteOffset`), przed którym wypadło
+    /// przerwanie; `None` dla zwykłej klatki (ETAP R8a, D57).
+    fn interrupted_update_sprites(&self, plan: &RecordPlan) -> Option<(u8, Option<u8>, bool)> {
+        const UPDATE_SPRITES_BANK: u8 = 1;
+        if plan.update_sprites == 0 {
+            return None;
+        }
+        let (_, pc) = self.interrupted_pc(plan);
+        // Zwykła klatka: VBlank w `halt` z `DelayFrame`.
+        if (plan.delay_frame..plan.delay_frame.wrapping_add(16)).contains(&pc) {
+            return None;
+        }
+        let calls = self.update_sprites_calls;
+        let sp = self.gb.cpu_i().sp();
+        let word = |at: u16| u16::from_le_bytes([self.read(at), self.read(at.wrapping_add(1))]);
+        let offset = self.read(plan.current_sprite_offset);
+        let ret = plan.update_sprites_skip.wrapping_sub(3);
+        let in_bank = self.read(plan.loaded_rom_bank) == UPDATE_SPRITES_BANK;
+        // W środku sprite'a: adres powrotu do pętli na stosie (głębokość wywołań w pokered ≤ kilkanaście słów; bank
+        // bieżący może być inny — `farcall` z `UpdateNPCSprite`, np. `IsObjectHidden`).
+        if (1..24_u16).any(|i| word(sp.wrapping_add(i * 2)) == ret) {
+            // W `Random` (albo w jego `farcall`): adres powrotu z `Bankswitch` do `Random` na stosie albo PC w `Random`.
+            let random = plan.random_done.wrapping_sub(11);
+            let in_random = (random..plan.random_done.wrapping_add(6)).contains(&pc)
+                || (0..8_u16).any(|i| word(sp.wrapping_add(i * 2)) == plan.random_done);
+            return Some((calls, Some(offset), in_random));
+        }
+        // W samej pętli: przed wywołaniem — bieżący sprite, po powrocie — następny (koniec przy zawinięciu).
+        if in_bank && (plan.update_sprites..plan.update_sprites_skip.wrapping_add(8)).contains(&pc) {
+            if pc < ret {
+                return Some((calls, Some(offset), false));
+            }
+            let next = offset.wrapping_add(0x10) & 0xF0;
+            return Some((calls, (next != 0).then_some(next), false));
+        }
+        Some((calls, None, false))
+    }
+
+    /// Czy VBlank przerwał `LoadCurrentMapView` (w niej albo w `DrawTileBlock` — adres powrotu na stosie).
+    fn interrupted_load_current_map_view(&self, plan: &RecordPlan) -> bool {
+        let (view, view_end) = plan.load_current_map_view;
+        if view == 0 {
+            return false;
+        }
+        let sp = self.gb.cpu_i().sp();
+        let word = |at: u16| u16::from_le_bytes([self.read(at), self.read(at.wrapping_add(1))]);
+        let (_, pc) = self.interrupted_pc(plan);
+        // W samej procedurze albo w `DrawTileBlock` — wtedy na stosie adres powrotu za `call DrawTileBlock`
+        // (`push bc/de/hl`, `ld a, [de]`, `ld c, a`: 5 bajtów od `.rowInnerLoop`, call — 3).
+        (view..view_end).contains(&pc)
+            || (1..8_u16).any(|i| word(sp.wrapping_add(i * 2)) == plan.draw_tile_block_return)
     }
 
     /// Bank ROM i adres powrotu ze stosu (kod przerwany przez VBlank) — tylko na wejściu do wektora VBlank.
@@ -219,6 +304,12 @@ impl Emulator {
                                 .rows
                                 .push(plan.columns.iter().map(|(_, s)| self.sample(*s)).collect());
                             pcs.push(self.interrupted_pc(plan));
+                            if let Some((calls, offset, in_random)) = self.interrupted_update_sprites(plan) {
+                                trace.sprite_interrupts.push((key, calls, offset, in_random));
+                            }
+                            if self.interrupted_load_current_map_view(plan) {
+                                trace.view_interrupts.push((key, self.view_calls));
+                            }
                         }
                         self.set_buttons(*buttons);
                     }

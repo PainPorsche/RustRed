@@ -134,6 +134,60 @@ pub fn vblank_copy_bg_map(gb: &mut Gb) {
     transfer_bg_rows(gb, source, dest, rows);
 }
 
+/// Animacja wody (przesuwanie kafelka $14 o piksel w lewo/prawo) i kwiatów (kafelek $03) w VBlank.
+///
+/// # Źródło asm
+/// `home/vcopy.asm` → `UpdateMovingBgTiles` (`hTileAnimations` = 0 → nic; `hMovingBGTilesCounter1` co klatkę +1,
+/// od 20: woda — `wMovingBGTilesCounter2` + 1 & 7, bit 2 wybiera `rlca`/`rrca` każdego bajtu kafelka; przy
+/// `hTileAnimations` nieparzystym (sama woda) licznik wraca do 0; 21: kwiat — `FlowerTile1/2/3` wg licznika & 3).
+///
+/// # Zgodność ze sprzętem
+/// `rrca` każdego bajtu 2bpp to obrót wiersza pikseli o 1 w prawo (oba bity koloru razem).
+///
+/// # Uproszczenia
+/// Brak.
+pub fn update_moving_bg_tiles(gb: &mut Gb) {
+    if gb.hram.tile_animations == 0 {
+        return;
+    }
+    let counter = gb.hram.moving_bg_tiles_counter1.wrapping_add(1);
+    gb.hram.moving_bg_tiles_counter1 = counter;
+    if counter < 20 {
+        return;
+    }
+    if counter == 21 {
+        gb.hram.moving_bg_tiles_counter1 = 0;
+        let phase = gb.wram.moving_bg_tiles_counter2 & 3;
+        let frame = match phase {
+            0 | 1 => 0,
+            2 => 1,
+            _ => 2,
+        };
+        let tile = gb.data.overworld.flower_tiles.get(frame).copied();
+        if let (Some(tile), Some(slot)) = (
+            tile,
+            gb.vram.tiles.get_mut(usize::from(crate::mem::V_CHARS2) + 0x03),
+        ) {
+            *slot = tile;
+        }
+        return;
+    }
+    let phase = gb.wram.moving_bg_tiles_counter2.wrapping_add(1) & 7;
+    gb.wram.moving_bg_tiles_counter2 = phase;
+    if let Some(tile) = gb.vram.tiles.get_mut(usize::from(crate::mem::V_CHARS2) + 0x14) {
+        for row in tile.as_chunks_mut::<8>().0 {
+            if phase & 4 != 0 {
+                row.rotate_left(1); // rlca
+            } else {
+                row.rotate_right(1); // rrca
+            }
+        }
+    }
+    if gb.hram.tile_animations & 1 != 0 {
+        gb.hram.moving_bg_tiles_counter1 = 0;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

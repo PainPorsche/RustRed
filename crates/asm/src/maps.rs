@@ -480,7 +480,14 @@ pub fn load_tilesets(dir: &PokeredDir, consts: &Constants) -> AsmResult<Vec<Tile
                 .map_or_else(|| gfx_file.clone(), |s| format!("{s}.png"));
             let bst = dir.read(&block_file, FileKind::Blocks)?;
             // Każdy blok to 16 numerów kafelków; niepełny ostatni blok (uszkodzony plik) jest pomijany.
-            let blocks = bst.as_chunks::<16>().0.to_vec();
+            let mut blocks = bst.as_chunks::<16>().0.to_vec();
+            // Numer bloku spoza blocksetu (np. poza mapą) czyta dalsze bajty ROM-u — jak `DrawTileBlock`.
+            if let Some(bytes) = rom.get(&format!("{name}_Block")) {
+                let rom_blocks = bytes.as_chunks::<16>().0;
+                if rom_blocks.len() > blocks.len() {
+                    blocks.extend_from_slice(rom_blocks.get(blocks.len()..).unwrap_or(&[]));
+                }
+            }
             // `LoadTilesetTilePatternData` kopiuje zawsze $600 bajtów od `_GFX` (96 kafelków): przy mniejszym
             // tilesecie dalsze kafelki to kolejne bajty sekcji (np. blockset `.bst`), jak w ROM-ie.
             let mut tiles = tileset_png_tiles(dir, &makefile, &png_file)?;
@@ -510,8 +517,11 @@ pub fn load_tilesets(dir: &PokeredDir, consts: &Constants) -> AsmResult<Vec<Tile
 
 /// Liczba bajtów grafiki tilesetu kopiowana do VRAM (`LoadTilesetTilePatternData`, `ld bc, $600`).
 const TILESET_GFX_BYTES: usize = 0x600;
+/// Bajty od `_Block` osiągalne numerem bloku (256 bloków × 16 kafelków).
+const TILESET_BLOCK_BYTES: usize = 256 * 16;
 
-/// Bajty ROM-u od każdej etykiety `…_GFX` w `gfx/tilesets.asm` ($600 bajtów albo do końca sekcji): pliki `.2bpp`
+/// Bajty ROM-u od każdej etykiety `…_GFX` ($600 bajtów) i `…_Block` (4096 bajtów) w `gfx/tilesets.asm`, najwyżej do
+/// końca sekcji: pliki `.2bpp`
 /// odtworzone z PNG (jak `rgbgfx`), pozostałe (`.bst`) bez zmian, w kolejności z pliku.
 fn tileset_rom(dir: &PokeredDir, makefile: &str) -> AsmResult<HashMap<String, Vec<u8>>> {
     let text = dir.read_text("gfx/tilesets.asm", FileKind::Asm)?;
@@ -520,7 +530,10 @@ fn tileset_rom(dir: &PokeredDir, makefile: &str) -> AsmResult<HashMap<String, Ve
         let mut section: Vec<u8> = Vec::new();
         let mut labels: Vec<(String, usize)> = Vec::new();
         for (names, file) in read_incbins(chunk) {
-            for name in names.into_iter().filter(|n| n.ends_with("_GFX")) {
+            for name in names
+                .into_iter()
+                .filter(|n| n.ends_with("_GFX") || n.ends_with("_Block"))
+            {
                 labels.push((name, section.len()));
             }
             let bytes = match file.strip_suffix(".2bpp") {
@@ -532,7 +545,12 @@ fn tileset_rom(dir: &PokeredDir, makefile: &str) -> AsmResult<HashMap<String, Ve
             section.extend(bytes);
         }
         for (name, start) in labels {
-            let end = start.saturating_add(TILESET_GFX_BYTES).min(section.len());
+            let len = if name.ends_with("_Block") {
+                TILESET_BLOCK_BYTES
+            } else {
+                TILESET_GFX_BYTES
+            };
+            let end = start.saturating_add(len).min(section.len());
             out.insert(name, section.get(start..end).unwrap_or(&[]).to_vec());
         }
     }

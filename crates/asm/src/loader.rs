@@ -3,8 +3,8 @@
 use rustred_core::data::{GameData, OverworldData, Tile};
 
 use crate::consts::Constants;
-use crate::error::AsmResult;
 use crate::error::ErrorKind;
+use crate::error::{AsmError, AsmResult};
 use crate::fs::{FileKind, PokeredDir};
 use crate::image::decode_png;
 use crate::maps::{load_maps, load_tilesets};
@@ -148,7 +148,58 @@ pub fn load_overworld_data(dir: &PokeredDir, consts: &Constants) -> AsmResult<Ov
         dungeon_tilesets,
         warp_pad_hole,
         fly_warps,
+        flower_tiles: flower_tiles(dir)?,
+        emotion_bubbles: emotion_bubbles(dir)?,
+        emotion_bubble_oam: {
+            let file = "engine/overworld/emotion_bubbles.asm";
+            let bytes = read_label_bytes(
+                &dir.read_text(file, FileKind::Asm)?,
+                "EmotionBubblesOAMBlock",
+                consts,
+            )
+            .map_err(|e| e.in_file(file))?;
+            bytes.as_chunks::<2>().0.to_vec()
+        },
     })
+}
+
+/// `EmotionBubbles`: grafiki z `INCBIN` w `engine/overworld/emotion_bubbles.asm` w kolejności z pliku.
+fn emotion_bubbles(dir: &PokeredDir) -> AsmResult<Vec<Tile>> {
+    let file = "engine/overworld/emotion_bubbles.asm";
+    let text = dir.read_text(file, FileKind::Asm)?;
+    let mut out = Vec::new();
+    for (_, path) in crate::maps::read_incbins(&text) {
+        let png = path
+            .strip_suffix(".2bpp")
+            .map(|p| format!("{p}.png"))
+            .unwrap_or(path);
+        out.extend(read_tiles(dir, &png, 4)?);
+    }
+    if out.is_empty() {
+        return Err(AsmError::from(ErrorKind::Missing("EmotionBubbles".into())).in_file(file));
+    }
+    Ok(out)
+}
+
+/// `FlowerTile1–3`: grafiki z `INCBIN` w `home/vcopy.asm` (po jednym kafelku).
+fn flower_tiles(dir: &PokeredDir) -> AsmResult<Vec<Tile>> {
+    let file = "home/vcopy.asm";
+    let text = dir.read_text(file, FileKind::Asm)?;
+    let mut out = Vec::new();
+    for n in 1..=3 {
+        let label = format!("FlowerTile{n}");
+        let path = crate::maps::read_incbins(&text)
+            .into_iter()
+            .find(|(labels, _)| labels.contains(&label))
+            .map(|(_, path)| path)
+            .ok_or_else(|| AsmError::from(ErrorKind::Missing(label.clone())).in_file(file))?;
+        let png = path
+            .strip_suffix(".2bpp")
+            .map(|p| format!("{p}.png"))
+            .unwrap_or(path);
+        out.extend(read_tiles(dir, &png, 1)?);
+    }
+    Ok(out)
 }
 
 /// Katalogi z etykietami tekstów (teksty map, teksty wspólne, skrypty map, procedury ukrytych obiektów).

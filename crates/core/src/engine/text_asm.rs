@@ -12,6 +12,11 @@ use crate::mem::Gb;
 ///   Mansion przy kafelku $38 w (8, 6) `DiglettSculptureText`).
 /// - `scripts/RedsHouse1F.asm` → `RedsHouse1FTVText` (patrząc w górę film, inaczej „zła strona”),
 ///   `RedsHouse1FMomText` (przed starterem `.WakeUpText`; leczenie po starterze — R8).
+/// - `scripts/PalletTown.asm` → `PalletTownOakText` (przed dojściem: „Hey! Wait!” bez czekania na przycisk,
+///   10 klatek, dymek „!” nad graczem, gracz patrzy w dół; po dojściu `.ItsUnsafeText`) — ETAP R8a.
+/// - `scripts/OaksLab.asm` → `OaksLabRivalText` (przed wyborem), teksty `PrintText` z lokalnym `.Text`
+///   (`OaksLabRivalFedUpWithWaitingText`, `OaksLabOakChooseMonText`, `OaksLabRivalWhatAboutMeText`,
+///   `OaksLabOakBePatientText`, `OaksLabOakDontGoAwayYetText`) — ETAP R8a.
 ///
 /// Oba kończą się `jp TextScriptEnd` (koniec przetwarzania tekstu).
 ///
@@ -43,6 +48,22 @@ pub async fn run(gb: &mut Gb, index: u16) -> GameResult<bool> {
                 "_RedsHouse1FTVWrongSideText"
             }
         }
+        "PalletTownOakText" => return pallet_town_oak_text(gb).await,
+        "OaksLabRivalText" if gb.wram.event(crate::hw::EVENT_FOLLOWED_OAK_INTO_LAB_2) => {
+            if gb.wram.status_flags4 & (1 << BIT_GOT_STARTER) != 0 {
+                return Ok(false); // `.MyPokemonLooksStrongerText` — R8b
+            }
+            "_OaksLabRivalGoAheadAndChooseText"
+        }
+        "OaksLabRivalText" => "_OaksLabRivalGrampsIsntAroundText",
+        "OaksLabRivalFedUpWithWaitingText"
+        | "OaksLabOakChooseMonText"
+        | "OaksLabRivalWhatAboutMeText"
+        | "OaksLabOakBePatientText"
+        | "OaksLabOakDontGoAwayYetText" => {
+            let far_label = format!("_{name}");
+            return print_far(gb, &far_label).await;
+        }
         _ => return Ok(false),
     };
     let Some(text) = gb.data.text.index(label) else {
@@ -61,4 +82,31 @@ pub async fn run(gb: &mut Gb, index: u16) -> GameResult<bool> {
 fn far(index: u16) -> Src {
     let [lo, hi] = index.to_le_bytes();
     Src::Bytes(std::rc::Rc::from(vec![0x17, lo, hi, 0x00, 0x50]), 0)
+}
+
+/// `PrintText` tekstu `text_far label` (`false`, gdy etykiety nie ma).
+async fn print_far(gb: &mut Gb, label: &str) -> GameResult<bool> {
+    let Some(text) = gb.data.text.index(label) else {
+        return Ok(false);
+    };
+    Box::pin(print_text(gb, far(text))).await?;
+    Ok(true)
+}
+
+/// `PalletTownOakText`: „Hey! Wait! Don't go out!” z dymkiem „!” albo „It's unsafe!”.
+async fn pallet_town_oak_text(gb: &mut Gb) -> GameResult<bool> {
+    if gb.wram.oak_walked_to_player != 0 {
+        return print_far(gb, "_PalletTownOakItsUnsafeText").await;
+    }
+    gb.wram.do_not_wait_for_button_press_after_displaying_text = 1;
+    if !print_far(gb, "_PalletTownOakHeyWaitDontGoOutText").await? {
+        return Ok(false);
+    }
+    // `text_asm` za `text_far` w `.HeyWaitDontGoOutText`.
+    crate::home::delay::delay_frames(gb, 10).await;
+    gb.wram.emotion_bubble_sprite_index = 0; // gracz
+    gb.wram.which_emotion_bubble = 0; // EXCLAMATION_BUBBLE
+    Box::pin(crate::engine::overworld::emotion_bubbles::emotion_bubble(gb)).await;
+    gb.wram.player_moving_direction = crate::hw::PLAYER_DIR_DOWN;
+    Ok(true)
 }

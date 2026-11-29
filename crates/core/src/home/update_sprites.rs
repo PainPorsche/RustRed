@@ -15,6 +15,68 @@ use crate::mem::Gb;
 /// Brak.
 pub fn update_sprites(gb: &mut Gb) {
     if gb.wram.update_sprites_enabled == 1 {
+        gb.update_sprites_calls = gb.update_sprites_calls.saturating_add(1);
         update_sprites_(gb);
     }
+}
+
+/// `UpdateSprites`, które VBlank może przerwać przed nim albo między sprite'ami (wołane tam, gdzie kod może czekać
+/// na klatkę).
+///
+/// # Źródło asm
+/// `home/update_sprites.asm` → `UpdateSprites`; `engine/overworld/sprite_collisions.asm` → `_UpdateSprites`.
+///
+/// # Zgodność ze sprzętem
+/// Gdy praca procesora przekroczy klatkę, VBlank wypada przed kolejnym `UpdateSprites` albo w środku pętli
+/// sprite'ów — część sprite'ów jest już przeliczona, reszta po VBlank (z tym samym `Random` w innej kolejności).
+///
+/// # Uproszczenia
+/// Port nie liczy cykli (koszt zależy też od silnika dźwięku w VBlank). W testach zgodności miejsce przerwania
+/// pochodzi z golden trace'u ([`Gb::sprite_interrupts`]), w grze — przybliżenie: po `CloseTextDisplay`
+/// ([`Gb::frame_full`]) całe `UpdateSprites` zaczyna się po VBlank (D57).
+pub async fn update_sprites_split(gb: &mut Gb) {
+    if gb.wram.update_sprites_enabled != 1 {
+        return;
+    }
+    let row = gb.trace.as_ref().map_or(usize::MAX, |t| t.rows.len());
+    let calls = gb.update_sprites_calls;
+    let before = match gb.sprite_interrupts.as_mut() {
+        // Emulator zdążył zacząć tylko `calls` wywołań przed VBlank — to wywołanie już po nim.
+        Some(list) => take(list, |&(r, c, o, _)| r == row && c == calls && o.is_none()).is_some(),
+        None => gb.frame_full,
+    };
+    if before {
+        crate::home::vblank::vblank_interrupt(gb).await;
+    }
+    gb.update_sprites_calls = gb.update_sprites_calls.saturating_add(1);
+    for n in 0..16_u8 {
+        let row = gb.trace.as_ref().map_or(usize::MAX, |t| t.rows.len());
+        let calls = gb.update_sprites_calls;
+        let offset = n << 4;
+        let inside = gb
+            .sprite_interrupts
+            .as_mut()
+            .and_then(|list| take(list, |&(r, c, o, _)| r == row && c == calls && o == Some(offset)));
+        let base = gb.wram.spr2(offset | crate::hw::sprite2::IMAGE_BASE_OFFSET);
+        match inside {
+            // Przerwanie w `Random` NPC: VBlank w środku `UpdateNPCSprite`, przed losowaniem kierunku.
+            Some((_, _, _, true)) if base > 1 => {
+                gb.hram.current_sprite_offset = offset;
+                crate::engine::overworld::npc_movement::update_non_player_sprite_split(gb, base, true).await;
+            }
+            Some(_) => {
+                crate::home::vblank::vblank_interrupt(gb).await;
+                crate::engine::overworld::sprite_collisions::update_sprite(gb, n);
+            }
+            None => crate::engine::overworld::sprite_collisions::update_sprite(gb, n),
+        }
+    }
+}
+
+/// Wpis przerwania z golden trace'u.
+type Interrupt = crate::golden::SpriteInterrupt;
+
+/// Usuwa z listy pierwszy wpis spełniający `matches` i go zwraca.
+fn take(list: &mut Vec<Interrupt>, matches: impl Fn(&Interrupt) -> bool) -> Option<Interrupt> {
+    list.iter().position(matches).map(|i| list.remove(i))
 }

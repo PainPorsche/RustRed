@@ -1,0 +1,62 @@
+# Golden trace: nowa gra (jak przemowa.wej), zejście z pokoju Reda, wyjście z domu, trawa na północy Pallet Town:
+# Oak zatrzymuje gracza, podchodzi, prowadzi do laboratorium; w laboratorium rozmowa z rywalem i mowa Oaka
+# o wyborze Pokémona (ETAP R8a). Nagranie: rustred-golden nagraj --skrypt crates/core/tests/golden/pallet_oak.wej --out crates/core/tests/golden/pallet_oak.csv
+start wlaczenie
+- 330
+A 2, - 45
+A 2, - 300
+START 2, - 200
+A 2, - 15
+A 2, - 58 x 28
+DOWN 2, - 18
+A 2, - 58
+A 2, - 58 x 11
+DOWN 2, - 8
+DOWN 2, - 8
+A 2, - 58
+A 2, - 58 x 9
+- 1
+A 2, - 57
+A 2, - 58 x 2
+- 250
+# pokój Reda: w prawo, w górę, w prawo na schody; parter: dookoła stołu do wycieraczki
+- 20
+RIGHT 32, - 10
+UP 80, - 10
+RIGHT 32, - 120
+DOWN 16, - 10
+LEFT 96, - 10
+DOWN 64, - 10
+RIGHT 16, - 10
+DOWN 48, - 150
+# Pallet Town: w prawo, w górę między domami, w prawo i w górę na trawę (10, 1)
+RIGHT 64, - 10
+UP 64, - 10
+RIGHT 16, - 10
+UP 16, - 30
+# teksty Oaka i rywala, prowadzenie do laboratorium, mowa w laboratorium
+A 2, - 58 x 7
+# A przesunięte o klatkę (D54)
+- 1
+A 2, - 57
+A 2, - 58 x 21
+# A przesunięte o klatkę (D54)
+- 1
+A 2, - 57
+A 2, - 58 x 13
+# A przesunięte o klatkę (D54)
+- 1
+A 2, - 57
+A 2, - 58 x 3
+# A przesunięte o klatkę (D54)
+- 1
+A 2, - 57
+A 2, - 58 x 2
+# A przesunięte o klatkę (D54)
+- 1
+A 2, - 57
+# A przesunięte o klatkę (D54)
+- 1
+A 2, - 57
+A 2, - 58 x 2
+- 120

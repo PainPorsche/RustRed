@@ -311,6 +311,10 @@ pub fn name_bytes(bytes: &[u8]) -> &[u8] {
     }
 }
 
+/// Klatka z pracą przekraczającą klatkę (D57): wiersz, wywołania `UpdateSprites` przed VBlank, sprite przerwanego
+/// wywołania (`hCurrentSpriteOffset`) i czy przerwanie wypadło w jego `Random`.
+pub type SpriteInterrupt = (usize, u8, Option<u8>, bool);
+
 /// Golden trace: stan startowy i wiersze kolumn na klatkę.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct TraceFile {
@@ -325,6 +329,15 @@ pub struct TraceFile {
     /// Wynik każdego wywołania `Random` po `start` (`hRandomAdd`, `hRandomSub`) z numerem wiersza, przed którego
     /// zapisem padło (linie `# losowe K: a/b …`, ETAP R6) — port wstrzykuje je wywołanie po wywołaniu (D11).
     pub randoms: Vec<(usize, u8, u8)>,
+    /// Klatki, w których VBlank przerwał kod poza `DelayFrame` (praca przekroczyła klatkę): ile wywołań
+    /// `UpdateSprites` zaczęło się od poprzedniego VBlank i — gdy przerwanie wypadło w ostatnim z nich — przed
+    /// którym sprite'em (`hCurrentSpriteOffset`), z `r`, gdy w jego `Random`; linie `# przerwanie K: n [$xx [r]]`
+    /// (ETAP R8a, D57).
+    pub sprite_interrupts: Vec<SpriteInterrupt>,
+    /// Klatki, w których VBlank przerwał `LoadCurrentMapView` (klatka „lag” kroku, D32), z liczbą wejść w nią od
+    /// poprzedniego VBlank (0 = to samo wywołanie co w poprzedniej klatce) — linie `# przerwanie widoku K: n`
+    /// (ETAP R8a, D57).
+    pub view_interrupts: Vec<(usize, u8)>,
 }
 
 impl TraceFile {
@@ -332,6 +345,7 @@ impl TraceFile {
     ///
     /// # Errors
     /// Brak nagłówka, zła liczba kolumn, wartość nie jest liczbą, numer klatki nie po kolei, przekroczone limity.
+    #[allow(clippy::too_many_lines)] // jeden parser formatu: nagłówek, stan, losowe, przerwania, wiersze
     pub fn parse(text: &str) -> Result<Self, FormatError> {
         let mut trace = Self::default();
         let mut header_seen = false;
@@ -380,6 +394,39 @@ impl TraceFile {
                     }
                     trace.randoms.push((key, add, sub));
                 }
+            } else if let Some(rest) = line.strip_prefix("# przerwanie widoku ") {
+                let parsed = rest
+                    .split_once(':')
+                    .and_then(|(k, n)| Some((k.trim().parse::<usize>().ok()?, n.trim().parse::<u8>().ok()?)));
+                let Some(key) = parsed else {
+                    return err(line_no, "zła linia przerwania widoku");
+                };
+                if trace.view_interrupts.len() >= MAX_LINES {
+                    return err(line_no, "za dużo przerwań");
+                }
+                trace.view_interrupts.push(key);
+            } else if let Some(rest) = line.strip_prefix("# przerwanie ") {
+                let parsed = rest.split_once(':').and_then(|(key, values)| {
+                    let mut values = values.split_whitespace();
+                    let calls = values.next()?.parse::<u8>().ok()?;
+                    let offset = match values.next() {
+                        Some(v) => Some(u8::try_from(parse_number(v)?).ok()?),
+                        None => None,
+                    };
+                    let in_random = match values.next() {
+                        Some("r") => true,
+                        None => false,
+                        Some(_) => return None,
+                    };
+                    Some((key.trim().parse::<usize>().ok()?, calls, offset, in_random))
+                });
+                let Some(entry) = parsed else {
+                    return err(line_no, "zła linia przerwania");
+                };
+                if trace.sprite_interrupts.len() >= MAX_LINES {
+                    return err(line_no, "za dużo przerwań");
+                }
+                trace.sprite_interrupts.push(entry);
             } else if line.starts_with('#') || line.trim().is_empty() {
             } else if !header_seen {
                 let mut names = line.split(',');
@@ -435,6 +482,20 @@ impl TraceFile {
                 let _ = write!(out, " {add}/{sub}");
             }
             out.push('\n');
+        }
+        for (key, calls, offset, in_random) in &self.sprite_interrupts {
+            match offset {
+                Some(offset) => {
+                    let r = if *in_random { " r" } else { "" };
+                    let _ = writeln!(out, "# przerwanie {key}: {calls} ${offset:02X}{r}");
+                }
+                None => {
+                    let _ = writeln!(out, "# przerwanie {key}: {calls}");
+                }
+            }
+        }
+        for (key, calls) in &self.view_interrupts {
+            let _ = writeln!(out, "# przerwanie widoku {key}: {calls}");
         }
         out.push_str("klatka");
         for column in &self.columns {
@@ -534,6 +595,8 @@ mod tests {
             columns: vec!["hJoyHeld".into(), "#tlo".into()],
             rows: vec![vec![0, 123], vec![128, 4_000_000_000]],
             randoms: vec![(0, 1, 2), (1, 255, 0), (1, 7, 8)],
+            sprite_interrupts: vec![(1, 2, Some(0x20), true), (2, 0, None, false)],
+            view_interrupts: vec![(0, 1), (1, 0)],
         };
         let parsed = TraceFile::parse(&trace.to_csv()).unwrap();
         assert_eq!(parsed, trace);

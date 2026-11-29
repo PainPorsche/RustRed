@@ -59,10 +59,12 @@ pub async fn vblank_interrupt(gb: &mut Gb) {
 /// `PrepareOAMData`, bo `Random_` używa `adc`.
 ///
 /// # Uproszczenia
-/// Pominięte: `UpdateMovingBgTiles` (animacja wody i kwiatów), dźwięk
+/// Pominięte: dźwięk
 /// (`FadeOutAudio`, `Audio*_UpdateMusic`). W testach zgodności wynik `Random` pochodzi z golden trace'u
 /// ([`crate::mem::RandomScript`], decyzja D11).
 pub fn vblank(gb: &mut Gb) {
+    gb.frame_full = false;
+    gb.update_sprites_calls = 0;
     gb.record_trace_row();
     if gb.port.lcd_enabled() {
         // LCD skończył rysować klatkę ze stanu sprzed tego VBlank.
@@ -90,6 +92,7 @@ pub fn vblank(gb: &mut Gb) {
             *slot = graphics;
         }
     }
+    crate::home::vcopy::update_moving_bg_tiles(gb);
     gb.vram.oam = gb.wram.shadow_oam;
     let carry = prepare_oam_data(gb);
     random(gb, carry);

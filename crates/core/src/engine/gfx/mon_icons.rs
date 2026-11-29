@@ -45,7 +45,7 @@ pub async fn animate_party_mon_force_speed1(gb: &mut Gb) {
     if counter == 0 {
         // `.resetSprites`: 4 bloki OAM na każdego z `PARTY_LENGTH` Pokémonów.
         let len = 16 * usize::from(PARTY_LENGTH);
-        let saved = gb.wram.mon_party_sprites_saved_oam;
+        let saved = gb.wram.npc_movement_directions; // wMonPartySpritesSavedOAM — ta sama pamięć
         if let (Some(dst), Some(src)) = (gb.wram.shadow_oam.get_mut(..len), saved.get(..len)) {
             dst.copy_from_slice(src);
         }

@@ -103,6 +103,61 @@ pub fn is_object_hidden(gb: &mut Gb) -> bool {
     hidden
 }
 
+/// Pokazuje obiekt przełączany `wToggleableObjectIndex` (zeruje flagę „usunięty”) i odświeża sprite'y.
+///
+/// # Źródło asm
+/// `engine/overworld/toggleable_objects.asm` → `ShowObject` (`ToggleableObjectFlagAction` `FLAG_RESET`,
+/// `jp UpdateSprites`).
+///
+/// # Uproszczenia
+/// Brak.
+pub fn show_object(gb: &mut Gb) {
+    let index = gb.wram.toggleable_object_index;
+    if let Some(b) = gb.wram.toggleable_object_flags.get_mut(usize::from(index >> 3)) {
+        *b &= !(1 << (index & 7));
+    }
+    crate::home::update_sprites::update_sprites(gb);
+}
+
+/// Ukrywa obiekt przełączany `wToggleableObjectIndex` (ustawia flagę „usunięty”) i odświeża sprite'y.
+///
+/// # Źródło asm
+/// `engine/overworld/toggleable_objects.asm` → `HideObject` (`FLAG_SET`, `jp UpdateSprites`).
+///
+/// # Uproszczenia
+/// Brak.
+pub fn hide_object(gb: &mut Gb) {
+    let index = gb.wram.toggleable_object_index;
+    set_flag(&mut gb.wram.toggleable_object_flags, index);
+    crate::home::update_sprites::update_sprites(gb);
+}
+
+/// [`show_object`] (`show` = `true`) albo [`hide_object`] z `UpdateSprites`, które VBlank może przerwać
+/// ([`crate::home::update_sprites::update_sprites_split`]) — wersja dla skryptów map.
+pub async fn toggle_object(gb: &mut Gb, show: bool) {
+    let index = gb.wram.toggleable_object_index;
+    if show {
+        if let Some(b) = gb.wram.toggleable_object_flags.get_mut(usize::from(index >> 3)) {
+            *b &= !(1 << (index & 7));
+        }
+    } else {
+        set_flag(&mut gb.wram.toggleable_object_flags, index);
+    }
+    crate::home::update_sprites::update_sprites_split(gb).await;
+}
+
+/// Globalny numer obiektu przełączanego (`TOGGLE_*`) dla obiektu `object` (od 1) mapy `map` — pozycja w
+/// `ToggleableObjectStates`.
+#[must_use]
+pub fn toggle_index(gb: &Gb, map: u8, object: u8) -> Option<u8> {
+    gb.data
+        .sprites
+        .toggleable
+        .iter()
+        .position(|t| t.map == map && t.object == object)
+        .and_then(|i| u8::try_from(i).ok())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

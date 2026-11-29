@@ -1,4 +1,4 @@
-//! `engine/overworld/auto_movement.asm`: `PlayerStepOutFromDoor`.
+//! `engine/overworld/auto_movement.asm`: `PlayerStepOutFromDoor`, skrypt ruchu Oaka w Pallet Town (ETAP R8a).
 
 use crate::engine::overworld::doors::is_player_standing_on_door_tile;
 use crate::home::map_objects::start_simulating_joypad_states;
@@ -31,5 +31,108 @@ pub fn player_step_out_from_door(gb: &mut Gb) {
         gb.wram.simulated_joypad_states[0] = 0;
         gb.wram.movement_flags &= !((1 << BIT_STANDING_ON_DOOR) | (1 << BIT_EXITING_DOOR));
         gb.wram.status_flags5 &= !(1 << BIT_SCRIPTED_MOVEMENT_STATE);
+    }
+}
+
+/// `RLEList_ProfOakWalkToLab`: kroki Oaka do laboratorium (kierunek, liczba).
+const RLE_PROF_OAK_WALK_TO_LAB: [(u8, u8); 6] = [
+    (crate::hw::NPC_MOVEMENT_DOWN, 5),
+    (crate::hw::NPC_MOVEMENT_LEFT, 1),
+    (crate::hw::NPC_MOVEMENT_DOWN, 5),
+    (crate::hw::NPC_MOVEMENT_RIGHT, 3),
+    (crate::hw::NPC_MOVEMENT_UP, 1),
+    (crate::hw::NPC_CHANGE_FACING, 1),
+];
+/// `RLEList_PlayerWalkToLab`: przyciski gracza za Oakiem (od końca listy).
+const RLE_PLAYER_WALK_TO_LAB: [(u8, u8); 5] = [
+    (crate::hw::PAD_UP, 2),
+    (crate::hw::PAD_RIGHT, 3),
+    (PAD_DOWN, 5),
+    (crate::hw::PAD_LEFT, 1),
+    (PAD_DOWN, 6),
+];
+
+/// Krok skryptu ruchu Oaka w Pallet Town (`wNPCMovementScriptFunctionNum`).
+///
+/// # Źródło asm
+/// `engine/overworld/auto_movement.asm` → `PalletMovementScriptPointerTable`: `PalletMovementScript_OakMoveLeft`
+/// (gracz na prawym polu ścieżki: Oak `wXCoord − 10` kroków w lewo, `MoveSprite`; inaczej od razu krok 3),
+/// `PalletMovementScript_PlayerMoveLeft` (po ruchu Oaka gracz tyle samo w lewo —
+/// `ConvertNPCMovementDirectionsToJoypadMasks`), `PalletMovementScript_WaitAndWalkToLab`,
+/// `PalletMovementScript_WalkToLab` (`RLEList_PlayerWalkToLab` do symulowanych przycisków, `RLEList_ProfOakWalkToLab`
+/// do `wNPCMovementDirections2`, Oak jako `wNPCMovementScriptSpriteOffset`), `PalletMovementScript_Done`
+/// (`HideObject` Oaka, `EndNPCMovementScript`).
+///
+/// # Uproszczenia
+/// Muzyka (`BIT_NO_MAP_MUSIC` ustawiany, ale dźwięku nie ma).
+pub fn pallet_movement_script(gb: &mut Gb) {
+    use crate::home::map_objects::decode_rle_list;
+    use crate::home::pathfinding::{W_NPC_MOVEMENT_DIRECTIONS2, move_sprite, read_list};
+    use crate::hw::{
+        BIT_INIT_SCRIPTED_MOVEMENT, BIT_NO_MAP_MUSIC, BIT_SCRIPTED_NPC_MOVEMENT, NPC_MOVEMENT_LEFT,
+    };
+    let end = Gb::address_of("wSimulatedJoypadStatesEnd").unwrap_or(0xCCD3);
+    match gb.wram.npc_movement_script_function_num {
+        0 => {
+            let steps = gb.wram.x_coord.wrapping_sub(10);
+            gb.write_symbol("wNumStepsToTake", steps);
+            if steps == 0 {
+                gb.wram.npc_movement_script_function_num = 3;
+            } else {
+                crate::home::tilemap::fill_memory(
+                    gb,
+                    W_NPC_MOVEMENT_DIRECTIONS2,
+                    u16::from(steps),
+                    NPC_MOVEMENT_LEFT,
+                );
+                gb.write_address(W_NPC_MOVEMENT_DIRECTIONS2.wrapping_add(u16::from(steps)), 0xFF);
+                let sprite = gb.wram.sprite_index;
+                gb.write_symbol("hSpriteIndex", sprite);
+                let list = read_list(gb, W_NPC_MOVEMENT_DIRECTIONS2);
+                move_sprite(gb, sprite, &list);
+                gb.wram.npc_movement_script_function_num = 1;
+            }
+            gb.wram.status_flags7 |= 1 << BIT_NO_MAP_MUSIC;
+            gb.wram.joy_ignore = PAD_SELECT | PAD_START | PAD_CTRL_PAD;
+        }
+        1 => {
+            if gb.wram.status_flags5 & (1 << BIT_SCRIPTED_NPC_MOVEMENT) != 0 {
+                return;
+            }
+            let steps = gb.read_symbol("wNumStepsToTake").unwrap_or(0);
+            gb.wram.simulated_joypad_states_index = steps;
+            crate::engine::overworld::pathfinding::convert_npc_movement_directions_to_joypad_masks(gb, steps);
+            start_simulating_joypad_states(gb);
+            gb.wram.npc_movement_script_function_num = 2;
+        }
+        2 | 3 => {
+            if gb.wram.npc_movement_script_function_num == 2 && gb.wram.simulated_joypad_states_index != 0 {
+                return;
+            }
+            gb.wram.override_simulated_joypad_states_mask = 0;
+            gb.wram.npc_movement_script_sprite_offset = gb.wram.sprite_index.rotate_left(4);
+            gb.wram.set_spr2(crate::hw::sprite2::MOVEMENT_BYTE1, 0);
+            let count = decode_rle_list(gb, end, &RLE_PLAYER_WALK_TO_LAB);
+            gb.wram.simulated_joypad_states_index = count.wrapping_sub(1);
+            decode_rle_list(gb, W_NPC_MOVEMENT_DIRECTIONS2, &RLE_PROF_OAK_WALK_TO_LAB);
+            gb.wram.status_flags4 &= !(1 << BIT_INIT_SCRIPTED_MOVEMENT);
+            gb.wram.status_flags5 |= 1 << BIT_SCRIPTED_MOVEMENT_STATE;
+            gb.wram.npc_movement_script_function_num = 4;
+        }
+        4 => {
+            if gb.wram.simulated_joypad_states_index != 0 {
+                return;
+            }
+            if let Some(index) =
+                crate::engine::overworld::toggleable_objects::toggle_index(gb, crate::hw::PALLET_TOWN, 1)
+            {
+                gb.wram.toggleable_object_index = index; // TOGGLE_PALLET_TOWN_OAK
+                crate::engine::overworld::toggleable_objects::hide_object(gb);
+            }
+            gb.wram.status_flags5 &= !(1 << BIT_SCRIPTED_MOVEMENT_STATE);
+            gb.wram.status_flags4 &= !(1 << BIT_INIT_SCRIPTED_MOVEMENT);
+            crate::home::npc_movement::end_npc_movement_script(gb);
+        }
+        _ => {}
     }
 }

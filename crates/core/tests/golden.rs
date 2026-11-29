@@ -91,6 +91,8 @@ fn run_port(data: GameData, script: &Script, golden: &TraceFile) -> Vec<Vec<Opti
     // Wynik każdego `Random` z emulatora (ETAP R6: VBlank i NPC), w kolejności wywołań.
     let values = golden.randoms.iter().map(|&(_, add, sub)| (add, sub)).collect();
     gb.random_script = Some(RandomScript { values, next: 0 });
+    gb.sprite_interrupts = Some(golden.sprite_interrupts.clone());
+    gb.view_interrupts = Some(golden.view_interrupts.clone());
     // Kolumny golden trace'u + cały wTileMap (tylko port: do sprawdzenia przerwanej kopii w klatkach lag).
     let tile_map: Vec<String> = (0..360).map(|i| format!("wTileMap+{i}")).collect();
     let mut columns: Vec<&str> = golden.columns.iter().map(String::as_str).collect();
@@ -118,7 +120,12 @@ fn run_port_power_on(data: GameData, script: &Script, golden: &TraceFile) -> Vec
     let mut gb = Gb::after_init(port.clone(), Rc::new(data), DivModel::default());
     let values = golden.randoms.iter().map(|&(_, add, sub)| (add, sub)).collect();
     gb.random_script = Some(RandomScript { values, next: 0 });
-    let columns: Vec<&str> = golden.columns.iter().map(String::as_str).collect();
+    gb.sprite_interrupts = Some(golden.sprite_interrupts.clone());
+    gb.view_interrupts = Some(golden.view_interrupts.clone());
+    // Jak w `run_port`: dodatkowo cały wTileMap (przerwana kopia widoku w klatkach lag — od ETAPU R8a na mapie).
+    let tile_map: Vec<String> = (0..360).map(|i| format!("wTileMap+{i}")).collect();
+    let mut columns: Vec<&str> = golden.columns.iter().map(String::as_str).collect();
+    columns.extend(tile_map.iter().map(String::as_str));
     gb.start_trace(&columns);
     let inputs = script.recorded_inputs();
     {
@@ -149,13 +156,18 @@ fn port_tile_map(port: &[Vec<Option<u32>>], columns: usize, frame: usize) -> Opt
 /// Port przerywa `LoadCurrentMapView` po całej kopii (stan „nowy” w klatce lag); emulator — w bajcie zależnym od
 /// cykli procesora. Stary widok to stan portu klatkę wcześniej.
 fn interrupted_copy(port: &[Vec<Option<u32>>], columns: usize, frame: usize, want: u32) -> bool {
-    let (Some(old), Some(new)) = (
-        frame.checked_sub(1).and_then(|f| port_tile_map(port, columns, f)),
-        port_tile_map(port, columns, frame),
-    ) else {
+    let Some(new) = port_tile_map(port, columns, frame) else {
         return false;
     };
-    (0..=new.len()).any(|k| fnv1a(new[..k].iter().chain(&old[k..]).copied()) == want)
+    // Stary widok: klatkę albo — gdy kopię przerwały dwa VBlanki (laboratorium, D57) — dwie klatki wcześniej.
+    (1..=2).any(|back| {
+        frame
+            .checked_sub(back)
+            .and_then(|f| port_tile_map(port, columns, f))
+            .is_some_and(|old| {
+                (0..=new.len()).any(|k| fnv1a(new[..k].iter().chain(&old[k..]).copied()) == want)
+            })
+    })
 }
 
 /// Porównuje trace'y; zwraca opis pierwszych rozbieżności i liczbę klatek z przerwaną kopią widoku.
@@ -348,5 +360,13 @@ fn ekran_wpisywania_imion_klatka_w_klatke() {
     check(
         include_str!("golden/imiona.wej"),
         include_str!("golden/imiona.csv"),
+    );
+}
+
+#[test]
+fn oak_prowadzi_do_laboratorium_klatka_w_klatke() {
+    check(
+        include_str!("golden/pallet_oak.wej"),
+        include_str!("golden/pallet_oak.csv"),
     );
 }

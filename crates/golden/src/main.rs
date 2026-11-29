@@ -337,8 +337,8 @@ const START_STATE: &[&str] = &[
     "wIgnoreInputCounter",
 ];
 
-/// Zdarzenia, których bajt flag trafia do stanu startowego (sprawdzane w kodzie R3).
-const START_EVENTS: &[&str] = &["EVENT_IN_SAFARI_ZONE"];
+/// Zdarzenia, których bajt flag trafia do stanu startowego (sprawdzane w kodzie: R3 — Safari, R8a — skrypt Pallet).
+const START_EVENTS: &[&str] = &["EVENT_IN_SAFARI_ZONE", "EVENT_FOLLOWED_OAK_INTO_LAB"];
 
 /// Liczba bajtów stanu sprite'a gracza i bloków OAM (gracz, cień skoku) zapisywana w stanie startowym.
 const SPRITE_STATE_LEN: u16 = 16;
@@ -452,6 +452,15 @@ fn build_plan(
         movement_flags: resolve(symbols, "wMovementFlags")?,
         // `Random`: push hl/de/bc (3 bajty) + `farcall Random_` (ld b, n; ld hl, nn; call — 8 bajtów).
         random_done: resolve(symbols, "Random")?.wrapping_add(11),
+        update_sprites: resolve(symbols, "_UpdateSprites")?,
+        update_sprites_skip: resolve(symbols, "_UpdateSprites.skipSprite")?,
+        current_sprite_offset: resolve(symbols, "hCurrentSpriteOffset")?,
+        delay_frame: resolve(symbols, "DelayFrame")?,
+        draw_tile_block_return: resolve(symbols, "LoadCurrentMapView.rowInnerLoop")?.wrapping_add(8),
+        load_current_map_view: (
+            resolve(symbols, "LoadCurrentMapView")?,
+            resolve(symbols, "AdvancePlayerSprite")?,
+        ),
         random_vars: (resolve(symbols, "hRandomAdd")?, resolve(symbols, "hRandomSub")?),
         ..RecordPlan::default()
     };

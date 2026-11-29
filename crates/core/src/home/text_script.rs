@@ -12,7 +12,6 @@ use crate::home::overworld::load_current_map_view;
 use crate::home::overworld_maps::load_player_sprite_graphics;
 use crate::home::start_menu::display_start_menu;
 use crate::home::text::{Src, print_text_no_creating_text_box, wait_for_text_scroll_button_press};
-use crate::home::update_sprites::update_sprites;
 use crate::home::vblank::delay_frame;
 use crate::hw::{BIT_FLY_WARP, BIT_FONT_LOADED, BIT_TEXT_PREDEF, PAD_A, sprite1, sprite2};
 use crate::mem::Gb;
@@ -169,7 +168,9 @@ pub async fn close_text_display(gb: &mut Gb) {
         load_player_sprite_graphics(gb).await;
     }
     load_current_map_view(gb);
-    update_sprites(gb);
+    // `LoadCurrentMapView` (45 tys. cykli) po ostatniej kopii grafiki prawie wypełnia klatkę (D57).
+    crate::home::update_sprites::update_sprites_split(gb).await;
+    gb.frame_full = true;
 }
 
 /// Pokazuje tekst predef `id` (`TextPredefs`) przez `DisplayTextID` i przywraca wskaźnik tekstów mapy.

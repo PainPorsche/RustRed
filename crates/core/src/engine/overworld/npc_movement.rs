@@ -48,13 +48,111 @@ fn set_s2(gb: &mut Gb, field: u8, value: u8) {
 /// `engine/overworld/sprite_collisions.asm` → `UpdateNonPlayerSprite` (`a` = `IMAGEBASEOFFSET`).
 ///
 /// # Uproszczenia
-/// `DoScriptedNPCMovement` (ruch według skryptu mapy) — etap skryptów (R8): tu nic.
+/// Brak.
 pub fn update_non_player_sprite(gb: &mut Gb, image_base: u8) {
     gb.hram.tile_player_standing_on = image_base.wrapping_sub(1).rotate_left(4); // `dec a` / `swap a`
     if gb.hram.current_sprite_offset == gb.wram.npc_movement_script_sprite_offset {
-        return; // DoScriptedNPCMovement — R8
+        do_scripted_npc_movement(gb);
+        return;
     }
     update_npc_sprite(gb);
+}
+
+/// [`update_non_player_sprite`] z możliwym VBlank przed `Random` w `.randomMovement` (`vblank_before_random`) —
+/// dla [`crate::home::update_sprites::update_sprites_split`] (D57).
+pub async fn update_non_player_sprite_split(gb: &mut Gb, image_base: u8, vblank_before_random: bool) {
+    gb.hram.tile_player_standing_on = image_base.wrapping_sub(1).rotate_left(4);
+    if gb.hram.current_sprite_offset == gb.wram.npc_movement_script_sprite_offset {
+        do_scripted_npc_movement(gb);
+        return;
+    }
+    if let Some(step) = update_npc_sprite_prelude(gb) {
+        if vblank_before_random && step.scripted.is_none() {
+            crate::home::vblank::vblank_interrupt(gb).await;
+        }
+        update_npc_sprite_finish(gb, step);
+    }
+}
+
+/// NPC idzie razem z graczem według `wNPCMovementDirections2`: 2 piksele na wywołanie, 8 wywołań na krok.
+///
+/// # Źródło asm
+/// `engine/overworld/movement.asm` → `DoScriptedNPCMovement` (`BIT_SCRIPTED_MOVEMENT_STATE`,
+/// `BIT_INIT_SCRIPTED_MOVEMENT`, `InitScriptedNPCMovement`, `.move`, `wScriptedNPCWalkCounter`,
+/// `wNPCMovementDirections2Index`), `GetSpriteScreenYPointer`, `GetSpriteScreenXPointer`.
+///
+/// # Zgodność ze sprzętem
+/// Inny bajt niż 4 kierunki (np. `NPC_CHANGE_FACING`, $FF) — nic (`.noMatch`).
+///
+/// # Uproszczenia
+/// Brak.
+fn do_scripted_npc_movement(gb: &mut Gb) {
+    use crate::hw::{BIT_INIT_SCRIPTED_MOVEMENT, BIT_SCRIPTED_MOVEMENT_STATE, NPC_MOVEMENT_DOWN};
+    if gb.wram.status_flags5 & (1 << BIT_SCRIPTED_MOVEMENT_STATE) == 0 {
+        return;
+    }
+    let started = gb.wram.status_flags4 & (1 << BIT_INIT_SCRIPTED_MOVEMENT) != 0;
+    gb.wram.status_flags4 |= 1 << BIT_INIT_SCRIPTED_MOVEMENT;
+    if !started {
+        gb.wram.npc_movement_directions2_index = 0;
+        gb.wram.scripted_npc_walk_counter = 8;
+        anim_scripted_npc_movement(gb);
+        return;
+    }
+    let at = crate::home::pathfinding::W_NPC_MOVEMENT_DIRECTIONS2
+        .wrapping_add(u16::from(gb.wram.npc_movement_directions2_index));
+    let (field, facing, delta) = match gb.read_address(at).unwrap_or(0xFF) {
+        NPC_MOVEMENT_UP => (sprite1::Y_PIXELS, SPRITE_FACING_UP, 0xFE),
+        NPC_MOVEMENT_DOWN => (sprite1::Y_PIXELS, SPRITE_FACING_DOWN, 2),
+        NPC_MOVEMENT_LEFT => (sprite1::X_PIXELS, SPRITE_FACING_LEFT, 0xFE),
+        NPC_MOVEMENT_RIGHT => (sprite1::X_PIXELS, SPRITE_FACING_RIGHT, 2),
+        _ => return,
+    };
+    let value = s1(gb, field).wrapping_add(delta);
+    set_s1(gb, field, value);
+    set_s1(gb, sprite1::FACING_DIRECTION, facing);
+    anim_scripted_npc_movement(gb);
+    gb.wram.scripted_npc_walk_counter = gb.wram.scripted_npc_walk_counter.wrapping_sub(1);
+    if gb.wram.scripted_npc_walk_counter != 0 {
+        return;
+    }
+    gb.wram.scripted_npc_walk_counter = 8;
+    gb.wram.npc_movement_directions2_index = gb.wram.npc_movement_directions2_index.wrapping_add(1);
+}
+
+/// Obraz NPC w ruchu skryptowym: slot VRAM × $10 + kierunek + klatka animacji (co 4 wywołania).
+///
+/// # Źródło asm
+/// `engine/overworld/movement.asm` → `AnimScriptedNPCMovement`, `AdvanceScriptedNPCAnimFrameCounter`.
+///
+/// # Zgodność ze sprzętem
+/// `hSpriteAnimFrameCounter` jest ustawiany tylko przy zmianie klatki — w pozostałych wywołaniach obraz bierze jego
+/// poprzednią wartość (ten sam bajt co `hCoordsInFrontOfPlayerMatch`), jak w oryginale.
+fn anim_scripted_npc_movement(gb: &mut Gb) {
+    let slot = s2(gb, sprite2::IMAGE_BASE_OFFSET).wrapping_sub(1).rotate_left(4);
+    let facing = s1(gb, sprite1::FACING_DIRECTION);
+    if ![
+        SPRITE_FACING_DOWN,
+        SPRITE_FACING_UP,
+        SPRITE_FACING_LEFT,
+        SPRITE_FACING_RIGHT,
+    ]
+    .contains(&facing)
+    {
+        return;
+    }
+    let base = slot.wrapping_add(facing);
+    gb.hram.sprite_vram_slot_and_facing = base;
+    let intra = s1(gb, sprite1::INTRA_ANIM_FRAME_COUNTER).wrapping_add(1);
+    set_s1(gb, sprite1::INTRA_ANIM_FRAME_COUNTER, intra);
+    if intra == 4 {
+        set_s1(gb, sprite1::INTRA_ANIM_FRAME_COUNTER, 0);
+        let frame = s1(gb, sprite1::ANIM_FRAME_COUNTER).wrapping_add(1) & 3;
+        set_s1(gb, sprite1::ANIM_FRAME_COUNTER, frame);
+        gb.hram.coords_in_front_of_player_match = frame; // hSpriteAnimFrameCounter
+    }
+    let image = gb.hram.coords_in_front_of_player_match.wrapping_add(base);
+    set_s1(gb, sprite1::IMAGE_INDEX, image);
 }
 
 /// Jedna klatka NPC: inicjalizacja, widoczność, obrót do gracza, odliczanie, krok albo wybór nowego kroku.
@@ -67,46 +165,109 @@ pub fn update_non_player_sprite(gb: &mut Gb, image_base: u8) {
 /// Kierunek z bajtu ruchu 2 (`DOWN`/`UP`/`LEFT`/`RIGHT` — stały), inaczej z `Random` (progi $40/$80/$C0) z
 /// ograniczeniem `UP_DOWN`/`LEFT_RIGHT`; `STAY` przechodzi tę samą ścieżkę (obrót bez kroku).
 ///
+/// Ruch skryptowy (bajt ruchu 1 < `WALK`): kolejny bajt `wNPCMovementDirections` (pozycja = bajt ruchu 1, który
+/// rośnie), $FF kończy ruch (`res BIT_SCRIPTED_NPC_MOVEMENT`), $FE czyta bajt spod `wNPCMovementDirections + $FE`
+/// (błąd oryginału); kierunek przez te same progi co losowanie; kafelek docelowy nie jest sprawdzany.
+///
 /// # Uproszczenia
-/// Ruch skryptowy (bajt ruchu 1 < `WALK`, `wNPCMovementDirections`) — etap skryptów (R8): NPC stoi.
+/// `NPC_CHANGE_FACING` w liście `MoveSprite` (sam obrót, `ChangeFacingDirection`) — pierwszy raz w R8b; tu NPC stoi.
 #[allow(clippy::many_single_char_names)] // b/c/d/e/hl — rejestry z asm
+#[allow(clippy::too_many_lines)] // jedna procedura `UpdateNPCSprite`
 pub fn update_npc_sprite(gb: &mut Gb) {
+    if let Some(step) = update_npc_sprite_prelude(gb) {
+        update_npc_sprite_finish(gb, step);
+    }
+}
+
+/// Dalszy ciąg `UpdateNPCSprite` po `.randomMovement`: `hl` z `GetTileSpriteStandsOn` i — dla ruchu skryptowego —
+/// gotowy bajt kierunku (bez `Random`).
+#[derive(Debug, Clone, Copy)]
+pub struct NpcStep {
+    /// Wskaźnik kafelka (albo bajtu ruchu przy ruchu skryptowym).
+    hl: u16,
+    /// Bajt kierunku z listy ruchu skryptowego; `None` = losowanie (`call Random`).
+    scripted: Option<u8>,
+}
+
+/// `UpdateNPCSprite` do wywołania `Random` w `.randomMovement` (bez niego); `None`, gdy procedura skończyła się
+/// wcześniej. Podział pozwala wstawić VBlank przed `Random` (D57).
+#[allow(clippy::too_many_lines)] // jedna procedura `UpdateNPCSprite`
+pub fn update_npc_sprite_prelude(gb: &mut Gb) -> Option<NpcStep> {
     let number = gb.hram.current_sprite_offset >> 4;
     let index = usize::from(number.wrapping_sub(1)) * 2;
     gb.wram.cur_sprite_movement2 = gb.wram.map_sprite_data.get(index).copied().unwrap_or(0);
     let status = s1(gb, sprite1::MOVEMENT_STATUS);
     if status == 0 {
         initialize_sprite_status(gb);
-        return;
+        return None;
     }
     if check_sprite_availability(gb) {
-        return;
+        return None;
     }
     let status = s1(gb, sprite1::MOVEMENT_STATUS);
     if status & (1 << BIT_FACE_PLAYER) != 0 {
         make_npc_face_player(gb);
-        return;
+        return None;
     }
     if gb.wram.font_loaded & (1 << BIT_FONT_LOADED) != 0 {
         not_yet_moving(gb);
-        return;
+        return None;
     }
     match status {
-        STATUS_DELAYED => return update_sprite_movement_delay(gb),
-        STATUS_WALKING => return update_sprite_in_walking_animation(gb),
+        STATUS_DELAYED => {
+            update_sprite_movement_delay(gb);
+            return None;
+        }
+        STATUS_WALKING => {
+            update_sprite_in_walking_animation(gb);
+            return None;
+        }
         _ => {}
     }
     if gb.wram.walk_counter != 0 {
-        return;
+        return None;
     }
     initialize_sprite_screen_position(gb);
     let byte1 = s2(gb, sprite2::MOVEMENT_BYTE1);
-    if byte1 != STAY && byte1 != WALK {
-        return; // ruch skryptowy — R8
-    }
-    // .randomMovement: GetTileSpriteStandsOn, Random (flaga C = 0 po `add hl, de`).
-    let hl = get_tile_sprite_stands_on(gb);
-    let r = random(gb, false);
+    let (hl, r) = if byte1 != STAY && byte1 != WALK {
+        // Ruch skryptowy: `hl` wskazuje bajt ruchu 1 (kafelka nie ma — `CanWalkOntoTile` i tak przepuszcza).
+        let pointer = 0xC200 + u16::from(gb.hram.current_sprite_offset) + u16::from(sprite2::MOVEMENT_BYTE1);
+        set_s2(gb, sprite2::MOVEMENT_BYTE1, byte1.wrapping_add(1));
+        gb.wram.npc_num_scripted_steps = gb.wram.npc_num_scripted_steps.wrapping_sub(1);
+        let list = crate::home::pathfinding::W_NPC_MOVEMENT_DIRECTIONS;
+        let mut value = gb
+            .read_address(list.wrapping_add(u16::from(byte1)))
+            .unwrap_or(STAY);
+        if value == crate::hw::NPC_CHANGE_FACING {
+            return None; // ChangeFacingDirection — R8b
+        }
+        if value == STAY {
+            set_s2(gb, sprite2::MOVEMENT_BYTE1, STAY);
+            gb.wram.status_flags5 &= !(1 << crate::hw::BIT_SCRIPTED_NPC_MOVEMENT);
+            gb.wram.simulated_joypad_states_index = 0;
+            gb.wram.unused_override_simulated_joypad_states_index = 0;
+            return None;
+        }
+        if value == WALK {
+            set_s2(gb, sprite2::MOVEMENT_BYTE1, 1);
+            value = gb.read_address(list.wrapping_add(u16::from(WALK))).unwrap_or(0);
+        }
+        (pointer, Some(value))
+    } else {
+        // .randomMovement: GetTileSpriteStandsOn (Random — w `update_npc_sprite_finish`).
+        (get_tile_sprite_stands_on(gb), None)
+    };
+    Some(NpcStep { hl, scripted: r })
+}
+
+/// `UpdateNPCSprite` od `call Random` (flaga C = 0 po `add hl, de`) w `.randomMovement` do `TryWalking`.
+#[allow(clippy::many_single_char_names)] // b/c/d/e/hl — rejestry z asm
+pub fn update_npc_sprite_finish(gb: &mut Gb, step: NpcStep) {
+    let hl = step.hl;
+    let r = match step.scripted {
+        Some(value) => value,
+        None => random(gb, false),
+    };
     let movement2 = gb.wram.cur_sprite_movement2;
     let direction = match movement2 {
         MOVE_DOWN => Dir::Down,

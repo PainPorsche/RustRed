@@ -1,4 +1,5 @@
-//! `home/map_objects.asm`: `StartSimulatingJoypadStates`.
+//! `home/map_objects.asm`: `StartSimulatingJoypadStates`, `SetSpriteFacingDirection(AndDelay)`, `DecodeRLEList`,
+//! `SetSpriteMovementBytesToFF` (ETAP R8a).
 
 use crate::hw::{BIT_SCRIPTED_MOVEMENT_STATE, sprite2};
 use crate::mem::Gb;
@@ -18,4 +19,64 @@ pub fn start_simulating_joypad_states(gb: &mut Gb) {
     gb.wram.override_simulated_joypad_states_mask = 0;
     gb.wram.set_spr2(sprite2::MOVEMENT_BYTE1, 0);
     gb.wram.status_flags5 |= 1 << BIT_SCRIPTED_MOVEMENT_STATE;
+}
+
+/// Kierunek sprite'a `sprite` (`hSpriteIndex`) = `facing` (`hSpriteFacingDirection`), potem 6 klatek.
+///
+/// # Źródło asm
+/// `home/map_objects.asm` → `SetSpriteFacingDirectionAndDelay` (`SetSpriteFacingDirection`, `DelayFrames(6)`).
+///
+/// # Uproszczenia
+/// Brak.
+pub async fn set_sprite_facing_direction_and_delay(gb: &mut Gb, sprite: u8, facing: u8) {
+    set_sprite_facing_direction(gb, sprite, facing);
+    crate::home::delay::delay_frames(gb, 6).await;
+}
+
+/// `SPRITESTATEDATA1_FACINGDIRECTION` sprite'a `sprite` = `facing` (z `hSpriteIndex` i `hSpriteFacingDirection`).
+///
+/// # Źródło asm
+/// `home/map_objects.asm` → `SetSpriteFacingDirection`, `GetPointerWithinSpriteStateData1`.
+pub fn set_sprite_facing_direction(gb: &mut Gb, sprite: u8, facing: u8) {
+    gb.write_symbol("hSpriteIndex", sprite);
+    gb.write_symbol("hSpriteFacingDirection", facing);
+    gb.wram.set_spr1(
+        sprite.wrapping_shl(4) | crate::hw::sprite1::FACING_DIRECTION,
+        facing,
+    );
+}
+
+/// Rozwija listę RLE (pary wartość, liczba powtórzeń, koniec $FF) pod adres `hl`; zwraca liczbę bajtów z $FF.
+///
+/// # Źródło asm
+/// `home/map_objects.asm` → `DecodeRLEList` (`wRLEByteCount`, `hRLEByteValue`, `FillMemory`, końcowe $FF).
+///
+/// # Zgodność ze sprzętem
+/// `hRLEByteValue` to ten sam bajt co `hPreviousTileset` — zostaje w nim ostatnia wartość listy (ma znaczenie przy
+/// następnym `LoadTilesetHeader`).
+pub fn decode_rle_list(gb: &mut Gb, hl: u16, list: &[(u8, u8)]) -> u8 {
+    gb.wram.rle_byte_count = 0;
+    let mut at = hl;
+    for &(value, count) in list {
+        gb.hram.warp_destination_map = value; // hRLEByteValue = hPreviousTileset ($FF8B)
+        gb.wram.rle_byte_count = gb.wram.rle_byte_count.wrapping_add(count);
+        crate::home::tilemap::fill_memory(gb, at, u16::from(count), value);
+        at = at.wrapping_add(u16::from(count));
+    }
+    gb.write_address(at, 0xFF);
+    gb.wram.rle_byte_count.wrapping_add(1)
+}
+
+/// Bajty ruchu sprite'a `sprite`: 1 = `STAY` ($FF), 2 (`wMapSpriteData`) = `NONE` ($FF).
+///
+/// # Źródło asm
+/// `home/map_objects.asm` → `SetSpriteMovementBytesToFF`, `GetSpriteMovementByte1Pointer`,
+/// `GetSpriteMovementByte2Pointer`.
+pub fn set_sprite_movement_bytes_to_ff(gb: &mut Gb, sprite: u8) {
+    gb.wram
+        .set_spr2(sprite.wrapping_shl(4) | sprite2::MOVEMENT_BYTE1, crate::hw::STAY);
+    let index = usize::from(sprite.wrapping_sub(1)) * 2;
+    if let Some(byte) = gb.wram.map_sprite_data.get_mut(index) {
+        *byte = 0xFF; // NONE
+    }
 }

@@ -401,6 +401,12 @@ pub struct OverworldData {
     pub warp_pad_hole: Vec<[u8; 3]>,
     /// `FlyWarpDataPtr` (`data/maps/special_warps.asm`): mapa, X, Y — punkt lądowania lotu (start LOKACJI miast).
     pub fly_warps: Vec<(u8, u8, u8)>,
+    /// `FlowerTile1–3` (`home/vcopy.asm`, `gfx/tilesets/flower/flower*.png`): klatki animacji kwiatów.
+    pub flower_tiles: Vec<Tile>,
+    /// `EmotionBubbles` (`gfx/emotes/shock.png`, `question.png`, `happy.png`): po 4 kafelki.
+    pub emotion_bubbles: Vec<Tile>,
+    /// `EmotionBubblesOAMBlock`: 4 × (kafelek, atrybuty).
+    pub emotion_bubble_oam: Vec<[u8; 2]>,
 }
 
 impl Default for OverworldData {
@@ -418,6 +424,9 @@ impl Default for OverworldData {
             dungeon_tilesets: Vec::new(),
             warp_pad_hole: Vec::new(),
             fly_warps: Vec::new(),
+            flower_tiles: Vec::new(),
+            emotion_bubbles: Vec::new(),
+            emotion_bubble_oam: Vec::new(),
         }
     }
 }

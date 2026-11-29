@@ -572,8 +572,6 @@ pub fn load_map_header(gb: &mut Gb) {
         return;
     };
     gb.wram.cur_map_tileset = map.tileset;
-    // LoadTilesetHeader (`engine/overworld/tilesets.asm`): `hTileAnimations` z nagłówka tilesetu.
-    gb.hram.tile_animations = data.tileset(map.tileset).map_or(0, |t| t.animations);
     gb.wram.cur_map_height = map.height;
     gb.wram.cur_map_width = map.width;
     let mut flags = 0;
@@ -673,10 +671,13 @@ pub fn load_destination_warp_position(gb: &mut Gb, warp: u8) {
 /// `home/overworld.asm` → `RunMapScript` (`TryPushingBoulder`, `RunNPCMovementScript`, skrypt z `wCurMapScriptPtr`).
 ///
 /// # Uproszczenia
-/// Głaz Strength i skrypty map poza pokojem Reda ([`crate::scripts`]; np. Oak na północy Pallet Town) — R8.
-pub fn run_map_script(gb: &mut Gb) {
+/// Głaz Strength i skrypty map, których nie ma jeszcze w [`crate::scripts`] — kolejne etapy.
+///
+/// # Errors
+/// [`crate::exec::Interrupt::SoftReset`] (teksty w skryptach map).
+pub async fn run_map_script(gb: &mut Gb) -> crate::exec::GameResult {
     run_npc_movement_script(gb);
-    crate::scripts::run_cur_map_script(gb);
+    crate::scripts::run_cur_map_script(gb).await
 }
 
 /// Krok wychodzący poza mapę bez połączenia w tym kierunku (uproszczenie D33).

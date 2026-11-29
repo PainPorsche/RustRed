@@ -18,14 +18,19 @@ use crate::mem::Gb;
 /// Jak w [`update_non_player_sprite`] (ruch skryptowy — R8).
 pub fn update_sprites_(gb: &mut Gb) {
     for n in 0..16_u8 {
-        let offset = n << 4;
-        let base = gb.wram.spr2(offset | sprite2::IMAGE_BASE_OFFSET);
-        gb.hram.current_sprite_offset = offset;
-        match base {
-            0 => {}
-            1 => update_player_sprite(gb),
-            _ => update_non_player_sprite(gb, base),
-        }
+        update_sprite(gb, n);
+    }
+}
+
+/// Jeden obrót pętli `_UpdateSprites` dla sprite'a `n` (0 = gracz).
+pub fn update_sprite(gb: &mut Gb, n: u8) {
+    let offset = n << 4;
+    let base = gb.wram.spr2(offset | sprite2::IMAGE_BASE_OFFSET);
+    gb.hram.current_sprite_offset = offset;
+    match base {
+        0 => {}
+        1 => update_player_sprite(gb),
+        _ => update_non_player_sprite(gb, base),
     }
 }
 

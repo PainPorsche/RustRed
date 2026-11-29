@@ -40,9 +40,9 @@ const NO_SPRITE_UPDATE_BONUS: u8 = 2;
 
 /// Obroty pętli bez `DelayFrame` w bieżącej klatce: [`LOOP_ITERATIONS_PER_FRAME`] minus praca VBlank, której port
 /// nie liczy w cyklach — 1 za animację kafelków tilesetu (`UpdateMovingBgTiles`, `hTileAnimations` ≠ 0) i 1 za
-/// każdego widocznego NPC (`PrepareOAMData`, `IMAGEINDEX` ≠ $FF); bez `PrepareOAMData` —
+/// każdego widocznego NPC (`PrepareOAMData`, `IMAGEINDEX` ≠ $FF) i ⌊n²/16⌋ przy wielu NPC; bez `PrepareOAMData` —
 /// `NO_SPRITE_UPDATE_BONUS` (2) więcej. Golden trace'y: pokój Reda 42, parter z mamą 41, Pallet Town 40 (D40),
-/// przemowa Oaka 44 (D55).
+/// przemowa Oaka 44 (D55), laboratorium Oaka z 10 NPC 26 (D58).
 #[must_use]
 pub fn loop_iterations_per_frame(gb: &Gb) -> u8 {
     let animated = gb.hram.tile_animations != 0;
@@ -54,7 +54,12 @@ pub fn loop_iterations_per_frame(gb: &Gb) -> u8 {
     } else {
         0
     };
-    let cost = u8::from(animated).saturating_add(u8::try_from(visible).unwrap_or(u8::MAX));
+    // Koszt NPC rośnie szybciej niż liniowo (VBlank: `PrepareOAMData`, kolizje sprite'ów): n + ⌊n²/16⌋ — golden
+    // trace'y z 1 i 2 NPC (D40) i laboratorium Oaka z 10 NPC: 26 obrotów (zgodne 25–26, D58).
+    let npc = u8::try_from(visible).unwrap_or(u8::MAX);
+    let cost = u8::from(animated)
+        .saturating_add(npc)
+        .saturating_add(npc.saturating_mul(npc) / 16);
     let bonus = if gb.wram.update_sprites_enabled == 1 {
         0
     } else {

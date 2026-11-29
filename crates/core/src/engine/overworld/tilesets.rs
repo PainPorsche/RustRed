@@ -6,7 +6,8 @@ use crate::mem::Gb;
 /// Dane tilesetu do WRAM i — po zmianie tilesetu albo w lochu — pozycja z warpu docelowego.
 ///
 /// # Źródło asm
-/// `engine/overworld/tilesets.asm` → `LoadTilesetHeader` (kopia 11 bajtów z `Tilesets`, `DungeonTilesets`,
+/// `engine/overworld/tilesets.asm` → `LoadTilesetHeader` (kopia 11 bajtów z `Tilesets`, `hTileAnimations`,
+/// `hMovingBGTilesCounter1 = 0`, `DungeonTilesets`,
 /// `hPreviousTileset`, `LoadDestinationWarpPosition`, `wYBlockCoord/wXBlockCoord = współrzędna & 1`).
 ///
 /// # Zgodność ze sprzętem
@@ -14,7 +15,7 @@ use crate::mem::Gb;
 /// ≠ $FF — dlatego przejście przez połączenie map z tym samym tilesetem nie zmienia współrzędnych.
 ///
 /// # Uproszczenia
-/// Wskaźniki tilesetu (grafika, bloki, kolizje, lada) i animacje (`hTileAnimations`) nie są w modelu — silnik czyta je
+/// Wskaźniki tilesetu (grafika, bloki, kolizje, lada) nie są w modelu — silnik czyta je
 /// z danych po `wCurMapTileset`; do WRAM trafia `wGrassTile`.
 pub fn load_tileset_header(gb: &mut Gb) {
     let tileset = gb.wram.cur_map_tileset;
@@ -23,6 +24,8 @@ pub fn load_tileset_header(gb: &mut Gb) {
         .tileset(tileset)
         .and_then(|t| t.grass_tile)
         .unwrap_or(0xFF);
+    gb.hram.tile_animations = gb.data.tileset(tileset).map_or(0, |t| t.animations);
+    gb.hram.moving_bg_tiles_counter1 = 0;
     let dungeon = gb.data.overworld.dungeon_tilesets.contains(&tileset);
     if !dungeon && tileset == gb.hram.warp_destination_map {
         return; // hPreviousTileset

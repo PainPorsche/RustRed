@@ -394,6 +394,44 @@ pub const MOVE_UP: u8 = 0xD1;
 pub const MOVE_LEFT: u8 = 0xD2;
 /// Bajt ruchu 2 `RIGHT`.
 pub const MOVE_RIGHT: u8 = 0xD3;
+/// `EVENT_FOLLOWED_OAK_INTO_LAB` — numer flagi w `wEventFlags`.
+pub const EVENT_FOLLOWED_OAK_INTO_LAB: u16 = 0x00;
+/// `EVENT_FOLLOWED_OAK_INTO_LAB_2`
+pub const EVENT_FOLLOWED_OAK_INTO_LAB_2: u16 = 0x20;
+/// `EVENT_OAK_APPEARED_IN_PALLET`
+pub const EVENT_OAK_APPEARED_IN_PALLET: u16 = 0x27;
+/// `EVENT_GOT_POKEBALLS_FROM_OAK`
+pub const EVENT_GOT_POKEBALLS_FROM_OAK: u16 = 0x24;
+/// `EVENT_PALLET_AFTER_GETTING_POKEBALLS`
+pub const EVENT_PALLET_AFTER_GETTING_POKEBALLS: u16 = 0x06;
+/// `EVENT_PALLET_AFTER_GETTING_POKEBALLS_2`
+pub const EVENT_PALLET_AFTER_GETTING_POKEBALLS_2: u16 = 0x26;
+/// `EVENT_DAISY_WALKING`
+pub const EVENT_DAISY_WALKING: u16 = 0x1A;
+/// `EVENT_GOT_TOWN_MAP`
+pub const EVENT_GOT_TOWN_MAP: u16 = 0x18;
+/// `EVENT_ENTERED_BLUES_HOUSE`
+pub const EVENT_ENTERED_BLUES_HOUSE: u16 = 0x19;
+/// `EVENT_OAK_ASKED_TO_CHOOSE_MON`
+pub const EVENT_OAK_ASKED_TO_CHOOSE_MON: u16 = 0x21;
+/// `BIT_SCRIPTED_NPC_MOVEMENT` — `wStatusFlags5`: NPC idzie według `wNPCMovementDirections` (`MoveSprite`).
+pub const BIT_SCRIPTED_NPC_MOVEMENT: u8 = 0;
+/// `BIT_INIT_SCRIPTED_MOVEMENT` — `wStatusFlags4`: `DoScriptedNPCMovement` już zaczął.
+pub const BIT_INIT_SCRIPTED_MOVEMENT: u8 = 7;
+/// `BIT_NO_MAP_MUSIC` — `wStatusFlags7`: bez muzyki mapy.
+pub const BIT_NO_MAP_MUSIC: u8 = 1;
+/// `BIT_PATH_FOUND_Y` — `hFindPathFlags`: droga w pionie gotowa.
+pub const BIT_PATH_FOUND_Y: u8 = 0;
+/// `BIT_PATH_FOUND_X` — `hFindPathFlags`: droga w poziomie gotowa.
+pub const BIT_PATH_FOUND_X: u8 = 1;
+/// `BIT_PLAYER_LOWER_Y` — `hNPCPlayerRelativePosFlags`: gracz wyżej (mniejsze Y) niż NPC.
+pub const BIT_PLAYER_LOWER_Y: u8 = 0;
+/// `BIT_PLAYER_LOWER_X` — `hNPCPlayerRelativePosFlags`: gracz bardziej w lewo niż NPC.
+pub const BIT_PLAYER_LOWER_X: u8 = 1;
+/// `NPC_MOVEMENT_DOWN` — kierunek kroku w `wNPCMovementDirections` (`NPC_MOVEMENT_UP`… jak progi losowania).
+pub const NPC_MOVEMENT_DOWN: u8 = 0x00;
+/// `NPC_CHANGE_FACING` — `wNPCMovementDirections`: tylko obrót.
+pub const NPC_CHANGE_FACING: u8 = 0xE0;
 /// `NPC_MOVEMENT_UP` ($40): próg losowej liczby dla ruchu w górę (`NPC_MOVEMENT_LEFT` $80, `_RIGHT` $C0).
 pub const NPC_MOVEMENT_UP: u8 = 0x40;
 /// `NPC_MOVEMENT_LEFT`.

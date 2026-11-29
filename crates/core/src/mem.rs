@@ -123,6 +123,10 @@ pub struct Hram {
     pub is_toggleable_object_off: u8,
     /// `hTileAnimations` ($FFD7): animacja kafelków tilesetu (`TILEANIM_*`); intro i tytuł zerują.
     pub tile_animations: u8,
+    /// `hSpriteVRAMSlotAndFacing` ($FFE9): slot VRAM i kierunek sprite'a w animacji ruchu skryptowego.
+    pub sprite_vram_slot_and_facing: u8,
+    /// `hMovingBGTilesCounter1` ($FFD8): klatki do następnego kroku animacji wody i kwiatów.
+    pub moving_bg_tiles_counter1: u8,
     /// `hStartTileID` ($FFE1): pierwszy kafelek obrazka w `CopyUncompressedPicToHL`.
     pub start_tile_id: u8,
     /// `hSerialConnectionStatus` ($FFAA): `CONNECTION_NOT_ESTABLISHED` po `Init`.
@@ -418,6 +422,28 @@ pub struct Wram {
     pub player_move_list_index: u8,
     /// `wElite4Flags` ($D734): flagi Elite Four (zerowane w `PrepareTitleScreen`).
     pub elite4_flags: u8,
+    /// `wNPCMovementScriptFunctionNum` ($CF10): krok skryptu ruchu (`RunNPCMovementScript`).
+    pub npc_movement_script_function_num: u8,
+    /// `wNPCMovementScriptBank` ($CC58): bank ROM skryptu ruchu (port go nie używa).
+    pub npc_movement_script_bank: u8,
+    /// `wNPCNumScriptedSteps` ($CF0F): liczba kroków z `MoveSprite`.
+    pub npc_num_scripted_steps: u8,
+    /// `wNPCMovementDirections2Index` ($CD37): pozycja w `wNPCMovementDirections2` (`DoScriptedNPCMovement`).
+    pub npc_movement_directions2_index: u8,
+    /// `wScriptedNPCWalkCounter` ($CF18): klatki do następnego kroku NPC w `DoScriptedNPCMovement` (8 na krok).
+    pub scripted_npc_walk_counter: u8,
+    /// `wToggleableObjectIndex` ($CC4D): globalny numer obiektu dla `ShowObject`/`HideObject`.
+    pub toggleable_object_index: u8,
+    /// `wEmotionBubbleSpriteIndex` ($CD4F): sprite, nad którym jest dymek.
+    pub emotion_bubble_sprite_index: u8,
+    /// `wWhichEmotionBubble` ($CD50): rodzaj dymku (`EXCLAMATION_BUBBLE` = 0).
+    pub which_emotion_bubble: u8,
+    /// `wOakWalkedToPlayer` ($CF0D): Oak doszedł do gracza w Pallet Town (wybór tekstu).
+    pub oak_walked_to_player: u8,
+    /// `wRLEByteCount` ($CCD2): liczba bajtów zapisanych przez `DecodeRLEList`.
+    pub rle_byte_count: u8,
+    /// `wMovingBGTilesCounter2` ($D085): faza animacji wody (0–7) i kwiatów.
+    pub moving_bg_tiles_counter2: u8,
     /// `wStringBuffer` ($CF4B): bufor napisu (ekran imienia: wpisywane imię).
     pub string_buffer: [u8; 20],
     /// `wNameBuffer` ($CD6D): bufor imienia (`GetDefaultName` kopiuje tu 20 bajtów z ROM-u).
@@ -454,8 +480,10 @@ pub struct Wram {
     pub party_species: [u8; 7],
     /// `wMonDataLocation` ($CC49): skąd brać dane Pokémona (0 = drużyna).
     pub mon_data_location: u8,
-    /// `wMonPartySpritesSavedOAM` ($CC5B): kopia OAM ikon drużyny (pierwsza klatka animacji `AnimatePartyMon`).
-    pub mon_party_sprites_saved_oam: [u8; 96],
+    /// `wNPCMovementDirections` ($CC5B–$CCD1, 119 bajtów unii do `wRLEByteCount`): lista kroków `MoveSprite`; ta sama pamięć to
+    /// `wMonPartySpritesSavedOAM` (kopia OAM ikon drużyny), `wNPCMovementDirections2` ($CC97) i `wNumStepsToTake`
+    /// ($CCA1). Dalsze bajty listy (do $CD0E) leżą w `wSimulatedJoypadStatesEnd`.
+    pub npc_movement_directions: [u8; 119],
     /// `wItemQuantity` ($CF96): ilość przedmiotu.
     pub item_quantity: u8,
     /// `wNamingScreenNameLength` ($CEE9): długość wpisywanego imienia.
@@ -609,6 +637,17 @@ impl Default for Wram {
             party_and_bills_pc_saved_menu_item: [0; 2],
             player_move_list_index: 0,
             elite4_flags: 0,
+            npc_movement_script_function_num: 0,
+            npc_movement_script_bank: 0,
+            npc_num_scripted_steps: 0,
+            npc_movement_directions2_index: 0,
+            scripted_npc_walk_counter: 0,
+            toggleable_object_index: 0,
+            emotion_bubble_sprite_index: 0,
+            which_emotion_bubble: 0,
+            oak_walked_to_player: 0,
+            rle_byte_count: 0,
+            moving_bg_tiles_counter2: 0,
             string_buffer: [0; 20],
             name_buffer: [0; 20],
             sprite_flipped: 0,
@@ -627,7 +666,7 @@ impl Default for Wram {
             box_species: [0; 21],
             party_species: [0; 7],
             mon_data_location: 0,
-            mon_party_sprites_saved_oam: [0; 96],
+            npc_movement_directions: [0; 119],
             item_quantity: 0,
             naming_screen_name_length: 0,
             naming_screen_submit_name: 0,
@@ -677,6 +716,18 @@ impl Wram {
         self.event_flags
             .get(usize::from(index / 8))
             .is_some_and(|byte| byte & (1 << (index % 8)) != 0)
+    }
+
+    /// Ustawia (`SetEvent`) albo zeruje (`ResetEvent`) flagę zdarzenia `index`.
+    pub fn set_event(&mut self, index: u16, on: bool) {
+        if let Some(byte) = self.event_flags.get_mut(usize::from(index / 8)) {
+            let mask = 1 << (index % 8);
+            if on {
+                *byte |= mask;
+            } else {
+                *byte &= !mask;
+            }
+        }
     }
 
     /// Kafelek `wTileMap` w kolumnie `x`, wierszu `y` (`coord`/`lda_coord`); `None` poza ekranem.
@@ -910,6 +961,18 @@ pub struct Gb {
     pub trace: Option<Trace>,
     /// Wstrzykiwanie losowości z golden trace'u; `None` = losowość z modelu `rDIV`.
     pub random_script: Option<RandomScript>,
+    /// Klatka jest prawie wypełniona pracą procesora (po `CloseTextDisplay`: `LoadCurrentMapView` i `UpdateSprites`)
+    /// — w grze kolejne `UpdateSprites` zaczyna się po VBlank ([`crate::home::update_sprites::update_sprites_split`], D57).
+    /// Zeruje go każdy VBlank.
+    pub frame_full: bool,
+    /// Klatki z pracą przekraczającą klatkę z golden trace'u (numer wiersza, wywołania `UpdateSprites` przed VBlank,
+    /// sprite przerwanego wywołania);
+    /// `None` = przybliżenie [`Gb::frame_full`] (D57).
+    pub sprite_interrupts: Option<Vec<crate::golden::SpriteInterrupt>>,
+    /// Wywołania `UpdateSprites` od ostatniego VBlank (do porównania z [`Gb::sprite_interrupts`]).
+    pub update_sprites_calls: u8,
+    /// Klatki z przerwanym `LoadCurrentMapView` z golden trace'u (klatka „lag” kroku); `None` = heurystyka D32.
+    pub view_interrupts: Option<Vec<(usize, u8)>>,
 }
 
 /// Pole modelu do odczytu: bajt, słowo (little endian jak w pamięci GB) albo tablica.
@@ -1215,6 +1278,19 @@ symbols! {
     "wPartyAndBillsPCSavedMenuItem", 0xCC2B, 2 => wram.party_and_bills_pc_saved_menu_item;
     "wPlayerMoveListIndex", 0xCC2E, 1 => wram.player_move_list_index;
     "wElite4Flags", 0xD734, 1 => wram.elite4_flags;
+    "wNPCMovementScriptFunctionNum", 0xCF10, 1 => wram.npc_movement_script_function_num;
+    "wNPCMovementScriptBank", 0xCC58, 1 => wram.npc_movement_script_bank;
+    "wNPCNumScriptedSteps", 0xCF0F, 1 => wram.npc_num_scripted_steps;
+    "wNPCMovementDirections2Index", 0xCD37, 1 => wram.npc_movement_directions2_index;
+    "wScriptedNPCWalkCounter", 0xCF18, 1 => wram.scripted_npc_walk_counter;
+    "wToggleableObjectIndex", 0xCC4D, 1 => wram.toggleable_object_index;
+    "wEmotionBubbleSpriteIndex", 0xCD4F, 1 => wram.emotion_bubble_sprite_index;
+    "wWhichEmotionBubble", 0xCD50, 1 => wram.which_emotion_bubble;
+    "wOakWalkedToPlayer", 0xCF0D, 1 => wram.oak_walked_to_player;
+    "wRLEByteCount", 0xCCD2, 1 => wram.rle_byte_count;
+    "hSpriteVRAMSlotAndFacing", 0xFFE9, 1 => hram.sprite_vram_slot_and_facing;
+    "wMovingBGTilesCounter2", 0xD085, 1 => wram.moving_bg_tiles_counter2;
+    "hMovingBGTilesCounter1", 0xFFD8, 1 => hram.moving_bg_tiles_counter1;
     "wStringBuffer", 0xCF4B, 20 => wram.string_buffer;
     "wNameBuffer", 0xCD6D, 20 => wram.name_buffer;
     "wSpriteFlipped", 0xD0AA, 1 => wram.sprite_flipped;
@@ -1233,7 +1309,7 @@ symbols! {
     "wBoxSpecies", 0xDA81, 21 => wram.box_species;
     "wPartySpecies", 0xD164, 7 => wram.party_species;
     "wMonDataLocation", 0xCC49, 1 => wram.mon_data_location;
-    "wMonPartySpritesSavedOAM", 0xCC5B, 96 => wram.mon_party_sprites_saved_oam;
+    "wNPCMovementDirections", 0xCC5B, 119 => wram.npc_movement_directions;
     "wItemQuantity", 0xCF96, 1 => wram.item_quantity;
     "wNamingScreenNameLength", 0xCEE9, 1 => wram.naming_screen_name_length;
     "wNamingScreenSubmitName", 0xCEEA, 1 => wram.naming_screen_submit_name;
@@ -1264,6 +1340,14 @@ pub const ALIASES: &[(&str, u16)] = &[
     ("wCableClubDestinationMap", 0xD72D),
     // Numery skryptów map leżą w `wGameProgressFlags`.
     ("wRedsHouse2FCurScript", 0xD60C),
+    // Unia od $CC5B (`wNPCMovementDirections`).
+    ("wMonPartySpritesSavedOAM", 0xCC5B),
+    ("wNPCMovementDirections2", 0xCC97),
+    ("wNumStepsToTake", 0xCCA1),
+    ("wPalletTownCurScript", 0xD5F1),
+    ("wOaksLabCurScript", 0xD5F0),
+    ("hSpriteFacingDirection", 0xFF8D),
+    ("hSpriteAnimFrameCounter", 0xFFEA),
     // `wCurItem` to ten sam bajt co `wCurPartySpecies`.
     ("wCurItem", 0xCF91),
     // Unie intro i ekranu tytułowego (`ram/wram.asm`): ten sam bajt co `wOptionsTextSpeedCursorX`.
@@ -1307,6 +1391,10 @@ impl Gb {
             data,
             trace: None,
             random_script: None,
+            frame_full: false,
+            sprite_interrupts: None,
+            update_sprites_calls: 0,
+            view_interrupts: None,
         }
     }
 

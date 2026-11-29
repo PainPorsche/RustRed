@@ -3,11 +3,13 @@
 pub mod auto_movement;
 pub mod clear_variables;
 pub mod doors;
+pub mod emotion_bubbles;
 pub mod hidden_events;
 pub mod ledges;
 pub mod map_sprites;
 pub mod movement;
 pub mod npc_movement;
+pub mod pathfinding;
 pub mod player_animations;
 pub mod player_state;
 pub mod special_warps;

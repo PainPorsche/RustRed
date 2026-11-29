@@ -82,6 +82,60 @@ fn bity_przyciskow_i_flag_zgadzaja_sie_z_pokered() {
     ] {
         assert_eq!(all_r7b.require(name).unwrap(), i32::from(value), "{name}");
     }
+    // Stałe ETAPU R8a.
+    for (name, value) in [
+        (
+            "EVENT_FOLLOWED_OAK_INTO_LAB",
+            i32::from(hw::EVENT_FOLLOWED_OAK_INTO_LAB),
+        ),
+        (
+            "EVENT_FOLLOWED_OAK_INTO_LAB_2",
+            i32::from(hw::EVENT_FOLLOWED_OAK_INTO_LAB_2),
+        ),
+        (
+            "EVENT_OAK_APPEARED_IN_PALLET",
+            i32::from(hw::EVENT_OAK_APPEARED_IN_PALLET),
+        ),
+        (
+            "EVENT_GOT_POKEBALLS_FROM_OAK",
+            i32::from(hw::EVENT_GOT_POKEBALLS_FROM_OAK),
+        ),
+        (
+            "EVENT_PALLET_AFTER_GETTING_POKEBALLS",
+            i32::from(hw::EVENT_PALLET_AFTER_GETTING_POKEBALLS),
+        ),
+        (
+            "EVENT_PALLET_AFTER_GETTING_POKEBALLS_2",
+            i32::from(hw::EVENT_PALLET_AFTER_GETTING_POKEBALLS_2),
+        ),
+        ("EVENT_DAISY_WALKING", i32::from(hw::EVENT_DAISY_WALKING)),
+        ("EVENT_GOT_TOWN_MAP", i32::from(hw::EVENT_GOT_TOWN_MAP)),
+        (
+            "EVENT_ENTERED_BLUES_HOUSE",
+            i32::from(hw::EVENT_ENTERED_BLUES_HOUSE),
+        ),
+        (
+            "EVENT_OAK_ASKED_TO_CHOOSE_MON",
+            i32::from(hw::EVENT_OAK_ASKED_TO_CHOOSE_MON),
+        ),
+        (
+            "BIT_SCRIPTED_NPC_MOVEMENT",
+            i32::from(hw::BIT_SCRIPTED_NPC_MOVEMENT),
+        ),
+        (
+            "BIT_INIT_SCRIPTED_MOVEMENT",
+            i32::from(hw::BIT_INIT_SCRIPTED_MOVEMENT),
+        ),
+        ("BIT_NO_MAP_MUSIC", i32::from(hw::BIT_NO_MAP_MUSIC)),
+        ("BIT_PATH_FOUND_Y", i32::from(hw::BIT_PATH_FOUND_Y)),
+        ("BIT_PATH_FOUND_X", i32::from(hw::BIT_PATH_FOUND_X)),
+        ("BIT_PLAYER_LOWER_Y", i32::from(hw::BIT_PLAYER_LOWER_Y)),
+        ("BIT_PLAYER_LOWER_X", i32::from(hw::BIT_PLAYER_LOWER_X)),
+        ("NPC_MOVEMENT_DOWN", i32::from(hw::NPC_MOVEMENT_DOWN)),
+        ("NPC_CHANGE_FACING", i32::from(hw::NPC_CHANGE_FACING)),
+    ] {
+        assert_eq!(all_r7b.require(name).unwrap(), value, "{name}");
+    }
     for (name, value) in expect {
         assert_eq!(c.require(name).unwrap(), i32::from(value), "{name}");
     }
