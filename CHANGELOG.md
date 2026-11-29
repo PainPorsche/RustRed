@@ -7,6 +7,10 @@
 ### [Unreleased]
 
 #### Dodano
+- ETAP R8a: Oak zatrzymuje gracza na trawie na północy Pallet Town („Hey! Wait!”, dymek „!”), podchodzi i prowadzi go
+  do laboratorium; w laboratorium rywal i mowa Oaka o wyborze Pokémona — klatka w klatkę z emulatorem (golden trace
+  8682 klatek od włączenia konsoli). Opis: [docs/etapy/ETAP-R8a.md](docs/etapy/ETAP-R8a.md).
+- Animacja wody i kwiatów na mapach.
 - ETAP R7b: po NEW GAME przemowa profesora Oaka 1:1 z asm — Oak, Nidorino wsuwany z prawej, Red, rywal, krzyk Nidoriny,
   wybór imion z listy (RED/ASH/JACK, BLUE/GARY/JOHN) albo ekran wpisywania imienia (alfabet, SELECT, B, ED, START),
   zmniejszenie Reda i wejście do pokoju Reda; golden trace'y od włączenia konsoli (4482 i 4948 klatek, z całym VRAM)
@@ -130,6 +134,10 @@
 ### [Unreleased]
 
 #### Added
+- Stage R8a: Oak stops the player in the grass north of Pallet Town (“Hey! Wait!”, “!” bubble), walks up and leads
+  them to the lab; in the lab the rival and Oak's speech about choosing a Pokémon — frame for frame with the emulator
+  (golden trace of 8682 frames from power-on).
+- Water and flower animation on maps.
 - Stage R7b: after NEW GAME, Professor Oak's speech 1:1 with the asm — Oak, Nidorino sliding in from the right, Red, the
   rival, Nidorina's cry, picking names from the list (RED/ASH/JACK, BLUE/GARY/JOHN) or the naming screen (alphabet,
   SELECT, B, ED, START), Red shrinking and entering Red's room; golden traces from power-on (4482 and 4948 frames, with

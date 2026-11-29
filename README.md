@@ -87,7 +87,8 @@ porównującymi pamięć z emulatorem klatka po klatce.
 | R6 | NPC: losowy ruch i obroty (z błędami oryginału), obiekty przełączane, rozmowa | ✅ 2026-11-28 |
 | R7a | Włączenie konsoli: ekran copyright, logo Game Freak, walka Nidorino z Gengarem, ekran tytułowy, menu główne | ✅ 2026-11-28 (v0.1.0) |
 | R7b | Przemowa Oaka, wybór i wpisywanie imion, wejście do pokoju Reda | ✅ 2026-11-28 |
-| R8 | Fabuła Pallet Town i laboratorium Oaka: skrypty map, flagi zdarzeń, ruch skryptowy NPC, leczenie u mamy | planowany |
+| R8a | Oak zatrzymuje gracza i prowadzi do laboratorium: skrypty map, ruch skryptowy NPC, mowa w laboratorium | ✅ 2026-11-29 |
+| R8b–R8c | Wybór startera; paczka z Viridian, Pokédex, leczenie u mamy | planowany |
 | R9 | Dzikie walki (wzór obrażeń Gen 1); w launcherze Dzika walka i Następny dziki; przyspieszacze walk w PORSCHE | planowany |
 | R10 | Trenerzy i rywal (`CheckTrainerSight`); w launcherze „Następny przeciwnik” | planowany |
 | R11 | Prawdziwe pliki `.sav`: Zapisz, Wczytaj, CONTINUE (walidacja); zapamiętywanie ustawień launchera | planowany |
@@ -270,7 +271,8 @@ compare memory with an emulator frame by frame.
 | R6 | NPCs: random walking and turning (original bugs included), toggleable objects, talking | ✅ 2026-11-28 |
 | R7a | Power-on: copyright screen, Game Freak logo, Nidorino vs Gengar fight, title screen, main menu | ✅ 2026-11-28 (v0.1.0) |
 | R7b | Oak's speech, choosing and typing names, entering Red's room | ✅ 2026-11-28 |
-| R8 | Pallet Town and Oak's lab story: map scripts, event flags, scripted NPC movement, healing at mom's | planned |
+| R8a | Oak stops the player and leads them to the lab: map scripts, scripted NPC movement, speech in the lab | ✅ 2026-11-29 |
+| R8b–R8c | Choosing a starter; the Viridian parcel, Pokédex, healing at mom's | planned |
 | R9 | Wild battles (Gen 1 damage formula); Wild battle and Next wild in the launcher; battle speed-ups in PORSCHE | planned |
 | R10 | Trainers and the rival (`CheckTrainerSight`); “Next opponent” in the launcher | planned |
 | R11 | Real `.sav` files: Save, Load, CONTINUE (validated); remembered launcher settings | planned |
