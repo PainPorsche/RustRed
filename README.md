@@ -88,7 +88,8 @@ porównującymi pamięć z emulatorem klatka po klatce.
 | R7a | Włączenie konsoli: ekran copyright, logo Game Freak, walka Nidorino z Gengarem, ekran tytułowy, menu główne | ✅ 2026-11-28 (v0.1.0) |
 | R7b | Przemowa Oaka, wybór i wpisywanie imion, wejście do pokoju Reda | ✅ 2026-11-28 |
 | R8a | Oak zatrzymuje gracza i prowadzi do laboratorium: skrypty map, ruch skryptowy NPC, mowa w laboratorium | ✅ 2026-11-29 |
-| R8b–R8c | Wybór startera; paczka z Viridian, Pokédex, leczenie u mamy | planowany |
+| R8b | Wybór startera: strona Pokédexu, YES/NO, przezwisko, drużyna, rywal wyzywa | ✅ 2026-11-29 |
+| R8c | Paczka z Viridian, Pokédex, leczenie u mamy | planowany |
 | R9 | Dzikie walki (wzór obrażeń Gen 1); w launcherze Dzika walka i Następny dziki; przyspieszacze walk w PORSCHE | planowany |
 | R10 | Trenerzy i rywal (`CheckTrainerSight`); w launcherze „Następny przeciwnik” | planowany |
 | R11 | Prawdziwe pliki `.sav`: Zapisz, Wczytaj, CONTINUE (walidacja); zapamiętywanie ustawień launchera | planowany |
@@ -272,7 +273,8 @@ compare memory with an emulator frame by frame.
 | R7a | Power-on: copyright screen, Game Freak logo, Nidorino vs Gengar fight, title screen, main menu | ✅ 2026-11-28 (v0.1.0) |
 | R7b | Oak's speech, choosing and typing names, entering Red's room | ✅ 2026-11-28 |
 | R8a | Oak stops the player and leads them to the lab: map scripts, scripted NPC movement, speech in the lab | ✅ 2026-11-29 |
-| R8b–R8c | Choosing a starter; the Viridian parcel, Pokédex, healing at mom's | planned |
+| R8b | Choosing a starter: Pokédex page, YES/NO, nickname, party, the rival's challenge | ✅ 2026-11-29 |
+| R8c | The Viridian parcel, Pokédex, healing at mom's | planned |
 | R9 | Wild battles (Gen 1 damage formula); Wild battle and Next wild in the launcher; battle speed-ups in PORSCHE | planned |
 | R10 | Trainers and the rival (`CheckTrainerSight`); “Next opponent” in the launcher | planned |
 | R11 | Real `.sav` files: Save, Load, CONTINUE (validated); remembered launcher settings | planned |

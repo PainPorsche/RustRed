@@ -7,6 +7,10 @@
 ### [Unreleased]
 
 #### Dodano
+- ETAP R8b: wybór startera w laboratorium — strona Pokédexu (obrazek, krzyk, wzrost, waga, opis), menu YES/NO,
+  przezwisko na ekranie wpisywania z ikoną Pokémona, CHARMANDER w drużynie ze statystykami, doświadczeniem i ruchami
+  jak w oryginale; rywal bierze swojego startera, wyzywa gracza i podchodzi (walka w R10). Golden trace'y 10920
+  i 10428 klatek od włączenia konsoli zgodne z emulatorem. Opis: [docs/etapy/ETAP-R8b.md](docs/etapy/ETAP-R8b.md).
 - ETAP R8a: Oak zatrzymuje gracza na trawie na północy Pallet Town („Hey! Wait!”, dymek „!”), podchodzi i prowadzi go
   do laboratorium; w laboratorium rywal i mowa Oaka o wyborze Pokémona — klatka w klatkę z emulatorem (golden trace
   8682 klatek od włączenia konsoli). Opis: [docs/etapy/ETAP-R8a.md](docs/etapy/ETAP-R8a.md).
@@ -134,6 +138,10 @@
 ### [Unreleased]
 
 #### Added
+- Stage R8b: choosing a starter in the lab — the Pokédex page (picture, cry, height, weight, description), YES/NO
+  menu, nickname on the naming screen with the Pokémon icon, CHARMANDER in the party with stats, experience and moves
+  as in the original; the rival takes their starter, challenges the player and walks up (battle in R10). Golden traces
+  of 10920 and 10428 frames from power-on match the emulator.
 - Stage R8a: Oak stops the player in the grass north of Pallet Town (“Hey! Wait!”, “!” bubble), walks up and leads
   them to the lab; in the lab the rival and Oak's speech about choosing a Pokémon — frame for frame with the emulator
   (golden trace of 8682 frames from power-on).

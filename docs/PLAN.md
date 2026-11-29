@@ -55,8 +55,9 @@ kolejności z raportu po R3 (R4–R12); właściciel nie zatwierdził jej formal
    - [x] **R8a — Oak prowadzi do laboratorium.** Skrypt Pallet Town, ruch skryptowy NPC (`MoveSprite`,
      `DoScriptedNPCMovement`, D45), `FindPathToPlayer`, dymek „!”, laboratorium do mowy o wyborze Pokémona. — commity
      `ff3554f` + dokumentacja, raport [etapy/ETAP-R8a.md](etapy/ETAP-R8a.md).
-   - [ ] **R8b — Wybór startera.** Poké Balle, przezwisko (ekran imienia `NAME_MON_SCREEN`), dane drużyny, rywal wybiera;
-     skrypty dochodzą do „rywal wyzywa” i czekają na walkę (R10).
+   - [x] **R8b — Wybór startera.** Poké Balle ze stroną Pokédexu, menu YES/NO, przezwisko (ekran `NAME_MON_SCREEN`),
+     `AddPartyMon` (statystyki, doświadczenie, ruchy), rywal bierze startera, wyzywa i podchodzi; walka czeka na R10.
+     — commity `4cbb263` + dokumentacja, raport [etapy/ETAP-R8b.md](etapy/ETAP-R8b.md).
    - [ ] **R8c — Paczka, Pokédex, mama.** Viridian Mart, Pokédex od Oaka, leczenie u mamy (po R10).
 9. [ ] **R9 — Dzikie walki.** `TryDoWildEncounter`, wzór obrażeń Gen 1; w launcherze **#16 Dzika walka** (losowanie slotu
    `WildMonEncounterSlotChances` bieżącej mapy, na mapie bez dzikich — komunikat) i **#18 Następny dziki** (teleport po

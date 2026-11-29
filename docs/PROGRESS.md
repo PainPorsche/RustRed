@@ -1,13 +1,13 @@
 # RustRed — postęp i zasady pracy (przekazanie do nowej sesji)
 
-Stan na 2026-11-29 (po R8a). Plan kroków ze statusami: [PLAN.md](PLAN.md). Sprawdzone: `cargo test --workspace`
-z `POKERED_DIR` → 184 testy, 0 nieudanych; clippy, rustdoc, fmt, `cargo deny`, gitleaks bez uwag.
+Stan na 2026-11-29 (po R8b). Plan kroków ze statusami: [PLAN.md](PLAN.md). Sprawdzone: `cargo test --workspace`
+z `POKERED_DIR` → 187 testów, 0 nieudanych; clippy, rustdoc, fmt, `cargo deny`, gitleaks bez uwag.
 
 ## Stan
 
-**ETAP R8a (Oak prowadzi do laboratorium) jest UKOŃCZONY**: kod `ff3554f` + dokumentacja, raport
-[etapy/ETAP-R8a.md](etapy/ETAP-R8a.md); 184 testy, 13 golden trace'ów zgodnych. Następny krok: **R8b — wybór startera**
-(czeka na „dalej”). Krok 7b (R7b): kod `cb4b9f4`. Krok 7a (R7a): kod `d129932`. Krok 6 (R6): kod `a042d75`. Krok 5 (R5): kod `74d43dd`, przełącznik w oknie
+**ETAP R8b (wybór startera) jest UKOŃCZONY**: kod `4cbb263` + dokumentacja, raport
+[etapy/ETAP-R8b.md](etapy/ETAP-R8b.md); 187 testów, 15 golden trace'ów zgodnych. Następny krok według planu: **R9 — dzikie
+walki** (R8c po R10; czeka na „dalej”). Krok 8a (R8a): kod `ff3554f`. Krok 7b (R7b): kod `cb4b9f4`. Krok 7a (R7a): kod `d129932`. Krok 6 (R6): kod `a042d75`. Krok 5 (R5): kod `74d43dd`, przełącznik w oknie
 głównym `31ed074`. Krok 4 (R4): kod `3c96dce`, dokumentacja `c0a4e9d`.
 
 **Etap W (wygląd jak PyRed [Hardware] / Strings Finder) — UKOŃCZONY**: W0 `0f1f105`, W1–W7 `72ebb25` + dokumentacja,
@@ -147,7 +147,10 @@ Pełna lista z uzasadnieniami: [DECYZJE.md](DECYZJE.md) (D1–D51) i [DECYZJE-ME
   przerwania VBlank w `FillMemory` przemowy z czasu pętli (D53); 44 obroty pętli oczekiwania bez `PrepareOAMData` (D55).
 - R8a: miejsca przerwań VBlank w `UpdateSprites`/`LoadCurrentMapView` w testach pochodzą z emulatora (D57); w grze
   przybliżenie (pełna klatka po `CloseTextDisplay`, heurystyka D32) — może się mylić o klatkę przy wielu NPC.
-- Nieprzeniesione: skrypty map poza pokojem Reda, Pallet Town i laboratorium (np. Oak na północy Pallet Town nie zatrzymuje gracza), NPC (sloty puste, `wNumSprites`
+- R8b: VBlanki w `AddPartyMon` (`CalcStat`), w `_Joypad` po nim i zerowanie `wSpriteFlipped` w dekompresji z emulatora
+  (D60); w grze przybliżenie z trace'u `starter`. Czas dekompresji odbitego obrazka zmierzony tylko dla CHARMANDERA,
+  dźwięk `get_key_item` 121 klatek. Walka z rywalem (krok 11) — R10.
+- Nieprzeniesione: skrypty map poza pokojem Reda, Pallet Town i laboratorium, NPC (sloty puste, `wNumSprites`
   tylko liczba), tabliczki, teksty i menu START (A/START nic nie pokazują), walki i dzikie Pokémony, dźwięk, rower,
   Surf, lot, okno `rWY`, animacje wody i kwiatów, czas pracy przy wyłączonym LCD.
 - Tryb PAIN/PORSCHE, zapis/odczyt `.sav`, Walkthrough, nakładka F1, kolejka kroków, edytor save'ów, osobne okno —
