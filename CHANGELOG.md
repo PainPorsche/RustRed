@@ -4,6 +4,14 @@
 
 ## Wersja PL
 
+### [0.2.1] - 2026-11-29
+
+#### Poprawiono
+- Bez danych pret/pokered (np. program rozpakowany w Pobranych) okno pokazywało status „Działa” i „kliknij »Odpal
+  grę«”, a błąd był tylko w konsoli pod obrazem; teraz status „Brak danych” i w polu gry informacja, jak pobrać dane
+  (`scripts/pobierz-pokered.sh`) albo ustawić `POKERED_DIR`.
+- Nieaktualny komunikat o etapie R7a w konsoli gry.
+
 ### [0.2.0] - 2026-11-29
 
 #### Dodano
@@ -134,6 +142,14 @@
   z lokalnymi ścieżkami.
 
 ## Wersja ENG
+
+### [0.2.1] - 2026-11-29
+
+#### Fixed
+- Without the pret/pokered data (e.g. the program unpacked in Downloads) the window showed the status “Running” and
+  “click “Run game””, and the error was only in the console below the picture; now the status is “No game data” and
+  the game area explains how to fetch the data (`scripts/pobierz-pokered.sh`) or set `POKERED_DIR`.
+- An outdated message about stage R7a in the game console.
 
 ### [0.2.0] - 2026-11-29
 

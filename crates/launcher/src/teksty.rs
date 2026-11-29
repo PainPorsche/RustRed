@@ -76,6 +76,10 @@ pub struct Teksty {
     pub dziala: &'static str,
     /// Status: zatrzymana.
     pub zatrzymana: &'static str,
+    /// Status: wątek gry nie znalazł danych pokered.
+    pub brak_danych: &'static str,
+    /// Pole gry przy braku danych: co zrobić (dwie linie).
+    pub brak_danych_opis: [&'static str; 2],
     /// Wiersz „Pozycja”.
     pub pozycja: &'static str,
     /// Wiersz `wLastMap`.
@@ -139,6 +143,11 @@ const PL: Teksty = Teksty {
     status: "Status",
     dziala: "Działa",
     zatrzymana: "Zatrzymana",
+    brak_danych: "Brak danych",
+    brak_danych_opis: [
+        "Nie znaleziono pokered/ obok programu.",
+        "Uruchom scripts/pobierz-pokered.sh albo ustaw POKERED_DIR.",
+    ],
     pozycja: "Pozycja",
     last_map: "wLastMap",
     mapy: "Mapy w pokered",
@@ -191,6 +200,11 @@ const EN: Teksty = Teksty {
     status: "Status",
     dziala: "Running",
     zatrzymana: "Stopped",
+    brak_danych: "No game data",
+    brak_danych_opis: [
+        "pokered/ was not found next to the program.",
+        "Run scripts/pobierz-pokered.sh or set POKERED_DIR.",
+    ],
     pozycja: "Position",
     last_map: "wLastMap",
     mapy: "Maps in pokered",

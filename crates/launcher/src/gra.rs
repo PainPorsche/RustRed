@@ -42,6 +42,8 @@ pub struct Wspolne {
     pub pauza: AtomicBool,
     /// Prośba o zakończenie wątku.
     pub stop: AtomicBool,
+    /// Wątek nie znalazł albo nie wczytał danych pokered (okno pokazuje „Brak danych” zamiast obrazu).
+    pub brak_danych: AtomicBool,
     /// Prędkość z Ustawień: 1, 2 albo 4.
     pub predkosc: AtomicU8,
     /// Trzymana spacja: 4× niezależnie od Ustawień (#9; nie należy do przełącznika PAIN/PORSCHE).
@@ -146,6 +148,7 @@ fn watek_gry(wspolne: &Wspolne, odswiez: &dyn Fn()) {
     let dane = match PokeredDir::open(&katalog_pokered()).and_then(|dir| load_game_data(&dir)) {
         Ok(dane) => Rc::new(dane),
         Err(blad) => {
+            wspolne.brak_danych.store(true, Ordering::Relaxed);
             wspolne.loguj(&format!("Błąd danych pokered: {blad}"));
             wspolne.loguj(
                 "Program szuka pokered/ w bieżącym katalogu, obok pliku programu i w katalogach nad nim; można też \
@@ -165,8 +168,8 @@ fn watek_gry(wspolne: &Wspolne, odswiez: &dyn Fn()) {
         start.elapsed().as_millis()
     ));
     wspolne.loguj(
-        "ETAP R7a: włączenie konsoli, intro, ekran tytułowy i menu główne. NEW GAME na razie zaczyna w pokoju \
-         Reda z imionami RED/BLUE (przemowa Oaka — ETAP R7b).",
+        "Gra od włączenia konsoli: intro, ekran tytułowy, NEW GAME z przemową Oaka, Pallet Town i wybór startera \
+         (walki — kolejne etapy).",
     );
     wspolne.liczba_map.store(dane.maps.len(), Ordering::Relaxed);
     let lista = locations(&dane);

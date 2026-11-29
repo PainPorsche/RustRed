@@ -459,6 +459,10 @@ impl Okno {
         let t = self.t();
         let malarz = ui.painter();
         let dziala = self.gra.is_some();
+        let brak = self
+            .gra
+            .as_ref()
+            .is_some_and(|g| g.wspolne.brak_danych.load(Ordering::Relaxed));
         let mapy = if self.liczba_map > 0 {
             self.liczba_map.to_string()
         } else {
@@ -468,7 +472,9 @@ impl Okno {
             (
                 Ikona::Graj,
                 t.status,
-                if dziala {
+                if brak {
+                    t.brak_danych.to_owned()
+                } else if dziala {
                     t.dziala.to_owned()
                 } else {
                     t.zatrzymana.to_owned()
@@ -699,13 +705,32 @@ impl Okno {
         } else {
             // Płótno gry ma białe tło (`bg="#ffffff"`, PyRed `app.py:855`) w obu motywach.
             malarz.rect_filled(obraz, 0.0, BIALY);
-            malarz.text(
-                obraz.center(),
-                Align2::CENTER_CENTER,
-                t.gra_nie_dziala,
-                Czcionka::Opis.id(),
-                motyw::JASNY.tekst_drugi,
-            );
+            let brak = self
+                .gra
+                .as_ref()
+                .is_some_and(|g| g.wspolne.brak_danych.load(Ordering::Relaxed));
+            if brak {
+                // Brak danych pokered: zamiast „kliknij Odpal grę” — co zrobić (komunikat też w konsoli).
+                let rozmiar = Czcionka::Opis.id().size;
+                for (kierunek, linia) in [-1.0, 1.0].into_iter().zip(t.brak_danych_opis) {
+                    let przesuniecie = kierunek * rozmiar;
+                    malarz.text(
+                        obraz.center() + vec2(0.0, przesuniecie),
+                        Align2::CENTER_CENTER,
+                        linia,
+                        Czcionka::Opis.id(),
+                        motyw::JASNY.tekst_drugi,
+                    );
+                }
+            } else {
+                malarz.text(
+                    obraz.center(),
+                    Align2::CENTER_CENTER,
+                    t.gra_nie_dziala,
+                    Czcionka::Opis.id(),
+                    motyw::JASNY.tekst_drugi,
+                );
+            }
         }
         let mut otworz_ustawienia = false;
         przeplyw(ui, |ui| {
