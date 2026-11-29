@@ -4,7 +4,7 @@
 
 ## Wersja PL
 
-### [Unreleased]
+### [0.2.0] - 2026-11-29
 
 #### Dodano
 - ETAP R8b: wybór startera w laboratorium — strona Pokédexu (obrazek, krzyk, wzrost, waga, opis), menu YES/NO,
@@ -135,7 +135,7 @@
 
 ## Wersja ENG
 
-### [Unreleased]
+### [0.2.0] - 2026-11-29
 
 #### Added
 - Stage R8b: choosing a starter in the lab — the Pokédex page (picture, cry, height, weight, description), YES/NO
