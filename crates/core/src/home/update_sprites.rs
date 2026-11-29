@@ -73,6 +73,20 @@ pub async fn update_sprites_split(gb: &mut Gb) {
     }
 }
 
+/// Czy VBlank wypada przed następnym `UpdateSprites` w innym miejscu niż samo `UpdateSprites` (np. pod koniec długiej
+/// kopii `wTileMap`); zużywa wpis z golden trace'u ([`Gb::sprite_interrupts`]).
+///
+/// # Uproszczenia
+/// Tylko w testach zgodności (w grze port nie liczy cykli — `false`, D57).
+pub fn take_vblank_before_next_call(gb: &mut Gb) -> bool {
+    let row = gb.trace.as_ref().map_or(usize::MAX, |t| t.rows.len());
+    let calls = gb.update_sprites_calls;
+    gb.sprite_interrupts
+        .as_mut()
+        .and_then(|list| take(list, |&(r, c, o, _)| r == row && c == calls && o.is_none()))
+        .is_some()
+}
+
 /// Wpis przerwania z golden trace'u.
 type Interrupt = crate::golden::SpriteInterrupt;
 

@@ -3,7 +3,6 @@
 use crate::home::copy2::copy_screen_tile_buffer_to_vram;
 use crate::home::load_font::load_font_tile_patterns;
 use crate::home::text::{coord, text_box_border};
-use crate::home::update_sprites::update_sprites;
 use crate::hw::{
     BIT_FONT_LOADED, BIT_NO_AUTO_TEXT_BOX, BIT_NO_SPRITE_UPDATES, EVENT_GOT_POKEDEX, sprite1, sprite2,
 };
@@ -39,7 +38,8 @@ pub async fn display_text_id_init(gb: &mut Gb) {
     let skip = gb.wram.misc_flags & (1 << BIT_NO_SPRITE_UPDATES) != 0;
     gb.wram.misc_flags &= !(1 << BIT_NO_SPRITE_UPDATES);
     if !skip {
-        update_sprites(gb);
+        // Po wciśnięciu A praca może przekroczyć klatkę — VBlank przed tym `UpdateSprites` (D57).
+        crate::home::update_sprites::update_sprites_split(gb).await;
     }
     for slot in 1..16_u8 {
         let offset = slot << 4;

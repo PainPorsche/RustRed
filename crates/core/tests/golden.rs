@@ -93,6 +93,7 @@ fn run_port(data: GameData, script: &Script, golden: &TraceFile) -> Vec<Vec<Opti
     gb.random_script = Some(RandomScript { values, next: 0 });
     gb.sprite_interrupts = Some(golden.sprite_interrupts.clone());
     gb.view_interrupts = Some(golden.view_interrupts.clone());
+    gb.stat_interrupts = Some(golden.stat_interrupts.clone());
     // Kolumny golden trace'u + cały wTileMap (tylko port: do sprawdzenia przerwanej kopii w klatkach lag).
     let tile_map: Vec<String> = (0..360).map(|i| format!("wTileMap+{i}")).collect();
     let mut columns: Vec<&str> = golden.columns.iter().map(String::as_str).collect();
@@ -122,6 +123,7 @@ fn run_port_power_on(data: GameData, script: &Script, golden: &TraceFile) -> Vec
     gb.random_script = Some(RandomScript { values, next: 0 });
     gb.sprite_interrupts = Some(golden.sprite_interrupts.clone());
     gb.view_interrupts = Some(golden.view_interrupts.clone());
+    gb.stat_interrupts = Some(golden.stat_interrupts.clone());
     // Jak w `run_port`: dodatkowo cały wTileMap (przerwana kopia widoku w klatkach lag — od ETAPU R8a na mapie).
     let tile_map: Vec<String> = (0..360).map(|i| format!("wTileMap+{i}")).collect();
     let mut columns: Vec<&str> = golden.columns.iter().map(String::as_str).collect();
@@ -368,5 +370,21 @@ fn oak_prowadzi_do_laboratorium_klatka_w_klatke() {
     check(
         include_str!("golden/pallet_oak.wej"),
         include_str!("golden/pallet_oak.csv"),
+    );
+}
+
+#[test]
+fn wybor_startera_i_wyzwanie_rywala_klatka_w_klatke() {
+    check(
+        include_str!("golden/starter.wej"),
+        include_str!("golden/starter.csv"),
+    );
+}
+
+#[test]
+fn przezwisko_startera_klatka_w_klatke() {
+    check(
+        include_str!("golden/przezwisko.wej"),
+        include_str!("golden/przezwisko.csv"),
     );
 }

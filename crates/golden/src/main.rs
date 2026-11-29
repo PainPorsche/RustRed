@@ -214,6 +214,15 @@ const INTRO_COLUMNS: &[&str] = &[
     "wSpriteFlipped",
     "#wStringBuffer",
     "#wNameBuffer",
+    // ETAP R8b: drużyna, Pokédex, startery.
+    "#wPartyMons",
+    "#wPartyMonOT",
+    "#wPartyMonNicks",
+    "#wPokedexOwned",
+    "#wPokedexSeen",
+    "wPlayerStarter",
+    "wRivalStarter",
+    "wPartySpecies",
 ];
 
 /// Bajty nagłówków połączeń porównywane w każdej klatce (bez `…ConnectionStripSrc` — adres ROM, którego port nie ma).
@@ -439,6 +448,7 @@ fn write_atomic(path: &Path, text: &str) -> Result<(), String> {
 
 /// Plan nagrania: kolumny na klatkę ([`COLUMNS`], bajty nagłówków połączeń) i stan startowy ([`START_STATE`],
 /// stan sprite'a gracza, bloki OAM, wpisy warpów, bajty flag zdarzeń).
+#[allow(clippy::too_many_lines)] // jedna lista adresów planu i kolumn
 fn build_plan(
     symbols: &HashMap<String, SymAddress>,
     consts: &rustred_asm::consts::Constants,
@@ -462,6 +472,10 @@ fn build_plan(
             resolve(symbols, "AdvancePlayerSprite")?,
         ),
         random_vars: (resolve(symbols, "hRandomAdd")?, resolve(symbols, "hRandomSub")?),
+        calc_stat: (
+            resolve(symbols, "CalcStat")?,
+            resolve(symbols, "AddEnemyMonToPlayerParty")?,
+        ),
         ..RecordPlan::default()
     };
     let intro: &[&str] = if power_on { INTRO_COLUMNS } else { &[] };
@@ -471,6 +485,11 @@ fn build_plan(
             "#wRivalName" => emu::Source::Name(resolve(symbols, "wRivalName")?),
             "#wStringBuffer" => emu::Source::Name(resolve(symbols, "wStringBuffer")?),
             "#wNameBuffer" => emu::Source::Name(resolve(symbols, "wNameBuffer")?),
+            "#wPartyMons" => emu::Source::Hash(resolve(symbols, "wPartyMons")?, 6 * 44),
+            "#wPartyMonOT" => emu::Source::Hash(resolve(symbols, "wPartyMonOT")?, 6 * 11),
+            "#wPartyMonNicks" => emu::Source::Hash(resolve(symbols, "wPartyMonNicks")?, 6 * 11),
+            "#wPokedexOwned" => emu::Source::Hash(resolve(symbols, "wPokedexOwned")?, 19),
+            "#wPokedexSeen" => emu::Source::Hash(resolve(symbols, "wPokedexSeen")?, 19),
             "#vChars0" => emu::Source::Hash(0x8000, 0x800),
             "#vChars1" => emu::Source::Hash(0x8800, 0x800),
             "#vChars2" => emu::Source::Hash(0x9000, 0x800),

@@ -53,6 +53,7 @@ pub fn load_game_data(dir: &PokeredDir) -> AsmResult<GameData> {
         sprites,
         intro: crate::intro::load_intro_data(dir, &consts)?,
         oak_speech: crate::oak_speech::load_oak_speech_data(dir, &consts)?,
+        pokemon: crate::pokemon::load_pokemon_data(dir, &consts)?,
     })
 }
 
@@ -232,6 +233,8 @@ pub fn load_text_data(
             files.push(dir.read_text(&format!("{folder}/{name}"), FileKind::Asm)?);
         }
     }
+    // Opisy Pokédexu (ETAP R8b, `ShowPokedexData`).
+    files.push(dir.read_text("data/pokemon/dex_text.asm", FileKind::Asm)?);
     let (labels, index) = collect_labels(files)?;
     // `pokered.sym` jest potrzebny tylko dla `text_ram`/`text_decimal`/`text_bcd`; bez niego te teksty są pomijane.
     let sym_full = dir

@@ -678,3 +678,35 @@ fn grafiki_i_tabele_przemowy_oaka_jak_z_makefile() {
     assert_eq!(to_2bpp(tiles), cat(&["gfx/trade/bubble.2bpp"])[4 * 16..8 * 16]);
     assert_eq!(*dest, 0x40 + (0x0E << 2));
 }
+
+#[test]
+fn dane_gatunkow_z_pokered() {
+    let Some(dir) = pokered() else { return };
+    let data = load_game_data(&dir).unwrap().pokemon;
+    assert_eq!(data.names.len(), 190);
+    let charmander = 0xB0; // CHARMANDER (numer wewnętrzny)
+    let i = charmander - 1;
+    assert_eq!(data.names[i], "CHARMANDER");
+    assert_eq!(data.dex_order[i], 4);
+    let base = data.base_stats[3];
+    assert_eq!(
+        (base.dex, base.stats, base.catch_rate, base.base_exp),
+        (4, [39, 52, 43, 65, 50], 45, 65)
+    );
+    assert_eq!(base.sprite_dim, 0x55);
+    assert_eq!(data.dex_entries[i].species, "LIZARD");
+    assert_eq!(
+        (
+            data.dex_entries[i].feet,
+            data.dex_entries[i].inches,
+            data.dex_entries[i].weight
+        ),
+        (2, 0, 190)
+    );
+    assert_eq!(data.dex_entries[i].description, "_CharmanderDexEntry");
+    assert_eq!(data.learnsets[i].first(), Some(&(9, 52))); // EMBER
+    assert_eq!(data.moves[9], [10, 0, 40, 0, 255, 35]); // SCRATCH, NORMAL, 100 % = $FF
+    assert_eq!(data.moves_bank, 0x0E);
+    assert_eq!(data.growth_rates[3], [6, 5, -15, 100, 140]);
+    assert_eq!((data.icons.len(), data.icons[3], data.icons[0]), (151, 0, 7)); // ICON_MON, ICON_GRASS
+}

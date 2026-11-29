@@ -2,12 +2,15 @@
 
 use std::rc::Rc;
 
-use crate::engine::gfx::mon_icons::{animate_party_mon_force_speed1, load_mon_party_sprite_gfx};
+use crate::engine::gfx::mon_icons::{
+    animate_party_mon_force_speed1, load_mon_party_sprite_gfx, write_mon_party_sprite_oam_by_species,
+};
 use crate::exec::GameResult;
 use crate::home::clear_sprites::clear_sprites;
 use crate::home::copy2::{clear_screen, copy_video_data_double};
 use crate::home::joypad2::joypad_low_sensitivity;
 use crate::home::load_font::{load_hp_bar_and_status_tile_patterns, load_text_box_tile_patterns};
+use crate::home::names::get_mon_name;
 use crate::home::palettes::{delay3, gb_pal_normal, gb_pal_white_out_with_delay3, run_palette_command};
 use crate::home::text::{Src, clear_screen_area, coord, peek, place_string, poke, text_box_border};
 use crate::home::update_sprites::update_sprites;
@@ -36,6 +39,8 @@ pub enum NamingTarget {
     PlayerName,
     /// `wRivalName`.
     RivalName,
+    /// Przezwisko Pokémona pod adresem GB (`wPartyMonNicks` + n × `NAME_LENGTH`).
+    Address(u16),
 }
 
 /// Gdzie wraca pętla po przycisku (`.namingScreenButtonFunctions`: adres powrotu).
@@ -71,8 +76,7 @@ fn fixed(gb: &Gb, text: &str) -> Src {
 /// (`DelayFrame` w animacji ikony).
 ///
 /// # Uproszczenia
-/// Przezwiska Pokémonów (`NAME_MON_SCREEN`: ikona i nazwa gatunku), znaki dakuten/handakuten (tylko w wersji
-/// japońskiej) i HUD walki (`LoadHudTilePatterns`) — etapy walk; dźwięk `SFX_PRESS_AB` pominięty.
+/// Znaki dakuten/handakuten (tylko w wersji japońskiej) i HUD walki (`LoadHudTilePatterns`) — etapy walk; dźwięk `SFX_PRESS_AB` pominięty.
 ///
 /// # Errors
 /// [`crate::exec::Interrupt::SoftReset`].
@@ -125,12 +129,22 @@ pub async fn display_naming_screen(gb: &mut Gb, target: NamingTarget) -> GameRes
     }
     // `.submitNickname`
     let name = gb.wram.string_buffer;
-    let dest = match target {
-        NamingTarget::PlayerName => &mut gb.wram.player_name,
-        NamingTarget::RivalName => &mut gb.wram.rival_name,
-    };
-    for (slot, byte) in dest.iter_mut().zip(name).take(usize::from(NAME_LENGTH)) {
-        *slot = byte;
+    match target {
+        NamingTarget::PlayerName | NamingTarget::RivalName => {
+            let dest = if target == NamingTarget::PlayerName {
+                &mut gb.wram.player_name
+            } else {
+                &mut gb.wram.rival_name
+            };
+            for (slot, byte) in dest.iter_mut().zip(name).take(usize::from(NAME_LENGTH)) {
+                *slot = byte;
+            }
+        }
+        NamingTarget::Address(address) => {
+            for (i, byte) in (0..u16::from(NAME_LENGTH)).zip(name) {
+                gb.write_address(address.wrapping_add(i), byte);
+            }
+        }
     }
     gb_pal_white_out_with_delay3(gb).await;
     clear_screen(gb).await;
@@ -373,15 +387,27 @@ fn calc_string_length(gb: &Gb) -> usize {
         .unwrap_or(gb.wram.string_buffer.len())
 }
 
-/// „YOUR NAME?” albo „RIVAL's NAME?” od (0, 1).
+/// „YOUR NAME?” albo „RIVAL's NAME?” od (0, 1); przy przezwisku ikona, nazwa gatunku w (4, 1) i „NICKNAME?”
+/// w (1, 3).
 ///
 /// # Źródło asm
 /// `engine/menus/naming_screen.asm` → `PrintNamingText` (`YourTextString` / `RivalsTextString`, potem
-/// `NameTextString` za pierwszym napisem).
-///
-/// # Uproszczenia
-/// Gałąź przezwiska (`NAME_MON_SCREEN`) — etapy walk.
+/// `NameTextString` za pierwszym napisem; przy `NAME_MON_SCREEN` `wMonPartySpriteSpecies`,
+/// `WriteMonPartySpriteOAMBySpecies`, `GetMonName`, kafelek `'の'` za nazwą, `NicknameTextString`).
 async fn print_naming_text(gb: &mut Gb) -> GameResult {
+    if gb.wram.naming_screen_type >= NAME_MON_SCREEN {
+        let species = gb.wram.cur_party_species;
+        gb.write_symbol("wMonPartySpriteSpecies", species);
+        write_mon_party_sprite_oam_by_species(gb, species);
+        gb.wram.pokedex_num = species; // wNamedObjectIndex
+        get_mon_name(gb);
+        let name_buffer = Gb::address_of("wNameBuffer").unwrap_or(0xCD6D);
+        let placed = place_string(gb, Src::Ram(name_buffer), coord(4, 1)).await?;
+        poke(gb, placed.bc.wrapping_add(1), 0xC9); // 'の' — pusty kafelek w wersji angielskiej
+        let src = fixed(gb, "NICKNAME?@");
+        place_string(gb, src, coord(1, 3)).await?;
+        return Ok(());
+    }
     let first = if gb.wram.naming_screen_type == 0 {
         "YOUR @"
     } else {
@@ -391,5 +417,52 @@ async fn print_naming_text(gb: &mut Gb) -> GameResult {
     let placed = place_string(gb, src, coord(0, 1)).await?;
     let src = fixed(gb, "NAME?@");
     place_string(gb, src, placed.bc).await?;
+    Ok(())
+}
+
+/// Pyta o przezwisko gatunku `wCurPartySpecies` (menu YES/NO); przy YES ekran wpisywania, a puste przezwisko albo
+/// NO zostawia nazwę gatunku pod `dest`.
+///
+/// # Źródło asm
+/// `engine/menus/naming_screen.asm` → `AskName` (`SaveScreenTilesToBuffer1`, `GetMonName`,
+/// `DoYouWantToNicknameText`, `TWO_OPTION_MENU` w (14, 7), przy YES `wUpdateSpritesEnabled = 0`,
+/// `DisplayNamingScreen` z `NAME_MON_SCREEN`, `ReloadMapSpriteTilePatterns`, `LoadScreenTilesFromBuffer1`;
+/// `.declinedNickname`: kopia `wNameBuffer`).
+///
+/// # Uproszczenia
+/// Czyszczenie górnego rogu w walce z dzikim Pokémonem (`wIsInBattle = 1`) — etapy walk.
+///
+/// # Errors
+/// [`crate::exec::Interrupt::SoftReset`].
+pub async fn ask_name(gb: &mut Gb, dest: u16) -> GameResult {
+    crate::home::copy2::save_screen_tiles_to_buffer1(gb);
+    gb.wram.pokedex_num = gb.wram.cur_party_species; // wNamedObjectIndex
+    get_mon_name(gb);
+    if let Some(text) = gb.data.text.index("_DoYouWantToNicknameText") {
+        let [lo, hi] = text.to_le_bytes();
+        let far = Src::Bytes(Rc::from(vec![0x17, lo, hi, 0x00, 0x50]), 0);
+        crate::home::text::print_text(gb, far).await?;
+    }
+    gb.wram.text_box_id = 0x14; // TWO_OPTION_MENU
+    let declined = crate::home::yes_no::display_two_option_menu(gb, coord(14, 7), 8, 15).await?;
+    let mut keep_species_name = declined;
+    if !declined {
+        let saved = gb.wram.update_sprites_enabled;
+        gb.wram.update_sprites_enabled = 0;
+        gb.wram.naming_screen_type = NAME_MON_SCREEN;
+        display_naming_screen(gb, NamingTarget::Address(dest)).await?;
+        if gb.wram.is_in_battle == 0 {
+            crate::home::reload_sprites::reload_map_sprite_tile_patterns(gb).await;
+        }
+        crate::home::copy2::load_screen_tiles_from_buffer1(gb);
+        gb.wram.update_sprites_enabled = saved;
+        keep_species_name = gb.wram.string_buffer[0] == ch::TERMINATOR;
+    }
+    if keep_species_name {
+        let name = gb.wram.name_buffer;
+        for (i, byte) in (0..u16::from(NAME_LENGTH)).zip(name) {
+            gb.write_address(dest.wrapping_add(i), byte);
+        }
+    }
     Ok(())
 }

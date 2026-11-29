@@ -338,6 +338,9 @@ pub struct TraceFile {
     /// poprzedniego VBlank (0 = to samo wywołanie co w poprzedniej klatce) — linie `# przerwanie widoku K: n`
     /// (ETAP R8a, D57).
     pub view_interrupts: Vec<(usize, u8)>,
+    /// Klatki, w których VBlank przerwał `CalcStat` (wolne mnożenie i dzielenie w `AddPartyMon`), z liczbą wejść
+    /// w nią od poprzedniego VBlank — linie `# przerwanie statystyki K: n` (ETAP R8b, D60).
+    pub stat_interrupts: Vec<(usize, u8)>,
 }
 
 impl TraceFile {
@@ -394,6 +397,17 @@ impl TraceFile {
                     }
                     trace.randoms.push((key, add, sub));
                 }
+            } else if let Some(rest) = line.strip_prefix("# przerwanie statystyki ") {
+                let parsed = rest
+                    .split_once(':')
+                    .and_then(|(k, n)| Some((k.trim().parse::<usize>().ok()?, n.trim().parse::<u8>().ok()?)));
+                let Some(key) = parsed else {
+                    return err(line_no, "zła linia przerwania statystyki");
+                };
+                if trace.stat_interrupts.len() >= MAX_LINES {
+                    return err(line_no, "za dużo przerwań");
+                }
+                trace.stat_interrupts.push(key);
             } else if let Some(rest) = line.strip_prefix("# przerwanie widoku ") {
                 let parsed = rest
                     .split_once(':')
@@ -497,6 +511,9 @@ impl TraceFile {
         for (key, calls) in &self.view_interrupts {
             let _ = writeln!(out, "# przerwanie widoku {key}: {calls}");
         }
+        for (key, calls) in &self.stat_interrupts {
+            let _ = writeln!(out, "# przerwanie statystyki {key}: {calls}");
+        }
         out.push_str("klatka");
         for column in &self.columns {
             out.push(',');
@@ -597,6 +614,7 @@ mod tests {
             randoms: vec![(0, 1, 2), (1, 255, 0), (1, 7, 8)],
             sprite_interrupts: vec![(1, 2, Some(0x20), true), (2, 0, None, false)],
             view_interrupts: vec![(0, 1), (1, 0)],
+            stat_interrupts: vec![(1, 2)],
         };
         let parsed = TraceFile::parse(&trace.to_csv()).unwrap();
         assert_eq!(parsed, trace);

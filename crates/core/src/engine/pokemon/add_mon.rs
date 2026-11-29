@@ -1,0 +1,243 @@
+//! `engine/pokemon/add_mon.asm`: `_AddPartyMon` z obliczeniami statystyk, doświadczenia i ruchów (ETAP R8b).
+
+use crate::engine::menus::naming_screen::ask_name;
+use crate::exec::GameResult;
+use crate::home::pokemon::{get_mon_header, index_to_pokedex};
+use crate::home::random::random_with_carry;
+use crate::hw::{NAME_LENGTH, NAME_MON_SCREEN, PARTY_LENGTH};
+use crate::mem::Gb;
+
+/// `PARTYMON_STRUCT_LENGTH`.
+const PARTYMON_STRUCT_LENGTH: usize = 44;
+/// `MON_MOVES` w `party_struct`.
+const MON_MOVES: usize = 8;
+/// `MON_DVS`.
+const MON_DVS: usize = 27;
+/// `MON_PP`.
+const MON_PP: usize = 29;
+/// `MON_LEVEL`.
+const MON_LEVEL: usize = 33;
+/// `MON_STATS` (maks. HP, potem atak, obrona, szybkość, specjalna — po 2 bajty, big endian).
+const MON_STATS: usize = 34;
+/// `MAX_STAT_VALUE`.
+const MAX_STAT_VALUE: u32 = 999;
+
+/// Dodaje Pokémona `wCurPartySpecies` na poziomie `wCurEnemyLevel` do drużyny gracza; `false`, gdy drużyna pełna.
+///
+/// # Źródło asm
+/// `engine/pokemon/add_mon.asm` → `_AddPartyMon` (gatunek i `$FF` w `wPartySpecies`, OT = `wPlayerName`,
+/// `AskName` do `wPartyMonNicks`, `GetMonHeader`, flagi `wPokedexOwned`/`wPokedexSeen` przez `IndexToPokedex`
+/// i `FlagAction`, DV z dwóch `Random`, HP z `CalcStat`, typy, catch rate, ruchy z poziomu 1 i `WriteMonMoves`,
+/// ID gracza, `CalcExperience`, zerowe EV, `AddPartyMon_WriteMovePP`, poziom, `CalcStats`).
+///
+/// # Uproszczenia
+/// Tylko drużyna gracza poza walką (`wMonDataLocation = 0`, `wIsInBattle = 0`); drużyna przeciwnika i Pokémon
+/// złapany w walce — etapy walk. Struktura powstaje w lokalnym buforze: po przerwaniu `VBlank` w `CalcStat` w RAM-ie są
+/// zapisane bajty do bieżącej statystyki (jak w asm), reszta po ostatniej.
+///
+/// # Errors
+/// [`crate::exec::Interrupt::SoftReset`].
+pub async fn add_party_mon(gb: &mut Gb) -> GameResult<bool> {
+    let count = gb.wram.party_count.wrapping_add(1);
+    if count > PARTY_LENGTH {
+        return Ok(false);
+    }
+    gb.wram.party_count = count;
+    gb.write_symbol("hNewPartyLength", count);
+    let n = usize::from(count - 1);
+    let species = gb.wram.cur_party_species;
+    if let Some(slot) = gb.wram.party_species.get_mut(n) {
+        *slot = species;
+    }
+    if let Some(slot) = gb.wram.party_species.get_mut(n + 1) {
+        *slot = 0xFF;
+    }
+    let names = usize::from(NAME_LENGTH);
+    let player = gb.wram.player_name;
+    if let Some(dest) = gb.wram.party_mon_ot.get_mut(n * names..(n + 1) * names) {
+        dest.copy_from_slice(player.get(..names).unwrap_or(&[0; 11]));
+    }
+    gb.wram.naming_screen_type = NAME_MON_SCREEN;
+    let nicks = Gb::address_of("wPartyMonNicks").unwrap_or(0xD2B5);
+    let offset = u16::try_from(n * names).unwrap_or(0);
+    ask_name(gb, nicks.wrapping_add(offset)).await?;
+    gb.wram.cur_species = species;
+    get_mon_header(gb);
+    let header = gb.wram.mon_header;
+    let slot = n * PARTYMON_STRUCT_LENGTH..(n + 1) * PARTYMON_STRUCT_LENGTH;
+    // Niezapisane jeszcze bajty mają w RAM-ie dawną zawartość (widać ją po VBlanku w środku zapisu).
+    let mut mon = [0_u8; PARTYMON_STRUCT_LENGTH];
+    if let Some(old) = gb.wram.party_mons.get(slot.clone()) {
+        mon.copy_from_slice(old);
+    }
+    mon[0] = header[0];
+    let dex = index_to_pokedex(gb, species);
+    gb.wram.pokedex_num = dex;
+    if let Some(bit) = dex.checked_sub(1) {
+        let (byte, mask) = (usize::from(bit / 8), 1 << (bit % 8));
+        let owned = gb.wram.pokedex_owned.get(byte).is_some_and(|b| b & mask != 0);
+        gb.write_symbol("wUnusedAlreadyOwnedFlag", u8::from(owned));
+        for flags in [&mut gb.wram.pokedex_owned, &mut gb.wram.pokedex_seen] {
+            if let Some(b) = flags.get_mut(byte) {
+                *b |= mask;
+            }
+        }
+    }
+    // `and a` (wIsInBattle = 0) zeruje C przed pierwszym `Random`.
+    let (first, carry) = random_with_carry(gb, false);
+    let (second, _) = random_with_carry(gb, carry);
+    mon[MON_DVS] = second;
+    mon[MON_DVS + 1] = first;
+    let level = gb.wram.cur_enemy_level;
+    let mut ordinal = 0;
+    calc_stat_vblank(gb, &mut ordinal, slot.clone(), &mon).await;
+    let hp = calc_stat(&header, &mon, 1, level).to_be_bytes();
+    mon[1] = hp[0];
+    mon[2] = hp[1];
+    mon[5] = header[6];
+    mon[6] = header[7];
+    mon[7] = header[8];
+    mon[MON_MOVES..MON_MOVES + 4].copy_from_slice(&header[15..19]);
+    write_mon_moves(gb, &mut mon, species, level);
+    mon[12..14].copy_from_slice(&gb.wram.player_id);
+    let exp = calc_experience(gb, header[19], level).to_be_bytes();
+    mon[14..17].copy_from_slice(&exp[1..4]);
+    // `AddPartyMon_WriteMovePP`: dane ruchu przez `FarCopyData` do `wMoveData` (= `wNameBuffer`); bank w `wBuffer`.
+    for i in 0..4 {
+        let id = mon[MON_MOVES + i];
+        mon[MON_PP + i] = if id == 0 {
+            0
+        } else {
+            let data = gb
+                .data
+                .pokemon
+                .moves
+                .get(usize::from(id - 1))
+                .copied()
+                .unwrap_or_default();
+            gb.wram.naming_screen_name_length = gb.data.pokemon.moves_bank; // wBuffer
+            if let Some(dest) = gb.wram.name_buffer.get_mut(..6) {
+                dest.copy_from_slice(&data); // wMoveData
+            }
+            data[5]
+        };
+    }
+    mon[MON_LEVEL] = level;
+    for stat in 1..=5_u8 {
+        calc_stat_vblank(gb, &mut ordinal, slot.clone(), &mon).await;
+        let value = calc_stat(&header, &mon, stat, level).to_be_bytes();
+        let at = MON_STATS + usize::from(stat - 1) * 2;
+        mon[at..at + 2].copy_from_slice(&value);
+    }
+    if let Some(dest) = gb.wram.party_mons.get_mut(slot) {
+        dest.copy_from_slice(&mon);
+    }
+    // Praca po ostatnim `CalcStat` może jeszcze przekroczyć klatkę: w trace'ie `starter` VBlank wypada w środku
+    // pierwszego `Joypad` w `HoldTextDisplayOpen` (D60).
+    gb.vblank_in_next_joypad = if gb.stat_interrupts.is_some() {
+        crate::home::update_sprites::take_vblank_before_next_call(gb)
+    } else {
+        true // przybliżenie z trace'u `starter`
+    };
+    Ok(true)
+}
+
+/// Przerwania `VBlank` w zapisie struktury: `AddPartyMon` trwa dłużej niż klatka (mnożenie i dzielenie w sześciu
+/// `CalcStat` i w `CalcExperience`). W testach zgodności — w którym `CalcStat` wypada VBlank, z golden trace'u
+/// ([`Gb::stat_interrupts`]); w grze przybliżenie z trace'u `starter`: w pierwszym i trzecim oraz po ostatnim (D60).
+async fn calc_stat_vblank(
+    gb: &mut Gb,
+    ordinal: &mut u8,
+    slot: std::ops::Range<usize>,
+    mon: &[u8; PARTYMON_STRUCT_LENGTH],
+) {
+    *ordinal += 1;
+    gb.calc_stat_calls = gb.calc_stat_calls.saturating_add(1);
+    let row = gb.trace.as_ref().map_or(usize::MAX, |t| t.rows.len());
+    let calls = gb.calc_stat_calls;
+    let interrupted = match gb.stat_interrupts.as_mut() {
+        Some(list) => list
+            .iter()
+            .position(|&(r, c)| r == row && c == calls)
+            .map(|i| list.remove(i))
+            .is_some(),
+        None => matches!(*ordinal, 1 | 3),
+    };
+    if interrupted {
+        if let Some(dest) = gb.wram.party_mons.get_mut(slot) {
+            dest.copy_from_slice(mon); // bajty zapisane przed tym `CalcStat`
+        }
+        crate::home::vblank::vblank_interrupt(gb).await;
+    }
+}
+
+/// Statystyka `stat` (1 = HP … 5 = specjalna) z bazy, DV i poziomu, bez punktów doświadczenia statystyk.
+///
+/// # Źródło asm
+/// `home/move_mon.asm` → `CalcStat` z `b = 0` (bez `.statExpLoop`): ((baza + DV) × 2) × poziom / 100 + 5, dla HP
+/// + poziom + 10 (DV HP z najmłodszych bitów pozostałych DV), limit 999.
+fn calc_stat(header: &[u8; 28], mon: &[u8; PARTYMON_STRUCT_LENGTH], stat: u8, level: u8) -> u16 {
+    let base = u32::from(header.get(usize::from(stat)).copied().unwrap_or(0));
+    let (atk_def, spd_spc) = (mon[MON_DVS], mon[MON_DVS + 1]);
+    let dv = match stat {
+        2 => atk_def >> 4,
+        3 => atk_def & 0xF,
+        4 => spd_spc >> 4,
+        5 => spd_spc & 0xF,
+        _ => (atk_def >> 4 & 1) << 3 | (atk_def & 1) << 2 | (spd_spc >> 4 & 1) << 1 | (spd_spc & 1),
+    };
+    let mut value = (base + u32::from(dv)) * 2 * u32::from(level) / 100;
+    value += if stat == 1 { u32::from(level) + 10 } else { 5 };
+    u16::try_from(value.min(MAX_STAT_VALUE)).unwrap_or(0)
+}
+
+/// Doświadczenie potrzebne do poziomu `level` przy tempie wzrostu `growth`.
+///
+/// # Źródło asm
+/// `engine/pokemon/experience.asm` → `CalcExperience` (`GrowthRateTable`: a × n³ / b + c × n² + d × n − e, iloraz
+/// całkowity pierwszego składnika, wynik 3 bajty).
+fn calc_experience(gb: &Gb, growth: u8, level: u8) -> u32 {
+    let [cube_num, cube_den, square, linear, constant] = gb
+        .data
+        .pokemon
+        .growth_rates
+        .get(usize::from(growth))
+        .copied()
+        .unwrap_or([1, 1, 0, 0, 0]);
+    let n = i64::from(level);
+    let cubed = i64::from(cube_num) * n * n * n / i64::from(cube_den.max(1));
+    let total = cubed + i64::from(square) * n * n + i64::from(linear) * n - i64::from(constant);
+    u32::try_from(total & 0xFF_FFFF).unwrap_or(0)
+}
+
+/// Dopisuje ruchy z listy poziomów (do `level` włącznie), których Pokémon jeszcze nie zna; przy pełnej liście
+/// najstarszy ruch wypada.
+///
+/// # Źródło asm
+/// `engine/pokemon/evos_moves.asm` → `WriteMonMoves` z `wLearningMovesFromDayCare = 0` (`.skipEvoEntriesLoop`,
+/// `.alreadyKnowsCheckLoop`, `.findEmptySlotLoop`, `WriteMonMoves_ShiftMoveData`).
+fn write_mon_moves(gb: &mut Gb, mon: &mut [u8; PARTYMON_STRUCT_LENGTH], species: u8, level: u8) {
+    gb.wram.naming_screen_name_length = 0; // wLearningMovesFromDayCare (ten sam bajt)
+    let learnset = gb
+        .data
+        .pokemon
+        .learnsets
+        .get(usize::from(species.wrapping_sub(1)))
+        .cloned()
+        .unwrap_or_default();
+    for (move_level, id) in learnset {
+        if level < move_level {
+            break;
+        }
+        let moves = &mut mon[MON_MOVES..MON_MOVES + 4];
+        if moves.contains(&id) {
+            continue;
+        }
+        if let Some(slot) = moves.iter_mut().find(|m| **m == 0) {
+            *slot = id;
+        } else {
+            moves.rotate_left(1);
+            moves[3] = id;
+        }
+    }
+}

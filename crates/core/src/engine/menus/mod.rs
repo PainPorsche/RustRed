@@ -4,4 +4,5 @@ pub mod display_text_id_init;
 pub mod draw_start_menu;
 pub mod main_menu;
 pub mod naming_screen;
+pub mod pokedex;
 pub mod start_sub_menus;

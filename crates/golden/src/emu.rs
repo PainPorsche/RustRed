@@ -61,6 +61,8 @@ pub struct RecordPlan {
     pub draw_tile_block_return: u16,
     /// `LoadCurrentMapView` i `AdvancePlayerSprite` (koniec jej kodu) — zakres adresów (bank 0).
     pub load_current_map_view: (u16, u16),
+    /// `CalcStat` i `AddEnemyMonToPlayerParty` (koniec jej kodu) — zakres adresów (bank 0, ETAP R8b).
+    pub calc_stat: (u16, u16),
 }
 
 /// Gdzie dopisywać wyniki `Random`: lista (numer wiersza, `hRandomAdd`, `hRandomSub`) i bieżący numer wiersza.
@@ -76,6 +78,8 @@ pub struct Emulator {
     update_sprites_calls: u8,
     /// Wejścia w `LoadCurrentMapView` od ostatniego VBlank (D57).
     view_calls: u8,
+    /// Wejścia w `CalcStat` od ostatniego VBlank (D60).
+    stat_calls: u8,
 }
 
 /// Przyciski `PAD_*` i odpowiadające im klawisze emulatora.
@@ -101,6 +105,7 @@ impl Emulator {
             held: 0,
             update_sprites_calls: 0,
             view_calls: 0,
+            stat_calls: 0,
         })
     }
 
@@ -121,6 +126,7 @@ impl Emulator {
         let mut cycles: u64 = 0;
         self.update_sprites_calls = 0;
         self.view_calls = 0;
+        self.stat_calls = 0;
         let mut last_pc = 0;
         loop {
             cycles += u64::from(self.gb.clock());
@@ -133,6 +139,9 @@ impl Emulator {
             }
             if pc == plan.load_current_map_view.0 && last_pc != pc && pc != 0 {
                 self.view_calls = self.view_calls.saturating_add(1);
+            }
+            if pc == plan.calc_stat.0 && last_pc != pc && pc != 0 {
+                self.stat_calls = self.stat_calls.saturating_add(1);
             }
             last_pc = pc;
             if pc == plan.random_done
@@ -232,6 +241,20 @@ impl Emulator {
             || (1..8_u16).any(|i| word(sp.wrapping_add(i * 2)) == plan.draw_tile_block_return)
     }
 
+    /// Czy VBlank przerwał `CalcStat` (w niej albo w `Multiply`/`Divide` — adres powrotu do niej na stosie).
+    fn interrupted_calc_stat(&self, plan: &RecordPlan) -> bool {
+        let (start, end) = plan.calc_stat;
+        // Bez wejścia w `CalcStat` od poprzedniego VBlank słowa na stosie z tego zakresu to przypadkowe dane.
+        if start == 0 || self.stat_calls == 0 {
+            return false;
+        }
+        let sp = self.gb.cpu_i().sp();
+        let word = |at: u16| u16::from_le_bytes([self.read(at), self.read(at.wrapping_add(1))]);
+        let (_, pc) = self.interrupted_pc(plan);
+        (start..end).contains(&pc)
+            || (1..16_u16).any(|i| (start..end).contains(&word(sp.wrapping_add(i * 2))))
+    }
+
     /// Bank ROM i adres powrotu ze stosu (kod przerwany przez VBlank) — tylko na wejściu do wektora VBlank.
     fn interrupted_pc(&self, plan: &RecordPlan) -> (u8, u16) {
         let sp = self.gb.cpu_i().sp();
@@ -309,6 +332,9 @@ impl Emulator {
                             }
                             if self.interrupted_load_current_map_view(plan) {
                                 trace.view_interrupts.push((key, self.view_calls));
+                            }
+                            if self.interrupted_calc_stat(plan) {
+                                trace.stat_interrupts.push((key, self.stat_calls));
                             }
                         }
                         self.set_buttons(*buttons);

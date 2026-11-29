@@ -1,25 +1,40 @@
-//! `scripts/OaksLab.asm`: laboratorium Oaka — wejście za Oakiem, rozmowa z rywalem i mowa o wyborze Pokémona
-//! (ETAP R8a; wybór startera i dalej — R8b).
+//! `scripts/OaksLab.asm`: laboratorium Oaka — wejście za Oakiem, rozmowa z rywalem, mowa o wyborze Pokémona
+//! (ETAP R8a), wybór startera, starter rywala i wyzwanie (ETAP R8b; walka — R10).
 
+use crate::engine::events::starter_dex::starter_dex;
+use crate::engine::overworld::pathfinding::{calc_position_of_player_relative_to_npc, find_path_to_player};
 use crate::engine::overworld::toggleable_objects::{toggle_index, toggle_object};
+use crate::engine::pokemon::add_mon::add_party_mon;
 use crate::exec::GameResult;
+use crate::home::delay::delay_frames;
 use crate::home::map_objects::{
     decode_rle_list, set_sprite_facing_direction_and_delay, start_simulating_joypad_states,
 };
+use crate::home::names::get_mon_name;
 use crate::home::palettes::delay3;
-use crate::home::pathfinding::move_sprite;
+use crate::home::pathfinding::{W_NPC_MOVEMENT_DIRECTIONS2, move_sprite, read_list};
+use crate::home::reload_tiles::reload_map_data;
+use crate::home::text::{Src, print_text};
 use crate::home::text_script::display_text_id;
+use crate::home::yes_no::yes_no_choice;
 use crate::hw::{
-    BIT_NO_AUTO_TEXT_BOX, BIT_NO_BATTLES, BIT_NO_MAP_MUSIC, BIT_SCRIPTED_NPC_MOVEMENT,
-    EVENT_FOLLOWED_OAK_INTO_LAB, EVENT_FOLLOWED_OAK_INTO_LAB_2, EVENT_OAK_APPEARED_IN_PALLET,
-    EVENT_OAK_ASKED_TO_CHOOSE_MON, EVENT_PALLET_AFTER_GETTING_POKEBALLS_2, NPC_MOVEMENT_UP, PAD_CTRL_PAD,
-    PAD_SELECT, PAD_START, PAD_UP, PLAYER_DIR_UP, SPRITE_FACING_DOWN, SPRITE_FACING_UP,
+    BIT_GOT_STARTER, BIT_NO_AUTO_TEXT_BOX, BIT_NO_BATTLES, BIT_NO_MAP_MUSIC, BIT_NO_TEXT_DELAY,
+    BIT_SCRIPTED_NPC_MOVEMENT, EVENT_FOLLOWED_OAK_INTO_LAB, EVENT_FOLLOWED_OAK_INTO_LAB_2, EVENT_GOT_STARTER,
+    EVENT_OAK_APPEARED_IN_PALLET, EVENT_OAK_ASKED_TO_CHOOSE_MON, EVENT_PALLET_AFTER_GETTING_POKEBALLS_2,
+    NPC_MOVEMENT_DOWN, NPC_MOVEMENT_RIGHT, NPC_MOVEMENT_UP, PAD_CTRL_PAD, PAD_SELECT, PAD_START, PAD_UP,
+    PLAYER_DIR_UP, SPRITE_FACING_DOWN, SPRITE_FACING_RIGHT, SPRITE_FACING_UP, sprite1, sprite2,
 };
 use crate::mem::Gb;
 use crate::scripts::text_id;
 
 /// `OAKSLAB_RIVAL` (`object_const_def` w `data/maps/objects/OaksLab.asm`).
 const OAKSLAB_RIVAL: u8 = 1;
+/// `OAKSLAB_CHARMANDER_POKE_BALL`.
+const OAKSLAB_CHARMANDER_POKE_BALL: u8 = 2;
+/// `OAKSLAB_SQUIRTLE_POKE_BALL`.
+const OAKSLAB_SQUIRTLE_POKE_BALL: u8 = 3;
+/// `OAKSLAB_BULBASAUR_POKE_BALL`.
+const OAKSLAB_BULBASAUR_POKE_BALL: u8 = 4;
 /// `OAKSLAB_OAK1`: Oak przy stole.
 const OAKSLAB_OAK1: u8 = 5;
 /// `OAKSLAB_OAK2`: Oak wchodzący z gracza.
@@ -41,9 +56,14 @@ const PLAYER_ENTRY_MOVEMENT_RLE: [(u8, u8); 1] = [(PAD_UP, 8)];
 /// `EVENT_OAK_ASKED_TO_CHOOSE_MON`), `OaksLabPlayerDontGoAwayScript` (gracz w `wYCoord` = 6: „Hey! Don't go away
 /// yet!” i krok w górę), `OaksLabPlayerForcedToWalkBackScript`.
 ///
+/// Kroki 8–11 (ETAP R8b): `OaksLabChoseStarterScript` (rywal idzie do Poké Balla — droga zależy od startera
+/// gracza i jego pozycji), `OaksLabRivalChoosesStarterScript` („I'll take this one!”, `HideObject`, „received”,
+/// `EVENT_GOT_STARTER`), `OaksLabRivalChallengesPlayerScript` (gracz w `wYCoord` = 6: rywal patrzy w dół, „I'll
+/// take you on!”, droga do gracza z `FindPathToPlayer`), `OaksLabRivalStartBattleScript`.
+///
 /// # Uproszczenia
-/// Muzyka pominięta; `OaksLabLoadTextPointers2Script` (po Poké Ballach) i kroki od `OaksLabChoseStarterScript` —
-/// R8b/R8c (tu nic się nie dzieje).
+/// Muzyka pominięta; `OaksLabLoadTextPointers2Script` (po Poké Ballach) — R8c. Krok 11 nie zaczyna walki
+/// (`wCurOpponent` bez zmian, D59): po dojściu rywala zapis w konsoli i krok 12 (bez działania) — walka w R10.
 ///
 /// # Errors
 /// [`crate::exec::Interrupt::SoftReset`].
@@ -150,7 +170,212 @@ pub async fn oaks_lab_script(gb: &mut Gb) -> GameResult {
             delay3(gb).await;
             next(gb, 6);
         }
+        8 => {
+            chose_starter_script(gb);
+            next(gb, 9);
+        }
+        9 => {
+            if gb.wram.status_flags5 & (1 << BIT_SCRIPTED_NPC_MOVEMENT) != 0 {
+                return Ok(());
+            }
+            rival_chooses_starter_script(gb, lab).await?;
+            next(gb, 10);
+        }
+        10 => {
+            if gb.wram.y_coord != 6 {
+                return Ok(());
+            }
+            set_sprite_facing_direction_and_delay(gb, OAKSLAB_RIVAL, SPRITE_FACING_DOWN).await;
+            gb.wram.player_moving_direction = PLAYER_DIR_UP;
+            gb.hram.text_id = text_id(gb, "OaksLabRivalIllTakeYouOnText");
+            display_text_id(gb).await?;
+            let mut pos = calc_position_of_player_relative_to_npc(gb, OAKSLAB_RIVAL.rotate_left(4), 1);
+            pos.y_distance = pos.y_distance.wrapping_sub(1);
+            find_path_to_player(gb, pos);
+            gb.write_symbol("hSpriteIndex", OAKSLAB_RIVAL);
+            let path = read_list(gb, W_NPC_MOVEMENT_DIRECTIONS2);
+            move_sprite(gb, OAKSLAB_RIVAL, &path);
+            next(gb, 11);
+        }
+        11 => {
+            if gb.wram.status_flags5 & (1 << BIT_SCRIPTED_NPC_MOVEMENT) != 0 {
+                return Ok(());
+            }
+            // OaksLabRivalStartBattleScript: walka z rywalem (`OPP_RIVAL1`) — R10 (D59).
+            gb.port.log("[R10] walka z rywalem w laboratorium — kolejny etap");
+            next(gb, 12);
+        }
         _ => {}
+    }
+    Ok(())
+}
+
+/// `OaksLabChoseStarterScript`: rywal idzie do Poké Balla ze starterem silniejszym od startera gracza.
+fn chose_starter_script(gb: &mut Gb) {
+    let starter = gb.wram.player_starter;
+    let below_table = gb.wram.y_coord == 4;
+    let (d, r, u) = (NPC_MOVEMENT_DOWN, NPC_MOVEMENT_RIGHT, NPC_MOVEMENT_UP);
+    let path: &[u8] = if starter == species_named(gb, "CHARMANDER") {
+        if below_table {
+            &[d, d, r, r, r, u]
+        } else {
+            &[d, r, r, r]
+        }
+    } else if starter == species_named(gb, "SQUIRTLE") {
+        if below_table {
+            &[d, d, r, r, r, r, u]
+        } else {
+            &[d, r, r, r, r]
+        }
+    } else if gb.wram.x_coord == 9 {
+        // Rywal jest poza ekranem: pozycja ustawiona ręcznie, potem tylko krok w prawo.
+        let offset = OAKSLAB_RIVAL << 4;
+        gb.wram.set_spr1(offset | sprite1::Y_PIXELS, 0x4C);
+        gb.wram.set_spr1(offset | sprite1::X_PIXELS, 0);
+        gb.wram.set_spr2(offset | sprite2::MAP_Y, 8);
+        gb.wram.set_spr2(offset | sprite2::MAP_X, 9);
+        &[r]
+    } else {
+        &[d, r, r]
+    };
+    gb.write_symbol("hSpriteIndex", OAKSLAB_RIVAL);
+    move_sprite(gb, OAKSLAB_RIVAL, path);
+}
+
+/// `OaksLabRivalChoosesStarterScript`: rywal bierze Poké Ball i dostaje startera.
+async fn rival_chooses_starter_script(gb: &mut Gb, lab: u8) -> GameResult {
+    gb.wram.joy_ignore = PAD_SELECT | PAD_START | PAD_CTRL_PAD;
+    set_sprite_facing_direction_and_delay(gb, OAKSLAB_RIVAL, SPRITE_FACING_UP).await;
+    gb.hram.text_id = text_id(gb, "OaksLabRivalIllTakeThisOneText");
+    display_text_id(gb).await?;
+    let ball = gb.read_symbol("wRivalStarterBallSpriteIndex").unwrap_or(0);
+    if let Some(index) = toggle_index(gb, lab, ball) {
+        gb.wram.toggleable_object_index = index;
+        toggle_object(gb, false).await;
+    }
+    delay3(gb).await;
+    let species = gb.read_symbol("wRivalStarterTemp").unwrap_or(0);
+    gb.wram.rival_starter = species;
+    gb.wram.cur_party_species = species;
+    gb.wram.pokedex_num = species; // wNamedObjectIndex
+    get_mon_name(gb);
+    set_sprite_facing_direction_and_delay(gb, OAKSLAB_RIVAL, SPRITE_FACING_UP).await;
+    gb.hram.text_id = text_id(gb, "OaksLabRivalReceivedMonText");
+    display_text_id(gb).await?;
+    gb.wram.set_event(EVENT_GOT_STARTER, true);
+    gb.wram.joy_ignore = 0;
+    Ok(())
+}
+
+/// Numer wewnętrzny gatunku o nazwie `name` (`MonsterNames`); 0, gdy nie ma.
+fn species_named(gb: &Gb, name: &str) -> u8 {
+    gb.data
+        .pokemon
+        .names
+        .iter()
+        .position(|n| n == name)
+        .and_then(|i| u8::try_from(i + 1).ok())
+        .unwrap_or(0)
+}
+
+/// Kod `text_asm` Poké Balli: `OaksLabCharmanderPokeBallText` (`ball` = 2), `…Squirtle…` (3), `…Bulbasaur…` (4).
+///
+/// # Źródło asm
+/// `scripts/OaksLab.asm` → `OaksLab*PokeBallText` (starter rywala do `wRivalStarterTemp` i
+/// `wRivalStarterBallSpriteIndex`), `OaksLabSelectedPokeBallScript` (po starterze `OaksLabLastMonScript`, przed
+/// mową Oaka „Those are `POKé BALLs`”), `OaksLabShowPokeBallPokemonScript` (Oak w dół, rywal w prawo,
+/// `BIT_NO_TEXT_DELAY`, `StarterDex`, `ReloadMapData`, 10 klatek), `OaksLabYouWant*Text` → `OaksLabMonChoiceMenu`
+/// (`YesNoChoice`; YES: `wPlayerStarter`, `GetMonName`, `HideObject`, „energetic”, „received” z dźwiękiem,
+/// `AddPartyMon` na poziomie 5, `BIT_GOT_STARTER`, `wJoyIgnore`, krok 8).
+///
+/// # Errors
+/// [`crate::exec::Interrupt::SoftReset`].
+pub async fn poke_ball_text(gb: &mut Gb, ball: u8) -> GameResult {
+    let (species, rival, rival_ball, you_want) = match ball {
+        OAKSLAB_CHARMANDER_POKE_BALL => (
+            "CHARMANDER",
+            "SQUIRTLE",
+            OAKSLAB_SQUIRTLE_POKE_BALL,
+            "_OaksLabYouWantCharmanderText",
+        ),
+        OAKSLAB_SQUIRTLE_POKE_BALL => (
+            "SQUIRTLE",
+            "BULBASAUR",
+            OAKSLAB_BULBASAUR_POKE_BALL,
+            "_OaksLabYouWantSquirtleText",
+        ),
+        _ => (
+            "BULBASAUR",
+            "CHARMANDER",
+            OAKSLAB_CHARMANDER_POKE_BALL,
+            "_OaksLabYouWantBulbasaurText",
+        ),
+    };
+    let rival_species = species_named(gb, rival);
+    gb.write_symbol("wRivalStarterTemp", rival_species);
+    gb.write_symbol("wRivalStarterBallSpriteIndex", rival_ball);
+    let species = species_named(gb, species);
+    gb.wram.cur_party_species = species;
+    gb.wram.pokedex_num = species;
+    gb.wram.sprite_index = ball;
+    if gb.wram.event(EVENT_GOT_STARTER) {
+        gb.wram
+            .set_spr1(OAKSLAB_OAK1 << 4 | sprite1::FACING_DIRECTION, SPRITE_FACING_DOWN);
+        print_far(gb, "_OaksLabLastMonText").await?;
+        return Ok(());
+    }
+    if !gb.wram.event(EVENT_OAK_ASKED_TO_CHOOSE_MON) {
+        print_far(gb, "_OaksLabThoseArePokeBallsText").await?;
+        return Ok(());
+    }
+    gb.wram
+        .set_spr1(OAKSLAB_OAK1 << 4 | sprite1::FACING_DIRECTION, SPRITE_FACING_DOWN);
+    gb.wram.set_spr1(
+        OAKSLAB_RIVAL << 4 | sprite1::FACING_DIRECTION,
+        SPRITE_FACING_RIGHT,
+    );
+    gb.wram.status_flags5 |= 1 << BIT_NO_TEXT_DELAY;
+    starter_dex(gb).await?;
+    gb.wram.status_flags5 &= !(1 << BIT_NO_TEXT_DELAY);
+    reload_map_data(gb);
+    delay_frames(gb, 10).await;
+    print_far(gb, you_want).await?;
+    gb.wram.do_not_wait_for_button_press_after_displaying_text = 1;
+    if yes_no_choice(gb).await? || gb.wram.current_menu_item != 0 {
+        return Ok(());
+    }
+    gb.wram.player_starter = species;
+    gb.wram.pokedex_num = species; // wNamedObjectIndex
+    get_mon_name(gb);
+    let lab = gb.wram.cur_map;
+    if let Some(index) = toggle_index(gb, lab, ball) {
+        gb.wram.toggleable_object_index = index; // TOGGLE_STARTER_BALL_1–3
+        toggle_object(gb, false).await;
+    }
+    gb.wram.do_not_wait_for_button_press_after_displaying_text = 1;
+    print_far(gb, "_OaksLabMonEnergeticText").await?;
+    if let Some(text) = gb.data.text.index("_OaksLabReceivedMonText") {
+        let [lo, hi] = text.to_le_bytes();
+        // `text_far` + `sound_get_key_item` + `text_end`.
+        let src = Src::Bytes(std::rc::Rc::from(vec![0x17, lo, hi, 0x00, 0x11, 0x50]), 0);
+        Box::pin(print_text(gb, src)).await?;
+    }
+    gb.wram.mon_data_location = 0; // PLAYER_PARTY_DATA
+    gb.wram.cur_enemy_level = 5;
+    gb.wram.pokedex_num = gb.wram.cur_party_species;
+    Box::pin(add_party_mon(gb)).await?;
+    gb.wram.status_flags4 |= 1 << BIT_GOT_STARTER;
+    gb.wram.joy_ignore = PAD_SELECT | PAD_START | PAD_CTRL_PAD;
+    gb.write_symbol("wOaksLabCurScript", 8);
+    Ok(())
+}
+
+/// `PrintText` tekstu `text_far label` + `text_end`.
+async fn print_far(gb: &mut Gb, label: &str) -> GameResult {
+    if let Some(text) = gb.data.text.index(label) {
+        let [lo, hi] = text.to_le_bytes();
+        let src = Src::Bytes(std::rc::Rc::from(vec![0x17, lo, hi, 0x00, 0x50]), 0);
+        Box::pin(print_text(gb, src)).await?;
     }
     Ok(())
 }

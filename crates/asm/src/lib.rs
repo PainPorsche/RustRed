@@ -28,6 +28,7 @@ pub mod maps;
 pub mod oak_speech;
 pub mod objects;
 pub mod palettes;
+pub mod pokemon;
 pub mod sprites;
 pub mod sym;
 pub mod tables;

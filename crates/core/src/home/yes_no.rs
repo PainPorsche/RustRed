@@ -1,0 +1,125 @@
+//! `home/yes_no.asm` i `engine/menus/text_box.asm`: menu YES/NO (`YesNoChoice`, `DisplayTwoOptionMenu`, ETAP R8b).
+
+use std::rc::Rc;
+
+use crate::exec::GameResult;
+use crate::home::copy2::{load_screen_tiles_from_buffer1, save_screen_tiles_to_buffer1};
+use crate::home::delay::delay_frames;
+use crate::home::text::{Src, coord, peek, place_string, poke, text_box_border};
+use crate::home::update_sprites::{take_vblank_before_next_call, update_sprites_split};
+use crate::home::window::handle_menu_input;
+use crate::hw::{BIT_NO_TEXT_DELAY, PAD_A, PAD_B};
+use crate::mem::Gb;
+
+/// `CHOSE_FIRST_ITEM` (`wMenuExitMethod`).
+const CHOSE_FIRST_ITEM: u8 = 1;
+/// `CHOSE_SECOND_ITEM`.
+const CHOSE_SECOND_ITEM: u8 = 2;
+/// `BIT_SECOND_MENU_OPTION_DEFAULT` w `wTwoOptionMenuID`.
+const BIT_SECOND_MENU_OPTION_DEFAULT: u8 = 7;
+
+/// Menu YES/NO w (14, 7) z kursorem w (15, 8); zwraca `true` (carry) dla NO.
+///
+/// # Źródło asm
+/// `home/yes_no.asm` → `YesNoChoice` (`SaveScreenTilesToBuffer1`, `InitYesNoTextBoxParameters`: `YES_NO_MENU`,
+/// `hlcoord 14, 7`, `lb bc, 8, 15`; `DisplayYesNoChoice`: `TWO_OPTION_MENU` → `DisplayTextBoxID`,
+/// `LoadScreenTilesFromBuffer1`).
+///
+/// # Uproszczenia
+/// Tylko `YES_NO_MENU` (pozostałe rodzaje menu — późniejsze etapy).
+///
+/// # Errors
+/// [`crate::exec::Interrupt::SoftReset`].
+pub async fn yes_no_choice(gb: &mut Gb) -> GameResult<bool> {
+    save_screen_tiles_to_buffer1(gb);
+    gb.wram.two_option_menu_id = 0; // YES_NO_MENU
+    gb.wram.text_box_id = 0x14; // TWO_OPTION_MENU
+    let second = display_two_option_menu(gb, coord(14, 7), 8, 15).await?;
+    if take_vblank_before_next_call(gb) {
+        // VBlank tuż po kopii 360 bajtów, przed `ld a, 1` / `ldh [hAutoBGTransferEnabled], a` (D57).
+        gb.hram.auto_bg_transfer_enabled = 0;
+        load_screen_tiles_from_buffer1(gb);
+        gb.hram.auto_bg_transfer_enabled = 0;
+        crate::home::vblank::vblank_interrupt(gb).await;
+        gb.hram.auto_bg_transfer_enabled = 1;
+    } else {
+        load_screen_tiles_from_buffer1(gb);
+    }
+    Ok(second)
+}
+
+/// Menu dwóch opcji: ramka, napisy, `HandleMenuInput`, 15 klatek, przywrócenie kafelków; `true` dla drugiej opcji.
+///
+/// # Źródło asm
+/// `engine/menus/text_box.asm` → `DisplayTwoOptionMenu` (`BIT_NO_TEXT_DELAY`, `wMenuWatchedKeys = A | B`,
+/// `wMaxMenuItem = 1`, `wTopMenuItemY/X = b/c`, `TwoOptionMenu_SaveScreenTiles` 5 × 6 do `wBuffer`,
+/// `TwoOptionMenuStrings`, `TextBoxBorder`, `UpdateSprites`, `PlaceString`, B = druga opcja, `DelayFrames 15`,
+/// `TwoOptionMenu_RestoreScreenTiles` z `UpdateSprites`).
+///
+/// # Uproszczenia
+/// Tylko wymiary i napisy `YES_NO_MENU` (4 × 3, „YES”/„NO”); dźwięk pominięty.
+///
+/// # Errors
+/// [`crate::exec::Interrupt::SoftReset`].
+pub async fn display_two_option_menu(gb: &mut Gb, hl: u16, b: u8, c: u8) -> GameResult<bool> {
+    gb.wram.status_flags5 |= 1 << BIT_NO_TEXT_DELAY;
+    gb.wram.out_of_battle_blackout = 0; // wChosenMenuItem
+    gb.wram.menu_exit_method = 0;
+    gb.wram.menu_watched_keys = PAD_A | PAD_B;
+    gb.wram.max_menu_item = 1;
+    gb.wram.top_menu_item_y = b;
+    gb.wram.top_menu_item_x = c;
+    gb.wram.last_menu_item = 0;
+    gb.wram.menu_watch_moving_out_of_bounds = 0;
+    let second_default = gb.wram.two_option_menu_id & (1 << BIT_SECOND_MENU_OPTION_DEFAULT) != 0;
+    gb.wram.two_option_menu_id &= !(1 << BIT_SECOND_MENU_OPTION_DEFAULT);
+    gb.wram.current_menu_item = u8::from(second_default);
+    let saved = save_tiles(gb, hl);
+    text_box_border(gb, hl, 3, 4);
+    update_sprites_split(gb).await;
+    let text = Src::Bytes(
+        Rc::from(gb.data.text.encode("YES<NEXT>NO@").unwrap_or_default()),
+        0,
+    );
+    place_string(gb, text, hl.wrapping_add(20 + 2)).await?;
+    gb.wram.status_flags5 &= !(1 << BIT_NO_TEXT_DELAY);
+    gb.wram.two_option_menu_id = 0;
+    let keys = handle_menu_input(gb).await?;
+    let second = keys & PAD_B != 0 || {
+        gb.wram.out_of_battle_blackout = gb.wram.current_menu_item;
+        gb.wram.current_menu_item != 0
+    };
+    if second {
+        gb.wram.current_menu_item = 1;
+        gb.wram.out_of_battle_blackout = 1;
+        gb.wram.menu_exit_method = CHOSE_SECOND_ITEM;
+    } else {
+        gb.wram.menu_exit_method = CHOSE_FIRST_ITEM;
+    }
+    delay_frames(gb, 15).await;
+    restore_tiles(gb, hl, &saved);
+    update_sprites_split(gb).await;
+    Ok(second)
+}
+
+/// `TwoOptionMenu_SaveScreenTiles`: 5 wierszy po 6 kafelków od `hl` do `wBuffer`.
+fn save_tiles(gb: &mut Gb, hl: u16) -> [u8; 30] {
+    let mut out = [0; 30];
+    let buffer = Gb::address_of("wBuffer").unwrap_or(0xCEE9);
+    for (i, slot) in out.iter_mut().enumerate() {
+        let (row, column) = (i / 6, i % 6);
+        let offset = u16::try_from(row * 20 + column).unwrap_or(0);
+        *slot = peek(gb, hl.wrapping_add(offset));
+        gb.write_address(buffer.wrapping_add(u16::try_from(i).unwrap_or(0)), *slot);
+    }
+    out
+}
+
+/// `TwoOptionMenu_RestoreScreenTiles` (bez `UpdateSprites`).
+fn restore_tiles(gb: &mut Gb, hl: u16, saved: &[u8; 30]) {
+    for (i, tile) in saved.iter().enumerate() {
+        let (row, column) = (i / 6, i % 6);
+        let offset = u16::try_from(row * 20 + column).unwrap_or(0);
+        poke(gb, hl.wrapping_add(offset), *tile);
+    }
+}

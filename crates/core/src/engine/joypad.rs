@@ -42,6 +42,10 @@ pub async fn joypad_(gb: &mut Gb) -> GameResult {
         gb.hram.joy_released = changed & last;
         gb.hram.joy_pressed = changed & input;
         gb.hram.joy_last = input;
+        if std::mem::take(&mut gb.vblank_in_next_joypad) {
+            // Praca sprzed `Joypad` przekroczyła klatkę (D60): VBlank tutaj, `hJoyHeld` jeszcze stare.
+            crate::home::vblank::vblank_interrupt(gb).await;
+        }
 
         if gb.wram.status_flags5 & (1 << BIT_DISABLE_JOYPAD) != 0 {
             discard_button_presses(gb);

@@ -14,7 +14,6 @@ use crate::home::joypad::joypad;
 use crate::home::joypad2::joypad_low_sensitivity;
 use crate::home::palettes::delay3;
 use crate::home::pokemon::play_cry;
-use crate::home::update_sprites::update_sprites;
 use crate::home::vblank::delay_frame;
 use crate::hw::{
     BIT_FAST_TEXT_DELAY, BIT_NO_TEXT_DELAY, BIT_SINGLE_SPACED_LINES, BIT_TEXT_DELAY, LINK_STATE_BATTLING,
@@ -567,7 +566,14 @@ pub async fn text_command_processor(gb: &mut Gb, src: Src, bc: u16) -> GameResul
                 play_cry(gb, species).await;
                 hl = args;
             }
-            0x0B | 0x0E..=0x13 | 0x15 | 0x16 => hl = args, // dźwięk bez dźwięku
+            0x11 => {
+                // `TX_SOUND_GET_KEY_ITEM`: `PlaySound` + `WaitForSoundToFinish` (pętla bez `DelayFrame`).
+                for _ in 0..SOUND_GET_KEY_ITEM_FRAMES {
+                    crate::home::vblank::vblank_interrupt(gb).await;
+                }
+                hl = args;
+            }
+            0x0B | 0x0E..=0x10 | 0x12 | 0x13 | 0x15 | 0x16 => hl = args, // dźwięk bez dźwięku
             _ => {
                 if let Src::Text(index, _) = hl {
                     log_unsupported(gb, index, &format!("polecenie ${command:02X}"));
@@ -591,6 +597,10 @@ fn log_unsupported(gb: &Gb, index: u16, what: &str) {
     gb.port.log(&format!("[TEKST] {name}: {what} — kolejny etap"));
 }
 
+/// Przerwania `VBlank` w czekaniu na koniec `SFX_GET_KEY_ITEM` (`WaitForSoundToFinish`), z golden trace'u `starter`
+/// (ETAP R8b, jak tabela krzyków D49).
+const SOUND_GET_KEY_ITEM_FRAMES: u8 = 121;
+
 /// Rysuje standardową ramkę dialogu i wypisuje tekst `src` od (1, 14).
 ///
 /// # Źródło asm
@@ -606,7 +616,7 @@ fn log_unsupported(gb: &Gb, index: u16, what: &str) {
 pub async fn print_text(gb: &mut Gb, src: Src) -> GameResult {
     gb.wram.text_box_id = 1; // MESSAGE_BOX
     text_box_border(gb, coord(0, 12), 4, 18);
-    update_sprites(gb);
+    crate::home::update_sprites::update_sprites_split(gb).await;
     delay3(gb).await;
     print_text_no_creating_text_box(gb, src).await
 }

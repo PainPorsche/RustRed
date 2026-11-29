@@ -80,3 +80,50 @@ pub async fn play_cry(gb: &mut Gb, species: u8) {
         vblank_interrupt(gb).await;
     }
 }
+
+/// Numer Pokédexu gatunku `species` (numer wewnętrzny); 0 dla nieznanego.
+///
+/// # Źródło asm
+/// `engine/menus/pokedex.asm` → `IndexToPokedex` (`PokedexOrder`).
+#[must_use]
+pub fn index_to_pokedex(gb: &Gb, species: u8) -> u8 {
+    gb.data
+        .pokemon
+        .dex_order
+        .get(usize::from(species.wrapping_sub(1)))
+        .copied()
+        .unwrap_or(0)
+}
+
+/// Nagłówek gatunku `wCurSpecies` (statystyki bazowe) do `wMonHeader`; bajt 0 = numer wewnętrzny.
+///
+/// # Źródło asm
+/// `home/pokemon.asm` → `GetMonHeader` (`IndexToPokedex`, `BaseStats` + (numer − 1) × `BASE_DATA_SIZE`, kopia,
+/// `wMonHIndex = wCurSpecies`).
+///
+/// # Uproszczenia
+/// Skamieliny, duch i Mew (gatunki specjalne) — etapy walk; wskaźniki obrazków (`wMonHFrontSprite/BackSprite` —
+/// adresy w ROM-ie) i flagi TM/HM zostają zerami.
+pub fn get_mon_header(gb: &mut Gb) {
+    let species = gb.wram.cur_species;
+    let dex = index_to_pokedex(gb, species);
+    let Some(base) = gb
+        .data
+        .pokemon
+        .base_stats
+        .get(usize::from(dex.wrapping_sub(1)))
+        .copied()
+    else {
+        return;
+    };
+    let mut header = [0_u8; 28];
+    header[0] = species;
+    header[1..6].copy_from_slice(&base.stats);
+    header[6..8].copy_from_slice(&base.types);
+    header[8] = base.catch_rate;
+    header[9] = base.base_exp;
+    header[10] = base.sprite_dim;
+    header[15..19].copy_from_slice(&base.moves);
+    header[19] = base.growth_rate;
+    gb.wram.mon_header = header;
+}

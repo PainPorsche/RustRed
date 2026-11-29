@@ -232,7 +232,8 @@ pub struct Wram {
     pub is_in_battle: u8,
     /// `wCurOpponent` ($D059): ≠ 0 = walka rozpocznie się w `OverworldLoop`.
     pub cur_opponent: u8,
-    /// `wOutOfBattleBlackout` ($D12D): ≠ 0 = wszystkie Pokémony padły poza walką.
+    /// `wOutOfBattleBlackout` ($D12D): ≠ 0 = wszystkie Pokémony padły poza walką; ten sam bajt to `wChosenMenuItem`
+    /// (wybrana pozycja menu dwóch opcji).
     pub out_of_battle_blackout: u8,
     /// `wStepCounter` ($D13B): licznik kroków (zmniejszany po każdym kroku).
     pub step_counter: u8,
@@ -422,6 +423,32 @@ pub struct Wram {
     pub player_move_list_index: u8,
     /// `wElite4Flags` ($D734): flagi Elite Four (zerowane w `PrepareTitleScreen`).
     pub elite4_flags: u8,
+    /// `wTwoOptionMenuID` ($D12C): rodzaj menu dwóch opcji (`YES_NO_MENU`…), bit 7 — druga opcja domyślnie.
+    pub two_option_menu_id: u8,
+    /// `wMenuExitMethod` ($D12E): `CHOSE_FIRST_ITEM` = 1, `CHOSE_SECOND_ITEM` = 2.
+    pub menu_exit_method: u8,
+    /// `wPartyMons` ($D16B): 6 × `party_struct` (44 bajty: gatunek, HP, poziom, status, typy, ruchy, OT, doświadczenie, EV, DV, PP, statystyki).
+    pub party_mons: [u8; 264],
+    /// `wPartyMonOT` ($D273): 6 imion trenera (po `NAME_LENGTH`).
+    pub party_mon_ot: [u8; 66],
+    /// `wPartyMonNicks` ($D2B5): 6 przezwisk.
+    pub party_mon_nicks: [u8; 66],
+    /// `wPokedexOwned` ($D2F7): flagi złapanych (bit = numer Pokédexu − 1).
+    pub pokedex_owned: [u8; 19],
+    /// `wPokedexSeen` ($D30A): flagi widzianych.
+    pub pokedex_seen: [u8; 19],
+    /// `wRivalStarter` ($D715): starter rywala.
+    pub rival_starter: u8,
+    /// `wPlayerStarter` ($D717): starter gracza.
+    pub player_starter: u8,
+    /// `wPokedexNum` ($D11E, też `wNamedObjectIndex`): numer Pokédexu albo obiektu do `GetName`.
+    pub pokedex_num: u8,
+    /// `wCurEnemyLevel` ($D127): poziom dodawanego Pokémona (`AddPartyMon`).
+    pub cur_enemy_level: u8,
+    /// `wMonHeader` ($D0B8): nagłówek gatunku z `BaseStats` (`GetMonHeader`).
+    pub mon_header: [u8; 28],
+    /// `wWhichPokemon` ($CF92): pozycja w drużynie.
+    pub which_pokemon: u8,
     /// `wNPCMovementScriptFunctionNum` ($CF10): krok skryptu ruchu (`RunNPCMovementScript`).
     pub npc_movement_script_function_num: u8,
     /// `wNPCMovementScriptBank` ($CC58): bank ROM skryptu ruchu (port go nie używa).
@@ -637,6 +664,19 @@ impl Default for Wram {
             party_and_bills_pc_saved_menu_item: [0; 2],
             player_move_list_index: 0,
             elite4_flags: 0,
+            two_option_menu_id: 0,
+            menu_exit_method: 0,
+            party_mons: [0; 264],
+            party_mon_ot: [0; 66],
+            party_mon_nicks: [0; 66],
+            pokedex_owned: [0; 19],
+            pokedex_seen: [0; 19],
+            rival_starter: 0,
+            player_starter: 0,
+            pokedex_num: 0,
+            cur_enemy_level: 0,
+            mon_header: [0; 28],
+            which_pokemon: 0,
             npc_movement_script_function_num: 0,
             npc_movement_script_bank: 0,
             npc_num_scripted_steps: 0,
@@ -973,6 +1013,13 @@ pub struct Gb {
     pub update_sprites_calls: u8,
     /// Klatki z przerwanym `LoadCurrentMapView` z golden trace'u (klatka „lag” kroku); `None` = heurystyka D32.
     pub view_interrupts: Option<Vec<(usize, u8)>>,
+    /// Klatki z przerwanym `CalcStat` z golden trace'u (D60); `None` = przybliżenie w `AddPartyMon`.
+    pub stat_interrupts: Option<Vec<(usize, u8)>>,
+    /// Wejścia w `CalcStat` od ostatniego VBlank (do porównania z [`Gb::stat_interrupts`]).
+    pub calc_stat_calls: u8,
+    /// VBlank wypada w środku następnego `_Joypad` (po `hJoyReleased`/`hJoyPressed`, przed `hJoyHeld`) — praca
+    /// `AddPartyMon` przekroczyła klatkę (D60).
+    pub vblank_in_next_joypad: bool,
 }
 
 /// Pole modelu do odczytu: bajt, słowo (little endian jak w pamięci GB) albo tablica.
@@ -1278,6 +1325,19 @@ symbols! {
     "wPartyAndBillsPCSavedMenuItem", 0xCC2B, 2 => wram.party_and_bills_pc_saved_menu_item;
     "wPlayerMoveListIndex", 0xCC2E, 1 => wram.player_move_list_index;
     "wElite4Flags", 0xD734, 1 => wram.elite4_flags;
+    "wTwoOptionMenuID", 0xD12C, 1 => wram.two_option_menu_id;
+    "wMenuExitMethod", 0xD12E, 1 => wram.menu_exit_method;
+    "wPartyMons", 0xD16B, 264 => wram.party_mons;
+    "wPartyMonOT", 0xD273, 66 => wram.party_mon_ot;
+    "wPartyMonNicks", 0xD2B5, 66 => wram.party_mon_nicks;
+    "wPokedexOwned", 0xD2F7, 19 => wram.pokedex_owned;
+    "wPokedexSeen", 0xD30A, 19 => wram.pokedex_seen;
+    "wRivalStarter", 0xD715, 1 => wram.rival_starter;
+    "wPlayerStarter", 0xD717, 1 => wram.player_starter;
+    "wPokedexNum", 0xD11E, 1 => wram.pokedex_num;
+    "wCurEnemyLevel", 0xD127, 1 => wram.cur_enemy_level;
+    "wMonHeader", 0xD0B8, 28 => wram.mon_header;
+    "wWhichPokemon", 0xCF92, 1 => wram.which_pokemon;
     "wNPCMovementScriptFunctionNum", 0xCF10, 1 => wram.npc_movement_script_function_num;
     "wNPCMovementScriptBank", 0xCC58, 1 => wram.npc_movement_script_bank;
     "wNPCNumScriptedSteps", 0xCF0F, 1 => wram.npc_num_scripted_steps;
@@ -1342,6 +1402,10 @@ pub const ALIASES: &[(&str, u16)] = &[
     ("wRedsHouse2FCurScript", 0xD60C),
     // Unia od $CC5B (`wNPCMovementDirections`).
     ("wMonPartySpritesSavedOAM", 0xCC5B),
+    ("wRivalStarterTemp", 0xCD3D),
+    ("wRivalStarterBallSpriteIndex", 0xCD3E),
+    ("wNamedObjectIndex", 0xD11E),
+    ("wChosenMenuItem", 0xD12D),
     ("wNPCMovementDirections2", 0xCC97),
     ("wNumStepsToTake", 0xCCA1),
     ("wPalletTownCurScript", 0xD5F1),
@@ -1395,6 +1459,9 @@ impl Gb {
             sprite_interrupts: None,
             update_sprites_calls: 0,
             view_interrupts: None,
+            stat_interrupts: None,
+            calc_stat_calls: 0,
+            vblank_in_next_joypad: false,
         }
     }
 
@@ -1561,6 +1628,7 @@ pub(crate) mod tests {
             sprites: crate::data::SpriteData::default(),
             intro: crate::data::IntroData::default(),
             oak_speech: crate::data::OakSpeechData::default(),
+            pokemon: crate::data::PokemonData::default(),
         }
     }
 

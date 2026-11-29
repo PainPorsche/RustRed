@@ -19,17 +19,16 @@ const SECOND_DIV_READ_DELAY: u64 = 44;
 /// # Uproszczenia
 /// Wartość `rDIV` pochodzi z modelu [`crate::mem::DivModel`], nie z prawdziwego licznika cykli — patrz decyzja D11.
 /// Każde miejsce wywołania musi podać właściwą flagę `carry_in` (to stan flagi C w kodzie wywołującym).
-pub fn random_(gb: &mut Gb, carry_in: bool) {
+pub fn random_(gb: &mut Gb, carry_in: bool) -> bool {
     let div1 = gb.div.read(gb.frame, 0);
     let sum = u16::from(gb.hram.random_add) + u16::from(div1) + u16::from(carry_in);
     gb.hram.random_add = (sum & 0xFF) as u8;
     let carry = sum > 0xFF;
     let div2 = gb.div.read(gb.frame, SECOND_DIV_READ_DELAY);
-    gb.hram.random_sub = gb
-        .hram
-        .random_sub
-        .wrapping_sub(div2)
-        .wrapping_sub(u8::from(carry));
+    let before = gb.hram.random_sub;
+    gb.hram.random_sub = before.wrapping_sub(div2).wrapping_sub(u8::from(carry));
+    // Flaga C po `sbc b` (pożyczka) — wejście `carry_in` następnego `Random` wywołanego zaraz po tym.
+    u16::from(before) < u16::from(div2) + u16::from(carry)
 }
 
 #[cfg(test)]

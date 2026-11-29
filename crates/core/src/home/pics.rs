@@ -37,6 +37,11 @@ const UNCOMPRESS_FRAMES: &[(&str, u8)] = &[
     ("ShrinkPic2", 28),
 ];
 
+/// Obrazki odbite (`wSpriteFlipped` ≠ 0, strona Pokédexu): przerwania `VBlank` w trakcie dekompresji i przedział
+/// przerwań (od, do — wyłącznie), w którym `UnpackSpriteMode2` chwilowo zeruje `wSpriteFlipped` (dekodowanie
+/// drugiego fragmentu bez odbicia). Z golden trace'u `starter` (ETAP R8b).
+const FLIPPED_UNCOMPRESS_FRAMES: &[(&str, u8, u8, u8)] = &[("CHARMANDER", 27, 18, 21)];
+
 /// Liczba przerwań `VBlank` w trakcie dekompresji obrazka (0 dla obrazka spoza tabeli albo przy wyłączonym LCD).
 #[must_use]
 pub fn uncompress_frames(gb: &Gb, pic: &MonPic) -> u8 {
@@ -66,7 +71,8 @@ pub fn uncompress_frames(gb: &Gb, pic: &MonPic) -> u8 {
 ///
 /// # Uproszczenia
 /// Port nie rozpakowuje `.pic`: grafika pochodzi z PNG (D24), a czas dekompresji z tabeli zmierzonej w emulatorze
-/// (D49). Bufory SRAM (`sSpriteBuffer0–2`) i zmienne `hSprite*` nie są modelowane.
+/// (D49; obrazki odbite — osobna tabela z chwilowym zerowaniem `wSpriteFlipped`, D60; odbity obrazek spoza niej
+/// dostaje czas nieodbitego). Bufory SRAM (`sSpriteBuffer0–2`) i zmienne `hSprite*` nie są modelowane.
 pub async fn load_mon_front_sprite(gb: &mut Gb, de: u16) {
     let Some(pic) = gb.data.intro.mon_pic(gb.wram.cur_party_species).cloned() else {
         return;
@@ -77,8 +83,20 @@ pub async fn load_mon_front_sprite(gb: &mut Gb, de: u16) {
 /// Dekompresja (czas z tabeli), wyrównanie w buforze 7×7 i `CopyVideoData` 49 kafelków od `de` — wspólna część
 /// [`load_mon_front_sprite`] i obrazków trenerów (`IntroDisplayPicCenteredOrUpperRight`).
 pub async fn load_pic(gb: &mut Gb, pic: &MonPic, de: u16) {
-    for _ in 0..uncompress_frames(gb, pic) {
-        vblank_interrupt(gb).await;
+    let flipped = gb.wram.sprite_flipped;
+    let measured = FLIPPED_UNCOMPRESS_FRAMES
+        .iter()
+        .find(|(name, ..)| flipped != 0 && gb.io.lcd_on() && *name == pic.name);
+    if let Some(&(_, frames, from, to)) = measured {
+        for i in 1..=frames {
+            gb.wram.sprite_flipped = if (from..to).contains(&i) { 0 } else { flipped };
+            vblank_interrupt(gb).await;
+        }
+        gb.wram.sprite_flipped = flipped;
+    } else {
+        for _ in 0..uncompress_frames(gb, pic) {
+            vblank_interrupt(gb).await;
+        }
     }
     let mut tiles = centered_pic(pic);
     if gb.wram.sprite_flipped != 0 {

@@ -414,6 +414,8 @@ pub const EVENT_GOT_TOWN_MAP: u16 = 0x18;
 pub const EVENT_ENTERED_BLUES_HOUSE: u16 = 0x19;
 /// `EVENT_OAK_ASKED_TO_CHOOSE_MON`
 pub const EVENT_OAK_ASKED_TO_CHOOSE_MON: u16 = 0x21;
+/// `EVENT_GOT_STARTER`
+pub const EVENT_GOT_STARTER: u16 = 0x22;
 /// `BIT_SCRIPTED_NPC_MOVEMENT` — `wStatusFlags5`: NPC idzie według `wNPCMovementDirections` (`MoveSprite`).
 pub const BIT_SCRIPTED_NPC_MOVEMENT: u8 = 0;
 /// `BIT_INIT_SCRIPTED_MOVEMENT` — `wStatusFlags4`: `DoScriptedNPCMovement` już zaczął.

@@ -46,6 +46,71 @@ pub struct GameData {
     pub intro: IntroData,
     /// Grafiki i tabele przemowy Oaka i ekranu wpisywania imienia (ETAP R7b).
     pub oak_speech: OakSpeechData,
+    /// Dane gatunków i ruchów (ETAP R8b).
+    pub pokemon: PokemonData,
+}
+
+/// Statystyki bazowe gatunku (`base_stats/*.asm`, nagłówek kopiowany przez `GetMonHeader`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct BaseStats {
+    /// Numer Pokédexu.
+    pub dex: u8,
+    /// HP, atak, obrona, szybkość, specjalna.
+    pub stats: [u8; 5],
+    /// Typy.
+    pub types: [u8; 2],
+    /// Catch rate.
+    pub catch_rate: u8,
+    /// Bazowe doświadczenie.
+    pub base_exp: u8,
+    /// Wymiary obrazka z przodu (szerokość × 16 + wysokość).
+    pub sprite_dim: u8,
+    /// Ruchy na poziomie 1.
+    pub moves: [u8; 4],
+    /// Tempo wzrostu (`GROWTH_*`).
+    pub growth_rate: u8,
+}
+
+/// Wpis Pokédexu (`dex_entries.asm`).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct DexEntry {
+    /// Gatunek („LIZARD”), bez `@`.
+    pub species: String,
+    /// Wzrost: stopy.
+    pub feet: u8,
+    /// Wzrost: cale.
+    pub inches: u8,
+    /// Waga w dziesiątych funta.
+    pub weight: u16,
+    /// Etykieta opisu (`_CharmanderDexEntry`).
+    pub description: String,
+}
+
+/// Gatunki i ruchy (ETAP R8b).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct PokemonData {
+    /// `MonsterNames` (indeks = numer wewnętrzny − 1).
+    pub names: Vec<String>,
+    /// `PokedexOrder`: numer Pokédexu dla numeru wewnętrznego − 1.
+    pub dex_order: Vec<u8>,
+    /// `BaseStats` (indeks = numer Pokédexu − 1).
+    pub base_stats: Vec<BaseStats>,
+    /// `PokedexEntryPointers` (indeks = numer wewnętrzny − 1).
+    pub dex_entries: Vec<DexEntry>,
+    /// Ruchy z poziomami z `EvosMovesPointerTable` (indeks = numer wewnętrzny − 1).
+    pub learnsets: Vec<Vec<(u8, u8)>>,
+    /// `Moves`: 6 bajtów ruchu (animacja, efekt, moc, typ, celność, PP; indeks = numer ruchu − 1).
+    pub moves: Vec<[u8; 6]>,
+    /// `BANK(Moves)` z `pokered.sym` (zapisywany przez `FarCopyData` do `wBuffer`); 0 bez pliku symboli.
+    pub moves_bank: u8,
+    /// `GrowthRateTable`: (a, b, c, d, e) wzoru a/b·n³ + c·n² + d·n − e.
+    pub growth_rates: Vec<[i32; 5]>,
+    /// `PokedexTileGraphics` (`gfx/pokedex/pokedex.png`).
+    pub pokedex_tiles: Vec<Tile>,
+    /// Pierwszy kafelek `PokeballTileGraphics` (`gfx/battle/balls.png`).
+    pub pokeball_tile: Vec<Tile>,
+    /// `MonPartyData`: ikona drużyny (`ICON_*`) dla numeru Pokédexu − 1.
+    pub icons: Vec<u8>,
 }
 
 /// Przemowa Oaka, wybór imion i ekran wpisywania imienia (`engine/movie/oak_speech/*.asm`,

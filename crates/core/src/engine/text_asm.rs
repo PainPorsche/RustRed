@@ -18,6 +18,10 @@ use crate::mem::Gb;
 ///   (`OaksLabRivalFedUpWithWaitingText`, `OaksLabOakChooseMonText`, `OaksLabRivalWhatAboutMeText`,
 ///   `OaksLabOakBePatientText`, `OaksLabOakDontGoAwayYetText`) — ETAP R8a.
 ///
+/// - `scripts/OaksLab.asm` → Poké Balle ze starterami ([`crate::scripts::oaks_lab::poke_ball_text`]),
+///   `OaksLabRivalText` po starterze, `OaksLabRivalIllTakeThisOneText`, `OaksLabRivalReceivedMonText`
+///   (z `sound_get_key_item`), `OaksLabRivalIllTakeYouOnText` — ETAP R8b.
+///
 /// Oba kończą się `jp TextScriptEnd` (koniec przetwarzania tekstu).
 ///
 /// # Errors
@@ -50,17 +54,39 @@ pub async fn run(gb: &mut Gb, index: u16) -> GameResult<bool> {
         }
         "PalletTownOakText" => return pallet_town_oak_text(gb).await,
         "OaksLabRivalText" if gb.wram.event(crate::hw::EVENT_FOLLOWED_OAK_INTO_LAB_2) => {
-            if gb.wram.status_flags4 & (1 << BIT_GOT_STARTER) != 0 {
-                return Ok(false); // `.MyPokemonLooksStrongerText` — R8b
+            if gb.wram.event(crate::hw::EVENT_GOT_STARTER) {
+                "_OaksLabRivalMyPokemonLooksStrongerText"
+            } else {
+                "_OaksLabRivalGoAheadAndChooseText"
             }
-            "_OaksLabRivalGoAheadAndChooseText"
+        }
+        "OaksLabCharmanderPokeBallText" | "OaksLabSquirtlePokeBallText" | "OaksLabBulbasaurPokeBallText" => {
+            let ball = match name.as_str() {
+                "OaksLabCharmanderPokeBallText" => 2,
+                "OaksLabSquirtlePokeBallText" => 3,
+                _ => 4,
+            };
+            Box::pin(crate::scripts::oaks_lab::poke_ball_text(gb, ball)).await?;
+            return Ok(true);
+        }
+        "OaksLabRivalReceivedMonText" => {
+            let Some(text) = gb.data.text.index("_OaksLabRivalReceivedMonText") else {
+                return Ok(false);
+            };
+            let [lo, hi] = text.to_le_bytes();
+            // `text_far` + `sound_get_key_item` + `text_end`.
+            let src = Src::Bytes(std::rc::Rc::from(vec![0x17, lo, hi, 0x00, 0x11, 0x50]), 0);
+            Box::pin(print_text(gb, src)).await?;
+            return Ok(true);
         }
         "OaksLabRivalText" => "_OaksLabRivalGrampsIsntAroundText",
         "OaksLabRivalFedUpWithWaitingText"
         | "OaksLabOakChooseMonText"
         | "OaksLabRivalWhatAboutMeText"
         | "OaksLabOakBePatientText"
-        | "OaksLabOakDontGoAwayYetText" => {
+        | "OaksLabOakDontGoAwayYetText"
+        | "OaksLabRivalIllTakeThisOneText"
+        | "OaksLabRivalIllTakeYouOnText" => {
             let far_label = format!("_{name}");
             return print_far(gb, &far_label).await;
         }

@@ -65,6 +65,7 @@ pub async fn vblank_interrupt(gb: &mut Gb) {
 pub fn vblank(gb: &mut Gb) {
     gb.frame_full = false;
     gb.update_sprites_calls = 0;
+    gb.calc_stat_calls = 0;
     gb.record_trace_row();
     if gb.port.lcd_enabled() {
         // LCD skończył rysować klatkę ze stanu sprzed tego VBlank.
