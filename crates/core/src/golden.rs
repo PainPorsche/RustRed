@@ -17,6 +17,8 @@
 //! start                   początek nagrania: emulator czeka na `OverworldLoop` bez ruchu gracza
 //! start wlaczenie         nagranie od włączenia konsoli (od `Init`, bez stanu startowego); musi być pierwszym
 //!                         poleceniem — po nim tylko przyciski
+//! start walka             jak `start`, ale z kolumnami VRAM i walki; stan startowy obejmuje wszystkie kolumny
+//!                         i bloki pamięci (`# pamiec`), w tym całą VRAM (ETAP R9a)
 //! ```
 //! Przyciski: `A`, `B`, `SELECT`, `START`, `RIGHT`, `LEFT`, `UP`, `DOWN`; `-` = nic.
 
@@ -32,6 +34,8 @@ pub const MAX_FRAMES: u64 = 1_000_000;
 pub const MAX_COLUMNS: usize = 256;
 /// Największa długość linii w bajtach.
 pub const MAX_LINE_LEN: usize = 65_536;
+/// Największa łączna liczba bajtów pamięci startowej (`# pamiec`).
+pub const MAX_START_MEMORY: usize = 65_536;
 
 /// Błąd formatu z numerem linii (od 1).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -88,6 +92,9 @@ pub enum Command {
     /// Początek nagrania od włączenia konsoli (`start wlaczenie`): emulator czeka na `Init`, port startuje od
     /// `Init` na wyzerowanej pamięci (ETAP R7a).
     StartPowerOn,
+    /// Początek nagrania walki (`start walka`, ETAP R9a): jak [`Command::Start`], z kolumnami VRAM i walki oraz
+    /// pełniejszym stanem startowym.
+    StartBattle,
 }
 
 /// Skrypt wejść: polecenia przed `start` (przygotowanie, tylko emulator) i wejścia nagrywane.
@@ -186,6 +193,13 @@ impl Script {
                     started = true;
                     commands.push(Command::Start);
                 }
+                ["start", "walka"] => {
+                    if started {
+                        return err(line_no, "drugi `start`");
+                    }
+                    started = true;
+                    commands.push(Command::StartBattle);
+                }
                 ["start", "wlaczenie"] => {
                     if started || !commands.is_empty() {
                         return err(line_no, "`start wlaczenie` musi być pierwszym poleceniem");
@@ -280,6 +294,12 @@ impl Script {
         self.commands.first() == Some(&Command::StartPowerOn)
     }
 
+    /// Czy to nagranie walki (`start walka`).
+    #[must_use]
+    pub fn battle(&self) -> bool {
+        self.commands.contains(&Command::StartBattle)
+    }
+
     /// Wejścia nagrywanej części (po `start`): stan przycisków na każdą klatkę.
     #[must_use]
     pub fn recorded_inputs(&self) -> Vec<u8> {
@@ -287,7 +307,7 @@ impl Script {
         let mut started = false;
         for command in &self.commands {
             match command {
-                Command::Start | Command::StartPowerOn => started = true,
+                Command::Start | Command::StartPowerOn | Command::StartBattle => started = true,
                 Command::Frames { buttons, count } if started => {
                     inputs.extend(std::iter::repeat_n(
                         *buttons,
@@ -322,6 +342,8 @@ pub struct TraceFile {
     pub origin: String,
     /// Stan w chwili `start` (etykieta → bajt), z którego test buduje stan portu.
     pub start_state: Vec<(String, u8)>,
+    /// Bloki pamięci w chwili `start walka` (adres, bajty) — linie `# pamiec $XXXX: hex` (ETAP R9a).
+    pub start_memory: Vec<(u16, Vec<u8>)>,
     /// Nazwy kolumn (bez pierwszej kolumny `klatka`).
     pub columns: Vec<String>,
     /// Wartości kolumn; wiersz `i` = początek `i`-tego VBlank po `start`.
@@ -375,6 +397,27 @@ impl TraceFile {
                     }
                     trace.start_state.push((name.to_owned(), value));
                 }
+            } else if let Some(rest) = line.strip_prefix("# pamiec ") {
+                let parsed = rest.split_once(':').and_then(|(address, hex)| {
+                    let address = u16::try_from(parse_number(address.trim())?).ok()?;
+                    let hex = hex.trim();
+                    if hex.len() % 2 != 0 {
+                        return None;
+                    }
+                    let bytes = (0..hex.len())
+                        .step_by(2)
+                        .map(|i| u8::from_str_radix(hex.get(i..i + 2)?, 16).ok())
+                        .collect::<Option<Vec<u8>>>()?;
+                    Some((address, bytes))
+                });
+                let Some(block) = parsed else {
+                    return err(line_no, "zła linia pamięci");
+                };
+                let total: usize = trace.start_memory.iter().map(|(_, b)| b.len()).sum();
+                if total.saturating_add(block.1.len()) > MAX_START_MEMORY {
+                    return err(line_no, "za dużo bajtów pamięci startowej");
+                }
+                trace.start_memory.push(block);
             } else if let Some(rest) = line.strip_prefix("# losowe ") {
                 let Some((key, values)) = rest.split_once(':') else {
                     return err(line_no, "zła linia losowych");
@@ -482,6 +525,18 @@ impl TraceFile {
             let _ = write!(out, " {name}={value}");
         }
         out.push('\n');
+        // Po 1024 bajty w linii (limit długości linii).
+        for (address, bytes) in &self.start_memory {
+            for (i, chunk) in bytes.chunks(1024).enumerate() {
+                let at = usize::from(*address).saturating_add(i * 1024);
+                let _ = write!(out, "# pamiec ${at:04X}:");
+                out.push(' ');
+                for byte in chunk {
+                    let _ = write!(out, "{byte:02X}");
+                }
+                out.push('\n');
+            }
+        }
         // Po 64 pary w linii (limit długości linii).
         let mut groups: Vec<(usize, Vec<(u8, u8)>)> = Vec::new();
         for &(key, add, sub) in &self.randoms {
@@ -602,11 +657,16 @@ mod tests {
         assert!(Script::parse("start\nA 100000 x 100000\n").is_err());
         assert!(Script::parse("poke w\x1b[31m 1\nstart\n").is_err());
         assert!(Script::parse("poke wX 256\nstart\n").is_err());
+        let battle = Script::parse("A 2\nstart walka\nB 1\n").unwrap();
+        assert!(battle.battle());
+        assert_eq!(battle.recorded_inputs(), vec![PAD_B]);
+        assert!(Script::parse("start walka\nstart\n").is_err());
     }
 
     #[test]
     fn trace_w_obie_strony() {
         let trace = TraceFile {
+            start_memory: vec![(0x8000, vec![1, 0xAB])],
             origin: "test".into(),
             start_state: vec![("wXCoord".into(), 5), ("wYCoord".into(), 6)],
             columns: vec!["hJoyHeld".into(), "#tlo".into()],

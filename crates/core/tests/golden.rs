@@ -33,6 +33,10 @@ fn game_data() -> Option<GameData> {
     );
     match PokeredDir::open(&path).and_then(|dir| load_game_data(&dir)) {
         Ok(data) => Some(data),
+        // Jawnie wskazane dane muszą się wczytać — inaczej błąd parsera ukryłby się jako „pominięty test”.
+        Err(error) if std::env::var_os("POKERED_DIR").is_some() => {
+            panic!("POKERED_DIR: dane się nie wczytały: {error}")
+        }
         Err(error) => {
             eprintln!("pomijam: brak pokered ({error})");
             None
@@ -87,6 +91,8 @@ fn run_port(data: GameData, script: &Script, golden: &TraceFile) -> Vec<Vec<Opti
     // Widok i BG map z przywróconych wskaźników (w emulatorze widoczne okno = wTileMap od wMapViewVRAMPointer).
     load_current_map_view(&mut gb);
     copy_tile_map_to_bg_map(&mut gb);
+    // `start walka` (ETAP R9a): bloki pamięci z emulatora — drużyna, Pokédex, cała VRAM i OAM.
+    apply_start_memory(&mut gb, golden);
 
     // Wynik każdego `Random` z emulatora (ETAP R6: VBlank i NPC), w kolejności wywołań.
     let values = golden.randoms.iter().map(|&(_, add, sub)| (add, sub)).collect();
@@ -110,6 +116,26 @@ fn run_port(data: GameData, script: &Script, golden: &TraceFile) -> Vec<Vec<Opti
         }
     }
     gb.trace.unwrap().rows
+}
+
+/// Zapisuje bloki pamięci stanu startowego (`# pamiec`): kafelki VRAM jako 2bpp, OAM bezpośrednio, resztę po adresie.
+fn apply_start_memory(gb: &mut Gb, golden: &TraceFile) {
+    for (address, bytes) in &golden.start_memory {
+        for (address, byte) in (*address..).zip(bytes) {
+            match address {
+                0x8000..=0x97FF => gb.vram.set_byte_2bpp(usize::from(address - 0x8000), *byte),
+                0xFE00..=0xFE9F => {
+                    if let Some(slot) = gb.vram.oam.get_mut(usize::from(address - 0xFE00)) {
+                        *slot = *byte;
+                    }
+                }
+                _ => assert!(
+                    gb.write_address(address, *byte),
+                    "pamięć startowa: ${address:04X} poza modelem"
+                ),
+            }
+        }
+    }
 }
 
 /// Przebieg od włączenia konsoli (`start wlaczenie`, ETAP R7a): port startuje od `Init` na wyzerowanej pamięci.
@@ -258,7 +284,40 @@ fn check(script_text: &str, csv_text: &str) {
     } else {
         run_port(data, &script, &golden)
     };
-    let (report, interrupted) = compare(&golden, &port, power_on);
+    // Diagnostyka: `RUSTRED_KLATKA=N` wypisuje `wTileMap` portu w klatce N (20 × 18, hex).
+    if let Some(frame) = std::env::var("RUSTRED_KLATKA")
+        .ok()
+        .and_then(|v| v.parse::<usize>().ok())
+        && let Some(map) = port_tile_map(&port, golden.columns.len(), frame)
+    {
+        for row in map.chunks(20) {
+            let line: Vec<String> = row.iter().map(|b| format!("{b:02X}")).collect();
+            eprintln!("{}", line.join(" "));
+        }
+    }
+    // Diagnostyka: `RUSTRED_KOLUMNY=a,b RUSTRED_OD=n RUSTRED_DO=m` — wartości emulator/port w klatkach n–m.
+    if let Ok(names) = std::env::var("RUSTRED_KOLUMNY") {
+        let get = |k: &str, d: usize| std::env::var(k).ok().and_then(|v| v.parse().ok()).unwrap_or(d);
+        let (from, to) = (get("RUSTRED_OD", 0), get("RUSTRED_DO", golden.rows.len()));
+        for name in names.split(',') {
+            let Some(i) = golden.columns.iter().position(|c| c == name) else {
+                continue;
+            };
+            let values: Vec<String> = (from..=to.min(golden.rows.len().saturating_sub(1)))
+                .map(|f| {
+                    let e = golden.rows.get(f).and_then(|r| r.get(i)).copied().unwrap_or(0);
+                    let p = port.get(f).and_then(|r| r.get(i)).copied().flatten().unwrap_or(0);
+                    if e == p {
+                        format!("{f}:{e}")
+                    } else {
+                        format!("{f}:{e}/{p}!")
+                    }
+                })
+                .collect();
+            eprintln!("{name}: {}", values.join(" "));
+        }
+    }
+    let (report, interrupted) = compare(&golden, &port, power_on || script.battle());
     if let Some(report) = report {
         panic!("port różni się od emulatora ({}):\n{report}", golden.origin);
     }
@@ -379,6 +438,66 @@ fn wybor_startera_i_wyzwanie_rywala_klatka_w_klatke() {
         include_str!("golden/starter.wej"),
         include_str!("golden/starter.csv"),
     );
+}
+
+#[test]
+fn dzika_walka_i_ucieczka_klatka_w_klatke() {
+    check(
+        include_str!("golden/dziki_ucieczka.wej"),
+        include_str!("golden/dziki_ucieczka.csv"),
+    );
+}
+
+/// Narzędzia launchera #16 i #18 (ETAP R9a): ze stanu trace'u `dziki_ucieczka` (Route 1, CHARMANDER) prośba
+/// „Następny dziki” stawia gracza na trawie, a „Dzika walka” zaczyna walkę bez trace'u (losowość z modelu `rDIV`).
+#[test]
+fn narzedzia_dzika_walka_i_nastepny_dziki() {
+    use rustred_core::port::HostRequest;
+    let Some(data) = game_data() else { return };
+    let golden = TraceFile::parse(include_str!("golden/dziki_ucieczka.csv")).unwrap();
+    let port = Rc::new(HostPort::new());
+    let data = Rc::new(data);
+    let mut gb = Gb::after_init(port.clone(), data.clone(), DivModel::default());
+    let map = data.map(golden.state("wCurMap").unwrap()).unwrap().label.clone();
+    place_player(
+        &mut gb,
+        &map,
+        golden.state("wXCoord").unwrap(),
+        golden.state("wYCoord").unwrap(),
+    )
+    .unwrap();
+    for (name, value) in &golden.start_state {
+        gb.write_symbol(name, *value);
+    }
+    apply_start_memory(&mut gb, &golden);
+    let grass = rustred_core::tools::grass_positions(&data, data.map_by_label("Route1").unwrap());
+    assert!(grass.len() > 10, "Route 1 ma pola trawy");
+    let mut task = Task::new(overworld_loop(&mut gb));
+    assert_eq!(task.step(), Step::Running);
+    port.request(HostRequest::NextGrass);
+    for _ in 0..10 {
+        assert_eq!(task.step(), Step::Running);
+    }
+    port.request(HostRequest::WildBattle);
+    for _ in 0..1200 {
+        assert_eq!(task.step(), Step::Running);
+    }
+    drop(task);
+    assert!(
+        grass.contains(&(gb.wram.x_coord, gb.wram.y_coord)),
+        "gracz nie stoi na trawie"
+    );
+    assert_ne!(
+        gb.read_symbol("wEnemyMonSpecies2"),
+        Some(0),
+        "brak dzikiego Pokémona"
+    );
+    // `StartBattle` wypuścił CHARMANDERA (wBattleMonSpecies2), walka czeka w menu (`wIsInBattle` = 1).
+    assert_eq!(
+        gb.read_symbol("wBattleMonSpecies2"),
+        gb.read_symbol("wPartySpecies")
+    );
+    assert_eq!(gb.read_symbol("wIsInBattle"), Some(1));
 }
 
 #[test]

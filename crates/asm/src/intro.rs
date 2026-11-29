@@ -82,7 +82,9 @@ pub fn load_intro_data(dir: &PokeredDir, consts: &Constants) -> AsmResult<IntroD
     // Obrazki z tytułu i NIDORINO z przemowy Oaka (ETAP R7b, `LoadFlippedFrontSpriteByMonIndex`).
     let mut species = data.title_mons.clone();
     species.push(u8::try_from(consts.require("NIDORINO")?).map_err(|_| invalid("constants", "NIDORINO"))?);
-    data.mon_pics = load_mon_pics(dir, consts, &species)?;
+    let (fronts, backs) = load_mon_pics(dir, consts, &species)?;
+    data.mon_pics = fronts;
+    data.mon_back_pics = backs;
     Ok(data)
 }
 
@@ -212,17 +214,25 @@ fn load_title(dir: &PokeredDir, consts: &Constants, data: &mut IntroData) -> Asm
     Ok(())
 }
 
-/// Obrazki z przodu podanych gatunków: gatunek → plik statystyk (`db DEX_X`) → `dw XPicFront` →
-/// `gfx/pics.asm` (`XPicFront:: INCBIN "….pic"`) → PNG.
-fn load_mon_pics(dir: &PokeredDir, consts: &Constants, species: &[u8]) -> AsmResult<Vec<MonPic>> {
+/// Obrazki z przodu i z tyłu wszystkich gatunków (ETAP R9a; wcześniej tylko `species`): gatunek → plik statystyk
+/// (`db DEX_X`) → `dw XPicFront, XPicBack` → `gfx/pics.asm` (`XPicFront:: INCBIN "….pic"`) → PNG. Gatunki
+/// z `species` muszą mieć obrazek.
+fn load_mon_pics(
+    dir: &PokeredDir,
+    consts: &Constants,
+    species: &[u8],
+) -> AsmResult<(Vec<MonPic>, Vec<MonPic>)> {
     let pics_file = "gfx/pics.asm";
-    let pics = asm(dir, pics_file)?;
+    // Mew ma obrazki w osobnym pliku (`data/pokemon/mew.asm`), dołączonym do banku w `main.asm`.
+    let pics = format!("{}\n{}", asm(dir, pics_file)?, asm(dir, "data/pokemon/mew.asm")?);
     let mut out: Vec<MonPic> = Vec::new();
+    let mut backs: Vec<MonPic> = Vec::new();
     for name in dir.list_files("data/pokemon/base_stats", "asm")? {
         let file = format!("data/pokemon/base_stats/{name}");
         let text = asm(dir, &file)?;
         let mut dex = None;
         let mut front = None;
+        let mut back = None;
         for raw in text.lines() {
             let (word, args) = keyword(strip_comment(raw));
             match word {
@@ -232,7 +242,11 @@ fn load_mon_pics(dir: &PokeredDir, consts: &Constants, species: &[u8]) -> AsmRes
                         .and_then(|a| a.strip_prefix("DEX_"))
                         .map(str::to_owned);
                 }
-                "dw" if front.is_none() => front = split_args(args).first().map(|s| (*s).to_owned()),
+                "dw" if front.is_none() => {
+                    let list = split_args(args);
+                    front = list.first().map(|s| (*s).to_owned());
+                    back = list.get(1).map(|s| (*s).to_owned());
+                }
                 _ => {}
             }
         }
@@ -240,26 +254,16 @@ fn load_mon_pics(dir: &PokeredDir, consts: &Constants, species: &[u8]) -> AsmRes
             return Err(invalid(&file, "brak `db DEX_…` albo `dw …PicFront`"));
         };
         let id = u8::try_from(consts.require(&dex)?).map_err(|_| invalid(&file, "numer gatunku"))?;
-        if !species.contains(&id) || out.iter().any(|p| p.species == id) {
+        if out.iter().any(|p| p.species == id) {
             continue;
         }
-        let path = pic_path(&pics, &front).ok_or_else(|| invalid(pics_file, format!("brak {front}")))?;
-        let png = path
-            .strip_suffix(".pic")
-            .map(|p| format!("{p}.png"))
-            .ok_or_else(|| invalid(pics_file, format!("{front}: oczekiwano .pic")))?;
-        let img = image(dir, &png)?;
-        let (width, height) = (img.width_tiles(), img.height_tiles());
-        if !(1..=7).contains(&width) || !(1..=7).contains(&height) {
-            return Err(invalid(&png, "obrazek większy niż 7×7 kafelków"));
+        out.push(read_pic(dir, &pics, &front, id, &dex)?);
+        if let Some(back) = back {
+            backs.push(read_pic(dir, &pics, &back, id, &dex)?);
         }
-        out.push(MonPic {
-            species: id,
-            name: dex,
-            width: u8::try_from(width).unwrap_or(7),
-            height: u8::try_from(height).unwrap_or(7),
-            tiles: img.tiles(),
-        });
+        if out.len() > 256 {
+            return Err(invalid("data/pokemon/base_stats", "za dużo gatunków"));
+        }
     }
     if let Some(missing) = species.iter().find(|s| !out.iter().any(|p| p.species == **s)) {
         return Err(invalid(
@@ -267,7 +271,35 @@ fn load_mon_pics(dir: &PokeredDir, consts: &Constants, species: &[u8]) -> AsmRes
             format!("brak obrazka gatunku {missing}"),
         ));
     }
-    Ok(out)
+    Ok((out, backs))
+}
+
+/// Obrazek z etykiety `gfx/pics.asm` (`label:: INCBIN "….pic"` → PNG obok), najwyżej 7×7 kafelków.
+pub(crate) fn read_pic(
+    dir: &PokeredDir,
+    pics: &str,
+    label: &str,
+    species: u8,
+    name: &str,
+) -> AsmResult<MonPic> {
+    let pics_file = "gfx/pics.asm";
+    let path = pic_path(pics, label).ok_or_else(|| invalid(pics_file, format!("brak {label}")))?;
+    let png = path
+        .strip_suffix(".pic")
+        .map(|p| format!("{p}.png"))
+        .ok_or_else(|| invalid(pics_file, format!("{label}: oczekiwano .pic")))?;
+    let img = image(dir, &png)?;
+    let (width, height) = (img.width_tiles(), img.height_tiles());
+    if !(1..=7).contains(&width) || !(1..=7).contains(&height) {
+        return Err(invalid(&png, "obrazek większy niż 7×7 kafelków"));
+    }
+    Ok(MonPic {
+        species,
+        name: name.to_owned(),
+        width: u8::try_from(width).unwrap_or(7),
+        height: u8::try_from(height).unwrap_or(7),
+        tiles: img.tiles(),
+    })
 }
 
 /// Ścieżka z `Etykieta:: INCBIN "ścieżka"` w `gfx/pics.asm`.

@@ -65,6 +65,34 @@ fn bity_przyciskow_i_flag_zgadzaja_sie_z_pokered() {
     let all_r7b = rustred_asm::loader::load_constants(&dir).unwrap();
     for (name, value) in [
         ("PALLET_TOWN", hw::PALLET_TOWN),
+        ("OPP_ID_OFFSET", hw::OPP_ID_OFFSET),
+        ("FOREST", hw::FOREST),
+        ("POKEMON_TOWER_1F", hw::POKEMON_TOWER_1F),
+        ("POKEMON_TOWER_3F", hw::POKEMON_TOWER_3F),
+        ("POKEMON_TOWER_7F", hw::POKEMON_TOWER_7F),
+        ("OAKS_LAB", hw::OAKS_LAB),
+        ("CINNABAR_GYM", hw::CINNABAR_GYM),
+        ("SAFARI_ZONE_EAST", hw::SAFARI_ZONE_EAST),
+        ("SAFARI_ZONE_CENTER_REST_HOUSE", hw::SAFARI_ZONE_CENTER_REST_HOUSE),
+        ("SILPH_SCOPE", hw::SILPH_SCOPE),
+        ("RESTLESS_SOUL", hw::RESTLESS_SOUL),
+        ("MON_GHOST", hw::MON_GHOST),
+        ("BATTLE_TYPE_OLD_MAN", hw::BATTLE_TYPE_OLD_MAN),
+        ("BATTLE_TYPE_SAFARI", hw::BATTLE_TYPE_SAFARI),
+        ("ATKDEFDV_TRAINER", hw::ATKDEFDV_TRAINER),
+        ("SPDSPCDV_TRAINER", hw::SPDSPCDV_TRAINER),
+        ("LINK_STATE_BATTLING", hw::LINK_STATE_BATTLING),
+        ("HP_BAR_RED", hw::HP_BAR_RED),
+        ("BIT_LOW_HEALTH_ALARM", hw::BIT_LOW_HEALTH_ALARM),
+        ("MESSAGE_BOX", hw::MESSAGE_BOX),
+        ("BATTLE_MENU_TEMPLATE", hw::BATTLE_MENU_TEMPLATE),
+        ("SAFARI_BATTLE_MENU_TEMPLATE", hw::SAFARI_BATTLE_MENU_TEMPLATE),
+        ("TWO_OPTION_MENU", hw::TWO_OPTION_MENU),
+        ("NUM_STAT_MODS", hw::NUM_STAT_MODS),
+        ("FIRST_SE_ID", hw::FIRST_SE_ID),
+        ("TOSS_ANIM", hw::TOSS_ANIM),
+        ("POOF_ANIM", hw::POOF_ANIM),
+        ("GROWL", hw::GROWL),
         ("BIT_DEBUG_MODE", hw::BIT_DEBUG_MODE),
         ("BIT_FLY_OR_DUNGEON_WARP", hw::BIT_FLY_OR_DUNGEON_WARP),
         ("BIT_DUNGEON_WARP", hw::BIT_DUNGEON_WARP),
@@ -352,7 +380,7 @@ fn adresy_zmiennych_zgadzaja_sie_z_pokered_sym() {
             .unwrap_or_else(|| panic!("{} nie ma w pokered.sym ani w hardware.inc", symbol.name));
         assert_eq!(address, i32::from(symbol.address), "{}", symbol.name);
     }
-    for (name, address) in rustred_core::mem::ALIASES {
+    for (name, address) in rustred_core::mem::ALIASES.iter().chain(rustred_core::ram::LABELS) {
         assert_eq!(sym.get(*name).map(|s| s.address), Some(*address), "{name}");
     }
 }
@@ -577,12 +605,59 @@ fn grafiki_intro_jak_z_makefile() {
     // 1bpp: każdy bajt to wiersz; `FarCopyDataDouble` zapisuje go dwa razy (oba bity).
     let version: Vec<u8> = to_2bpp(&data.version).chunks(2).map(|p| p[0]).collect();
     assert_eq!(version, cat(&["gfx/title/red_version.1bpp"]));
-    assert_eq!(data.mon_pics.len(), 17); // 16 z tytułu i NIDORINO (ETAP R7b)
+    // Wszystkie gatunki z przodu i z tyłu (ETAP R9a).
+    assert_eq!(data.mon_pics.len(), 151);
+    assert_eq!(data.mon_back_pics.len(), 151);
     for pic in &data.mon_pics {
         let file = format!("gfx/pokemon/front/{}.2bpp", pic.name.to_lowercase());
         if let Some(bytes) = built(&dir, &file) {
             assert_eq!(to_2bpp(&pic.tiles), bytes, "{file}");
         }
+    }
+    for pic in &data.mon_back_pics {
+        assert_eq!((pic.width, pic.height), (4, 4), "{}", pic.name);
+        let file = format!("gfx/pokemon/back/{}b.2bpp", pic.name.to_lowercase());
+        if let Some(bytes) = built(&dir, &file) {
+            assert_eq!(to_2bpp(&pic.tiles), bytes, "{file}");
+        }
+    }
+}
+
+#[test]
+fn dane_walk_z_pokered() {
+    let Some(dir) = pokered() else { return };
+    let consts = rustred_asm::loader::load_constants(&dir).unwrap();
+    let data = rustred_asm::battle::load_battle_data(&dir, &consts).unwrap();
+    let route1 = usize::try_from(consts.require("ROUTE_1").unwrap()).unwrap();
+    let pidgey = u8::try_from(consts.require("PIDGEY").unwrap()).unwrap();
+    let rattata = u8::try_from(consts.require("RATTATA").unwrap()).unwrap();
+    let map = data.wild[route1];
+    assert_eq!(map.grass_rate, 25);
+    assert_eq!(map.grass[..4], [3, pidgey, 3, rattata]);
+    assert_eq!(map.water_rate, 0);
+    assert_eq!(data.wild[0].grass_rate, 0); // PALLET_TOWN: NothingWildMons
+    assert_eq!(data.slot_chances.len(), 10);
+    assert_eq!(data.slot_chances[0], [50, 0]);
+    assert_eq!(data.dungeon_maps1.len(), 4);
+    assert_eq!(data.dungeon_maps2.len(), 4);
+    assert_eq!(data.circle_data.len(), 5);
+    assert_eq!(data.circle_data[0], [2, 3, 5, 4, 9, 0xFF]);
+    assert_eq!(data.half_circle1.len(), 10);
+    assert_eq!(data.flash_palettes.len(), 12);
+    assert_eq!(data.red_back.width, 4);
+    // Animacje: 165 ruchów i animacje specjalne za `assert_table_length NUM_ATTACKS`.
+    assert!(data.anims.animations.len() > 200);
+    assert_eq!(data.anims.animations[usize::from(hw::POOF_ANIM) - 1].len(), 3);
+    let one_bpp =
+        |tiles: &[rustred_core::data::Tile]| -> Vec<u8> { to_2bpp(tiles).chunks(2).map(|p| p[0]).collect() };
+    if let Some(bytes) = built(&dir, "gfx/battle/battle_hud_1.1bpp") {
+        assert_eq!(one_bpp(&data.hud_tiles1), bytes);
+    }
+    if let Some(bytes) = built(&dir, "gfx/battle/balls.2bpp") {
+        assert_eq!(to_2bpp(&data.pokeball_tiles), bytes);
+    }
+    if let Some(bytes) = built(&dir, "gfx/font/font_battle_extra.2bpp") {
+        assert_eq!(to_2bpp(&data.hp_bar_status), bytes);
     }
 }
 

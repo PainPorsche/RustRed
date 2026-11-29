@@ -152,17 +152,7 @@ async fn calc_stat_vblank(
     mon: &[u8; PARTYMON_STRUCT_LENGTH],
 ) {
     *ordinal += 1;
-    gb.calc_stat_calls = gb.calc_stat_calls.saturating_add(1);
-    let row = gb.trace.as_ref().map_or(usize::MAX, |t| t.rows.len());
-    let calls = gb.calc_stat_calls;
-    let interrupted = match gb.stat_interrupts.as_mut() {
-        Some(list) => list
-            .iter()
-            .position(|&(r, c)| r == row && c == calls)
-            .map(|i| list.remove(i))
-            .is_some(),
-        None => matches!(*ordinal, 1 | 3),
-    };
+    let interrupted = take_stat_interrupt(gb).unwrap_or(matches!(*ordinal, 1 | 3));
     if interrupted {
         if let Some(dest) = gb.wram.party_mons.get_mut(slot) {
             dest.copy_from_slice(mon); // bajty zapisane przed tym `CalcStat`
@@ -171,14 +161,35 @@ async fn calc_stat_vblank(
     }
 }
 
+/// Wejście w `CalcStat`: liczy wywołania od ostatniego VBlank i mówi, czy golden trace ma w nim przerwanie VBlank
+/// ([`Gb::stat_interrupts`], D60); `None` poza testami zgodności (wtedy wywołujący przyjmuje przybliżenie).
+pub fn take_stat_interrupt(gb: &mut Gb) -> Option<bool> {
+    gb.calc_stat_calls = gb.calc_stat_calls.saturating_add(1);
+    let row = gb.trace.as_ref().map_or(usize::MAX, |t| t.rows.len());
+    let calls = gb.calc_stat_calls;
+    gb.stat_interrupts.as_mut().map(|list| {
+        list.iter()
+            .position(|&(r, c)| r == row && c == calls)
+            .map(|i| list.remove(i))
+            .is_some()
+    })
+}
+
 /// Statystyka `stat` (1 = HP … 5 = specjalna) z bazy, DV i poziomu, bez punktów doświadczenia statystyk.
 ///
 /// # Źródło asm
 /// `home/move_mon.asm` → `CalcStat` z `b = 0` (bez `.statExpLoop`): ((baza + DV) × 2) × poziom / 100 + 5, dla HP
 /// + poziom + 10 (DV HP z najmłodszych bitów pozostałych DV), limit 999.
 fn calc_stat(header: &[u8; 28], mon: &[u8; PARTYMON_STRUCT_LENGTH], stat: u8, level: u8) -> u16 {
+    calc_stat_value(header, [mon[MON_DVS], mon[MON_DVS + 1]], stat, level)
+}
+
+/// Statystyka `stat` z nagłówka (`wMonHeader`), DV (atak/obrona, szybkość/specjalna) i poziomu, bez punktów
+/// doświadczenia statystyk (`CalcStat` z `b = 0`).
+#[must_use]
+pub fn calc_stat_value(header: &[u8; 28], dvs: [u8; 2], stat: u8, level: u8) -> u16 {
     let base = u32::from(header.get(usize::from(stat)).copied().unwrap_or(0));
-    let (atk_def, spd_spc) = (mon[MON_DVS], mon[MON_DVS + 1]);
+    let [atk_def, spd_spc] = dvs;
     let dv = match stat {
         2 => atk_def >> 4,
         3 => atk_def & 0xF,
@@ -218,6 +229,15 @@ fn calc_experience(gb: &Gb, growth: u8, level: u8) -> u32 {
 /// `.alreadyKnowsCheckLoop`, `.findEmptySlotLoop`, `WriteMonMoves_ShiftMoveData`).
 fn write_mon_moves(gb: &mut Gb, mon: &mut [u8; PARTYMON_STRUCT_LENGTH], species: u8, level: u8) {
     gb.wram.naming_screen_name_length = 0; // wLearningMovesFromDayCare (ten sam bajt)
+    let mut moves = [0_u8; 4];
+    moves.copy_from_slice(&mon[MON_MOVES..MON_MOVES + 4]);
+    write_moves(gb, &mut moves, species, level);
+    mon[MON_MOVES..MON_MOVES + 4].copy_from_slice(&moves);
+}
+
+/// Ruchy z listy poziomów (do `level` włącznie) dopisane do `moves` (`WriteMonMoves` dla dowolnej struktury, np.
+/// `wEnemyMonMoves`; ETAP R9a).
+pub fn write_moves(gb: &Gb, moves: &mut [u8; 4], species: u8, level: u8) {
     let learnset = gb
         .data
         .pokemon
@@ -229,7 +249,6 @@ fn write_mon_moves(gb: &mut Gb, mon: &mut [u8; PARTYMON_STRUCT_LENGTH], species:
         if level < move_level {
             break;
         }
-        let moves = &mut mon[MON_MOVES..MON_MOVES + 4];
         if moves.contains(&id) {
             continue;
         }

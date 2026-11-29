@@ -94,7 +94,7 @@ pub fn disable_auto_text_box_drawing(gb: &mut Gb) {
 /// `wMenuJoypadPollCount` jest tylko czytany (asm nie zapisuje zmniejszonej wartości) — limit działa dla 1.
 ///
 /// # Uproszczenia
-/// `AnimatePartyMon` (menu drużyny) i dźwięk `SFX_PRESS_AB` — późniejsze etapy. Pętla bez `DelayFrame` jak
+/// `AnimatePartyMon` (menu drużyny) — późniejsze etapy; `SFX_PRESS_AB` tylko jako czas ([`crate::home::audio`]). Pętla bez `DelayFrame` jak
 /// w [`crate::home::text::wait_for_text_scroll_button_press`].
 ///
 /// # Errors
@@ -161,7 +161,11 @@ pub async fn handle_menu_input(gb: &mut Gb) -> GameResult<u8> {
             if !finish {
                 continue 'loop1;
             }
-            let _ = b & (PAD_A | PAD_B); // SFX_PRESS_AB — dźwięk pominięty
+            if gb.hram.joy5 & (PAD_A | PAD_B) != 0
+                && gb.wram.misc_flags & (1 << crate::hw::BIT_NO_MENU_BUTTON_SOUND) == 0
+            {
+                crate::home::audio::play_sound(gb, crate::home::audio::Sfx::PressAb);
+            }
             restore(gb);
             return Ok(gb.hram.joy5);
         }

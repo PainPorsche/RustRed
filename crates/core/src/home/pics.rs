@@ -35,6 +35,8 @@ const UNCOMPRESS_FRAMES: &[(&str, u8)] = &[
     ("Rival1Pic", 33),
     ("ShrinkPic1", 28),
     ("ShrinkPic2", 28),
+    // ETAP R9a: dzikie Pokémony (golden trace `dziki_ucieczka`, muzyka walki).
+    ("RATTATA", 19),
 ];
 
 /// Obrazki odbite (`wSpriteFlipped` ≠ 0, strona Pokédexu): przerwania `VBlank` w trakcie dekompresji i przedział

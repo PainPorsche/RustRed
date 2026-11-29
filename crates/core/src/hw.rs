@@ -450,3 +450,61 @@ pub const BIT_TRAINER: u8 = 6;
 pub const BIT_ITEM: u8 = 7;
 /// `wStatusFlags4`, bit `BIT_GOT_STARTER`.
 pub const BIT_GOT_STARTER: u8 = 3;
+
+// ETAP R9a: walki.
+/// `OPP_ID_OFFSET` — numery przeciwników-trenerów zaczynają się od 200.
+pub const OPP_ID_OFFSET: u8 = 200;
+/// `FOREST` (`constants/tileset_constants.asm`).
+pub const FOREST: u8 = 3;
+/// `POKEMON_TOWER_1F`.
+pub const POKEMON_TOWER_1F: u8 = 0x8E;
+/// `POKEMON_TOWER_3F`.
+pub const POKEMON_TOWER_3F: u8 = 0x90;
+/// `POKEMON_TOWER_7F`.
+pub const POKEMON_TOWER_7F: u8 = 0x94;
+/// `OAKS_LAB`.
+pub const OAKS_LAB: u8 = 0x28;
+/// `CINNABAR_GYM`.
+pub const CINNABAR_GYM: u8 = 0xA6;
+/// `SAFARI_ZONE_EAST`.
+pub const SAFARI_ZONE_EAST: u8 = 0xD9;
+/// `SAFARI_ZONE_CENTER_REST_HOUSE`.
+pub const SAFARI_ZONE_CENTER_REST_HOUSE: u8 = 0xDD;
+/// `SILPH_SCOPE`.
+pub const SILPH_SCOPE: u8 = 0x48;
+/// `RESTLESS_SOUL` (= `MAROWAK`).
+pub const RESTLESS_SOUL: u8 = 0x91;
+/// `MON_GHOST`.
+pub const MON_GHOST: u8 = 0xB8;
+/// `BATTLE_TYPE_OLD_MAN`.
+pub const BATTLE_TYPE_OLD_MAN: u8 = 1;
+/// `BATTLE_TYPE_SAFARI`.
+pub const BATTLE_TYPE_SAFARI: u8 = 2;
+/// `ATKDEFDV_TRAINER`.
+pub const ATKDEFDV_TRAINER: u8 = 0x98;
+/// `SPDSPCDV_TRAINER`.
+pub const SPDSPCDV_TRAINER: u8 = 0x88;
+/// `HP_BAR_RED`.
+pub const HP_BAR_RED: u8 = 2;
+/// `wLowHealthAlarm`, bit `BIT_LOW_HEALTH_ALARM`.
+pub const BIT_LOW_HEALTH_ALARM: u8 = 7;
+/// `MESSAGE_BOX` (`wTextBoxID`).
+pub const MESSAGE_BOX: u8 = 1;
+/// `BATTLE_MENU_TEMPLATE`.
+pub const BATTLE_MENU_TEMPLATE: u8 = 0x0B;
+/// `SAFARI_BATTLE_MENU_TEMPLATE`.
+pub const SAFARI_BATTLE_MENU_TEMPLATE: u8 = 0x1B;
+/// `TWO_OPTION_MENU`.
+pub const TWO_OPTION_MENU: u8 = 0x14;
+/// `PARTYMON_STRUCT_LENGTH`.
+pub const PARTYMON_STRUCT_LENGTH: u8 = 44;
+/// `NUM_STAT_MODS`.
+pub const NUM_STAT_MODS: u8 = 8;
+/// `FIRST_SE_ID` — polecenia animacji ≥ $C0 to efekty specjalne.
+pub const FIRST_SE_ID: u8 = 0xC0;
+/// `TOSS_ANIM`.
+pub const TOSS_ANIM: u8 = 0xC1;
+/// `POOF_ANIM`.
+pub const POOF_ANIM: u8 = 0xC3;
+/// `GROWL` (animacja bez czyszczenia OAM między blokami).
+pub const GROWL: u8 = 0x2D;

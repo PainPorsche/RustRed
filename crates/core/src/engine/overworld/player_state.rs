@@ -105,6 +105,34 @@ pub fn is_player_standing_on_door_tile_or_warp_tile(gb: &mut Gb) -> bool {
     warp
 }
 
+/// Czy gracz stoi na warpie (po walce): ustawia `wDestinationWarpID`, `hWarpDestinationMap`
+/// i `BIT_STANDING_ON_WARP`.
+///
+/// # Źródło asm
+/// `engine/overworld/player_state.asm` → `IsPlayerStandingOnWarp` (`.loop`, `.nextWarp1`, `.nextWarp2`).
+///
+/// # Uproszczenia
+/// Brak.
+pub fn is_player_standing_on_warp(gb: &mut Gb) {
+    let count = usize::from(gb.wram.number_of_warps);
+    for i in 0..count {
+        let entry = gb
+            .wram
+            .warp_entries
+            .get(i * 4..i * 4 + 4)
+            .map(|e| [e[0], e[1], e[2], e[3]]);
+        let Some([y, x, warp, map]) = entry else {
+            return;
+        };
+        if y == gb.wram.y_coord && x == gb.wram.x_coord {
+            gb.wram.destination_warp_id = warp;
+            gb.hram.warp_destination_map = map;
+            gb.wram.movement_flags |= 1 << crate::hw::BIT_STANDING_ON_WARP;
+            return;
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -48,6 +48,115 @@ pub struct GameData {
     pub oak_speech: OakSpeechData,
     /// Dane gatunków i ruchów (ETAP R8b).
     pub pokemon: PokemonData,
+    /// Dane walk: dzikie Pokémony, przejścia, grafiki HUD (ETAP R9a).
+    pub battle: BattleData,
+}
+
+/// Dzikie Pokémony jednej mapy (`def_grass_wildmons`, `def_water_wildmons`): częstość i 10 slotów (poziom,
+/// gatunek). Przy częstości 0 sloty są zerami i `LoadWildData` ich nie kopiuje.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct WildMap {
+    /// Częstość spotkań w trawie (`wGrassRate`).
+    pub grass_rate: u8,
+    /// Sloty w trawie (`wGrassMons`): poziom, gatunek × 10.
+    pub grass: [u8; 20],
+    /// Częstość spotkań na wodzie (`wWaterRate`).
+    pub water_rate: u8,
+    /// Sloty na wodzie (`wWaterMons`).
+    pub water: [u8; 20],
+}
+
+/// Połówka koła przejścia (`half_circle` w `battle_transitions.asm`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct HalfCircle {
+    /// `CIRCLE_RIGHT` (1) — kafelki w prawo; `CIRCLE_LEFT` (0) — w lewo.
+    pub right: bool,
+    /// Numer tabeli `BattleTransition_CircleData1–5` (od 0).
+    pub data: u8,
+    /// Kolumna kafelka startowego (`dwcoord`).
+    pub x: u8,
+    /// Wiersz kafelka startowego.
+    pub y: u8,
+}
+
+/// Ramka `DisplayTextBoxID`: id, rogi (x1, y1, x2, y2) i opcjonalny napis (etykieta tekstu, x, y).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct TextBox {
+    /// `wTextBoxID`.
+    pub id: u8,
+    /// Lewy górny i prawy dolny róg (x1, y1, x2, y2).
+    pub corners: [u8; 4],
+    /// Napis: indeks tekstu w [`TextData::bodies`] i pozycja (x, y).
+    pub text: Option<(u16, u8, u8)>,
+}
+
+/// Dane walk (ETAP R9a).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct BattleData {
+    /// Dzikie Pokémony map (`WildDataPointers`, indeks = numer mapy).
+    pub wild: Vec<WildMap>,
+    /// `WildMonEncounterSlotChances`: (suma narastająca − 1, slot × 2).
+    pub slot_chances: Vec<[u8; 2]>,
+    /// `DungeonMaps1` (bez końcowego $FF).
+    pub dungeon_maps1: Vec<u8>,
+    /// `DungeonMaps2`: pary (od, do).
+    pub dungeon_maps2: Vec<[u8; 2]>,
+    /// `BattleTransition_CircleData1–5` (z końcowym −1).
+    pub circle_data: Vec<Vec<u8>>,
+    /// `BattleTransition_HalfCircle1`.
+    pub half_circle1: Vec<HalfCircle>,
+    /// `BattleTransition_HalfCircle2`.
+    pub half_circle2: Vec<HalfCircle>,
+    /// `BattleTransition_FlashScreenPalettes` (bez końcowego 1).
+    pub flash_palettes: Vec<u8>,
+    /// `BattleTransitionTile` (`gfx/overworld/battle_transition.png`; jeden kafelek).
+    pub transition_tile: Vec<Tile>,
+    /// `BattleHudTiles1` (1bpp, kopiowane „podwójnie” do `vChars2` $6D).
+    pub hud_tiles1: Vec<Tile>,
+    /// `BattleHudTiles2` + `BattleHudTiles3` (1bpp, do `vChars2` $73).
+    pub hud_tiles2: Vec<Tile>,
+    /// `HpBarAndStatusGraphics` (`gfx/font/font_battle_extra.png`, do `vChars2` $62).
+    pub hp_bar_status: Vec<Tile>,
+    /// `PokeballTileGraphics` (`gfx/battle/balls.png`, do `vSprites` $31).
+    pub pokeball_tiles: Vec<Tile>,
+    /// `PlayerBattleHUDGraphicsTiles` (3 bajty).
+    pub player_hud_tiles: [u8; 3],
+    /// `EnemyBattleHUDGraphicsTiles` (3 bajty).
+    pub enemy_hud_tiles: [u8; 3],
+    /// `RedPicBack` (4×4 kafelki).
+    pub red_back: MonPic,
+    /// `OldManPicBack`.
+    pub old_man_back: MonPic,
+    /// `GhostPic`.
+    pub ghost: MonPic,
+    /// Animacje walki.
+    pub anims: AnimData,
+    /// `DownscaledMonTiles_5x5` (`gfx/pokemon/downscaled_5x5.tilemap`).
+    pub downscaled_5x5: Vec<u8>,
+    /// `DownscaledMonTiles_3x3`.
+    pub downscaled_3x3: Vec<u8>,
+}
+
+/// Dane animacji walki (ETAP R9a): polecenia, podanimacje, bloki klatek, współrzędne, efekty specjalne, kafelki.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct AnimData {
+    /// `AttackAnimationPointers` (indeks = numer animacji − 1): bajty poleceń bez końcowego −1 — podanimacja
+    /// `[(tileset << 6) | opóźnienie, dźwięk − 1, podanimacja]`, efekt specjalny `[id ≥ FIRST_SE_ID, dźwięk − 1]`.
+    pub animations: Vec<Vec<u8>>,
+    /// `SubanimationPointers`: bajt `(typ << 5) | n` i n wpisów `[blok, współrzędne, tryb]`.
+    pub subanimations: Vec<Vec<u8>>,
+    /// `FrameBlockPointers`: liczba kafelków i wpisy `[Y, X, kafelek, atrybuty]`.
+    pub frame_blocks: Vec<Vec<u8>>,
+    /// `FrameBlockBaseCoords`: (Y, X).
+    pub base_coords: Vec<[u8; 2]>,
+    /// `AnimationIdSpecialEffects`: (numer animacji, procedura).
+    pub anim_special_effects: Vec<(u8, String)>,
+    /// `SpecialEffectPointers`: (numer efektu, procedura).
+    pub special_effects: Vec<(u8, String)>,
+    /// `MoveAnimationTiles0` (`gfx/battle/move_anim_0.png`).
+    pub tiles0: Vec<Tile>,
+    /// `MoveAnimationTiles1`.
+    pub tiles1: Vec<Tile>,
 }
 
 /// Statystyki bazowe gatunku (`base_stats/*.asm`, nagłówek kopiowany przez `GetMonHeader`).
@@ -231,8 +340,10 @@ pub struct IntroData {
     pub title_mons: Vec<u8>,
     /// `STARTER1`–`STARTER3`.
     pub starters: [u8; 3],
-    /// Obrazki z przodu Pokémonów z `TitleMons`.
+    /// Obrazki z przodu wszystkich gatunków (ETAP R9a; wcześniej tylko z `TitleMons`).
     pub mon_pics: Vec<MonPic>,
+    /// Obrazki z tyłu wszystkich gatunków (`XPicBack`, 4×4 kafelki; ETAP R9a).
+    pub mon_back_pics: Vec<MonPic>,
 }
 
 impl IntroData {
@@ -240,6 +351,12 @@ impl IntroData {
     #[must_use]
     pub fn mon_pic(&self, species: u8) -> Option<&MonPic> {
         self.mon_pics.iter().find(|p| p.species == species)
+    }
+
+    /// Obrazek z tyłu gatunku `species`.
+    #[must_use]
+    pub fn mon_back_pic(&self, species: u8) -> Option<&MonPic> {
+        self.mon_back_pics.iter().find(|p| p.species == species)
     }
 }
 
@@ -269,6 +386,8 @@ pub struct Bookshelf {
 /// Teksty i grafiki tekstu wczytane z pokered.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct TextData {
+    /// `TextBoxCoordTable` i `TextBoxTextAndCoordTable` (`data/text_boxes.asm`, `DisplayTextBoxID`; ETAP R9a).
+    pub text_boxes: Vec<TextBox>,
     /// Nazwy etykiet tekstów (indeks = numer tekstu).
     pub names: Vec<String>,
     /// Treści tekstów.

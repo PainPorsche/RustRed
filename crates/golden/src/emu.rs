@@ -35,6 +35,8 @@ pub struct RecordPlan {
     pub columns: Vec<(String, Source)>,
     /// Stan startowy (nazwa, adres).
     pub start_state: Vec<(String, u16)>,
+    /// Bloki pamięci stanu startowego walki (adres, długość; ETAP R9a).
+    pub start_memory: Vec<(u16, u16)>,
     /// Adres `Init` (początek nagrania od włączenia konsoli).
     pub init: u16,
     /// Adres `hLoadedROMBank` (diagnostyka PC).
@@ -80,6 +82,16 @@ pub struct Emulator {
     view_calls: u8,
     /// Wejścia w `CalcStat` od ostatniego VBlank (D60).
     stat_calls: u8,
+    /// Co ile klatek (licząc od włączenia, z przygotowaniem) zapisać obraz LCD; 0 = wcale (diagnostyka `--zrzuty`).
+    pub shot_every: u64,
+    /// Numer klatki od włączenia konsoli.
+    frame_no: u64,
+    /// Zapisane obrazy: (numer klatki, 160×144 odcieni szarości).
+    pub shots: Vec<(u64, Vec<u8>)>,
+    /// Numer klatki od włączenia, w której zaczęło się nagranie (`start`).
+    pub start_frame: u64,
+    /// Diagnostyka `--ram K1-K2:ADRES:DŁUGOŚĆ`: bajty RAM w nagranych klatkach K1–K2 (wypisywane na stderr).
+    pub ram_dump: Option<(usize, usize, u16, u16)>,
 }
 
 /// Przyciski `PAD_*` i odpowiadające im klawisze emulatora.
@@ -106,6 +118,11 @@ impl Emulator {
             update_sprites_calls: 0,
             view_calls: 0,
             stat_calls: 0,
+            shot_every: 0,
+            frame_no: 0,
+            shots: Vec::new(),
+            start_frame: 0,
+            ram_dump: None,
         })
     }
 
@@ -322,11 +339,29 @@ impl Emulator {
                         let key = trace.rows.len();
                         let randoms = recording.then_some((&mut trace.randoms, key));
                         self.next_vblank(plan, randoms)?;
+                        self.frame_no += 1;
+                        if self.shot_every != 0 && self.frame_no.is_multiple_of(self.shot_every) {
+                            let rgb = self.gb.ppu().frame_buffer();
+                            let gray = rgb.as_chunks::<3>().0.iter().map(|p| p[0]).collect();
+                            self.shots.push((self.frame_no, gray));
+                        }
                         if recording {
                             trace
                                 .rows
                                 .push(plan.columns.iter().map(|(_, s)| self.sample(*s)).collect());
                             pcs.push(self.interrupted_pc(plan));
+                            if let Some((from, to, address, len)) = self.ram_dump
+                                && (from..=to).contains(&(trace.rows.len() - 1))
+                            {
+                                let frame = trace.rows.len() - 1;
+                                let bytes: Vec<String> = (0..len)
+                                    .map(|i| format!("{:02X}", self.read(address.wrapping_add(i))))
+                                    .collect();
+                                #[allow(clippy::print_stderr)] // diagnostyka na żądanie
+                                {
+                                    eprintln!("ram {frame} ${address:04X}: {}", bytes.join(" "));
+                                }
+                            }
                             if let Some((calls, offset, in_random)) = self.interrupted_update_sprites(plan) {
                                 trace.sprite_interrupts.push((key, calls, offset, in_random));
                             }
@@ -349,13 +384,22 @@ impl Emulator {
                     let value = self.read(address) | bit;
                     self.gb.mmu().write(address, value);
                 }
-                Command::Start => {
+                Command::Start | Command::StartBattle => {
                     self.set_buttons(0);
                     self.wait_for_overworld_loop(plan)?;
                     trace.start_state = plan
                         .start_state
                         .iter()
                         .map(|(name, address)| (name.clone(), self.read(*address)))
+                        .collect();
+                    self.start_frame = self.frame_no;
+                    trace.start_memory = plan
+                        .start_memory
+                        .iter()
+                        .map(|&(address, len)| {
+                            let bytes = (0..len).map(|i| self.read(address.wrapping_add(i))).collect();
+                            (address, bytes)
+                        })
                         .collect();
                     recording = true;
                 }

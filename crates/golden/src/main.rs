@@ -225,6 +225,56 @@ const INTRO_COLUMNS: &[&str] = &[
     "wPartySpecies",
 ];
 
+/// Dodatkowe kolumny nagrań walki (`start walka`, ETAP R9a): zmienne walki i dzikich Pokémonów; `#etykieta:n`
+/// = skrót `n` bajtów od etykiety. Razem z [`INTRO_COLUMNS`] (VRAM, LCD).
+const BATTLE_COLUMNS: &[&str] = &[
+    "wIsInBattle",
+    "wBattleType",
+    "wEnemyMonSpecies2",
+    "wBattleMonSpecies2",
+    "wCurEnemyLevel",
+    "wBattleResult",
+    "wNumRunAttempts",
+    "wActionResultOrTookBattleTurn",
+    "wPlayerMonNumber",
+    "wWhichPokemon",
+    "wFirstMonsNotOutYet",
+    "wEscapedFromBattle",
+    "wPartyGainExpFlags",
+    "wPartyFoughtCurrentEnemyFlags",
+    "wSavedTileAnimations",
+    "wPlayerHPBarColor",
+    "wEnemyHPBarColor",
+    "wLowHealthAlarm",
+    "wHPBarType",
+    "hWhoseTurn",
+    "hStartTileID",
+    "wRepelRemainingSteps",
+    "wNumberOfNoRandomBattleStepsLeft",
+    "wGrassRate",
+    "wWaterRate",
+    "wStatusFlags2",
+    "wStatusFlags4",
+    "wAnimationID",
+    "wForcePlayerToChooseMon",
+    "wCriticalHitOrOHKO",
+    "wMoveMissed",
+    "wTextBoxID",
+    "wDamage",
+    "wDamage+1",
+    "#wGrassMons:20",
+    "#wWaterMons:20",
+    "#wEnemyMonNick:11",
+    "#wEnemyMon:36",
+    "#wBattleMonNick:11",
+    "#wBattleMon:29",
+    "#wMiscBattleData:60",
+    "#wPlayerMonUnmodifiedLevel:39",
+    "#wBattleStatusData:24",
+    "#wPlayerMoveNum:6",
+    "#wEnemyMoveNum:6",
+];
+
 /// Bajty nagłówków połączeń porównywane w każdej klatce (bez `…ConnectionStripSrc` — adres ROM, którego port nie ma).
 const CONNECTION_BYTES: &[u16] = &[0, 3, 4, 5, 6, 7, 8, 9, 10];
 
@@ -344,10 +394,19 @@ const START_STATE: &[&str] = &[
     "wWarpedFromWhichWarp",
     "wWarpedFromWhichMap",
     "wIgnoreInputCounter",
+    // ETAP R9a: częstość spotkań (skrypty z `poke wGrassRate 0`; port wczytuje ją z mapy w `LoadWildData`).
+    "wGrassRate",
 ];
 
 /// Zdarzenia, których bajt flag trafia do stanu startowego (sprawdzane w kodzie: R3 — Safari, R8a — skrypt Pallet).
 const START_EVENTS: &[&str] = &["EVENT_IN_SAFARI_ZONE", "EVENT_FOLLOWED_OAK_INTO_LAB"];
+
+/// Bloki pamięci stanu startowego walki poza kolumnami (ETAP R9a): drużyna, torba, Pokédex, odznaki.
+const BATTLE_START_MEMORY: &[(&str, u16)] =
+    &[("wPartySpecies", 7), ("wNumBagItems", 42), ("wObtainedBadges", 1)];
+
+/// Zmienne stanu startowego walki poza kolumnami (ETAP R9a): liczniki animacji wody i kwiatów.
+const BATTLE_START_STATE: &[&str] = &["hMovingBGTilesCounter1", "wMovingBGTilesCounter2"];
 
 /// Liczba bajtów stanu sprite'a gracza i bloków OAM (gracz, cień skoku) zapisywana w stanie startowym.
 const SPRITE_STATE_LEN: u16 = 16;
@@ -362,6 +421,10 @@ struct Args {
     pokered: PathBuf,
     /// Plik diagnostyczny: adres przerwanego kodu (PC, bank ROM) w każdej nagranej klatce.
     pc: Option<PathBuf>,
+    /// Co ile klatek zapisać obraz LCD emulatora do `zrzuty/emu/` (diagnostyka; katalog poza gitem).
+    shots: u64,
+    /// Diagnostyka: bajty RAM w nagranej klatce (`--ram K:$ADRES:DŁUGOŚĆ`).
+    ram: Option<(usize, usize, u16, u16)>,
 }
 
 /// Czyta argumenty `nagraj --skrypt … --out … [--pokered …]`.
@@ -369,11 +432,11 @@ fn parse_args() -> Result<Args, String> {
     let mut args = std::env::args().skip(1);
     if args.next().as_deref() != Some("nagraj") {
         return Err(
-            "użycie: rustred-golden nagraj --skrypt PLIK.wej --out PLIK.csv [--pokered DIR] [--pc PLIK]"
+            "użycie: rustred-golden nagraj --skrypt PLIK.wej --out PLIK.csv [--pokered DIR] [--pc PLIK] [--zrzuty N]"
                 .into(),
         );
     }
-    let (mut script, mut out, mut pc) = (None, None, None);
+    let (mut script, mut out, mut pc, mut shots, mut ram) = (None, None, None, 0, None);
     let mut pokered = std::env::var_os("POKERED_DIR").map_or_else(|| PathBuf::from("pokered"), PathBuf::from);
     while let Some(flag) = args.next() {
         let value = args.next().ok_or_else(|| format!("brak wartości dla {flag}"))?;
@@ -382,6 +445,26 @@ fn parse_args() -> Result<Args, String> {
             "--out" => out = Some(PathBuf::from(value)),
             "--pokered" => pokered = PathBuf::from(value),
             "--pc" => pc = Some(PathBuf::from(value)),
+            "--zrzuty" => shots = value.parse().map_err(|_| "--zrzuty: liczba klatek")?,
+            "--ram" => {
+                let parts: Vec<&str> = value.split(':').collect();
+                let parsed = match parts.as_slice() {
+                    [k, a, n] => {
+                        let (from, to) = k.split_once('-').unwrap_or((k, k));
+                        Some((
+                            from.parse().ok(),
+                            to.parse().ok(),
+                            u16::from_str_radix(a.trim_start_matches('$'), 16).ok(),
+                            n.parse().ok(),
+                        ))
+                    }
+                    _ => None,
+                };
+                let Some((Some(from), Some(to), Some(a), Some(n))) = parsed else {
+                    return Err("--ram K1[-K2]:$ADRES:DŁUGOŚĆ".into());
+                };
+                ram = Some((from, to, a, n));
+            }
             _ => return Err(format!("nieznana opcja: {flag}")),
         }
     }
@@ -390,6 +473,8 @@ fn parse_args() -> Result<Args, String> {
         out: out.ok_or("brak --out")?,
         pokered,
         pc,
+        shots,
+        ram,
     })
 }
 
@@ -453,6 +538,7 @@ fn build_plan(
     symbols: &HashMap<String, SymAddress>,
     consts: &rustred_asm::consts::Constants,
     power_on: bool,
+    battle: bool,
 ) -> Result<RecordPlan, String> {
     let mut plan = RecordPlan {
         init: resolve(symbols, "Init")?,
@@ -478,8 +564,9 @@ fn build_plan(
         ),
         ..RecordPlan::default()
     };
-    let intro: &[&str] = if power_on { INTRO_COLUMNS } else { &[] };
-    for column in COLUMNS.iter().chain(intro) {
+    let intro: &[&str] = if power_on || battle { INTRO_COLUMNS } else { &[] };
+    let battle_columns: &[&str] = if battle { BATTLE_COLUMNS } else { &[] };
+    for column in COLUMNS.iter().chain(intro).chain(battle_columns) {
         let source = match *column {
             "#wPlayerName" => emu::Source::Name(resolve(symbols, "wPlayerName")?),
             "#wRivalName" => emu::Source::Name(resolve(symbols, "wRivalName")?),
@@ -506,7 +593,13 @@ fn build_plan(
             "#wSpriteStateData1" => emu::Source::Hash(resolve(symbols, "wSpriteStateData1")?, 256),
             "#wSpriteStateData2" => emu::Source::Hash(resolve(symbols, "wSpriteStateData2")?, 256),
             "#wShadowOAM" => emu::Source::Hash(resolve(symbols, "wShadowOAM")?, 160),
-            name => emu::Source::Byte(resolve(symbols, name)?),
+            name => match name.strip_prefix('#').and_then(|n| n.split_once(':')) {
+                Some((label, len)) => emu::Source::Hash(
+                    resolve(symbols, label)?,
+                    len.parse().map_err(|_| format!("zła długość kolumny: {name}"))?,
+                ),
+                None => emu::Source::Byte(resolve(symbols, name)?),
+            },
         };
         plan.columns.push(((*column).to_owned(), source));
     }
@@ -557,6 +650,28 @@ fn build_plan(
         let index = consts.require(event).map_err(|e| e.to_string())?;
         state_names.push(format!("wEventFlags+{}", index / 8));
     }
+    if battle {
+        // ETAP R9a: stan startowy walki = każda kolumna-bajt i każdy blok skrótu (port nie odtwarza drogi do
+        // Route 1: drużyny, Pokédexu, VRAM); cała VRAM i OAM jako bloki pamięci.
+        for (name, source) in &plan.columns {
+            match source {
+                emu::Source::Byte(_) if !state_names.contains(name) => state_names.push(name.clone()),
+                emu::Source::Hash(address, len) => plan.start_memory.push((*address, *len)),
+                emu::Source::Name(address) => plan.start_memory.push((*address, 11)),
+                _ => {}
+            }
+        }
+        plan.start_memory.push((0x8000, 0x2000));
+        plan.start_memory.push((0xFE00, 0xA0));
+        for (label, len) in BATTLE_START_MEMORY {
+            plan.start_memory.push((resolve(symbols, label)?, *len));
+        }
+        for name in BATTLE_START_STATE {
+            if !state_names.iter().any(|n| n == name) {
+                state_names.push((*name).to_owned());
+            }
+        }
+    }
     for name in state_names {
         let address = resolve(symbols, &name)?;
         plan.start_state.push((name, address));
@@ -606,8 +721,10 @@ fn run() -> Result<String, String> {
         ))
     };
 
-    let plan = build_plan(&symbols, &consts, script.power_on())?;
+    let plan = build_plan(&symbols, &consts, script.power_on(), script.battle())?;
     let mut emulator = Emulator::new(&rom)?;
+    emulator.shot_every = args.shots;
+    emulator.ram_dump = args.ram;
     let mut pcs = Vec::new();
     let trace = emulator.run(
         &script,
@@ -634,11 +751,49 @@ fn run() -> Result<String, String> {
         ..trace
     };
     write_atomic(&args.out, &trace.to_csv())?;
+    if !emulator.shots.is_empty() {
+        let dir = Path::new("zrzuty/emu");
+        std::fs::create_dir_all(dir).map_err(|e| format!("zrzuty/emu: {e}"))?;
+        for (frame, gray) in &emulator.shots {
+            write_gray_png(&dir.join(format!("{frame:06}.png")), gray, 160)?;
+        }
+        // Arkusz nagranej części: po 8 obrazów w wierszu, w kolejności klatek.
+        let recorded: Vec<_> = emulator
+            .shots
+            .iter()
+            .filter(|(frame, _)| *frame > emulator.start_frame)
+            .collect();
+        let rows = recorded.len().div_ceil(8);
+        let mut sheet = vec![255_u8; rows * 144 * 8 * 160];
+        for (i, (_, gray)) in recorded.iter().enumerate() {
+            let (cx, cy) = ((i % 8) * 160, (i / 8) * 144);
+            for (y, line) in gray.as_chunks::<160>().0.iter().enumerate() {
+                let start = (cy + y) * 8 * 160 + cx;
+                if let Some(dst) = sheet.get_mut(start..start + 160) {
+                    dst.copy_from_slice(line);
+                }
+            }
+        }
+        write_gray_png(&dir.join("arkusz.png"), &sheet, 8 * 160)?;
+    }
     Ok(format!(
         "zapisano {} ({} klatek)",
         args.out.display(),
         trace.rows.len()
     ))
+}
+
+/// Zapisuje obraz o szerokości `width` w odcieniach szarości (diagnostyka `--zrzuty`; obraz gry — tylko do `zrzuty/`, poza gitem).
+fn write_gray_png(path: &Path, gray: &[u8], width: u32) -> Result<(), String> {
+    let mut bytes = Vec::new();
+    {
+        let height = u32::try_from(gray.len()).map_err(|e| e.to_string())? / width;
+        let mut encoder = png::Encoder::new(&mut bytes, width, height);
+        encoder.set_color(png::ColorType::Grayscale);
+        let mut writer = encoder.write_header().map_err(|e| e.to_string())?;
+        writer.write_image_data(gray).map_err(|e| e.to_string())?;
+    }
+    std::fs::write(path, bytes).map_err(|e| format!("{}: {e}", path.display()))
 }
 
 fn main() -> ExitCode {

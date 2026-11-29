@@ -2357,6 +2357,7 @@ name = "rustred-golden"
 version = "0.3.0"
 dependencies = [
  "boytacean",
+ "png",
  "rustred-asm",
  "rustred-core",
 ]

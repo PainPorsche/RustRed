@@ -20,7 +20,7 @@ use rustred_core::exec::{Interrupt, Step, Task};
 use rustred_core::home::init::{init, soft_reset};
 use rustred_core::home::overworld::overworld_loop;
 use rustred_core::mem::{DivModel, Gb};
-use rustred_core::port::{HostPort, MapStatus, Porsche};
+use rustred_core::port::{HostPort, HostRequest, MapStatus, Porsche};
 use rustred_core::render::Frame;
 use rustred_core::tools::{
     Location, init_new_game, locations, outdoor_start, place_player, place_player_on_warp,
@@ -64,6 +64,8 @@ pub struct Wspolne {
     pub stan: Mutex<Option<StanMapy>>,
     /// Liczba map wczytanych z pokered (wiersz „Mapy w pokered”).
     pub liczba_map: AtomicUsize,
+    /// Prośba do gry z przycisków #16 „Dzika walka” i #18 „Następny dziki” (wykonuje ją gra, gdy gracz stoi).
+    pub prosba: Mutex<Option<HostRequest>>,
 }
 
 /// Mapa i pozycja gracza w postaci do wyświetlenia (etykiety map z `MapHeaderPointers`).
@@ -166,8 +168,8 @@ fn watek_gry(wspolne: &Wspolne, odswiez: &dyn Fn()) {
         start.elapsed().as_millis()
     ));
     wspolne.loguj(
-        "Gra od włączenia konsoli: intro, ekran tytułowy, NEW GAME z przemową Oaka, Pallet Town i wybór startera \
-         (walki — kolejne etapy).",
+        "Gra od włączenia konsoli: intro, ekran tytułowy, NEW GAME z przemową Oaka, Pallet Town i wybór startera; \
+         dzikie walki: spotkanie, menu walki i ucieczka (tura walki — kolejny etap).",
     );
     wspolne.liczba_map.store(dane.maps.len(), Ordering::Relaxed);
     let lista = locations(&dane);
@@ -292,6 +294,9 @@ fn sesja(wspolne: &Wspolne, dane: &Rc<GameData>, start: &Start, odswiez: &dyn Fn
         };
         zegar.set_speed(predkosc);
         let do_policzenia = zegar.advance(uplynelo);
+        if let Some(prosba) = wspolne.prosba.lock().ok().and_then(|mut p| p.take()) {
+            port.request(prosba);
+        }
         for _ in 0..do_policzenia {
             port.set_porsche(Porsche {
                 szybki_tekst: wspolne.szybki_tekst.load(Ordering::Relaxed),

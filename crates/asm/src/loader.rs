@@ -54,6 +54,7 @@ pub fn load_game_data(dir: &PokeredDir) -> AsmResult<GameData> {
         intro: crate::intro::load_intro_data(dir, &consts)?,
         oak_speech: crate::oak_speech::load_oak_speech_data(dir, &consts)?,
         pokemon: crate::pokemon::load_pokemon_data(dir, &consts)?,
+        battle: crate::battle::load_battle_data(dir, &consts)?,
     })
 }
 
@@ -235,6 +236,10 @@ pub fn load_text_data(
     }
     // Opisy Pokédexu (ETAP R8b, `ShowPokedexData`).
     files.push(dir.read_text("data/pokemon/dex_text.asm", FileKind::Asm)?);
+    // Napisy ramek `DisplayTextBoxID` (ETAP R9a, np. `BattleMenuText`).
+    let boxes_file = "data/text_boxes.asm";
+    let boxes_text = dir.read_text(boxes_file, FileKind::Asm)?;
+    files.push(boxes_text.clone());
     let (labels, index) = collect_labels(files)?;
     // Adresy dla `text_ram`/`text_decimal`/`text_bcd` i banki procedur ukrytych obiektów z tabeli dla przypiętego
     // commita ([`crate::symbole`]) — działa bez zbudowanego pokered (bez `pokered.sym`).
@@ -303,7 +308,10 @@ pub fn load_text_data(
         consts,
     )
     .map_err(|e| e.in_file(card_file))?;
+    let text_boxes =
+        crate::texts::read_text_boxes(&boxes_text, consts, &index).map_err(|e| e.in_file(boxes_file))?;
     let text = rustred_core::data::TextData {
+        text_boxes,
         names,
         bodies,
         charmap,

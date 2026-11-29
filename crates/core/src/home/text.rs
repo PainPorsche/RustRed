@@ -35,7 +35,7 @@ pub const LOOP_ITERATIONS_PER_FRAME: u8 = 42;
 
 /// Dodatkowe obroty na klatkę, gdy VBlank nie przegląda sprite'ów (`wUpdateSpritesEnabled` ≠ 1: intro, przemowa
 /// Oaka) — golden trace'y przemowy zgadzają się dla 2 i 3 (43 obroty już nie), przyjęte 2 (D55).
-const NO_SPRITE_UPDATE_BONUS: u8 = 2;
+const NO_SPRITE_UPDATE_BONUS: u8 = 3;
 
 /// Obroty pętli bez `DelayFrame` w bieżącej klatce: [`LOOP_ITERATIONS_PER_FRAME`] minus praca VBlank, której port
 /// nie liczy w cyklach — 1 za animację kafelków tilesetu (`UpdateMovingBgTiles`, `hTileAnimations` ≠ 0) i 1 za
@@ -720,7 +720,7 @@ pub async fn wait_for_text_scroll_button_press(gb: &mut Gb) -> GameResult {
 /// `home/joypad2.asm` → `ManualTextScroll` (`WaitForTextScrollButtonPress`, `SFX_PRESS_AB`).
 ///
 /// # Uproszczenia
-/// Dźwięk pominięty.
+/// Dźwięk tylko jako czas ([`crate::home::audio`]).
 ///
 /// # Errors
 /// Soft reset z `Joypad`.
@@ -729,7 +729,9 @@ pub async fn manual_text_scroll(gb: &mut Gb) -> GameResult {
         delay_frames(gb, 65).await;
         return Ok(());
     }
-    wait_for_text_scroll_button_press(gb).await
+    wait_for_text_scroll_button_press(gb).await?;
+    crate::home::audio::play_sound(gb, crate::home::audio::Sfx::PressAb);
+    Ok(())
 }
 
 #[cfg(test)]

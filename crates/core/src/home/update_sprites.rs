@@ -94,3 +94,17 @@ type Interrupt = crate::golden::SpriteInterrupt;
 fn take(list: &mut Vec<Interrupt>, matches: impl Fn(&Interrupt) -> bool) -> Option<Interrupt> {
     list.iter().position(matches).map(|i| list.remove(i))
 }
+
+/// VBlank w środku długiej pracy poza `UpdateSprites` (ETAP R9a): w testach zgodności — gdy golden trace ma w tej
+/// klatce wpis `# przerwanie K: n` z bieżącą liczbą wywołań `UpdateSprites` (zużywany), w grze — `default`
+/// (przybliżenie z trace'u, D63). Miejsce w procedurze wybiera wywołujący (analiza trace'ów).
+pub async fn work_vblank(gb: &mut Gb, default: bool) {
+    let take = if gb.sprite_interrupts.is_some() {
+        take_vblank_before_next_call(gb)
+    } else {
+        default
+    };
+    if take {
+        crate::home::vblank::vblank_interrupt(gb).await;
+    }
+}

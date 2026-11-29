@@ -1,5 +1,6 @@
 //! Procedury z katalogu `home/` pokered (bank 0 ROM-u: kod dostępny zawsze).
 
+pub mod audio;
 pub mod clear_sprites;
 pub mod copy2;
 pub mod delay;

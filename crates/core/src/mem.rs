@@ -904,6 +904,27 @@ impl Vram {
         }
     }
 
+    /// Zapisuje bajt 2bpp pod adresem `$8000 + offset` (`offset` < $1800): zmienia jeden wiersz pikseli kafelka
+    /// (stan startowy trace'u `start walka`).
+    pub fn set_byte_2bpp(&mut self, offset: usize, value: u8) {
+        let (tile, byte) = (offset / 16, offset % 16);
+        let (row, plane) = (byte / 2, byte % 2);
+        let Some(tile) = self.tiles.get_mut(tile) else {
+            return;
+        };
+        for bit in 0..8 {
+            let Some(pixel) = tile.get_mut(row * 8 + bit) else {
+                return;
+            };
+            let mask = 1_u8 << plane;
+            if value & (0x80 >> bit) != 0 {
+                *pixel |= mask;
+            } else {
+                *pixel &= !mask;
+            }
+        }
+    }
+
     /// Bajty 2bpp kafelków `range` w kolejności VRAM (do skrótów golden: `#vChars0`…).
     #[must_use]
     pub fn tiles_2bpp(&self, range: std::ops::Range<usize>) -> Vec<u8> {
@@ -1020,6 +1041,13 @@ pub struct Gb {
     /// VBlank wypada w środku następnego `_Joypad` (po `hJoyReleased`/`hJoyPressed`, przed `hJoyHeld`) — praca
     /// `AddPartyMon` przekroczyła klatkę (D60).
     pub vblank_in_next_joypad: bool,
+    /// Numer klatki, w której kończy się ostatni efekt dźwiękowy (`PlaySound`, kanały 5–8) — model
+    /// `WaitForSoundToFinish` z czasów zmierzonych w emulatorze (ETAP R9a, D49).
+    pub sound_end: u64,
+    /// Bajty WRAM ($C000–$DFFF) bez nazwanego pola w modelu — zmienne walki czytane po adresie (D63).
+    pub ram_rest: Vec<u8>,
+    /// Bajty HRAM ($FF80–$FFFE) bez nazwanego pola w modelu (D63).
+    pub hram_rest: Vec<u8>,
 }
 
 /// Pole modelu do odczytu: bajt, słowo (little endian jak w pamięci GB) albo tablica.
@@ -1462,6 +1490,9 @@ impl Gb {
             stat_interrupts: None,
             calc_stat_calls: 0,
             vblank_in_next_joypad: false,
+            sound_end: 0,
+            ram_rest: vec![0; 0x2000],
+            hram_rest: vec![0; 0x80],
         }
     }
 
@@ -1495,7 +1526,13 @@ impl Gb {
             .iter()
             .find(|s| s.name == name)
             .map(|s| s.address)
-            .or_else(|| ALIASES.iter().find(|(n, _)| *n == name).map(|(_, a)| *a))?;
+            .or_else(|| ALIASES.iter().find(|(n, _)| *n == name).map(|(_, a)| *a))
+            .or_else(|| {
+                crate::ram::LABELS
+                    .iter()
+                    .find(|(n, _)| *n == name)
+                    .map(|(_, a)| *a)
+            })?;
         base.checked_add(offset)
     }
 
@@ -1507,19 +1544,86 @@ impl Gb {
         })
     }
 
-    /// Bajt pamięci pod adresem GB; `None`, gdy adresu nie ma w modelu.
+    /// Bajt pamięci pod adresem GB; `None`, gdy adresu nie ma w modelu. WRAM i HRAM bez nazwanego pola — z pamięci
+    /// zapasowej (D63).
     #[must_use]
     pub fn read_address(&self, address: u16) -> Option<u8> {
-        let (symbol, offset) = Self::locate(address)?;
-        self.field(symbol.name)?.byte(offset)
+        match Self::locate(address) {
+            Some((symbol, offset)) => self.field(symbol.name)?.byte(offset),
+            None => self.rest(address).copied(),
+        }
     }
 
     /// Zapisuje bajt pod adresem GB; `false`, gdy adresu nie ma w modelu.
     pub fn write_address(&mut self, address: u16, value: u8) -> bool {
         let Some((symbol, offset)) = Self::locate(address) else {
-            return false;
+            return self.rest_mut(address).map(|b| *b = value).is_some();
         };
         self.field_mut(symbol.name).is_some_and(|f| f.set(offset, value))
+    }
+
+    /// Bajt pamięci zapasowej (WRAM $C000–$DFFF, HRAM $FF80–$FFFE; D63).
+    fn rest(&self, address: u16) -> Option<&u8> {
+        match address {
+            0xC000..=0xDFFF => self.ram_rest.get(usize::from(address - 0xC000)),
+            0xFF80..=0xFFFE => self.hram_rest.get(usize::from(address - 0xFF80)),
+            _ => None,
+        }
+    }
+
+    /// Bajt pamięci zapasowej do zapisu.
+    fn rest_mut(&mut self, address: u16) -> Option<&mut u8> {
+        match address {
+            0xC000..=0xDFFF => self.ram_rest.get_mut(usize::from(address - 0xC000)),
+            0xFF80..=0xFFFE => self.hram_rest.get_mut(usize::from(address - 0xFF80)),
+            _ => None,
+        }
+    }
+
+    /// `ld a, [adres]` — bajt pamięci (0 poza modelem). Procedury walki używają adresów z [`crate::ram`] (D63).
+    #[must_use]
+    pub fn r8(&self, address: u16) -> u8 {
+        self.read_address(address).unwrap_or(0)
+    }
+
+    /// `ld [adres], a`.
+    pub fn w8(&mut self, address: u16, value: u8) {
+        let _ = self.write_address(address, value);
+    }
+
+    /// Słowo big-endian (`ld a, [hli]` / `ld b, [hl]` — HP, statystyki, obrażenia).
+    #[must_use]
+    pub fn r16be(&self, address: u16) -> u16 {
+        u16::from_be_bytes([self.r8(address), self.r8(address.wrapping_add(1))])
+    }
+
+    /// Zapis słowa big-endian.
+    pub fn w16be(&mut self, address: u16, value: u16) {
+        let [hi, lo] = value.to_be_bytes();
+        self.w8(address, hi);
+        self.w8(address.wrapping_add(1), lo);
+    }
+
+    /// `CopyData`: `len` bajtów z `from` do `to` po adresach (kolejno, jak w asm).
+    pub fn copy_mem(&mut self, from: u16, to: u16, len: u16) {
+        for i in 0..len {
+            let byte = self.r8(from.wrapping_add(i));
+            self.w8(to.wrapping_add(i), byte);
+        }
+    }
+
+    /// Zapisuje bajty `bytes` od adresu `to`.
+    pub fn copy_bytes_to(&mut self, to: u16, bytes: &[u8]) {
+        for (i, byte) in (0..).zip(bytes) {
+            self.w8(to.wrapping_add(i), *byte);
+        }
+    }
+
+    /// `FillMemory`: `len` bajtów wartości `value` od `to`.
+    pub fn fill_mem(&mut self, to: u16, len: u16, value: u8) {
+        for i in 0..len {
+            self.w8(to.wrapping_add(i), value);
+        }
     }
 
     /// Odczyt zmiennej po etykiecie z `pokered.sym` (np. `"hJoyHeld"`, `"wSpritePlayerStateData1+9"`);
@@ -1567,9 +1671,15 @@ impl Gb {
             )),
             _ => match name.strip_prefix('#') {
                 Some(label) => {
+                    // `#etykieta:n` — n bajtów (ETAP R9a); inaczej cała tablica z SYMBOLS albo 16 bajtów (blok OAM)
+                    // dla aliasów.
+                    let (label, given) = match label.split_once(':') {
+                        Some((label, n)) => (label, Some(n.parse::<u16>().ok()?)),
+                        None => (label, None),
+                    };
                     let base = Self::address_of(label)?;
-                    // Cała tablica z SYMBOLS albo 16 bajtów (blok OAM) dla aliasów.
-                    let len = SYMBOLS.iter().find(|s| s.name == label).map_or(16, |s| s.len);
+                    let len = given
+                        .unwrap_or_else(|| SYMBOLS.iter().find(|s| s.name == label).map_or(16, |s| s.len));
                     let bytes = (0..len)
                         .map(|i| self.read_address(base.checked_add(i)?))
                         .collect::<Option<Vec<u8>>>()?;
@@ -1616,6 +1726,7 @@ pub(crate) mod tests {
             bytes[i * 3..i * 3 + 3].copy_from_slice(row);
         }
         GameData {
+            battle: crate::data::BattleData::default(),
             fade_palettes: FadePalettes(bytes),
             normal_palette: NormalPalette {
                 bgp: 0b1110_0100,
@@ -1692,7 +1803,11 @@ pub(crate) mod tests {
             gb.read_symbol("wTileMap+360"),
             gb.read_symbol("wSurroundingTiles")
         ); // ciągła pamięć
-        assert_eq!(gb.read_symbol("hDisableJoypadPolling+1"), None);
+        // HRAM i WRAM bez nazwanego pola — pamięć zapasowa (D63); poza RAM — `None`.
+        assert_eq!(gb.read_symbol("hDisableJoypadPolling+1"), Some(0));
+        assert!(gb.write_address(0xFFFA, 9));
+        assert_eq!(gb.read_address(0xFFFA), Some(9));
+        assert_eq!(gb.read_address(0x4000), None);
         assert_eq!(gb.read_symbol("wTileMap+x"), None);
         assert!(!gb.write_address(0x0000, 1));
     }

@@ -25,6 +25,8 @@ const CRY_FRAMES: &[(&str, u8)] = &[
     ("PONYTA", 44),
     // ETAP R7b: `sound_cry_nidorina` w przemowie Oaka (golden trace `przemowa`).
     ("NIDORINA", 38),
+    // ETAP R9a: dzikie Pokémony (golden trace `dziki_ucieczka`).
+    ("RATTATA", 23),
 ];
 
 /// Jak [`load_front_sprite_by_mon_index`], ale obrazek odbity w poziomie (`wSpriteFlipped = 1`).

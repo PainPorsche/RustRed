@@ -6,3 +6,4 @@ pub mod main_menu;
 pub mod naming_screen;
 pub mod pokedex;
 pub mod start_sub_menus;
+pub mod text_box;

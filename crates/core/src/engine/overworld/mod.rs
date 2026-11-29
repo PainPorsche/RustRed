@@ -17,3 +17,4 @@ pub mod sprite_collisions;
 pub mod tilesets;
 pub mod toggleable_objects;
 pub mod turn_sprite;
+pub mod wild_mons;

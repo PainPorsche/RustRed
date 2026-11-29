@@ -31,6 +31,17 @@ pub struct HostPort {
     messages: Cell<Vec<String>>,
     /// Przyspieszacze trybu PORSCHE ustawiane przez hosta (w trybie PAIN wszystkie wyłączone).
     porsche: Cell<Porsche>,
+    /// Prośba hosta wykonywana przez grę, gdy gracz stoi na mapie (przyciski launchera #16, #18).
+    request: Cell<Option<HostRequest>>,
+}
+
+/// Prośba hosta do gry (narzędzia launchera spoza ROM-u, ETAP R9a).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HostRequest {
+    /// #16 Dzika walka: spotkanie z losowym slotem dzikich Pokémonów bieżącej mapy.
+    WildBattle,
+    /// #18 Następny dziki: gracz na kolejne pole trawy bieżącej mapy (w kółko).
+    NextGrass,
 }
 
 /// Przyspieszacze trybu PORSCHE (`docs/DECYZJE-MENU.md`). Domyślnie wszystkie wyłączone — zachowanie 1:1 z GB.
@@ -71,6 +82,16 @@ impl HostPort {
     #[must_use]
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Zgłasza prośbę hosta (zastępuje niewykonaną).
+    pub fn request(&self, request: HostRequest) {
+        self.request.set(Some(request));
+    }
+
+    /// Odbiera prośbę hosta (gra — w bezpiecznym miejscu pętli `OverworldLoop`).
+    pub fn take_request(&self) -> Option<HostRequest> {
+        self.request.take()
     }
 
     /// Klawisz (albo klawisze) wciśnięty: bity `PAD_*`.

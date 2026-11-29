@@ -10,6 +10,7 @@ use eframe::egui::{
     ViewportBuilder, ViewportId, pos2, text::LayoutJob, vec2,
 };
 use rustred_core::hw::{PAD_A, PAD_B, PAD_DOWN, PAD_LEFT, PAD_RIGHT, PAD_SELECT, PAD_START, PAD_UP};
+use rustred_core::port::HostRequest;
 use rustred_core::render::{Frame, SCREEN_HEIGHT_PX, SCREEN_WIDTH_PX};
 use rustred_core::tools::Location;
 
@@ -790,6 +791,17 @@ impl Okno {
                 };
                 if kontrolki::etykietka_z_ikona(ui, p, Some(ikona), napis, Czcionka::Tekst, false).clicked() {
                     w.pauza.store(!pauza, Ordering::Relaxed);
+                }
+                // #16 i #18 (`docs/DECYZJE-MENU.md`): prośba wykonywana przez grę, gdy gracz stoi na mapie.
+                for (napis, prosba) in [
+                    (t.dzika_walka, HostRequest::WildBattle),
+                    (t.nastepny_dziki, HostRequest::NextGrass),
+                ] {
+                    if kontrolki::etykietka(ui, p, napis, Czcionka::Tekst, false).clicked()
+                        && let Ok(mut p) = w.prosba.lock()
+                    {
+                        *p = Some(prosba);
+                    }
                 }
             }
             otworz_ustawienia = kontrolki::etykietka_z_ikona(

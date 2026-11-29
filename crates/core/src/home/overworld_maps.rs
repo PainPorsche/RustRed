@@ -387,7 +387,7 @@ pub async fn check_map_connections(gb: &mut Gb) -> Next {
 /// `wCurrentMapScriptFlags`, `wJoyIgnore = 0`.
 ///
 /// # Uproszczenia
-/// `MapEntryAfterBattle` (walki), `EnterMapAnim` (lot), `CheckForceBikeOrSurf` (wymuszony rower/Surf) — późniejsze
+/// Po walce `MapEntryAfterBattle` (warp pod graczem, rozjaśnienie z bieli). `EnterMapAnim` (lot), `CheckForceBikeOrSurf` (wymuszony rower/Surf) — późniejsze
 /// etapy; bity `BIT_FLY_WARP`/`BIT_DUNGEON_WARP` są gaszone jak w asm.
 pub async fn enter_map(gb: &mut Gb) {
     gb.wram.joy_ignore = PAD_BUTTONS | PAD_CTRL_PAD;
@@ -398,7 +398,15 @@ pub async fn enter_map(gb: &mut Gb) {
     }
     let after_battle = gb.wram.status_flags4 & (1 << BIT_BATTLE_OVER_OR_BLACKOUT) != 0;
     gb.wram.status_flags4 &= !(1 << BIT_BATTLE_OVER_OR_BLACKOUT);
-    if !after_battle {
+    if after_battle {
+        // MapEntryAfterBattle
+        crate::engine::overworld::player_state::is_player_standing_on_warp(gb);
+        if gb.wram.map_pal_offset == 0 {
+            crate::home::fade::gb_fade_in_from_white(gb).await;
+        } else {
+            crate::home::fade::load_gb_pal(gb);
+        }
+    } else {
         gb.wram.status_flags1 &= !(1 << BIT_STRENGTH_ACTIVE); // ResetUsingStrengthOutOfBattleBit
     }
     if gb.wram.status_flags6 & ((1 << BIT_FLY_WARP) | (1 << BIT_DUNGEON_WARP)) != 0 {
@@ -555,7 +563,7 @@ fn load_sprite_data(gb: &mut Gb, objects: &[crate::data::ObjectEvent]) {
 /// tekst bez flag) i `wMapSpriteExtraData` (trener / przedmiot / zera).
 ///
 /// # Uproszczenia
-/// Bez dzikich Pokémonów (`LoadWildData`) i muzyki. Bajty
+/// Bez muzyki. Bajty
 /// `…ConnectionStripSrc` zawierają przesunięcie w blokach zamiast adresu ROM. Brak mapy w danych — tylko część
 /// do `ret nz`.
 pub fn load_map_header(gb: &mut Gb) {
@@ -640,6 +648,7 @@ pub fn load_map_header(gb: &mut Gb) {
         load_sprite_data(gb, &map.objects);
     }
     load_tileset_header(gb);
+    crate::engine::overworld::wild_mons::load_wild_data(gb);
     gb.wram.current_map_height2 = gb.wram.cur_map_height.wrapping_mul(2);
     gb.wram.current_map_width2 = gb.wram.cur_map_width.wrapping_mul(2);
 }

@@ -281,6 +281,23 @@ async fn overworld_iteration(gb: &mut Gb, lag: &mut bool) -> GameResult<Next> {
             // .moveAhead
             crate::home::update_sprites::update_sprites_split(gb).await;
         } else {
+            // Narzędzia launchera (#16, #18) — tylko gdy gracz stoi i gra nie steruje nim sama.
+            if gb.wram.joy_ignore == 0
+                && gb.wram.simulated_joypad_states_index == 0
+                && !is_player_character_being_controlled_by_game(gb)
+            {
+                match gb.port.take_request() {
+                    Some(crate::port::HostRequest::WildBattle) => {
+                        if crate::tools::force_wild_encounter(gb)
+                            && crate::engine::battle::core::init_battle_common(gb).await?
+                        {
+                            return Ok(battle_occurred(gb).await);
+                        }
+                    }
+                    Some(crate::port::HostRequest::NextGrass) => crate::tools::next_grass(gb),
+                    None => {}
+                }
+            }
             joypad_overworld(gb).await?;
             gb.wram.status_flags3 &= !(1 << BIT_WARP_FROM_CUR_SCRIPT);
             let buttons = if gb.wram.status_flags5 & (1 << BIT_SCRIPTED_MOVEMENT_STATE) != 0 {
@@ -337,7 +354,10 @@ async fn overworld_iteration(gb: &mut Gb, lag: &mut bool) -> GameResult<Next> {
                 && gb.wram.player_last_stop_direction != direction
             {
                 hold_intermediate_direction(gb);
-                return Ok(Next::OverworldLoop); // NewBattle: bez walki → OverworldLoop
+                if new_battle(gb).await? {
+                    return Ok(battle_occurred(gb).await);
+                }
+                return Ok(Next::OverworldLoop);
             }
             // .noDirectionChange
             gb.wram.player_moving_direction = gb.wram.player_direction;
@@ -378,11 +398,74 @@ async fn overworld_iteration(gb: &mut Gb, lag: &mut bool) -> GameResult<Next> {
                 }
             }
         }
-        // .newBattle: NewBattle bez walki, potem `res BIT_STANDING_ON_WARP` i CheckWarpsNoCollision
+        // .newBattle
+        let battle = new_battle(gb).await?;
         gb.wram.movement_flags &= !(1 << BIT_STANDING_ON_WARP);
+        if battle {
+            return Ok(battle_occurred(gb).await);
+        }
         check_warps_no_collision(gb).await
     }
 }
+
+/// Walka po kroku albo obrocie (trener albo dziki Pokémon); `false` w lochu po warpie, przy ruchu sterowanym
+/// przez grę i przy wyłączonych walkach.
+///
+/// # Źródło asm
+/// `home/overworld.asm` → `NewBattle` (`BIT_ON_DUNGEON_WARP`, `IsPlayerCharacterBeingControlledByGame`,
+/// `BIT_NO_BATTLES`, `farjp InitBattle`).
+///
+/// # Errors
+/// Soft reset w walce.
+async fn new_battle(gb: &mut Gb) -> GameResult<bool> {
+    if gb.wram.status_flags3 & (1 << crate::hw::BIT_ON_DUNGEON_WARP) != 0
+        || is_player_character_being_controlled_by_game(gb)
+        || gb.wram.status_flags4 & (1 << crate::hw::BIT_NO_BATTLES) != 0
+    {
+        return Ok(false);
+    }
+    crate::engine::battle::core::init_battle(gb).await
+}
+
+/// Po walce: kasuje flagi trenera, oznacza mapę do ponownego wczytania i — gdy drużyna żyje (albo to laboratorium
+/// Oaka) — po 10 klatkach wraca przez `EnterMap`.
+///
+/// # Źródło asm
+/// `home/overworld.asm` → `OverworldLoopLessDelay.battleOccurred` (`.notCinnabarGym`, `.noFaintCheck`,
+/// `.allPokemonFainted`).
+///
+/// # Uproszczenia
+/// Porażka (`HandleBlackOut`) — ETAP R9b (zapis w konsoli, gra wraca na mapę).
+async fn battle_occurred(gb: &mut Gb) -> Next {
+    gb.wram.status_flags3 &= !(1 << BIT_TALKED_TO_TRAINER);
+    gb.wram.status_flags7 &= !(1 << crate::hw::BIT_TRAINER_BATTLE);
+    gb.wram.current_map_script_flags |=
+        1 << crate::hw::BIT_CUR_MAP_LOADED_1 | 1 << crate::hw::BIT_CUR_MAP_LOADED_2;
+    gb.hram.joy_held = 0;
+    if gb.wram.cur_map == crate::hw::CINNABAR_GYM {
+        gb.wram.set_event(EVENT_2A7, true);
+    }
+    gb.wram.status_flags4 |= 1 << crate::hw::BIT_BATTLE_OVER_OR_BLACKOUT;
+    if gb.wram.cur_map != crate::hw::OAKS_LAB {
+        let alive = (0..u16::from(gb.wram.party_count)).any(|i| {
+            let at = usize::from(i) * 44;
+            gb.wram
+                .party_mons
+                .get(at + 1..at + 3)
+                .is_some_and(|hp| hp != [0, 0])
+        });
+        if !alive {
+            gb.port.log("[R9b] porażka (HandleBlackOut) — kolejny etap");
+        }
+    }
+    crate::home::delay::delay_frames(gb, 10).await;
+    Next::EnterMap
+}
+
+/// `wStatusFlags3`, bit `BIT_TALKED_TO_TRAINER`.
+const BIT_TALKED_TO_TRAINER: u8 = 6;
+/// `EVENT_2A7` (Cinnabar Gym po walce).
+const EVENT_2A7: u16 = 0x2A7;
 
 /// `.noDirectionButtonsPressed`: koniec obrotu, zapamiętanie kierunku zatrzymania.
 ///

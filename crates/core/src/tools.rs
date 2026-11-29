@@ -238,3 +238,98 @@ pub fn outdoor_start(data: &GameData, map: &MapData) -> Option<(u8, u8)> {
             .and_then(|(x, y)| Some((x?, y?)))
     })
 }
+
+/// Pola trawy mapy `map` (współrzędne kroków X, Y): kafelek prawy dolny kwadratu 2×2 gracza = trawa tilesetu
+/// (jak kafelek (9, 9) ekranu w `TryDoWildEncounter`), w kolejności wierszy.
+///
+/// # Uproszczenia
+/// Narzędzie hosta (#18 „Następny dziki”, `docs/DECYZJE-MENU.md`); nie sprawdza przejezdności.
+#[must_use]
+pub fn grass_positions(data: &GameData, map: &MapData) -> Vec<(u8, u8)> {
+    let Some(tileset) = data.tilesets.get(usize::from(map.tileset)) else {
+        return Vec::new();
+    };
+    let Some(grass) = tileset.grass_tile else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for y in 0..map.height.saturating_mul(2) {
+        for x in 0..map.width.saturating_mul(2) {
+            let block = map
+                .blocks
+                .get(usize::from(y / 2) * usize::from(map.width) + usize::from(x / 2))
+                .and_then(|b| tileset.blocks.get(usize::from(*b)));
+            let tile = block.and_then(|b| b.get(usize::from(y % 2 * 2 + 1) * 4 + usize::from(x % 2 * 2 + 1)));
+            if tile == Some(&grass) {
+                out.push((x, y));
+            }
+        }
+    }
+    out
+}
+
+/// #18 Następny dziki: gracz staje na następnym (po bieżącej pozycji, w kółko) polu trawy bieżącej mapy; komunikat
+/// w konsoli, gdy mapa nie ma trawy.
+///
+/// # Uproszczenia
+/// Narzędzie hosta: [`place_player`] bez ściemniania (jak teleport PyRed), stan gry zostaje.
+pub fn next_grass(gb: &mut Gb) {
+    let data = gb.data.clone();
+    let Some(map) = data.map(gb.wram.cur_map) else {
+        return;
+    };
+    let fields = grass_positions(&data, map);
+    if fields.is_empty() {
+        gb.port.log("Na tej mapie nie ma trawy.");
+        return;
+    }
+    let here = (gb.wram.y_coord, gb.wram.x_coord);
+    let (x, y) = fields
+        .iter()
+        .copied()
+        .find(|&(x, y)| (y, x) > here)
+        .or_else(|| fields.first().copied())
+        .unwrap_or((0, 0));
+    if place_player(gb, &map.label, x, y).is_ok() {
+        gb.port.log(&format!("[TRAWA] {} ({x}, {y})", map.label));
+    }
+}
+
+/// #16 Dzika walka: spotkanie z Pokémonem z losowego slotu (`WildMonEncounterSlotChances`) trawy — albo wody, gdy
+/// mapa nie ma trawy — bieżącej mapy; `false` z komunikatem, gdy mapa nie ma dzikich Pokémonów albo drużyna jest pusta.
+///
+/// # Uproszczenia
+/// Narzędzie hosta (`docs/DECYZJE-MENU.md` #16): pomija częstość spotkań i rodzaj kafelka z `TryDoWildEncounter`,
+/// slot losuje `Random`.
+pub fn force_wild_encounter(gb: &mut Gb) -> bool {
+    use crate::ram::{
+        W_CUR_ENEMY_LEVEL, W_CUR_PARTY_SPECIES, W_ENEMY_MON_SPECIES2, W_GRASS_MONS, W_GRASS_RATE,
+        W_WATER_MONS, W_WATER_RATE,
+    };
+    if gb.wram.party_count == 0 {
+        gb.port.log("Dzika walka: drużyna jest pusta.");
+        return false;
+    }
+    let table = if gb.r8(W_GRASS_RATE) != 0 {
+        W_GRASS_MONS
+    } else if gb.r8(W_WATER_RATE) != 0 {
+        W_WATER_MONS
+    } else {
+        gb.port.log("Na tej mapie nie ma dzikich Pokémonów.");
+        return false;
+    };
+    let b = crate::home::random::random(gb, false);
+    let slot = gb
+        .data
+        .battle
+        .slot_chances
+        .iter()
+        .find(|[chance, _]| *chance >= b)
+        .map_or(0, |[_, slot]| *slot);
+    let at = table.wrapping_add(u16::from(slot));
+    let (level, species) = (gb.r8(at), gb.r8(at.wrapping_add(1)));
+    gb.w8(W_CUR_ENEMY_LEVEL, level);
+    gb.w8(W_CUR_PARTY_SPECIES, species);
+    gb.w8(W_ENEMY_MON_SPECIES2, species);
+    true
+}

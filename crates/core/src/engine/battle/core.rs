@@ -23,3 +23,1346 @@ pub fn copy_uncompressed_pic_to_hl(gb: &mut Gb, hl: u16, a: u8) {
         }
     }
 }
+
+use crate::engine::battle::animations::{copy_downscaled_mon_tiles, play_move_animation};
+use crate::engine::battle::battle_transitions::battle_transition;
+use crate::engine::battle::common_text::{print_beginning_battle_text, print_send_out_mon_message};
+use crate::engine::battle::draw_hud_pokeball_gfx::{place_enemy_hud_tiles, place_player_hud_tiles};
+use crate::engine::battle::end_of_battle::end_of_battle;
+use crate::engine::battle::init_battle_variables::init_battle_variables;
+use crate::engine::battle::scale_sprites::scale_sprite_by_two;
+use crate::engine::battle::wild_encounters::try_do_wild_encounter;
+use crate::engine::gfx::hp_bar::{draw_hp_bar, get_health_bar_color, get_hp_bar_length};
+use crate::engine::menus::text_box::display_text_box_id;
+use crate::engine::movie::oak_speech::oak_speech::far_text;
+use crate::engine::pokemon::add_mon::{calc_stat_value, take_stat_interrupt, write_moves};
+use crate::exec::GameResult;
+use crate::home::audio::{Sfx, play_sound_wait_for_current, wait_for_sound_to_finish};
+use crate::home::clear_sprites::{clear_sprites, hide_sprites};
+use crate::home::copy2::{
+    clear_screen, copy_video_data, copy_video_data_double_tiles, load_screen_tiles_from_buffer1,
+    save_screen_tiles_to_buffer1,
+};
+use crate::home::delay::delay_frames;
+use crate::home::lcd::{disable_lcd, enable_lcd};
+use crate::home::load_font::{load_font_tile_patterns, load_hp_bar_and_status_tile_patterns};
+use crate::home::names::get_mon_name;
+use crate::home::palettes::{delay3, run_palette_command};
+use crate::home::pics::load_mon_front_sprite;
+use crate::home::pokemon::{get_mon_header, index_to_pokedex, play_cry};
+use crate::home::print_num::{LEFT_ALIGN, print_number};
+use crate::home::random::random_with_carry;
+use crate::home::text::{Src, clear_screen_area, coord, poke, print_text};
+use crate::home::vblank::delay_frame;
+use crate::home::vblank::vblank_interrupt;
+use crate::home::window::{handle_menu_input, place_unfilled_arrow_menu_cursor};
+use crate::hw::{
+    ATKDEFDV_TRAINER, BATTLE_MENU_TEMPLATE, BATTLE_TYPE_OLD_MAN, BATTLE_TYPE_SAFARI, BIT_DEBUG_MODE,
+    BIT_LOW_HEALTH_ALARM, BIT_TEXT_DELAY, HP_BAR_RED, LINK_STATE_BATTLING, MESSAGE_BOX, MON_GHOST,
+    NUM_STAT_MODS, OPP_ID_OFFSET, PAD_A, PAD_B, PAD_LEFT, PAD_RIGHT, POKEMON_TOWER_1F, POKEMON_TOWER_7F,
+    POOF_ANIM, RESTLESS_SOUL, SAFARI_BATTLE_MENU_TEMPLATE, SILPH_SCOPE, SPDSPCDV_TRAINER,
+};
+use crate::mem::V_CHARS2;
+use crate::ram::{
+    H_ENEMY_SPEED, H_WHOSE_TURN, W_ACTION_RESULT_OR_TOOK_BATTLE_TURN, W_BAG_ITEMS, W_BATTLE_MON_ATTACK,
+    W_BATTLE_MON_DVS, W_BATTLE_MON_HP, W_BATTLE_MON_LEVEL, W_BATTLE_MON_NICK, W_BATTLE_MON_PP,
+    W_BATTLE_MON_SPECIES, W_BATTLE_MON_SPECIES2, W_BATTLE_MON_SPEED, W_BATTLE_MON_STATUS, W_BATTLE_RESULT,
+    W_BATTLE_TYPE, W_BOOST_EXP_BY_EXP_ALL, W_BUFFER, W_CHANNEL_SOUND_IDS, W_DAMAGE_MULTIPLIERS,
+    W_DOWNSCALED_MON_SIZE, W_ENEMY_BATTLE_STATUS1, W_ENEMY_BATTLE_STATUS3, W_ENEMY_HP_BAR_COLOR,
+    W_ENEMY_MON_ACTUAL_CATCH_RATE, W_ENEMY_MON_ATTACK, W_ENEMY_MON_BASE_EXP, W_ENEMY_MON_BASE_STATS,
+    W_ENEMY_MON_CATCH_RATE, W_ENEMY_MON_DVS, W_ENEMY_MON_HP, W_ENEMY_MON_LEVEL, W_ENEMY_MON_MAX_HP,
+    W_ENEMY_MON_MOVES, W_ENEMY_MON_NICK, W_ENEMY_MON_PP, W_ENEMY_MON_SPECIES, W_ENEMY_MON_SPECIES2,
+    W_ENEMY_MON_SPEED, W_ENEMY_MON_STAT_MODS, W_ENEMY_MON_STATUS, W_ENEMY_MON_TYPE1, W_ENEMY_MON_TYPE2,
+    W_ENEMY_MON_UNMODIFIED_LEVEL, W_ENEMY_MON1_HP, W_ESCAPED_FROM_BATTLE, W_FIRST_MONS_NOT_OUT_YET,
+    W_FORCE_PLAYER_TO_CHOOSE_MON, W_HP_BAR_TYPE, W_IS_IN_BATTLE, W_LEARNING_MOVES_FROM_DAY_CARE,
+    W_LOADED_MON, W_LOADED_MON_HP, W_LOADED_MON_LEVEL, W_LOADED_MON_MAX_HP, W_LOADED_MON_SPECIES,
+    W_LOADED_MON_STATUS, W_LOW_HEALTH_ALARM, W_LOW_HEALTH_ALARM_DISABLED, W_MAP_PAL_OFFSET,
+    W_MONH_SPRITE_DIM, W_NUM_BAG_ITEMS, W_NUM_RUN_ATTEMPTS, W_OBTAINED_BADGES,
+    W_PARTY_FOUGHT_CURRENT_ENEMY_FLAGS, W_PARTY_GAIN_EXP_FLAGS, W_PARTY_MON_NICKS, W_PLAYER_BATTLE_STATUS1,
+    W_PLAYER_BATTLE_STATUS2, W_PLAYER_DISABLED_MOVE, W_PLAYER_DISABLED_MOVE_NUMBER, W_PLAYER_HP_BAR_COLOR,
+    W_PLAYER_MON_ATTACK_MOD, W_PLAYER_MON_MINIMIZED, W_PLAYER_MON_NUMBER, W_PLAYER_MON_UNMODIFIED_LEVEL,
+    W_PLAYER_MOVE_LIST_INDEX, W_PLAYER_MOVE_NUM, W_PLAYER_STATS_TO_DOUBLE, W_PLAYER_USED_MOVE,
+    W_SAVED_TILE_ANIMATIONS, W_TEMP_BYTE_VALUE, W_TRAINER_CLASS, W_TRANSFORMED_ENEMY_MON_ORIGINAL_DVS,
+};
+
+/// `vFrontPic` (`vChars2`, kafelek 0).
+const V_FRONT_PIC: u16 = V_CHARS2;
+/// `vBackPic` (`vFrontPic` + 7 × 7 kafelków).
+const V_BACK_PIC: u16 = V_CHARS2 + 49;
+/// `wShadowOAM`.
+const SHADOW_OAM: u16 = 0xC300;
+/// `hSlideAmount` / `hOAMTile` / `hBaseTileID` ($FF8B).
+const H_FF8B: u16 = 0xFF8B;
+/// `wPartyMon1HP`.
+const W_PARTY_MON1_HP: u16 = 0xD16C;
+/// `wPartyMon1Species`.
+const W_PARTY_MONS: u16 = 0xD16B;
+/// `wPartyCount`.
+const W_PARTY_COUNT: u16 = 0xD163;
+/// `wPartySpecies`.
+const W_PARTY_SPECIES: u16 = 0xD164;
+/// `wSerialExchangeNybbleReceiveData`.
+const W_SERIAL_NYBBLE: u16 = 0xCC3E;
+/// Status: bity `PSN`, `BRN`, `FRZ`, `PAR` i maska snu.
+const PSN: u8 = 3;
+/// `BRN`.
+const BRN: u8 = 4;
+/// `FRZ`.
+const FRZ: u8 = 5;
+/// `PAR`.
+const PAR: u8 = 6;
+/// `SLP_MASK`.
+const SLP_MASK: u8 = 0b111;
+/// `wPlayerBattleStatus1`: `THRASHING_ABOUT`, `FLINCHED`, `CHARGING_UP`, `USING_TRAPPING_MOVE`.
+const THRASHING_ABOUT: u8 = 1;
+/// `FLINCHED`.
+const FLINCHED: u8 = 3;
+/// `CHARGING_UP`.
+const CHARGING_UP: u8 = 4;
+/// `USING_TRAPPING_MOVE`.
+const USING_TRAPPING_MOVE: u8 = 5;
+/// `wPlayerBattleStatus2`: `NEEDS_TO_RECHARGE`, `USING_RAGE`.
+const NEEDS_TO_RECHARGE: u8 = 5;
+/// `USING_RAGE`.
+const USING_RAGE: u8 = 6;
+/// `wEnemyBattleStatus3`: `TRANSFORMED`.
+const TRANSFORMED: u8 = 3;
+/// `MAX_STAT_VALUE`.
+const MAX_STAT_VALUE: u16 = 999;
+/// Kafelek spacji.
+const SPACE: u8 = 0x7F;
+
+/// `BattleRandom`: losowy bajt; poza walką przez kabel to `Random` z przeniesieniem z `cp LINK_STATE_BATTLING`.
+///
+/// # Źródło asm
+/// `engine/battle/core.asm` → `BattleRandom`.
+///
+/// # Uproszczenia
+/// Wspólny generator walki przez kabel — nie ma walk przez kabel.
+pub fn battle_random(gb: &mut Gb) -> u8 {
+    let carry = gb.wram.link_state < LINK_STATE_BATTLING;
+    random_with_carry(gb, carry).0
+}
+
+/// Walka po kroku na mapie: trener (`wCurOpponent`) albo próba spotkania z dzikim Pokémonem; `true` = była walka.
+///
+/// # Źródło asm
+/// `engine/battle/core.asm` → `InitBattle`, `InitOpponent`, `DetermineWildOpponent`, `InitBattleCommon`
+/// (`wMapPalOffset` i `wLetterPrintingDelayFlags` zapamiętane, bez opóźnienia liter), `_InitBattleCommon` (koniec).
+///
+/// # Uproszczenia
+/// Walka z trenerem — ETAP R10 (zapis w konsoli, bez walki).
+///
+/// # Errors
+/// Soft reset w tekstach i menu walki.
+pub async fn init_battle(gb: &mut Gb) -> GameResult<bool> {
+    let opponent = gb.wram.cur_opponent;
+    if opponent != 0 {
+        gb.wram.cur_party_species = opponent;
+        gb.w8(W_ENEMY_MON_SPECIES2, opponent);
+    } else {
+        if gb.wram.status_flags6 & (1 << BIT_DEBUG_MODE) != 0 && gb.hram.joy_held & PAD_B != 0 {
+            return Ok(false);
+        }
+        if gb.wram.number_of_no_random_battle_steps_left != 0 {
+            return Ok(false);
+        }
+        if !try_do_wild_encounter(gb).await? {
+            return Ok(false);
+        }
+    }
+    init_battle_common(gb).await
+}
+
+/// Walka po rozstrzygnięciu przeciwnika (`wEnemyMonSpecies2`, `wCurEnemyLevel`); `true` = była walka.
+///
+/// # Źródło asm
+/// `engine/battle/core.asm` → `InitBattleCommon` (do `jp c, InitWildBattle`), koniec `_InitBattleCommon`.
+///
+/// # Uproszczenia
+/// Walka z trenerem — ETAP R10 (zapis w konsoli, bez walki).
+///
+/// # Errors
+/// Soft reset w tekstach i menu walki.
+pub async fn init_battle_common(gb: &mut Gb) -> GameResult<bool> {
+    let map_pal_offset = gb.r8(W_MAP_PAL_OFFSET);
+    let letter_flags = gb.wram.letter_printing_delay_flags;
+    gb.wram.letter_printing_delay_flags &= !(1 << BIT_TEXT_DELAY);
+    init_battle_variables(gb).await;
+    if gb.r8(W_ENEMY_MON_SPECIES2) >= OPP_ID_OFFSET {
+        gb.port.log("[R10] walka z trenerem — kolejny etap");
+        gb.wram.letter_printing_delay_flags = letter_flags;
+        gb.w8(W_MAP_PAL_OFFSET, map_pal_offset);
+        return Ok(false);
+    }
+    init_wild_battle(gb).await?;
+    gb.wram.letter_printing_delay_flags = letter_flags;
+    gb.w8(W_MAP_PAL_OFFSET, map_pal_offset);
+    gb.hram.tile_animations = gb.r8(W_SAVED_TILE_ANIMATIONS);
+    Ok(true)
+}
+
+/// Walka z dzikim Pokémonem: dane przeciwnika, przejście, obrazek (albo duch) i wspólny początek walki.
+///
+/// # Źródło asm
+/// `engine/battle/core.asm` → `InitWildBattle` (`.isGhost`, `.isNoGhost`, `.spriteLoaded`), `_InitBattleCommon`.
+///
+/// # Errors
+/// Soft reset w tekstach i menu walki.
+async fn init_wild_battle(gb: &mut Gb) -> GameResult {
+    gb.w8(W_IS_IN_BATTLE, 1);
+    load_enemy_mon_data(gb).await;
+    do_battle_transition_and_init_battle_variables(gb).await;
+    if gb.wram.cur_opponent == RESTLESS_SOUL || is_ghost_battle(gb) {
+        gb.w8(W_MONH_SPRITE_DIM, 0x66);
+        let ghost = b"GHOST";
+        let name: Vec<u8> = ghost
+            .iter()
+            .map(|c| {
+                gb.data
+                    .text
+                    .encode(&char::from(*c).to_string())
+                    .and_then(|b| b.first().copied())
+                    .unwrap_or(0)
+            })
+            .chain([crate::hw::ch::TERMINATOR])
+            .collect();
+        for (i, byte) in (0..).zip(name) {
+            gb.w8(W_ENEMY_MON_NICK + i, byte);
+        }
+        let species = gb.wram.cur_party_species;
+        gb.wram.cur_party_species = MON_GHOST;
+        let pic = gb.data.battle.ghost.clone();
+        crate::home::pics::load_pic(gb, &pic, V_FRONT_PIC).await;
+        gb.wram.cur_party_species = species;
+    } else {
+        load_mon_front_sprite(gb, V_FRONT_PIC).await;
+    }
+    gb.w8(W_TRAINER_CLASS, 0);
+    gb.hram.start_tile_id = 0;
+    copy_uncompressed_pic_to_hl(gb, coord(12, 0), 0);
+    init_battle_common_(gb).await
+}
+
+/// Czy to walka z duchem: dziki Pokémon w Pokémon Tower bez SILPH SCOPE w torbie.
+///
+/// # Źródło asm
+/// `engine/battle/core.asm` → `IsGhostBattle`; `home/map_objects.asm` → `IsItemInBag`.
+fn is_ghost_battle(gb: &Gb) -> bool {
+    if gb.r8(W_IS_IN_BATTLE) != 1 {
+        return false;
+    }
+    let map = gb.wram.cur_map;
+    if !(POKEMON_TOWER_1F..=POKEMON_TOWER_7F).contains(&map) {
+        return false;
+    }
+    let count = gb.r8(W_NUM_BAG_ITEMS);
+    !(0..u16::from(count)).any(|i| gb.r8(W_BAG_ITEMS + i * 2) == SILPH_SCOPE)
+}
+
+/// Wspólny początek walki: sylwetki, HUD przeciwnika (dziki Pokémon), `StartBattle`, `EndOfBattle`.
+///
+/// # Źródło asm
+/// `engine/battle/core.asm` → `_InitBattleCommon` (do `callfar EndOfBattle`).
+///
+/// # Errors
+/// Soft reset w tekstach i menu walki.
+async fn init_battle_common_(gb: &mut Gb) -> GameResult {
+    run_palette_command(gb); // SET_PAL_BATTLE_BLACK
+    slide_player_and_enemy_silhouettes_on_screen(gb).await?;
+    gb.hram.auto_bg_transfer_enabled = 0;
+    print_text(
+        gb,
+        Src::Bytes(std::rc::Rc::from(vec![crate::hw::ch::TERMINATOR]), 0),
+    )
+    .await?;
+    save_screen_tiles_to_buffer1(gb);
+    clear_screen(gb).await;
+    gb.hram.auto_bg_transfer_dest = 0x9800;
+    gb.hram.auto_bg_transfer_enabled = 1;
+    delay3(gb).await;
+    gb.hram.auto_bg_transfer_dest = 0x9C00;
+    load_screen_tiles_from_buffer1(gb);
+    clear_screen_area(gb, coord(9, 7), 5, 10);
+    clear_screen_area(gb, coord(1, 0), 4, 10);
+    clear_sprites(gb);
+    if gb.r8(W_IS_IN_BATTLE) == 1 {
+        draw_enemy_hud_and_hp_bar(gb);
+    }
+    start_battle(gb).await?;
+    end_of_battle(gb).await;
+    Ok(())
+}
+
+/// Dane dzikiego Pokémona `wEnemyMonSpecies2` na poziomie `wCurEnemyLevel`: DV losowe, statystyki, ruchy z poziomu,
+/// PP, nazwa, flaga „widziany” w Pokédexie, modyfikatory statystyk 7.
+///
+/// # Źródło asm
+/// `engine/battle/core.asm` → `LoadEnemyMonData` (`.storeDVs`, `.copyTypes`, `.copyStandardMoves`,
+/// `.loadMovePPs`, `.copyBaseStatsLoop`, `.statModLoop`); `home/move_mon.asm` → `CalcStats`.
+///
+/// # Zgodność ze sprzętem
+/// DV: pierwszy `BattleRandom` → szybkość/specjalna, drugi → atak/obrona. Statystyki zapisywane po kolei — VBlank
+/// w środku `CalcStat` (mnożenie i dzielenie) w testach z golden trace'u (D60), w grze bez przerwania.
+///
+/// # Uproszczenia
+/// Walka przez kabel i Pokémony trenera (z drużyny przeciwnika) — ETAP R10.
+pub async fn load_enemy_mon_data(gb: &mut Gb) {
+    let species = gb.r8(W_ENEMY_MON_SPECIES2);
+    gb.w8(W_ENEMY_MON_SPECIES, species);
+    gb.wram.cur_species = species;
+    get_mon_header(gb);
+    let (atk_def, spd_spc) = if gb.r8(W_ENEMY_BATTLE_STATUS3) & (1 << TRANSFORMED) != 0 {
+        (
+            gb.r8(W_TRANSFORMED_ENEMY_MON_ORIGINAL_DVS),
+            gb.r8(W_TRANSFORMED_ENEMY_MON_ORIGINAL_DVS + 1),
+        )
+    } else if gb.r8(W_IS_IN_BATTLE) == 2 {
+        (ATKDEFDV_TRAINER, SPDSPCDV_TRAINER)
+    } else {
+        let b = battle_random(gb);
+        let a = battle_random(gb);
+        (a, b)
+    };
+    gb.w8(W_ENEMY_MON_DVS, atk_def);
+    gb.w8(W_ENEMY_MON_DVS + 1, spd_spc);
+    let level = gb.wram.cur_enemy_level;
+    gb.w8(W_ENEMY_MON_LEVEL, level);
+    let header = gb.wram.mon_header;
+    for stat in 1..=5_u8 {
+        if take_stat_interrupt(gb) == Some(true) {
+            vblank_interrupt(gb).await;
+        }
+        let value = calc_stat_value(&header, [atk_def, spd_spc], stat, level);
+        gb.w16be(W_ENEMY_MON_MAX_HP + u16::from(stat - 1) * 2, value);
+    }
+    if gb.r8(W_IS_IN_BATTLE) != 2 && gb.r8(W_ENEMY_BATTLE_STATUS3) & (1 << TRANSFORMED) == 0 {
+        let max = gb.r16be(W_ENEMY_MON_MAX_HP);
+        gb.w16be(W_ENEMY_MON_HP, max);
+        gb.w8(W_ENEMY_MON_STATUS, 0);
+    }
+    gb.w8(W_ENEMY_MON_TYPE1, header[6]);
+    gb.w8(W_ENEMY_MON_TYPE2, header[7]);
+    gb.w8(W_ENEMY_MON_CATCH_RATE, header[8]);
+    let mut moves = [header[15], header[16], header[17], header[18]];
+    gb.w8(W_LEARNING_MOVES_FROM_DAY_CARE, 0);
+    write_moves(gb, &mut moves, species, level);
+    for (i, id) in (0..).zip(moves) {
+        gb.w8(W_ENEMY_MON_MOVES + i, id);
+    }
+    load_move_pps(gb, W_ENEMY_MON_MOVES, W_ENEMY_MON_PP).await;
+    for i in 0..5 {
+        gb.w8(W_ENEMY_MON_BASE_STATS + i, header[1 + usize::from(i)]);
+    }
+    gb.w8(W_ENEMY_MON_ACTUAL_CATCH_RATE, header[8]);
+    gb.w8(W_ENEMY_MON_BASE_EXP, header[9]);
+    gb.wram.pokedex_num = species; // wNamedObjectIndex
+    get_mon_name(gb);
+    gb.copy_mem(W_NAME_BUFFER_ADDR, W_ENEMY_MON_NICK, 11);
+    let dex = index_to_pokedex(gb, species);
+    gb.wram.pokedex_num = dex;
+    if let Some(bit) = dex.checked_sub(1)
+        && let Some(byte) = gb.wram.pokedex_seen.get_mut(usize::from(bit / 8))
+    {
+        *byte |= 1 << (bit % 8);
+    }
+    gb.copy_mem(W_ENEMY_MON_LEVEL, W_ENEMY_MON_UNMODIFIED_LEVEL, 11);
+    gb.fill_mem(W_ENEMY_MON_STAT_MODS, u16::from(NUM_STAT_MODS), 7);
+}
+
+/// `wNameBuffer`.
+const W_NAME_BUFFER_ADDR: u16 = 0xCD6D;
+
+/// PP ruchów z `Moves` (bajt `MOVE_PP`) dla 4 ruchów od `moves` do `pp`.
+///
+/// # Źródło asm
+/// `engine/pokemon/add_mon.asm` → `LoadMovePPs`, `AddPartyMon_WriteMovePP` (dane ruchu przez `wMoveData`,
+/// `FarCopyData` z bankiem w `wBuffer`).
+///
+/// # Zgodność ze sprzętem
+/// VBlank przy pierwszym ruchu, gdy praca przekracza klatkę ([`crate::home::update_sprites::work_vblank`]).
+async fn load_move_pps(gb: &mut Gb, moves: u16, pp: u16) {
+    for i in 0..4 {
+        let id = gb.r8(moves + i);
+        let value = if id == 0 {
+            0
+        } else {
+            if i == 0 {
+                // `AddNTimes` (pozycja ruchu w `Moves`) pierwszego ruchu: w trace'ach dzikich walk tu kończy się
+                // klatka pracy `LoadEnemyMonData` (statystyki, ruchy).
+                crate::home::update_sprites::work_vblank(gb, true).await;
+            }
+            let data = gb
+                .data
+                .pokemon
+                .moves
+                .get(usize::from(id - 1))
+                .copied()
+                .unwrap_or_default();
+            let bank = gb.data.pokemon.moves_bank;
+            gb.w8(W_BUFFER, bank); // `FarCopyData` zapamiętuje bank w `wBuffer`
+            gb.copy_bytes_to(W_NAME_BUFFER_ADDR, &data); // wMoveData
+            data[5]
+        };
+        gb.w8(pp + i, value);
+    }
+}
+
+/// Przejście do walki i zerowanie zmiennych: kafelki HUD, czysty ekran.
+///
+/// # Źródło asm
+/// `engine/battle/core.asm` → `DoBattleTransitionAndInitBattleVariables` (`.next`), `LoadHudAndHpBarAndStatusTilePatterns`.
+///
+/// # Uproszczenia
+/// Walka przez kabel (`DisplayLinkBattleVersusTextBox`) — nie ma walk przez kabel.
+async fn do_battle_transition_and_init_battle_variables(gb: &mut Gb) {
+    delay_frame(gb).await;
+    battle_transition(gb).await;
+    load_hud_and_hp_bar_and_status_tile_patterns(gb).await;
+    gb.hram.auto_bg_transfer_enabled = 1;
+    gb.wram.update_sprites_enabled = 0xFF;
+    clear_sprites(gb);
+    clear_screen(gb).await;
+    gb.hram.auto_bg_transfer_enabled = 0;
+    gb.hram.wy = 0;
+    gb.io.wy = 0;
+    gb.hram.tile_animations = 0;
+    gb.fill_mem(W_PLAYER_STATS_TO_DOUBLE, 5, 0);
+    gb.w8(W_PLAYER_DISABLED_MOVE, 0);
+}
+
+/// Kafelki pasków HP, statusów i ramek HUD walki.
+///
+/// # Źródło asm
+/// `engine/battle/core.asm` → `LoadHudAndHpBarAndStatusTilePatterns`, `LoadHudTilePatterns` (LCD włączony:
+/// `CopyVideoDataDouble` do `vChars2` $6D i $73; wyłączony: `FarCopyDataDouble` od razu).
+pub async fn load_hud_and_hp_bar_and_status_tile_patterns(gb: &mut Gb) {
+    load_hp_bar_and_status_tile_patterns(gb).await;
+    load_hud_tile_patterns(gb).await;
+}
+
+/// `LoadHudTilePatterns`.
+async fn load_hud_tile_patterns(gb: &mut Gb) {
+    let first = gb.data.battle.hud_tiles1.clone();
+    let second = gb.data.battle.hud_tiles2.clone();
+    if gb.io.lcd_on() {
+        copy_video_data_double_tiles(gb, V_CHARS2 + 0x6D, &first).await;
+        copy_video_data_double_tiles(gb, V_CHARS2 + 0x73, &second).await;
+    } else {
+        gb.vram.write_tiles(V_CHARS2 + 0x6D, &first);
+        gb.vram.write_tiles(V_CHARS2 + 0x73, &second);
+    }
+}
+
+/// Wsuwa sylwetki gracza (z tyłu) i przeciwnika na ekran, potem pokazuje obrazki i tekst początku walki.
+///
+/// # Źródło asm
+/// `engine/battle/core.asm` → `SlidePlayerAndEnemySilhouettesOnScreen` (`.clearBackgroundLoop`, `.copyRowLoop`,
+/// `.slideSilhouettesLoop`), `SetScrollXForSlidingPlayerBodyLeft` (zapis `rSCX` w liniach $40 i $60),
+/// `SlidePlayerHeadLeft` (21 wpisów OAM o 2 piksele w lewo).
+///
+/// # Zgodność ze sprzętem
+/// Pętla czeka na linię $40 — pierwszy obrót jeszcze w klatce po `DelayFrame`, każdy następny w kolejnej (72 obroty
+/// = 71 przerwań VBlank). Ciało gracza przesuwa się `rSCX` w liniach $40–$5F, przeciwnik — `hSCX`, głowa — OAM.
+///
+/// # Errors
+/// Soft reset w tekście.
+async fn slide_player_and_enemy_silhouettes_on_screen(gb: &mut Gb) -> GameResult {
+    load_player_back_pic(gb).await;
+    gb.wram.text_box_id = MESSAGE_BOX;
+    display_text_box_id(gb).await?;
+    clear_screen_area(gb, coord(1, 5), 3, 7);
+    disable_lcd(gb);
+    load_font_tile_patterns(gb).await;
+    load_hud_and_hp_bar_and_status_tile_patterns(gb).await;
+    gb.vram.bg_map0.fill(SPACE);
+    for row in 0..18 {
+        for column in 0..20 {
+            let tile = gb.wram.tile_map.get(row * 20 + column).copied().unwrap_or(SPACE);
+            if let Some(slot) = gb.vram.bg_map0.get_mut(row * 32 + column) {
+                *slot = tile;
+            }
+        }
+    }
+    enable_lcd(gb);
+    gb.hram.wy = 0x90;
+    gb.io.wy = 0x90;
+    gb.hram.tile_animations = 0;
+    gb.hram.scy = 0;
+    gb.wram.update_sprites_enabled = 0xFF;
+    delay3(gb).await;
+    gb.hram.auto_bg_transfer_enabled = 0;
+    let mut b: u8 = 0x70;
+    let mut c: u8 = 0x90;
+    gb.hram.scx = c;
+    delay_frame(gb).await;
+    gb.io.bgp = 0b1110_0100;
+    gb.io.obp0 = 0b1110_0100;
+    gb.io.obp1 = 0b1110_0100;
+    let mut first = true;
+    loop {
+        if !first {
+            vblank_interrupt(gb).await;
+        }
+        first = false;
+        crate::engine::movie::title2::scroll_between(gb, b, 0x40);
+        b = b.wrapping_add(2);
+        crate::engine::movie::title2::scroll_between(gb, 0, 0x60);
+        for entry in gb.wram.shadow_oam.as_chunks_mut::<4>().0.iter_mut().take(21) {
+            entry[1] = entry[1].wrapping_sub(2);
+        }
+        gb.hram.scx = c;
+        c = c.wrapping_sub(2);
+        if c == 0 {
+            break;
+        }
+    }
+    gb.hram.auto_bg_transfer_enabled = 1;
+    gb.hram.start_tile_id = 0x31;
+    copy_uncompressed_pic_to_hl(gb, coord(1, 5), 0x31);
+    gb.hram.wy = 0;
+    gb.io.wy = 0;
+    gb.hram.auto_bg_transfer_enabled = 1;
+    delay3(gb).await;
+    run_palette_command(gb); // SET_PAL_BATTLE
+    hide_sprites(gb);
+    print_beginning_battle_text(gb).await
+}
+
+/// Czas obrazków z tyłu w klatkach, zmierzony w emulatorze (D49): przerwania VBlank w dekompresji
+/// (`UncompressSpriteData`) i `ScaleSpriteByTwo` oraz w `InterlaceMergeSpriteBuffers` (przed `CopyVideoData`).
+/// `RED` = obrazek gracza.
+const BACK_PIC_FRAMES: &[(&str, u8, u8)] = &[("RED", 14, 1), ("CHARMANDER", 14, 1)];
+
+/// Przerwania VBlank w dekompresji i powiększaniu obrazka z tyłu `name` (0 dla nieznanego).
+async fn back_pic_uncompress(gb: &mut Gb, name: &str) {
+    let frames = BACK_PIC_FRAMES
+        .iter()
+        .find(|(n, ..)| *n == name)
+        .map_or(0, |(_, f, _)| *f);
+    for _ in 0..frames {
+        vblank_interrupt(gb).await;
+    }
+}
+
+/// Przerwania VBlank w `InterlaceMergeSpriteBuffers` obrazka z tyłu `name`.
+async fn back_pic_interlace(gb: &mut Gb, name: &str) {
+    let frames = BACK_PIC_FRAMES
+        .iter()
+        .find(|(n, ..)| *n == name)
+        .map_or(0, |(.., f)| *f);
+    for _ in 0..frames {
+        vblank_interrupt(gb).await;
+    }
+}
+
+/// Obrazek gracza (albo starca) z tyłu: kafelki do `vBackPic` i `vSprites`, głowa jako 21 sprite'ów.
+///
+/// # Źródło asm
+/// `engine/battle/core.asm` → `LoadPlayerBackPic` (`.loop`, `.innerLoop`: OAM Y = $38 + 8 × wiersz, X = $A0 +
+/// 8 × kolumna, kafelek = 7 × kolumna + wiersz), `InterlaceMergeSpriteBuffers` (`CopyVideoData` do `vBackPic`),
+/// kopia `sSpriteBuffer1` do `vSprites`, `CopyUncompressedPicToTilemap` od (1, 5).
+///
+/// # Uproszczenia
+/// Dekompresja `.pic` z tabeli czasu (D49), grafika z PNG ([`scale_sprite_by_two`]).
+async fn load_player_back_pic(gb: &mut Gb) {
+    let old_man = gb.r8(W_BATTLE_TYPE) == BATTLE_TYPE_OLD_MAN;
+    let pic = if old_man {
+        gb.data.battle.old_man_back.clone()
+    } else {
+        gb.data.battle.red_back.clone()
+    };
+    back_pic_uncompress(gb, &pic.name).await;
+    let tiles = scale_sprite_by_two(&pic);
+    let mut tile = 0_u8;
+    for column in 0..7_u8 {
+        for row in 0..3_u8 {
+            let at = SHADOW_OAM + u16::from(column * 3 + row) * 4;
+            gb.w8(at, 0x38 + row * 8);
+            gb.w8(at + 1, 0xA0 + column * 8);
+            gb.w8(at + 2, tile);
+            tile = tile.wrapping_add(1);
+        }
+        tile = tile.wrapping_add(4);
+    }
+    gb.w8(H_FF8B, tile); // hOAMTile
+    back_pic_interlace(gb, &pic.name).await;
+    copy_video_data(gb, V_BACK_PIC, &tiles).await;
+    copy_video_data(gb, 0, &tiles).await;
+    gb.hram.start_tile_id = 0x31;
+    copy_uncompressed_pic_to_hl(gb, coord(1, 5), 0x31);
+}
+
+/// Obrazek z tyłu Pokémona `wBattleMonSpecies2`: czyszczenie miejsca, kafelki do `vBackPic` i kopia do `vSprites`.
+///
+/// # Źródło asm
+/// `engine/battle/core.asm` → `LoadMonBackPic` (`ClearScreenArea` (1, 5) 7 × 8, `UncompressMonSprite`,
+/// `ScaleSpriteByTwo`, `InterlaceMergeSpriteBuffers`, `CopyVideoData` `vBackPic` → `vSprites`).
+///
+/// # Uproszczenia
+/// Jak [`load_player_back_pic`].
+async fn load_mon_back_pic(gb: &mut Gb) {
+    let species = gb.r8(W_BATTLE_MON_SPECIES2);
+    gb.wram.cur_party_species = species;
+    clear_screen_area(gb, coord(1, 5), 7, 8);
+    let Some(pic) = gb.data.intro.mon_back_pic(species).cloned() else {
+        return;
+    };
+    back_pic_uncompress(gb, &pic.name).await;
+    back_pic_interlace(gb, &pic.name).await;
+    let tiles = scale_sprite_by_two(&pic);
+    copy_video_data(gb, V_BACK_PIC, &tiles).await;
+    copy_video_data(gb, 0, &tiles).await;
+}
+
+/// Początek walki: pierwszy zdrowy Pokémon gracza schodzi z ekranu trenera i wychodzi z Poké Balla.
+///
+/// # Źródło asm
+/// `engine/battle/core.asm` → `StartBattle` (`.findFirstAliveEnemyMonLoop`, `.checkAnyPartyAlive`,
+/// `.playerSendOutFirstMon`, `.findFirstAliveMonLoop`, `.foundFirstAliveMon`), potem `MainInBattleLoop`.
+///
+/// # Uproszczenia
+/// Walka z trenerem (`EnemySendOutFirstMon`), Safari Zone, porażka (`HandlePlayerBlackOut`) — etapy R9b, R10, R12
+/// (zapis w konsoli).
+///
+/// # Errors
+/// Soft reset w tekstach i menu walki.
+async fn start_battle(gb: &mut Gb) -> GameResult {
+    gb.w8(W_PARTY_GAIN_EXP_FLAGS, 0);
+    gb.w8(W_PARTY_FOUGHT_CURRENT_ENEMY_FLAGS, 0);
+    gb.w8(W_ACTION_RESULT_OR_TOOK_BATTLE_TURN, 0);
+    gb.w8(W_FIRST_MONS_NOT_OUT_YET, 1);
+    let mut hl = W_ENEMY_MON1_HP;
+    let mut d: u8 = 3;
+    for _ in 0..256 {
+        d = d.wrapping_add(1);
+        if gb.r8(hl) | gb.r8(hl + 1) != 0 {
+            break;
+        }
+        hl = hl.wrapping_add(44);
+    }
+    gb.w8(W_SERIAL_NYBBLE, d);
+    if gb.r8(W_IS_IN_BATTLE) != 1 {
+        gb.port.log("[R10] przeciwnik wypuszcza Pokémona — kolejny etap");
+    }
+    delay_frames(gb, 40).await;
+    save_screen_tiles_to_buffer1(gb);
+    if !any_party_alive(gb) {
+        gb.port.log("[R9b] porażka (HandlePlayerBlackOut) — kolejny etap");
+        return Ok(());
+    }
+    load_screen_tiles_from_buffer1(gb);
+    if gb.r8(W_BATTLE_TYPE) != 0 {
+        gb.port
+            .log("[R12] walka w Safari Zone / pokaz starca — kolejny etap");
+        return Ok(());
+    }
+    // .playerSendOutFirstMon
+    let mut which = 0_u8;
+    loop {
+        gb.wram.which_pokemon = which;
+        if !has_mon_fainted(gb).await? {
+            break;
+        }
+        which = which.wrapping_add(1);
+        if which == 0 {
+            break;
+        }
+    }
+    gb.w8(W_PLAYER_MON_NUMBER, which);
+    let species = gb.r8(W_PARTY_SPECIES + u16::from(which));
+    gb.wram.cur_party_species = species;
+    gb.w8(W_BATTLE_MON_SPECIES2, species);
+    load_screen_tiles_from_buffer1(gb);
+    slide_trainer_pic_off_screen(gb, coord(1, 5), 9).await;
+    save_screen_tiles_to_buffer1(gb);
+    for flags in [W_PARTY_GAIN_EXP_FLAGS, W_PARTY_FOUGHT_CURRENT_ENEMY_FLAGS] {
+        flag_set(gb, flags, which);
+    }
+    load_battle_mon_from_party(gb);
+    load_screen_tiles_from_buffer1(gb);
+    send_out_mon(gb).await?;
+    main_in_battle_loop(gb).await
+}
+
+/// `FlagActionPredef` z `b = FLAG_SET`: ustawia bit `bit` w tablicy flag od `hl`.
+///
+/// # Źródło asm
+/// `engine/flag_action.asm` → `FlagAction`.
+pub fn flag_set(gb: &mut Gb, hl: u16, bit: u8) {
+    let at = hl.wrapping_add(u16::from(bit / 8));
+    let value = gb.r8(at) | 1 << (bit % 8);
+    gb.w8(at, value);
+}
+
+/// Czy któryś Pokémon drużyny ma HP (`d` ≠ 0).
+///
+/// # Źródło asm
+/// `engine/battle/core.asm` → `AnyPartyAlive`.
+fn any_party_alive(gb: &Gb) -> bool {
+    let count = gb.r8(W_PARTY_COUNT);
+    let n = if count == 0 { 256 } else { u16::from(count) };
+    (0..n).any(|i| {
+        let hp = W_PARTY_MON1_HP.wrapping_add(i * 44);
+        gb.r8(hp) | gb.r8(hp + 1) != 0
+    })
+}
+
+/// Czy Pokémon `wWhichPokemon` jest omdlały; przy wymianie w trakcie walki — tekst „There's no will to fight!”.
+///
+/// # Źródło asm
+/// `engine/battle/core.asm` → `HasMonFainted`.
+///
+/// # Errors
+/// Soft reset w tekście.
+async fn has_mon_fainted(gb: &mut Gb) -> GameResult<bool> {
+    let hp = W_PARTY_MON1_HP.wrapping_add(u16::from(gb.wram.which_pokemon) * 44);
+    if gb.r8(hp) | gb.r8(hp + 1) != 0 {
+        return Ok(false);
+    }
+    if gb.r8(W_FIRST_MONS_NOT_OUT_YET) == 0 {
+        let src = far_text(gb, &["_NoWillText"]);
+        print_text(gb, src).await?;
+    }
+    Ok(true)
+}
+
+/// Przesuwa obrazek 7 wierszy od `hl` o kafelek w lewo (`a` = 9 — gracz) albo w prawo (8 — trener), `a` razy
+/// co 2 klatki.
+///
+/// # Źródło asm
+/// `engine/battle/core.asm` → `SlideTrainerPicOffScreen` (`hSlideAmount`, `.slideStepLoop`, `.rowLoop`,
+/// `.columnLoop`, `.slideRight`).
+async fn slide_trainer_pic_off_screen(gb: &mut Gb, hl: u16, a: u8) {
+    gb.w8(H_FF8B, a); // hSlideAmount
+    for step in 0..a {
+        for row in 0..7_u16 {
+            let line = hl.wrapping_add(row * 20);
+            if a == 8 {
+                let mut at = line;
+                for _ in 0..a {
+                    let byte = crate::home::text::peek(gb, at);
+                    poke(gb, at.wrapping_add(1), byte);
+                    at = at.wrapping_sub(1);
+                }
+            } else {
+                let mut at = line;
+                for _ in 0..a {
+                    let byte = crate::home::text::peek(gb, at);
+                    poke(gb, at.wrapping_sub(1), byte);
+                    at = at.wrapping_add(1);
+                }
+            }
+        }
+        if step == 0 {
+            // Praca od ostatniego `DelayFrame` (kopie `wTileMap` przed zejściem trenera) przekracza klatkę: VBlank
+            // wypada w środku pierwszego przesunięcia (trace `dziki_ucieczka`).
+            crate::home::update_sprites::work_vblank(gb, true).await;
+        }
+        delay_frames(gb, 2).await;
+    }
+}
+
+/// Kopiuje dane Pokémona `wWhichPokemon` z drużyny do `wBattleMon`, nazwę, statystyki bez modyfikatorów, kary
+/// za status, premie z odznak i modyfikatory 7.
+///
+/// # Źródło asm
+/// `engine/battle/core.asm` → `LoadBattleMonFromParty`, `ApplyBurnAndParalysisPenaltiesToPlayer`,
+/// `ApplyBadgeStatBoosts`.
+fn load_battle_mon_from_party(gb: &mut Gb) {
+    let mon = W_PARTY_MONS.wrapping_add(u16::from(gb.wram.which_pokemon) * 44);
+    gb.copy_mem(mon, W_BATTLE_MON_SPECIES, W_BATTLE_MON_DVS - W_BATTLE_MON_SPECIES);
+    gb.copy_mem(mon + 27, W_BATTLE_MON_DVS, 2);
+    gb.copy_mem(mon + 29, W_BATTLE_MON_PP, 4);
+    gb.copy_mem(mon + 33, W_BATTLE_MON_LEVEL, W_BATTLE_MON_PP - W_BATTLE_MON_LEVEL);
+    gb.wram.cur_species = gb.r8(W_BATTLE_MON_SPECIES2);
+    get_mon_header(gb);
+    let nick = W_PARTY_MON_NICKS.wrapping_add(u16::from(gb.r8(W_PLAYER_MON_NUMBER)) * 11);
+    gb.copy_mem(nick, W_BATTLE_MON_NICK, 11);
+    gb.copy_mem(W_BATTLE_MON_LEVEL, W_PLAYER_MON_UNMODIFIED_LEVEL, 11);
+    apply_burn_and_paralysis_penalties(gb, 1);
+    apply_badge_stat_boosts(gb);
+    gb.fill_mem(W_PLAYER_MON_ATTACK_MOD, u16::from(NUM_STAT_MODS), 7);
+}
+
+/// Kary za paraliż (szybkość / 4) i oparzenie (atak / 2), najmniej 1; `whose` = 1 — Pokémon gracza.
+///
+/// # Źródło asm
+/// `engine/battle/core.asm` → `ApplyBurnAndParalysisPenalties`, `QuarterSpeedDueToParalysis`,
+/// `HalveAttackDueToBurn` (`hWhoseTurn` = `whose`; przy 0 kary dostaje przeciwnik).
+fn apply_burn_and_paralysis_penalties(gb: &mut Gb, whose: u8) {
+    gb.w8(H_WHOSE_TURN, whose);
+    let (status, speed, attack) = if whose == 0 {
+        (W_ENEMY_MON_STATUS, W_ENEMY_MON_SPEED, W_ENEMY_MON_ATTACK)
+    } else {
+        (W_BATTLE_MON_STATUS, W_BATTLE_MON_SPEED, W_BATTLE_MON_ATTACK)
+    };
+    if gb.r8(status) & (1 << PAR) != 0 {
+        let value = (gb.r16be(speed) >> 2).max(1);
+        gb.w16be(speed, value);
+    }
+    if gb.r8(status) & (1 << BRN) != 0 {
+        let value = (gb.r16be(attack) >> 1).max(1);
+        gb.w16be(attack, value);
+    }
+}
+
+/// Odznaki z parzystymi bitami podnoszą atak, obronę, szybkość i specjalną o 1/8 (limit 999).
+///
+/// # Źródło asm
+/// `engine/battle/core.asm` → `ApplyBadgeStatBoosts` (`.loop`, `.applyBoostToStat`).
+fn apply_badge_stat_boosts(gb: &mut Gb) {
+    if gb.wram.link_state == LINK_STATE_BATTLING {
+        return;
+    }
+    let badges = gb.r8(W_OBTAINED_BADGES);
+    for i in 0..4_u16 {
+        if badges & (1 << (i * 2)) == 0 {
+            continue;
+        }
+        let at = W_BATTLE_MON_ATTACK + i * 2;
+        let stat = gb.r16be(at);
+        let boosted = stat.wrapping_add(stat >> 3);
+        gb.w16be(
+            at,
+            if boosted >= MAX_STAT_VALUE {
+                MAX_STAT_VALUE
+            } else {
+                boosted
+            },
+        );
+    }
+}
+
+/// Wypuszcza Pokémona gracza: tekst, HUD, obrazek z tyłu, „poof”, wyrastanie z Poké Balla i krzyk.
+///
+/// # Źródło asm
+/// `engine/battle/core.asm` → `SendOutMon` (`.skipDrawingEnemyHUDAndHPBar`, zerowanie zmiennych tury,
+/// `POOF_ANIM`, `AnimateSendingOutMon` od (4, 11), `PlayCry`, `PrintEmptyString`).
+///
+/// # Errors
+/// Soft reset w tekście.
+async fn send_out_mon(gb: &mut Gb) -> GameResult {
+    print_send_out_mon_message(gb).await?;
+    if gb.r16be(W_ENEMY_MON_HP) != 0 {
+        draw_enemy_hud_and_hp_bar(gb);
+    }
+    draw_player_hud_and_hp_bar(gb).await;
+    load_mon_back_pic(gb).await;
+    gb.hram.start_tile_id = 0;
+    gb.wram.battle_and_start_saved_menu_item = 0;
+    gb.w8(W_PLAYER_MOVE_LIST_INDEX, 0); // wBattleAndStartSavedMenuItem + 1
+    for address in [W_BOOST_EXP_BY_EXP_ALL, W_DAMAGE_MULTIPLIERS, W_PLAYER_MOVE_NUM] {
+        gb.w8(address, 0);
+    }
+    gb.fill_mem(W_PLAYER_USED_MOVE, 2, 0);
+    gb.fill_mem(W_PLAYER_STATS_TO_DOUBLE, 5, 0);
+    gb.w8(W_PLAYER_DISABLED_MOVE, 0);
+    gb.w8(W_PLAYER_DISABLED_MOVE_NUMBER, 0);
+    gb.w8(W_PLAYER_MON_MINIMIZED, 0);
+    run_palette_command(gb); // SET_PAL_BATTLE
+    let status1 = gb.r8(W_ENEMY_BATTLE_STATUS1) & !(1 << USING_TRAPPING_MOVE);
+    gb.w8(W_ENEMY_BATTLE_STATUS1, status1);
+    gb.w8(H_WHOSE_TURN, 1);
+    play_move_animation(gb, POOF_ANIM).await;
+    animate_sending_out_mon(gb, coord(4, 11)).await;
+    let species = gb.wram.cur_party_species;
+    play_cry(gb, species).await;
+    print_empty_string(gb).await?;
+    save_screen_tiles_to_buffer1(gb);
+    Ok(())
+}
+
+/// Pokémon „wyrasta” z Poké Balla: kafelek $4C + `wIsInBattle`, obrazek 3×3, 5×5 i pełny 7×7.
+///
+/// # Źródło asm
+/// `engine/battle/core.asm` → `AnimateSendingOutMon` (`hBaseTileID` = `hStartTileID`, `Delay3`, 4 i 5 klatek).
+pub async fn animate_sending_out_mon(gb: &mut Gb, hl: u16) {
+    let base = gb.hram.start_tile_id;
+    gb.w8(H_FF8B, base); // hBaseTileID
+    let in_battle = gb.r8(W_IS_IN_BATTLE);
+    let mut hl = hl;
+    if in_battle != 0 {
+        poke(gb, hl, in_battle.wrapping_add(0x4C));
+        delay3(gb).await;
+        hl = hl.wrapping_sub(41);
+        gb.w8(W_DOWNSCALED_MON_SIZE, 1);
+        copy_downscaled_mon_tiles(gb, hl, 1, base);
+        delay_frames(gb, 4).await;
+        hl = hl.wrapping_sub(41);
+        gb.w8(W_DOWNSCALED_MON_SIZE, 0);
+        copy_downscaled_mon_tiles(gb, hl, 0, base);
+        delay_frames(gb, 5).await;
+        hl = hl.wrapping_sub(41);
+    } else {
+        hl = hl.wrapping_sub(123);
+    }
+    copy_uncompressed_pic_to_hl(gb, hl, base.wrapping_add(0x31));
+}
+
+/// `PrintEmptyString`: ramka tekstu bez tekstu.
+///
+/// # Errors
+/// Soft reset.
+pub async fn print_empty_string(gb: &mut Gb) -> GameResult {
+    print_text(
+        gb,
+        Src::Bytes(std::rc::Rc::from(vec![crate::hw::ch::TERMINATOR]), 0),
+    )
+    .await
+}
+
+/// Zapisuje HP, numer w drużynie i status Pokémona walczącego do struktury drużyny.
+///
+/// # Źródło asm
+/// `engine/battle/core.asm` → `ReadPlayerMonCurHPAndStatus`.
+fn read_player_mon_cur_hp_and_status(gb: &mut Gb) {
+    let at = W_PARTY_MON1_HP.wrapping_add(u16::from(gb.r8(W_PLAYER_MON_NUMBER)) * 44);
+    gb.copy_mem(W_BATTLE_MON_HP, at, 4);
+}
+
+/// Oba HUD-y i paski HP (z menu walki — z `VBlank` w nazwie Pokémona gracza, gdy praca przekracza klatkę).
+///
+/// # Źródło asm
+/// `engine/battle/core.asm` → `DrawHUDsAndHPBars`.
+async fn draw_huds_and_hp_bars(gb: &mut Gb) {
+    draw_player_hud_and_hp_bar_split(gb, Some(2)).await;
+    draw_enemy_hud_and_hp_bar(gb);
+}
+
+/// HUD gracza: ramka, nazwa, status albo poziom, pasek HP z liczbami, kolor paska i alarm niskiego HP.
+///
+/// # Źródło asm
+/// `engine/battle/core.asm` → `DrawPlayerHUDAndHPBar` (`.doNotPrintLevel`, `.fainted`, `.setLowHealthAlarm`);
+/// `engine/pokemon/status_screen.asm` → `DrawHP` (`wHPBarType` = 1, liczby pod paskiem).
+pub async fn draw_player_hud_and_hp_bar(gb: &mut Gb) {
+    draw_player_hud_and_hp_bar_split(gb, None).await;
+}
+
+/// [`draw_player_hud_and_hp_bar`] z możliwym `VBlank` przed literą `vblank_at` nazwy
+/// ([`crate::home::update_sprites::work_vblank`]; w trace `dziki_ucieczka` po 2 literach w menu walki: praca od
+/// `Delay3` w `PrintEmptyString` — kopie `wTileMap` — przekracza klatkę).
+async fn draw_player_hud_and_hp_bar_split(gb: &mut Gb, vblank_at: Option<usize>) {
+    gb.hram.auto_bg_transfer_enabled = 0;
+    clear_screen_area(gb, coord(9, 7), 5, 11);
+    place_player_hud_tiles(gb);
+    poke(gb, coord(18, 9), 0x73);
+    let at = center_mon_name(gb, W_BATTLE_MON_NICK, coord(10, 7));
+    for i in 0..11_u16 {
+        if vblank_at == Some(usize::from(i)) {
+            crate::home::update_sprites::work_vblank(gb, true).await;
+        }
+        let byte = gb.r8(W_BATTLE_MON_NICK.wrapping_add(i));
+        if byte == crate::hw::ch::TERMINATOR {
+            break;
+        }
+        poke(gb, at.wrapping_add(i), byte);
+    }
+    gb.copy_mem(
+        W_BATTLE_MON_SPECIES,
+        W_LOADED_MON,
+        W_BATTLE_MON_DVS - W_BATTLE_MON_SPECIES,
+    );
+    gb.copy_mem(
+        W_BATTLE_MON_LEVEL,
+        W_LOADED_MON_LEVEL,
+        W_BATTLE_MON_PP - W_BATTLE_MON_LEVEL,
+    );
+    if !print_status_condition_not_fainted(gb, W_LOADED_MON_STATUS, coord(15, 8)) {
+        let level = gb.r8(W_LOADED_MON_LEVEL);
+        print_level(gb, coord(14, 8), level);
+    }
+    gb.wram.cur_party_species = gb.r8(W_LOADED_MON_SPECIES);
+    let e = draw_hp(gb, coord(10, 9));
+    gb.hram.auto_bg_transfer_enabled = 1;
+    get_battle_health_bar_color(gb, W_PLAYER_HP_BAR_COLOR, e);
+    let fainted = gb.r16be(W_BATTLE_MON_HP) == 0;
+    if !fainted {
+        if gb.r8(W_LOW_HEALTH_ALARM_DISABLED) != 0 {
+            return;
+        }
+        if gb.r8(W_PLAYER_HP_BAR_COLOR) == HP_BAR_RED {
+            let alarm = gb.r8(W_LOW_HEALTH_ALARM) | 1 << BIT_LOW_HEALTH_ALARM;
+            gb.w8(W_LOW_HEALTH_ALARM, alarm);
+            return;
+        }
+    }
+    let was_on = gb.r8(W_LOW_HEALTH_ALARM) & (1 << BIT_LOW_HEALTH_ALARM) != 0;
+    gb.w8(W_LOW_HEALTH_ALARM, 0);
+    if was_on {
+        gb.w8(W_CHANNEL_SOUND_IDS + 4, 0);
+    }
+}
+
+/// HUD przeciwnika: ramka, nazwa, status albo poziom, pasek HP (48 pikseli) i kolor paska.
+///
+/// # Źródło asm
+/// `engine/battle/core.asm` → `DrawEnemyHUDAndHPBar` (`.hpNonzero`: HP × 48 / maks. HP, przy maks. > 255 obie
+/// wartości / 4; `.doDivide`, `.drawHPBar`), `GetBattleHealthBarColor`.
+pub fn draw_enemy_hud_and_hp_bar(gb: &mut Gb) {
+    gb.hram.auto_bg_transfer_enabled = 0;
+    clear_screen_area(gb, coord(0, 0), 4, 12);
+    place_enemy_hud_tiles(gb);
+    let at = center_mon_name(gb, W_ENEMY_MON_NICK, coord(1, 0));
+    place_name(gb, W_ENEMY_MON_NICK, at);
+    if !print_status_condition_not_fainted(gb, W_ENEMY_MON_STATUS, coord(5, 1)) {
+        let level = gb.r8(W_ENEMY_MON_LEVEL);
+        gb.w8(W_LOADED_MON_LEVEL, level);
+        print_level(gb, coord(4, 1), level);
+    }
+    let hp = gb.r16be(W_ENEMY_MON_HP);
+    let (d, e, c) = if hp == 0 {
+        (6, 0, 0)
+    } else {
+        let max = gb.r16be(W_ENEMY_MON_MAX_HP);
+        let mut product = u32::from(hp) * 48;
+        let mut divisor = u32::from(max & 0xFF);
+        if max > 0xFF {
+            divisor = u32::from((max >> 2) & 0xFF);
+            product = (product & 0xFFFF) >> 2;
+        }
+        let e = product.checked_div(divisor).unwrap_or(0) & 0xFF;
+        (6, u8::try_from(e).unwrap_or(0), 6)
+    };
+    gb.w8(W_HP_BAR_TYPE, 0);
+    draw_hp_bar(gb, coord(2, 2), d, e, c);
+    gb.hram.auto_bg_transfer_enabled = 1;
+    get_battle_health_bar_color(gb, W_ENEMY_HP_BAR_COLOR, e);
+}
+
+/// Kolor paska HP pod `hl` według długości `e` (`RunPaletteCommand` przy zmianie — na DMG bez skutku).
+///
+/// # Źródło asm
+/// `engine/battle/core.asm` → `GetBattleHealthBarColor`; `home/palettes.asm` → `GetHealthBarColor`.
+fn get_battle_health_bar_color(gb: &mut Gb, hl: u16, e: u8) {
+    let color = get_health_bar_color(e);
+    gb.w8(hl, color);
+}
+
+/// Pasek HP z liczbami pod nim dla `wLoadedMon` (`wHPBarType` = 1); zwraca długość paska (`e`).
+///
+/// # Źródło asm
+/// `engine/pokemon/status_screen.asm` → `DrawHP`, `DrawHP_` (`.nonzeroHP`, `.printFractionBelowBar`);
+/// `engine/gfx/hp_bar.asm` → `HPBarLength`.
+fn draw_hp(gb: &mut Gb, hl: u16) -> u8 {
+    gb.w8(W_HP_BAR_TYPE, 1);
+    let hp = gb.r16be(W_LOADED_MON_HP);
+    let max = gb.r16be(W_LOADED_MON_MAX_HP);
+    let (d, e, c) = if hp == 0 {
+        (6, 0, 0)
+    } else {
+        (6, get_hp_bar_length(hp, max), 6)
+    };
+    draw_hp_bar(gb, hl, d, e, c);
+    let below = hl.wrapping_add(21);
+    let after = print_number(gb, below, u32::from(hp), 3, 0);
+    poke(gb, after, slash(gb));
+    print_number(gb, after.wrapping_add(1), u32::from(max), 3, 0);
+    e
+}
+
+/// Kod znaku `/`.
+fn slash(gb: &Gb) -> u8 {
+    gb.data
+        .text
+        .encode("/")
+        .and_then(|b| b.first().copied())
+        .unwrap_or(0xF3)
+}
+
+/// `CenterMonName`: nazwy 1–2-literowe o 2 kafelki w prawo, 3–4-literowe o 1.
+///
+/// # Źródło asm
+/// `engine/battle/core.asm` → `CenterMonName`.
+fn center_mon_name(gb: &Gb, name: u16, hl: u16) -> u16 {
+    let terminator = crate::hw::ch::TERMINATOR;
+    let mut hl = hl.wrapping_add(2);
+    let mut de = name;
+    for _ in 0..2 {
+        de = de.wrapping_add(1);
+        if gb.r8(de) == terminator {
+            return hl;
+        }
+        de = de.wrapping_add(1);
+        if gb.r8(de) == terminator {
+            return hl;
+        }
+        hl = hl.wrapping_sub(1);
+    }
+    hl
+}
+
+/// `PlaceString` imienia z RAM bez opóźnień (znaki do `@`).
+fn place_name(gb: &mut Gb, name: u16, hl: u16) {
+    for i in 0..11 {
+        let byte = gb.r8(name.wrapping_add(i));
+        if byte == crate::hw::ch::TERMINATOR {
+            return;
+        }
+        poke(gb, hl.wrapping_add(i), byte);
+    }
+}
+
+/// Status (`PSN`, `BRN`, `FRZ`, `PAR`, `SLP`) od `hl`; `false`, gdy brak statusu.
+///
+/// # Źródło asm
+/// `home/pokemon.asm` → `PrintStatusConditionNotFainted`; `engine/pokemon/status_ailments.asm` →
+/// `PrintStatusAilment`.
+fn print_status_condition_not_fainted(gb: &mut Gb, status: u16, hl: u16) -> bool {
+    let value = gb.r8(status);
+    let text = if value & (1 << PSN) != 0 {
+        "PSN"
+    } else if value & (1 << BRN) != 0 {
+        "BRN"
+    } else if value & (1 << FRZ) != 0 {
+        "FRZ"
+    } else if value & (1 << PAR) != 0 {
+        "PAR"
+    } else if value & SLP_MASK != 0 {
+        "SLP"
+    } else {
+        return false;
+    };
+    let bytes = gb.data.text.encode(text).unwrap_or_default();
+    for (i, byte) in (0..).zip(bytes) {
+        poke(gb, hl.wrapping_add(i), byte);
+    }
+    true
+}
+
+/// `:L` i poziom (2 cyfry; od 100 — 3 cyfry na miejscu `:L`).
+///
+/// # Źródło asm
+/// `home/pokemon.asm` → `PrintLevel`, `PrintLevelCommon` (`wTempByteValue`, `LEFT_ALIGN`).
+fn print_level(gb: &mut Gb, hl: u16, level: u8) {
+    gb.w8(W_TEMP_BYTE_VALUE, level);
+    if level < 100 {
+        poke(gb, hl, 0x6E); // <LV>
+        print_number(gb, hl.wrapping_add(1), u32::from(level), 2, LEFT_ALIGN);
+    } else {
+        poke(gb, hl, 0x6E);
+        print_number(gb, hl, u32::from(level), 3, LEFT_ALIGN);
+    }
+}
+
+/// Pętla tury (ETAP R9a: do menu walki i ucieczki).
+///
+/// # Źródło asm
+/// `engine/battle/core.asm` → `MainInBattleLoop` (do `DisplayBattleMenu`).
+///
+/// # Uproszczenia
+/// Wybór ruchu, tura, omdlenie i porażka — ETAP R9b: po FIGHT menu wraca (zapis w konsoli).
+///
+/// # Errors
+/// Soft reset w tekstach i menu.
+async fn main_in_battle_loop(gb: &mut Gb) -> GameResult {
+    loop {
+        read_player_mon_cur_hp_and_status(gb);
+        if gb.r16be(W_BATTLE_MON_HP) == 0 || gb.r16be(W_ENEMY_MON_HP) == 0 {
+            gb.port.log("[R9b] omdlenie Pokémona — kolejny etap");
+            return Ok(());
+        }
+        save_screen_tiles_to_buffer1(gb);
+        gb.w8(W_FIRST_MONS_NOT_OUT_YET, 0);
+        if gb.r8(W_PLAYER_BATTLE_STATUS2) & (1 << NEEDS_TO_RECHARGE | 1 << USING_RAGE) != 0 {
+            gb.port.log("[R9b] ładowanie/Rage — kolejny etap");
+            return Ok(());
+        }
+        let enemy1 = gb.r8(W_ENEMY_BATTLE_STATUS1) & !(1 << FLINCHED);
+        gb.w8(W_ENEMY_BATTLE_STATUS1, enemy1);
+        let player1 = gb.r8(W_PLAYER_BATTLE_STATUS1) & !(1 << FLINCHED);
+        gb.w8(W_PLAYER_BATTLE_STATUS1, player1);
+        if player1 & (1 << THRASHING_ABOUT | 1 << CHARGING_UP) != 0 {
+            gb.port.log("[R9b] Thrash/ładowanie — kolejny etap");
+            return Ok(());
+        }
+        if display_battle_menu(gb).await? {
+            return Ok(()); // ucieczka
+        }
+        if gb.r8(W_ESCAPED_FROM_BATTLE) != 0 {
+            return Ok(());
+        }
+        gb.port.log("[R9b] wybór ruchu i tura walki — kolejny etap");
+    }
+}
+
+/// Menu walki `FIGHT` / `PkMn` / `ITEM` / `RUN` w dwóch kolumnach; `true` = ucieczka udana.
+///
+/// # Źródło asm
+/// `engine/battle/core.asm` → `DisplayBattleMenu` (`.handleBattleMenuInput`, `.leftColumn`, `.rightColumn`,
+/// `.AButtonPressed` z zamianą `ITEM` ↔ `PkMn`, `.handleMenuSelection`), `PartyMenuOrRockOrRun`,
+/// `BattleMenu_RunWasSelected`.
+///
+/// # Uproszczenia
+/// Safari Zone, pokaz starca, torba (`ITEM`) i drużyna (`PkMn`) — etapy R9d i R12: zapis w konsoli i menu od nowa.
+///
+/// # Errors
+/// Soft reset w menu.
+async fn display_battle_menu(gb: &mut Gb) -> GameResult<bool> {
+    loop {
+        load_screen_tiles_from_buffer1(gb);
+        let battle_type = gb.r8(W_BATTLE_TYPE);
+        if battle_type == 0 {
+            draw_huds_and_hp_bars(gb).await;
+            print_empty_string(gb).await?;
+            save_screen_tiles_to_buffer1(gb);
+        }
+        gb.wram.text_box_id = if battle_type == BATTLE_TYPE_SAFARI {
+            SAFARI_BATTLE_MENU_TEMPLATE
+        } else {
+            BATTLE_MENU_TEMPLATE
+        };
+        display_text_box_id(gb).await?;
+        if battle_type == BATTLE_TYPE_OLD_MAN {
+            gb.port.log("[R12] pokaz łapania przez starca — kolejny etap");
+            return Ok(true);
+        }
+        let saved = gb.wram.battle_and_start_saved_menu_item;
+        gb.wram.current_menu_item = saved;
+        gb.wram.last_menu_item = saved;
+        let mut right = saved >= 2;
+        if right {
+            gb.wram.current_menu_item = saved - 2;
+            gb.wram.last_menu_item = saved - 2;
+        }
+        loop {
+            if right {
+                poke(gb, coord(9, 14), SPACE);
+                poke(gb, coord(9, 16), SPACE);
+                set_menu(gb, 0x0F, PAD_LEFT | PAD_A);
+                let keys = handle_menu_input(gb).await?;
+                if keys & PAD_LEFT != 0 {
+                    right = false;
+                    continue;
+                }
+                gb.wram.current_menu_item = gb.wram.current_menu_item.wrapping_add(2);
+            } else {
+                poke(gb, coord(15, 14), SPACE);
+                poke(gb, coord(15, 16), SPACE);
+                set_menu(gb, 0x09, PAD_RIGHT | PAD_A);
+                let keys = handle_menu_input(gb).await?;
+                if keys & PAD_RIGHT != 0 {
+                    right = true;
+                    continue;
+                }
+            }
+            break;
+        }
+        place_unfilled_arrow_menu_cursor(gb);
+        let mut item = gb.wram.current_menu_item;
+        gb.wram.battle_and_start_saved_menu_item = item;
+        if battle_type != BATTLE_TYPE_SAFARI {
+            item = match item {
+                1 => 2,
+                2 => 1,
+                other => other,
+            };
+        }
+        match item {
+            0 => {
+                if battle_type == BATTLE_TYPE_SAFARI {
+                    gb.port.log("[R12] Safari Ball — kolejny etap");
+                    continue;
+                }
+                gb.w8(W_NUM_RUN_ATTEMPTS, 0);
+                load_screen_tiles_from_buffer1(gb);
+                return Ok(false);
+            }
+            2 => {
+                gb.port.log("[R9d] torba w walce — kolejny etap");
+            }
+            1 => {
+                gb.port.log("[R9d] drużyna w walce — kolejny etap");
+            }
+            _ => {
+                // BattleMenu_RunWasSelected
+                load_screen_tiles_from_buffer1(gb);
+                gb.wram.current_menu_item = 3;
+                let escaped = try_running_from_battle(gb).await?;
+                gb.w8(W_FORCE_PLAYER_TO_CHOOSE_MON, 0);
+                if escaped {
+                    return Ok(true);
+                }
+                if gb.r8(W_ACTION_RESULT_OR_TOOK_BATTLE_TURN) != 0 {
+                    return Ok(false);
+                }
+            }
+        }
+    }
+}
+
+/// Ustawia menu dwuwierszowe w kolumnie `x` (wiersz $0E, 2 pozycje) z obserwowanymi klawiszami `keys`.
+fn set_menu(gb: &mut Gb, x: u8, keys: u8) {
+    gb.wram.top_menu_item_y = 0x0E;
+    gb.wram.top_menu_item_x = x;
+    gb.wram.max_menu_item = 1;
+    gb.wram.menu_watched_keys = keys;
+}
+
+/// Próba ucieczki: zawsze z ducha, Safari i walki przez kabel; z dzikim Pokémonem — gdy szybszy albo
+/// los ≤ szybkość × 32 / (szybkość przeciwnika / 4 mod 256) + 30 × (próby − 1); z trenerem — nigdy.
+///
+/// # Źródło asm
+/// `engine/battle/core.asm` → `TryRunningFromBattle` (`.trainerBattle`, `.compareWithRandomValue`,
+/// `.canEscape`, `.playSound`).
+///
+/// # Uproszczenia
+/// Walka przez kabel — nie ma walk przez kabel.
+///
+/// # Errors
+/// Soft reset w tekście.
+async fn try_running_from_battle(gb: &mut Gb) -> GameResult<bool> {
+    let can_escape = 'check: {
+        if is_ghost_battle(gb) || gb.r8(W_BATTLE_TYPE) == BATTLE_TYPE_SAFARI {
+            break 'check true;
+        }
+        if gb.r8(W_IS_IN_BATTLE) != 1 {
+            let src = far_text(gb, &["_NoRunningText"]);
+            print_text(gb, src).await?;
+            gb.w8(W_FORCE_PLAYER_TO_CHOOSE_MON, 1);
+            save_screen_tiles_to_buffer1(gb);
+            return Ok(false);
+        }
+        let attempts = gb.r8(W_NUM_RUN_ATTEMPTS).wrapping_add(1);
+        gb.w8(W_NUM_RUN_ATTEMPTS, attempts);
+        let player = gb.r16be(W_BATTLE_MON_SPEED);
+        let enemy = gb.r16be(W_ENEMY_MON_SPEED);
+        gb.w16be(H_ENEMY_SPEED, enemy);
+        load_screen_tiles_from_buffer1(gb);
+        if player >= enemy {
+            break 'check true;
+        }
+        let divisor = (enemy >> 2) & 0xFF;
+        if divisor == 0 {
+            break 'check true;
+        }
+        let quotient = ((u32::from(player) * 32) & 0xFFFF) / u32::from(divisor);
+        if quotient > 0xFF {
+            break 'check true;
+        }
+        let mut q = u8::try_from(quotient).unwrap_or(0xFF);
+        for _ in 1..attempts {
+            match q.checked_add(30) {
+                Some(v) => q = v,
+                None => break 'check true,
+            }
+        }
+        let random = battle_random(gb);
+        q >= random
+    };
+    if !can_escape {
+        gb.w8(W_ACTION_RESULT_OR_TOOK_BATTLE_TURN, 1);
+        let src = far_text(gb, &["_CantEscapeText"]);
+        print_text(gb, src).await?;
+        gb.w8(W_FORCE_PLAYER_TO_CHOOSE_MON, 1);
+        save_screen_tiles_to_buffer1(gb);
+        return Ok(false);
+    }
+    gb.w8(W_BATTLE_RESULT, 2);
+    play_sound_wait_for_current(gb, Sfx::Run).await;
+    let src = far_text(gb, &["_GotAwayText"]);
+    print_text(gb, src).await?;
+    wait_for_sound_to_finish(gb).await;
+    save_screen_tiles_to_buffer1(gb);
+    Ok(true)
+}

@@ -323,7 +323,9 @@ pub fn read_pointer_table(
         let (word, args) = keyword(line);
         let list = split_args(args);
         match (word, list.as_slice()) {
-            ("" | "table_width", _) => {}
+            // `assert_table_length` w środku tabeli (np. `AttackAnimationPointers` po ruchach) jej nie kończy.
+            ("" | "table_width" | "assert_table_length", _) => {}
+            ("dw", ["-1"]) => break,
             ("dw", [target]) => entries.push((None, (*target).to_owned())),
             ("dbw", [key, target]) => entries.push((Some(consts.eval(key)?), (*target).to_owned())),
             _ => break,

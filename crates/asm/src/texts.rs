@@ -576,6 +576,55 @@ pub fn read_text_predefs(text: &str) -> Vec<String> {
         .collect()
 }
 
+/// `TextBoxCoordTable` (`db ID, x1, y1, x2, y2`) i `TextBoxTextAndCoordTable` (`text_box_text ID, x1, y1, x2, y2,
+/// Napis, x, y`) z `data/text_boxes.asm` (ETAP R9a). `index` zamienia etykietę napisu na numer tekstu.
+///
+/// # Errors
+/// Nieznana stała, zła liczba argumentów, brak etykiety napisu, więcej niż 64 ramki.
+pub fn read_text_boxes(
+    text: &str,
+    consts: &Constants,
+    index: &HashMap<String, u16, impl std::hash::BuildHasher>,
+) -> AsmResult<Vec<rustred_core::data::TextBox>> {
+    let mut out = Vec::new();
+    let mut table = "";
+    let value = |v: &str| -> AsmResult<u8> {
+        u8::try_from(consts.eval(v)?)
+            .map_err(|_| AsmError::from(ErrorKind::Invalid(format!("{v}: poza bajtem"))))
+    };
+    for raw in text.lines() {
+        let line = strip_comment(raw);
+        let (word, args) = crate::text::keyword(line);
+        if !line.starts_with(char::is_whitespace) && word.ends_with(':') {
+            table = word.trim_end_matches(':');
+            continue;
+        }
+        let list = crate::text::split_args(args);
+        match (table, word, list.as_slice()) {
+            ("TextBoxCoordTable", "db", [id, x1, y1, x2, y2]) => out.push(rustred_core::data::TextBox {
+                id: value(id)?,
+                corners: [value(x1)?, value(y1)?, value(x2)?, value(y2)?],
+                text: None,
+            }),
+            ("TextBoxTextAndCoordTable", "text_box_text", [id, x1, y1, x2, y2, label, tx, ty]) => {
+                let label_index = *index
+                    .get(*label)
+                    .ok_or_else(|| AsmError::from(ErrorKind::Missing((*label).to_owned())))?;
+                out.push(rustred_core::data::TextBox {
+                    id: value(id)?,
+                    corners: [value(x1)?, value(y1)?, value(x2)?, value(y2)?],
+                    text: Some((label_index, value(tx)?, value(ty)?)),
+                });
+            }
+            _ => {}
+        }
+        if out.len() > 64 {
+            return Err(ErrorKind::Invalid("za dużo ramek".into()).into());
+        }
+    }
+    Ok(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

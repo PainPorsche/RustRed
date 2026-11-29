@@ -24,6 +24,10 @@ pub struct Teksty {
     pub pauza: &'static str,
     /// Wznowienie po pauzie (#6).
     pub graj_dalej: &'static str,
+    /// #16 Dzika walka (spotkanie z losowym slotem bieżącej mapy).
+    pub dzika_walka: &'static str,
+    /// #18 Następny dziki (kolejne pole trawy bieżącej mapy).
+    pub nastepny_dziki: &'static str,
     /// Etykietka otwierająca Ustawienia.
     pub ustawienia: &'static str,
     /// Tytuł okna Ustawień.
@@ -124,6 +128,8 @@ const PL: Teksty = Teksty {
     zatrzymaj_opis: "Zakończ działającą grę",
     pauza: "Pauza",
     graj_dalej: "Graj dalej",
+    dzika_walka: "Dzika walka",
+    nastepny_dziki: "Następny dziki",
     ustawienia: "Ustawienia",
     ustawienia_tytul: "Ustawienia",
     o_projekcie: "O projekcie",
@@ -185,6 +191,8 @@ const EN: Teksty = Teksty {
     zatrzymaj_opis: "End the running game",
     pauza: "Pause",
     graj_dalej: "Continue",
+    dzika_walka: "Wild battle",
+    nastepny_dziki: "Next wild",
     ustawienia: "Settings",
     ustawienia_tytul: "Settings",
     o_projekcie: "About",
