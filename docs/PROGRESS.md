@@ -45,6 +45,7 @@ Windows/Linux.
 | 24 | Szybki tekst (sam wył., włączany przez PORSCHE) | ✅ Ustawienia → Szybki tekst (`HostPort::set_porsche`) | — |
 | 25 | Jakość PAIN / BEST (dawniej OG / BEST) | ❌ brak | R12 |
 | 27, 28, 29 | Szybkie walki, animacje 4×, A pomija — część PORSCHE | ❌ brak (wymaga walk) | R9 |
+| 30 | Wersja Red / Blue (D62, zadanie dodatkowe) | ❌ brak (dziś tylko Red) | RB (z R9) |
 | — | **przełącznik PAIN \| PORSCHE** (domyślnie PORSCHE) | ✅ okno główne pod opisem (D44); kolejne przyspieszacze w R9 | — |
 | — | zatrzask klawiszy: stuknięcie krótsze niż klatka = jedna klatka | ✅ `HostPort::tapped` | — |
 | — | tryb ciemny, PL/EN, O projekcie, Zakończ | ✅ (etap W) | — |
@@ -153,6 +154,7 @@ Pełna lista z uzasadnieniami: [DECYZJE.md](DECYZJE.md) (D1–D51) i [DECYZJE-ME
 - Nieprzeniesione: skrypty map poza pokojem Reda, Pallet Town i laboratorium (R8c: paczka, Pokédex, mama), walki
   i dzikie Pokémony (R9–R10, w tym walka z rywalem w laboratorium), dźwięk, rower, Surf, lot, czas pracy przy
   wyłączonym LCD.
+- Tylko wersja Red: `_RED` na stałe w parserze; wybór Red/Blue — zadanie dodatkowe RB (D62, z R9).
 - Tryb PAIN/PORSCHE, zapis/odczyt `.sav`, Walkthrough, nakładka F1, kolejka kroków, edytor save'ów, osobne okno —
   jeszcze nie ma (kroki 9, 11, 12).
 - Ustawienia launchera nie są zapisywane (do zamknięcia okna).

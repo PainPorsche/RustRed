@@ -56,6 +56,7 @@ z pokered.
 | 27 | Ustawienia → Szybkie walki | `settings_window.py:10` | Usprawnij | — | część trybu PORSCHE (domyślnie włączone); nowy przełącznik PAIN / PORSCHE |
 | 28 | Ustawienia → Animacje ataków + 1×/2×/4× | `settings_window.py:11,17` | Usprawnij | wł./wył. dublowało OPTION w grze | wł./wył. tylko przez OPTION → BATTLE ANIMATION w grze (`wOptions`); w Ustawieniach samo przyspieszenie, domyślnie jak w PyRed (**4×**, część PORSCHE) |
 | 29 | Ustawienia → A pomija przejście/animacje/pasek HP | `settings_window.py:12` | Usprawnij | — | część trybu PORSCHE (włączone w PORSCHE, wyłączone w PAIN) |
+| 30 | Wersja Red / Blue | — (nowy, PyRed nie miał) | Dodaj | decyzja właściciela 2026-11-29 (D62) | wybór wersji gry z tych samych danych pokered (`_RED`/`_BLUE`); zmiana przed „Odpal grę” albo od następnego wczytania mapy; miejsce przełącznika (Ustawienia czy okno główne) do ustalenia; zadanie dodatkowe RB razem z R9 |
 | — | Zatrzask klawiszy | `game_view.py:57,87` | Usprawnij | 3 odczyty mogą zamienić obrót w krok | joypad czytany raz na klatkę jak na GB; stuknięcie krótsze niż klatka liczy się jako **jedna** klatka (nie ginie, nie trwa 3); tak samo w PAIN i PORSCHE |
 
 ### Edytor save'ów (#19)
@@ -105,5 +106,7 @@ on 2026-11-27. The tables above (Polish) are the source of truth; summary:
 - **One “next game steps” queue** replaces “Skip to” and the teleport queue: intro stages and every step needed to
   finish the game, in order; a clicked step disappears and the next one appears; clicking teleports and sets the
   `EVENT_*` flags of earlier steps; steps the engine cannot run yet are labelled.
+- **Added (D62):** Red / Blue version choice from the same pokered data (additional task RB, together with R9);
+  where the switch goes (Settings or main window) is still to be decided.
 - **Removed:** Frame step, Resume from `stan.json` (and the per-step `stan.json` write), starter buttons, Heal under
   the screen, Fly city list in the Game menu, GB/SMOOTH 60 tempo (always 59.7275 fps), party sort button.

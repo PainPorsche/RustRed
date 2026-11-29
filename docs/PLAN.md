@@ -64,6 +64,11 @@ kolejności z raportu po R3 (R4–R12); właściciel nie zatwierdził jej formal
    kolei na każde pole trawy bieżącej mapy, w kółko); do przełącznika PAIN/PORSCHE dochodzą **#27 Szybkie walki**,
    **#28 przyspieszenie animacji ataków** (domyślnie 4×; wł./wył. tylko w OPTION gry), **#29 A pomija** przejście,
    animacje i pasek HP.
+   - [ ] **RB — Wersja Red/Blue (zadanie dodatkowe, D62).** Wybór wersji w launcherze: parser z `_RED`/`_BLUE` jako
+     parametrem (dziś `_RED` na stałe w `crates/asm/src/consts.rs`, imiona w `oak_speech.rs`); różnice z 47 plików
+     pokered (dzikie Pokémony 38 map, tytuł, intro, imiona z listy, Game Corner, SGB, napisy końcowe); zmiana przed
+     „Odpal grę” albo od następnego wczytania mapy; golden trace'y Blue (`make blue`, odcisk ROM-u Blue). Razem z
+     wczytywaniem dzikich Pokémonów (R9). Miejsce przełącznika (Ustawienia czy okno główne) — do decyzji właściciela.
 10. [ ] **R10 — Trenerzy i rywal.** `CheckTrainerSight`, walki z trenerami, w tym walka z rywalem w laboratorium
     (`OaksLabRivalStartBattleScript`/`OaksLabRivalEndBattleScript` — kroki 11–12 wstrzymane w R8b, D59); w launcherze **„Następny przeciwnik”** (nowy
     przycisk: teleport przed kolejnego niepokonanego trenera, tylko w bieżącej lokacji).
