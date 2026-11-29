@@ -85,11 +85,7 @@ pub fn load_pokemon_data(dir: &PokeredDir, consts: &Constants) -> AsmResult<Poke
         dex_entries: load_dex_entries(dir, consts, names.len())?,
         learnsets: load_learnsets(dir, consts)?,
         moves: load_moves(dir, consts)?,
-        moves_bank: dir
-            .read_text("pokered.sym", FileKind::Sym)
-            .ok()
-            .and_then(|t| crate::sym::read_sym(&t).get("Moves").map(|a| a.bank))
-            .unwrap_or(0),
+        moves_bank: crate::symbole::bank("Moves").unwrap_or(0),
         growth_rates: load_growth_rates(dir, consts)?,
         pokedex_tiles: image(dir, "gfx/pokedex/pokedex.png")?.tiles(),
         pokeball_tile: image(dir, "gfx/battle/balls.png")?

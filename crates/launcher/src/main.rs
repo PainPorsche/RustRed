@@ -13,6 +13,7 @@ mod kontrolki;
 mod logo;
 mod motyw;
 mod okno;
+mod pobieranie;
 mod rysunek;
 mod teksty;
 #[cfg(feature = "zrzuty")]

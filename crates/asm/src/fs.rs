@@ -149,19 +149,43 @@ impl PokeredDir {
 /// Ile katalogów nad plikiem programu przeszukuje [`find_pokered_dir`] (`target/release/rustred` → katalog repo to 2).
 const POKERED_SEARCH_DEPTH: usize = 4;
 
-/// Katalog pokered: podany jawnie (`--pokered`, zmienna `POKERED_DIR`), potem `pokered/` w bieżącym katalogu, potem
-/// `pokered/` obok pliku programu i w katalogach nad nim (do 4 poziomów).
+/// Katalog danych programu w profilu użytkownika (D61): macOS `~/Library/Application Support/RustRed`, Windows
+/// `%APPDATA%\RustRed`, Linux `$XDG_DATA_HOME/RustRed` albo `~/.local/share/RustRed`.
+///
+/// Zmienne środowiskowe to dane niezaufane: przyjmowana jest tylko ścieżka bezwzględna; inaczej `None`.
+#[must_use]
+pub fn user_data_dir() -> Option<PathBuf> {
+    let absolute = |name: &str| {
+        std::env::var_os(name)
+            .map(PathBuf::from)
+            .filter(|p| p.is_absolute())
+    };
+    if cfg!(target_os = "macos") {
+        absolute("HOME").map(|h| h.join("Library").join("Application Support").join("RustRed"))
+    } else if cfg!(windows) {
+        absolute("APPDATA").map(|a| a.join("RustRed"))
+    } else {
+        absolute("XDG_DATA_HOME")
+            .or_else(|| absolute("HOME").map(|h| h.join(".local").join("share")))
+            .map(|d| d.join("RustRed"))
+    }
+}
+
+/// Katalog pokered: podany jawnie (`--pokered`, zmienna `POKERED_DIR`), potem `pokered/` w katalogu danych
+/// ([`user_data_dir`], tu zapisuje przycisk „Pobierz dane gry”), w bieżącym katalogu i obok pliku programu oraz
+/// w katalogach nad nim (do 4 poziomów).
 ///
 /// Dzięki temu program działa uruchomiony z dowolnego miejsca: `cargo run` w repozytorium, `target/release/rustred`
-/// z Findera (bieżący katalog to wtedy `/`) i rozpakowane wydanie z `pokered/` obok programu (skrypt
-/// `scripts/pobierz-pokered.sh`). Gdy nic nie pasuje, zwraca `pokered` (błąd „brak katalogu” zgłosi
-/// [`PokeredDir::open`]). Znaleziony katalog to dalej dane niezaufane — czyta go [`PokeredDir`] z limitami.
+/// z Findera (bieżący katalog to wtedy `/`) i rozpakowane wydanie. Gdy nic nie pasuje, zwraca `pokered` (błąd „brak
+/// katalogu” zgłosi [`PokeredDir::open`]). Znaleziony katalog to dalej dane niezaufane — czyta go [`PokeredDir`]
+/// z limitami.
 #[must_use]
 pub fn find_pokered_dir(explicit: Option<PathBuf>) -> PathBuf {
     if let Some(path) = explicit {
         return path;
     }
-    let mut candidates = vec![PathBuf::from("pokered")];
+    let mut candidates: Vec<PathBuf> = user_data_dir().map(|d| d.join("pokered")).into_iter().collect();
+    candidates.push(PathBuf::from("pokered"));
     if let Some(dir) = std::env::current_exe()
         .ok()
         .and_then(|exe| exe.canonicalize().ok())

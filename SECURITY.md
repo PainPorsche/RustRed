@@ -21,8 +21,11 @@ RustRed to aplikacja desktopowa: port Pokémon Red z dekompilacji pret/pokered. 
 
 - **Dane niezaufane:** pliki pokered (ktoś może podsunąć zmodyfikowany klon), pliki `.sav` (mogą pochodzić z internetu),
   JSON z ustawieniami i postępem, zmienne środowiskowe, ścieżki wybrane w oknie.
-- **Bez sieci, bez uprawnień administratora, bez powłoki, bez procesów potomnych, bez `unsafe`** (`#![forbid(unsafe_code)]`
-  w każdym crate). Zależności sieciowe są zakazane w `deny.toml`.
+- **Sieć tylko na żądanie, bez uprawnień administratora, bez powłoki, bez procesów potomnych, bez `unsafe`**
+  (`#![forbid(unsafe_code)]` w każdym crate). Jedyne połączenie: przycisk „Pobierz dane gry” — HTTPS do
+  `codeload.github.com` (przypięty commit pret/pokered, bez przekierowań), archiwum traktowane jako niezaufane: zapisywane
+  są tylko pliki z wbudowanej listy o zgodnym SHA-256, ścieżki z `..`, bezwzględne i dowiązania przerywają pobieranie,
+  limity rozmiaru, instalacja dopiero po sprawdzeniu całości (D61). `deny.toml` pozwala na `ureq`/`rustls` tylko tam.
 - **Skrypt `scripts/pobierz-pokered.sh` / `.ps1`** (uruchamiany ręcznie) wykonuje tylko `git clone` pret/pokered z github.com
   i sprawdza przypięty commit `3c81434`; nie uruchamia kodu z pobranego repozytorium.
 - **Dane Nintendo nie są w programie ani w repozytorium.** Program czyta je w czasie działania z lokalnej kopii pokered.
@@ -63,8 +66,11 @@ RustRed is a desktop app: a port of Pokémon Red from the pret/pokered disassemb
 
 - **Untrusted data:** pokered files (someone may hand over a modified clone), `.sav` files (may come from the internet),
   settings and progress JSON, environment variables, paths chosen in a dialog.
-- **No network, no administrator rights, no shell, no child processes, no `unsafe`** (`#![forbid(unsafe_code)]` in every
-  crate). Network dependencies are banned in `deny.toml`.
+- **Network only on demand, no administrator rights, no shell, no child processes, no `unsafe`** (`#![forbid(unsafe_code)]`
+  in every crate). The only connection: the “Download game data” button — HTTPS to `codeload.github.com` (pinned
+  pret/pokered commit, no redirects); the archive is treated as untrusted: only files from the built-in list with a
+  matching SHA-256 are written, paths with `..`, absolute paths and links abort the download, size limits apply, and the
+  data is installed only after the whole set is verified (D61). `deny.toml` allows `ureq`/`rustls` only there.
 - **The `scripts/pobierz-pokered.sh` / `.ps1` script** (run manually) only does `git clone` of pret/pokered from github.com
   and verifies the pinned commit `3c81434`; it does not run any code from the downloaded repository.
 - **No Nintendo data in the program or the repository.** It is read at run time from a local pokered copy.

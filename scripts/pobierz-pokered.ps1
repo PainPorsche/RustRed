@@ -2,10 +2,11 @@
 # Downloads the game data: the pret/pokered disassembly at the commit RustRed is built against.
 #
 # Użycie / usage:  powershell -ExecutionPolicy Bypass -File scripts\pobierz-pokered.ps1 [katalog]
+#   domyślnie / default: %APPDATA%\RustRed\pokered (jak przycisk „Pobierz dane gry” / like the “Download game data” button)
 #
-# Skrypt uruchamia tylko `git` (sieć: github.com). Sam program RustRed nie łączy się z siecią.
-# The script runs only `git` (network: github.com). RustRed itself never connects to the network.
-param([string]$Dir = "pokered")
+# Skrypt uruchamia tylko `git` (sieć: github.com). To samo robi przycisk „Pobierz dane gry” w programie (D61).
+# The script runs only `git` (network: github.com). The program's “Download game data” button does the same (D61).
+param([string]$Dir = (Join-Path $env:APPDATA "RustRed\pokered"))
 $ErrorActionPreference = "Stop"
 
 $Repo = "https://github.com/pret/pokered.git"

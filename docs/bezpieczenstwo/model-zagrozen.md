@@ -1,6 +1,6 @@
 # Model zagrożeń RustRed
 
-Stan: ETAP R3 (2026-11-27; pierwsza wersja w ETAPIE R1). Krok 1 z zasad przeglądu bezpieczeństwa właściciela projektu, zastosowany **projektowo**:
+Stan: v0.3.0 (2026-11-29: pobieranie danych gry, D61; pierwsza wersja w ETAPIE R1). Krok 1 z zasad przeglądu bezpieczeństwa właściciela projektu, zastosowany **projektowo**:
 to nowy kod, więc wymagania poniżej obowiązują od pierwszego commita.
 
 ## Rozpoznanie
@@ -10,8 +10,8 @@ to nowy kod, więc wymagania poniżej obowiązują od pierwszego commita.
 | Język / framework | Rust 1.100.0 (edycja 2024), GUI `eframe/egui` od ETAPU R3 |
 | Typ aplikacji | aplikacja desktopowa, jeden proces; dodatkowo narzędzie wiersza poleceń `rustred-headless` |
 | Dystrybucja | źródła; binarki z GitHub Releases (workflow przygotowany, nieuruchamiany): macOS (uniwersalna, podpis ad hoc + Hardened Runtime), Linux, Windows |
-| Zależności | `png` 0.18 (D25), `eframe`/`egui` 0.37 w launcherze — bez schowka, linków i zapisu ustawień (D30); w testach `proptest`, `tempfile`; narzędzie deweloperskie `rustred-golden`: emulator `boytacean` 0.15 (D29, poza wydaniami); każda nowa → `docs/DECYZJE.md` + `cargo-deny` |
-| Sieć | brak (także pośrednio); zależności sieciowe zakazane w `deny.toml`, sprawdzane `cargo tree` |
+| Zależności | `png` 0.18 (D25), `eframe`/`egui` 0.37 w launcherze — bez schowka, linków i zapisu ustawień (D30); `ureq` 3.5 + `rustls` (ring, `webpki-roots`), `flate2` (miniz_oxide), `tar`, `sha2` w launcherze do pobierania danych (D61); w testach `proptest`, `tempfile`; narzędzie deweloperskie `rustred-golden`: emulator `boytacean` 0.15 (D29, poza wydaniami); każda nowa → `docs/DECYZJE.md` + `cargo-deny` |
+| Sieć | tylko przycisk „Pobierz dane gry” (D61): jedno HTTPS do `codeload.github.com` na kliknięcie, bez przekierowań; `ureq`/`rustls` dozwolone w `deny.toml` tylko w launcherze, inne crate'y sieciowe zakazane |
 | Uprawnienia | brak `sudo`, brak hasła; dostęp tylko do katalogu pokered (odczyt), katalogu danych aplikacji i plików wskazanych w oknie wyboru. Na macOS pokered w `~/Documents` może wywołać systemowe pytanie o dostęp do folderu (TCC) |
 | Trwałe zmiany w systemie | tylko własny katalog danych aplikacji (ustawienia, postęp, zapisy); opis usuwania w README → „Cofanie zmian” |
 
@@ -32,7 +32,11 @@ to nowy kod, więc wymagania poniżej obowiązują od pierwszego commita.
 4. **Zmienne środowiskowe i ścieżki** z okien wyboru pliku.
 5. **Łańcuch dostaw:** crates.io, GitHub Actions, narzędzie golden trace (emulator tylko w narzędziu deweloperskim,
    nie w binarce aplikacji; `release.yml` pakuje jawną listę binarek).
-6. **Pliki golden trace'ów** (`*.wej`, `*.csv` w repozytorium) — czytane przez testy i narzędzie; parsery z limitami
+6. **Archiwum pret/pokered z sieci** (D61) — podmienione lub uszkodzone (MITM mimo TLS, przejęte repo): wpisy z `..`,
+   ścieżki bezwzględne, dowiązania, ogromne pliki, brakujące pliki. Obrona: zapis tylko plików z wbudowanej listy SHA-256
+   (wygenerowanej z `git archive` commita `3c81434`), odrzucenie innych typów wpisów, limity (64 MiB archiwum, 16 MiB plik,
+   256 MiB razem, 10 000 wpisów), katalog tymczasowy i `rename` po sprawdzeniu całości, katalog danych `0700`.
+7. **Pliki golden trace'ów** (`*.wej`, `*.csv` w repozytorium) — czytane przez testy i narzędzie; parsery z limitami
    linii, klatek i kolumn, bez paniki (`proptest`). ROM dla narzędzia: zwykły plik ≤ 2 MiB, SHA-1 zgodne z `roms.sha1`.
 
 ## Atakujący
@@ -47,7 +51,8 @@ to nowy kod, więc wymagania poniżej obowiązują od pierwszego commita.
 
 ## Wymagania (obowiązują w całym kodzie)
 
-- `#![forbid(unsafe_code)]` w każdym crate; brak sieci, powłoki i procesów potomnych.
+- `#![forbid(unsafe_code)]` w każdym crate; brak powłoki i procesów potomnych; sieć tylko w przycisku „Pobierz dane gry”
+  (D61).
 - clippy: `-D warnings`, `unwrap_used`, `expect_used`, `panic`, `todo`, `print_stdout` jako `deny`; w parserach
   (`rustred-asm`) dodatkowo `indexing_slicing` i `arithmetic_side_effects`.
 - Odczyt: tylko zwykłe pliki (sprawdzenie przed i po otwarciu), limity rozmiaru: `.asm` ≤ 2 MiB, `.png` ≤ 1 MiB,

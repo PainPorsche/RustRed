@@ -151,12 +151,10 @@ fn watek_gry(wspolne: &Wspolne, odswiez: &dyn Fn()) {
             wspolne.brak_danych.store(true, Ordering::Relaxed);
             wspolne.loguj(&format!("Błąd danych pokered: {blad}"));
             wspolne.loguj(
-                "Program szuka pokered/ w bieżącym katalogu, obok pliku programu i w katalogach nad nim; można też \
+                "Program szuka pokered/ w katalogu danych, w bieżącym katalogu i obok pliku programu; można też \
                  ustawić POKERED_DIR.",
             );
-            wspolne.loguj(
-                "Dane gry pobierze skrypt scripts/pobierz-pokered.sh (Windows: scripts\\pobierz-pokered.ps1).",
-            );
+            wspolne.loguj("Dane gry pobierze przycisk „Pobierz dane gry” pod obrazem gry.");
             odswiez();
             return;
         }

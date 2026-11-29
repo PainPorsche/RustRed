@@ -56,6 +56,8 @@ const WYSOKOSC_KARTY_STANU: f32 = 192.0;
 pub struct Okno {
     /// Uruchomiona gra albo `None`.
     gra: Option<Gra>,
+    /// Trwające albo zakończone błędem pobieranie danych gry (D61).
+    pobieranie: Option<std::sync::Arc<crate::pobieranie::Postep>>,
     /// Tekstura z ostatnią klatką.
     tekstura: Option<egui::TextureHandle>,
     /// Lokalne logo ([`crate::logo::PLIK_LOKALNY`]) zamiast konsoli w panelu i w „O projekcie”; `None` = konsola.
@@ -100,6 +102,7 @@ impl Okno {
         #[cfg_attr(not(feature = "zrzuty"), allow(unused_mut))] // zmieniane tylko w trybie zrzutów
         let mut okno = Self {
             gra: None,
+            pobieranie: None,
             tekstura: None,
             logo_lokalne: crate::logo::wczytaj_lokalne().map(|obraz| {
                 let kolory = egui::ColorImage::from_rgba_unmultiplied(
@@ -222,6 +225,32 @@ impl Okno {
         self.gra = Some(Gra::uruchom(self.predkosc, self.szybki_tekst, move || {
             ctx.request_repaint();
         }));
+    }
+
+    /// Czy gra stoi, bo nie ma danych pokered.
+    fn brak_danych(&self) -> bool {
+        self.gra
+            .as_ref()
+            .is_some_and(|g| g.wspolne.brak_danych.load(Ordering::Relaxed))
+    }
+
+    /// Zaczyna pobieranie danych gry (przycisk „Pobierz dane gry”, D61).
+    fn pobierz_dane(&mut self, ctx: &egui::Context) {
+        let ctx = ctx.clone();
+        self.pobieranie = Some(crate::pobieranie::uruchom(move || ctx.request_repaint()));
+    }
+
+    /// Po udanym pobraniu uruchamia grę od nowa (wątek gry wczyta dane z katalogu danych).
+    fn sprawdz_pobieranie(&mut self, ctx: &egui::Context) {
+        let gotowe = self
+            .pobieranie
+            .as_ref()
+            .is_some_and(|p| p.etap() == crate::pobieranie::Etap::Gotowe);
+        if gotowe {
+            self.pobieranie = None;
+            self.zatrzymaj();
+            self.odpal(ctx);
+        }
     }
 
     /// Zatrzymuje grę (#5); komunikaty konsoli zostają.
@@ -459,10 +488,7 @@ impl Okno {
         let t = self.t();
         let malarz = ui.painter();
         let dziala = self.gra.is_some();
-        let brak = self
-            .gra
-            .as_ref()
-            .is_some_and(|g| g.wspolne.brak_danych.load(Ordering::Relaxed));
+        let brak = self.brak_danych();
         let mapy = if self.liczba_map > 0 {
             self.liczba_map.to_string()
         } else {
@@ -679,6 +705,7 @@ impl Okno {
     }
 
     /// Karta gry: ekran 160×144 × powiększenie w ramce, etykietki pod ekranem, licznik klatek (`utworz_karte_gry`).
+    #[allow(clippy::too_many_lines)] // ekran, komunikat braku danych lub pobierania i etykietki pod ekranem
     fn karta_gry(&mut self, ui: &mut Ui, p: &Paleta) {
         let t = self.t();
         let skala = f32::from(self.powiekszenie);
@@ -705,14 +732,24 @@ impl Okno {
         } else {
             // Płótno gry ma białe tło (`bg="#ffffff"`, PyRed `app.py:855`) w obu motywach.
             malarz.rect_filled(obraz, 0.0, BIALY);
-            let brak = self
-                .gra
-                .as_ref()
-                .is_some_and(|g| g.wspolne.brak_danych.load(Ordering::Relaxed));
-            if brak {
-                // Brak danych pokered: zamiast „kliknij Odpal grę” — co zrobić (komunikat też w konsoli).
+            if self.brak_danych() {
+                // Brak danych pokered: zamiast „kliknij Odpal grę” — co zrobić albo stan pobierania (D61).
                 let rozmiar = Czcionka::Opis.id().size;
-                for (kierunek, linia) in [-1.0, 1.0].into_iter().zip(t.brak_danych_opis) {
+                let pobrane;
+                let blad;
+                let linie: [&str; 2] = match self.pobieranie.as_deref() {
+                    Some(p) if p.etap() == crate::pobieranie::Etap::Trwa => {
+                        let mb = p.pobrane.load(Ordering::Relaxed) / 1024 / 1024;
+                        pobrane = format!("{} {mb} MB", t.pobieranie);
+                        [&pobrane, t.pobieranie_opis]
+                    }
+                    Some(p) => {
+                        blad = p.blad.lock().ok().and_then(|b| b.clone()).unwrap_or_default();
+                        [t.blad_pobierania, &blad]
+                    }
+                    None => t.brak_danych_opis,
+                };
+                for (kierunek, linia) in [-1.0, 1.0].into_iter().zip(linie) {
                     let przesuniecie = kierunek * rozmiar;
                     malarz.text(
                         obraz.center() + vec2(0.0, przesuniecie),
@@ -733,7 +770,16 @@ impl Okno {
             }
         }
         let mut otworz_ustawienia = false;
+        let mut pobierz = false;
+        let pokaz_pobierz = self.brak_danych()
+            && self
+                .pobieranie
+                .as_deref()
+                .is_none_or(|p| p.etap() == crate::pobieranie::Etap::Blad);
         przeplyw(ui, |ui| {
+            if pokaz_pobierz {
+                pobierz = kontrolki::etykietka(ui, p, t.pobierz_dane, Czcionka::Tekst, true).clicked();
+            }
             if let Some(gra) = &self.gra {
                 let w = &gra.wspolne;
                 let pauza = w.pauza.load(Ordering::Relaxed);
@@ -758,6 +804,10 @@ impl Okno {
         });
         if otworz_ustawienia {
             self.ustawienia = true;
+        }
+        if pobierz {
+            let ctx = ui.ctx().clone();
+            self.pobierz_dane(&ctx);
         }
         if let Some(gra) = &self.gra {
             odstep(ui, 8.0);
@@ -1071,6 +1121,7 @@ impl eframe::App for Okno {
         self.dopasuj_rozmiar(&ctx);
         self.klawiatura(&ctx);
         self.odbierz_klatke(&ctx);
+        self.sprawdz_pobieranie(&ctx);
         if ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::Comma)) {
             self.ustawienia = true;
         }

@@ -17,10 +17,15 @@ workspace = true
 
 [dependencies]
 eframe = { version = "=0.37.0", default-features = false, features = ["glow", "default_fonts", "x11", "wayland"] }
-rustred-asm = { version = "0.2.1", path = "../asm" }
-rustred-core = { version = "0.2.1", path = "../core" }
+rustred-asm = { version = "0.3.0", path = "../asm" }
+rustred-core = { version = "0.3.0", path = "../core" }
 # Lokalne logo (PNG → RGBA) i tryb zrzutów okna.
 png = "0.18.1"
+# „Pobierz dane gry” (D61): jedno pobranie HTTPS archiwum pret/pokered na żądanie, rozpakowanie i weryfikacja SHA-256.
+ureq = { version = "=3.5.2", default-features = false, features = ["rustls"] }
+flate2 = { version = "=1.1.11", default-features = false, features = ["rust_backend"] }
+tar = { version = "=0.4.46", default-features = false }
+sha2 = "=0.11.2"
 
 [features]
 # Zrzuty okna do porównań ze wzorcami wyglądu (docs/design/); nie włączać w wydaniach.

@@ -4,6 +4,23 @@
 
 ## Wersja PL
 
+### [0.3.0] - 2026-11-29
+
+#### Dodano
+- Przycisk **„Pobierz dane gry”** (gdy brakuje danych): jedno pobranie archiwum pret/pokered z github.com przez HTTPS,
+  sprawdzenie SHA-256 każdego pliku i zapis w katalogu danych (`~/Library/Application Support/RustRed` na macOS,
+  `%APPDATA%\RustRed` na Windows, `~/.local/share/RustRed` na Linuksie); po pobraniu gra startuje sama.
+
+#### Zmieniono
+- Gra działa na samym klonie pret/pokered — budowanie pokered (`make red`, `pokered.sym`) nie jest już potrzebne;
+  wcześniej bez niego brakowało części tekstów (np. „Do you want to give a nickname…”).
+- Dane gry są szukane najpierw w katalogu danych; skrypty `scripts/pobierz-pokered.*` domyślnie zapisują tam.
+
+#### Bezpieczeństwo
+- Sieć tylko na wyraźne kliknięcie, jeden adres bez przekierowań; archiwum traktowane jako niezaufane (lista SHA-256,
+  blokada `..`, ścieżek bezwzględnych i dowiązań, limity rozmiaru, instalacja po sprawdzeniu całości). Opis: D61,
+  SECURITY.md, model zagrożeń.
+
 ### [0.2.1] - 2026-11-29
 
 #### Poprawiono
@@ -142,6 +159,24 @@
   z lokalnymi ścieżkami.
 
 ## Wersja ENG
+
+### [0.3.0] - 2026-11-29
+
+#### Added
+- A **“Download game data”** button (when the data is missing): a single HTTPS download of the pret/pokered archive from
+  github.com, a SHA-256 check of every file and storage in the data directory (`~/Library/Application Support/RustRed`
+  on macOS, `%APPDATA%\RustRed` on Windows, `~/.local/share/RustRed` on Linux); after the download the game starts by
+  itself.
+
+#### Changed
+- The game runs on a plain pret/pokered clone — building pokered (`make red`, `pokered.sym`) is no longer needed; before,
+  some texts were missing without it (e.g. “Do you want to give a nickname…”).
+- The game data is looked up in the data directory first; the `scripts/pobierz-pokered.*` scripts write there by default.
+
+#### Security
+- Network only on an explicit click, a single address with no redirects; the archive is treated as untrusted (SHA-256
+  list, `..`, absolute paths and links blocked, size limits, installed only after the whole set is verified). See D61,
+  SECURITY.md, the threat model.
 
 ### [0.2.1] - 2026-11-29
 

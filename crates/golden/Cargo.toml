@@ -17,5 +17,5 @@ workspace = true
 
 [dependencies]
 boytacean = { version = "=0.15.0", default-features = false }
-rustred-asm = { version = "0.2.1", path = "../asm" }
-rustred-core = { version = "0.2.1", path = "../core" }
+rustred-asm = { version = "0.3.0", path = "../asm" }
+rustred-core = { version = "0.3.0", path = "../core" }

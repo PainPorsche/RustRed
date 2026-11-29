@@ -236,19 +236,18 @@ pub fn load_text_data(
     // Opisy Pokédexu (ETAP R8b, `ShowPokedexData`).
     files.push(dir.read_text("data/pokemon/dex_text.asm", FileKind::Asm)?);
     let (labels, index) = collect_labels(files)?;
-    // `pokered.sym` jest potrzebny tylko dla `text_ram`/`text_decimal`/`text_bcd`; bez niego te teksty są pomijane.
-    let sym_full = dir
-        .read_text("pokered.sym", FileKind::Sym)
-        .ok()
-        .map(|t| crate::sym::read_sym(&t));
-    let sym: Option<std::collections::HashMap<String, u16>> = sym_full
-        .as_ref()
-        .map(|s| s.iter().map(|(n, a)| (n.clone(), a.address)).collect());
-    let banks: std::collections::HashMap<String, u8> = sym_full
-        .as_ref()
-        .map_or_else(std::collections::HashMap::new, |s| {
-            s.iter().map(|(n, a)| (n.clone(), a.bank)).collect()
-        });
+    // Adresy dla `text_ram`/`text_decimal`/`text_bcd` i banki procedur ukrytych obiektów z tabeli dla przypiętego
+    // commita ([`crate::symbole`]) — działa bez zbudowanego pokered (bez `pokered.sym`).
+    let sym: Option<std::collections::HashMap<String, u16>> = Some(
+        crate::symbole::RAM
+            .iter()
+            .map(|(n, a)| ((*n).to_owned(), *a))
+            .collect(),
+    );
+    let banks: std::collections::HashMap<String, u8> = crate::symbole::BANKS
+        .iter()
+        .map(|(n, b)| ((*n).to_owned(), *b))
+        .collect();
     let encoder = TextEncoder {
         charmap: &charmap,
         consts,

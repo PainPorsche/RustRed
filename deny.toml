@@ -39,6 +39,8 @@ confidence-threshold = 0.9
 exceptions = [
     # Fonty wbudowane w egui (Hack, Noto Emoji, Ubuntu) — licencje fontów, nie kodu; tylko w launcherze (D30).
     { crate = "epaint_default_fonts", allow = ["OFL-1.1", "Ubuntu-font-1.0"] },
+    # Lista certyfikatów głównych Mozilli dla HTTPS przycisku „Pobierz dane gry” — licencja danych, nie kodu (D61).
+    { crate = "webpki-roots", allow = ["CDLA-Permissive-2.0"] },
 ]
 # Lista jest z góry: licencja z listy, której jeszcze nikt nie używa, to nie błąd.
 unused-allowed-license = "allow"
@@ -50,16 +52,17 @@ ignore = true
 multiple-versions = "warn"
 wildcards = "deny"
 allow-wildcard-paths = true
-# Aplikacja nie łączy się z siecią — zależności sieciowe są zakazane.
+# Sieć tylko na żądanie w jednym miejscu (D61): przycisk „Pobierz dane gry” w launcherze — `ureq` wolno używać wyłącznie
+# w `rustred-launcher`, a `rustls` wyłącznie przez `ureq`. Pozostałe zależności sieciowe są zakazane.
 deny = [
     { crate = "reqwest" },
     { crate = "hyper" },
-    { crate = "ureq" },
     { crate = "curl" },
     { crate = "openssl" },
     { crate = "native-tls" },
-    { crate = "rustls" },
     { crate = "tokio" },
+    { crate = "ureq", wrappers = ["rustred-launcher"] },
+    { crate = "rustls", wrappers = ["ureq"] },
 ]
 
 [sources]

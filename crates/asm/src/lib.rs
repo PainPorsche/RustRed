@@ -31,6 +31,7 @@ pub mod palettes;
 pub mod pokemon;
 pub mod sprites;
 pub mod sym;
+pub mod symbole;
 pub mod tables;
 pub mod text;
 pub mod texts;

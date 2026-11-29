@@ -101,7 +101,7 @@ pub struct PokemonData {
     pub learnsets: Vec<Vec<(u8, u8)>>,
     /// `Moves`: 6 bajtów ruchu (animacja, efekt, moc, typ, celność, PP; indeks = numer ruchu − 1).
     pub moves: Vec<[u8; 6]>,
-    /// `BANK(Moves)` z `pokered.sym` (zapisywany przez `FarCopyData` do `wBuffer`); 0 bez pliku symboli.
+    /// `BANK(Moves)` (zapisywany przez `FarCopyData` do `wBuffer`), z tabeli symboli `rustred_asm::symbole`.
     pub moves_bank: u8,
     /// `GrowthRateTable`: (a, b, c, d, e) wzoru a/b·n³ + c·n² + d·n − e.
     pub growth_rates: Vec<[i32; 5]>,

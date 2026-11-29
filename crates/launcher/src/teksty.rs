@@ -80,6 +80,14 @@ pub struct Teksty {
     pub brak_danych: &'static str,
     /// Pole gry przy braku danych: co zrobić (dwie linie).
     pub brak_danych_opis: [&'static str; 2],
+    /// Przycisk pobierania danych gry (D61).
+    pub pobierz_dane: &'static str,
+    /// Pobieranie w toku (przed liczbą MB).
+    pub pobieranie: &'static str,
+    /// Druga linia w trakcie pobierania.
+    pub pobieranie_opis: &'static str,
+    /// Pierwsza linia po błędzie pobierania.
+    pub blad_pobierania: &'static str,
     /// Wiersz „Pozycja”.
     pub pozycja: &'static str,
     /// Wiersz `wLastMap`.
@@ -145,9 +153,13 @@ const PL: Teksty = Teksty {
     zatrzymana: "Zatrzymana",
     brak_danych: "Brak danych",
     brak_danych_opis: [
-        "Nie znaleziono pokered/ obok programu.",
-        "Uruchom scripts/pobierz-pokered.sh albo ustaw POKERED_DIR.",
+        "Brak danych gry (pret/pokered).",
+        "Kliknij „Pobierz dane gry” — jedno pobranie z github.com.",
     ],
+    pobierz_dane: "Pobierz dane gry",
+    pobieranie: "Pobieranie danych gry…",
+    pobieranie_opis: "github.com/pret/pokered — każdy plik sprawdzany SHA-256",
+    blad_pobierania: "Pobieranie nie powiodło się:",
     pozycja: "Pozycja",
     last_map: "wLastMap",
     mapy: "Mapy w pokered",
@@ -202,9 +214,13 @@ const EN: Teksty = Teksty {
     zatrzymana: "Stopped",
     brak_danych: "No game data",
     brak_danych_opis: [
-        "pokered/ was not found next to the program.",
-        "Run scripts/pobierz-pokered.sh or set POKERED_DIR.",
+        "No game data (pret/pokered).",
+        "Click “Download game data” — a single download from github.com.",
     ],
+    pobierz_dane: "Download game data",
+    pobieranie: "Downloading game data…",
+    pobieranie_opis: "github.com/pret/pokered — every file checked with SHA-256",
+    blad_pobierania: "Download failed:",
     pozycja: "Position",
     last_map: "wLastMap",
     mapy: "Maps in pokered",

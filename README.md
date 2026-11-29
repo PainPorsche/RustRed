@@ -51,7 +51,7 @@ Działa teraz (szczegóły: [docs/etapy/ETAP-R3.md](docs/etapy/ETAP-R3.md)):
   trzymana spacja = 4×,
 - wczytanie danych z pokered (stałe, palety, 223 mapy, 24 tilesety, tabele ruchu, grafika gracza) w ok. 40 ms.
 
-Uruchomienie (z katalogu repozytorium, w którym jest `pokered/`, albo ze zmienną `POKERED_DIR`):
+Uruchomienie (dane gry z katalogu danych, `pokered/` w katalogu repozytorium albo ze zmiennej `POKERED_DIR`):
 
 ```
 cargo run --release --bin rustred
@@ -97,14 +97,18 @@ porównującymi pamięć z emulatorem klatka po klatce.
 
 ### Instalacja
 
-Wydań jeszcze nie ma. Po pierwszym wydaniu pliki będą w Releases razem z `SHA256SUMS` i atestacją pochodzenia:
+Pliki są w [Releases](https://github.com/PainPorsche/RustRed/releases) razem z `SHA256SUMS` i atestacją pochodzenia:
 
 ```
 shasum -a 256 -c SHA256SUMS
 gh attestation verify rustred-<wersja>-macos-universal.tar.gz --repo PainPorsche/RustRed
 ```
 
-Do gry potrzebna będzie lokalna kopia pokered (patrz „Budowanie”).
+Dane gry (pret/pokered) nie są w paczce. Przy pierwszym uruchomieniu kliknij „Odpal grę”, a potem **„Pobierz dane gry”**:
+program pobierze archiwum pret/pokered z github.com (przypięty commit `3c81434`), sprawdzi SHA-256 każdego pliku
+i zapisze je w katalogu danych: macOS `~/Library/Application Support/RustRed/pokered`, Windows
+`%APPDATA%\RustRed\pokered`, Linux `~/.local/share/RustRed/pokered`. To samo robi skrypt `scripts/pobierz-pokered.sh`
+(Windows: `.ps1`) z paczki.
 
 ### Budowanie
 
@@ -113,13 +117,14 @@ Wymagany Rust 1.100.0 (przez [rustup](https://rustup.rs); wersję wybiera plik `
 ```
 git clone https://github.com/PainPorsche/RustRed.git
 cd RustRed
-scripts/pobierz-pokered.sh          # Windows: powershell -ExecutionPolicy Bypass -File scripts\pobierz-pokered.ps1
+scripts/pobierz-pokered.sh pokered  # Windows: powershell -ExecutionPolicy Bypass -File scripts\pobierz-pokered.ps1 pokered
 cargo build --release
-cargo test --workspace
+POKERED_DIR=$PWD/pokered cargo test --workspace
 ```
 
-Skrypt `scripts/pobierz-pokered.sh` klonuje [pret/pokered](https://github.com/pret/pokered) do `pokered/` i ustawia
-commit `3c814341c81307b3193a9ea890ff3a197b09b4e3`, z którym zgodny jest RustRed (sprawdza go po pobraniu).
+Skrypt `scripts/pobierz-pokered.sh` klonuje [pret/pokered](https://github.com/pret/pokered) i ustawia commit
+`3c814341c81307b3193a9ea890ff3a197b09b4e3`, z którym zgodny jest RustRed (sprawdza go po pobraniu); bez argumentu zapisuje
+do katalogu danych (jak przycisk w programie). Wystarczy sam klon — budowanie pokered nie jest potrzebne do gry.
 
 Katalog `pokered/` jest w `.gitignore`. Budowanie ROM-u w pokered (`make red`, wymaga [rgbds](https://rgbds.gbdev.io))
 jest potrzebne tylko do nagrywania nowych golden trace'ów narzędziem deweloperskim `rustred-golden`; ROM nigdy nie trafia
@@ -137,18 +142,23 @@ Na Linuksie okno wymaga bibliotek systemowych X11/Wayland i OpenGL (zwykle są w
 
 ### Połączenia sieciowe
 
-Brak. Program nie łączy się z siecią ani bezpośrednio, ani przez zależności (crate'y sieciowe są zakazane w `deny.toml`,
-co sprawdza CI). Budowanie pobiera zależności z crates.io przez `cargo`: w programie są `png` (dekoder/koder PNG) i `eframe`/`egui`
-(okno; bez schowka, linków i zapisu ustawień); do testów `proptest` i `tempfile`; narzędzie deweloperskie `rustred-golden`
-używa emulatora `boytacean` (nie trafia do wydań). Każda zależność jest opisana w [docs/DECYZJE.md](docs/DECYZJE.md).
-Jedyne połączenie to uruchomiony ręcznie skrypt `scripts/pobierz-pokered.sh`: `git clone` z github.com (pret/pokered).
+Tylko jedno, na wyraźne kliknięcie: przycisk **„Pobierz dane gry”** (widoczny, gdy brakuje danych) pobiera przez HTTPS
+archiwum `https://codeload.github.com/pret/pokered/tar.gz/3c814341c81307b3193a9ea890ff3a197b09b4e3` — bez przekierowań,
+bez telemetrii, bez połączeń w tle (D61). Każdy plik jest sprawdzany SHA-256 z listą wbudowaną w program, zanim trafi na
+dysk. Poza tym program nie łączy się z siecią; `deny.toml` (sprawdzany w CI) pozwala na `ureq`/`rustls` tylko w oknie
+programu i zakazuje innych crate'ów sieciowych. Budowanie pobiera zależności z crates.io przez `cargo`: w programie są
+`png` (dekoder/koder PNG), `eframe`/`egui` (okno; bez schowka, linków i zapisu ustawień) oraz `ureq`, `rustls`, `flate2`,
+`tar`, `sha2` (pobieranie danych gry); do testów `proptest` i `tempfile`; narzędzie deweloperskie `rustred-golden` używa
+emulatora `boytacean` (nie trafia do wydań). Każda zależność jest opisana w [docs/DECYZJE.md](docs/DECYZJE.md). Skrypt
+`scripts/pobierz-pokered.sh` (uruchamiany ręcznie) robi `git clone` z github.com (pret/pokered).
 
 ### Cofanie zmian
 
 Okno niczego nie zapisuje (ustawienia działają do zamknięcia), a `rustred-headless` zapisuje tylko plik PNG wskazany
-w `--out`. Pobrane dane gry to katalog `pokered/` — usuwa się go razem z repozytorium. Od momentu, gdy pojawią się trwałe ustawienia i zapisy, będą one tylko w jednym katalogu danych
-aplikacji (opis i sposób usunięcia zostaną dopisane tutaj). Program nie zmienia ustawień systemu, nie instaluje
-usług ani rozszerzeń.
+w `--out`. Pobrane dane gry są w katalogu danych (`~/Library/Application Support/RustRed` na macOS,
+`%APPDATA%\RustRed` na Windows, `~/.local/share/RustRed` na Linuksie) — usunięcie tego katalogu cofa wszystko. Trwałe
+ustawienia i zapisy, gdy się pojawią, też będą tylko tam. Program nie zmienia ustawień systemu, nie instaluje usług ani
+rozszerzeń.
 
 ### Bezpieczeństwo i standardy
 
@@ -236,7 +246,7 @@ Working now (details in Polish: [docs/etapy/ETAP-R3.md](docs/etapy/ETAP-R3.md)):
   holding Space = 4×,
 - loading pokered data (constants, palettes, 223 maps, 24 tilesets, movement tables, player graphics) in about 40 ms.
 
-Running (from the repository directory that contains `pokered/`, or with the `POKERED_DIR` variable):
+Running (game data from the data directory, `pokered/` in the repository directory or the `POKERED_DIR` variable):
 
 ```
 cargo run --release --bin rustred
@@ -282,7 +292,7 @@ compare memory with an emulator frame by frame.
 
 ### Installation
 
-There are no releases yet. After the first release the files will be in Releases together with `SHA256SUMS` and a build
+The files are in [Releases](https://github.com/PainPorsche/RustRed/releases) together with `SHA256SUMS` and a build
 provenance attestation:
 
 ```
@@ -290,7 +300,11 @@ shasum -a 256 -c SHA256SUMS
 gh attestation verify rustred-<version>-macos-universal.tar.gz --repo PainPorsche/RustRed
 ```
 
-Playing will require a local pokered copy (see “Building”).
+The game data (pret/pokered) is not in the package. On the first run click “Run game”, then **“Download game data”**:
+the program downloads the pret/pokered archive from github.com (pinned commit `3c81434`), checks every file's SHA-256 and
+stores it in the data directory: macOS `~/Library/Application Support/RustRed/pokered`, Windows
+`%APPDATA%\RustRed\pokered`, Linux `~/.local/share/RustRed/pokered`. The `scripts/pobierz-pokered.sh` script (Windows:
+`.ps1`) from the package does the same.
 
 ### Building
 
@@ -299,13 +313,15 @@ Requires Rust 1.100.0 (via [rustup](https://rustup.rs); the version is selected 
 ```
 git clone https://github.com/PainPorsche/RustRed.git
 cd RustRed
-scripts/pobierz-pokered.sh          # Windows: powershell -ExecutionPolicy Bypass -File scripts\pobierz-pokered.ps1
+scripts/pobierz-pokered.sh pokered  # Windows: powershell -ExecutionPolicy Bypass -File scripts\pobierz-pokered.ps1 pokered
 cargo build --release
-cargo test --workspace
+POKERED_DIR=$PWD/pokered cargo test --workspace
 ```
 
-The `scripts/pobierz-pokered.sh` script clones [pret/pokered](https://github.com/pret/pokered) into `pokered/` and checks
-out commit `3c814341c81307b3193a9ea890ff3a197b09b4e3`, which RustRed is built against (and verifies it after download).
+The `scripts/pobierz-pokered.sh` script clones [pret/pokered](https://github.com/pret/pokered) and checks out commit
+`3c814341c81307b3193a9ea890ff3a197b09b4e3`, which RustRed is built against (and verifies it after download); without an
+argument it writes to the data directory (like the button in the program). The clone alone is enough — building pokered
+is not needed to play.
 
 The `pokered/` directory is in `.gitignore`. Building the ROM in pokered (`make red`, needs [rgbds](https://rgbds.gbdev.io))
 is only needed to record new golden traces with the `rustred-golden` developer tool; the ROM never goes into the repository
@@ -323,19 +339,24 @@ On Linux the window needs the system X11/Wayland and OpenGL libraries (usually p
 
 ### Network connections
 
-None. The program does not connect to the network, neither directly nor through dependencies (network crates are banned
-in `deny.toml`, checked in CI). Building downloads dependencies from crates.io through `cargo`: the program uses `png` (PNG
-decoder/encoder) and `eframe`/`egui` (the window; without clipboard, links or saved settings); the tests also use `proptest`
-and `tempfile`; the `rustred-golden` developer tool uses the `boytacean` emulator (not shipped in releases). Every dependency
-is justified in [docs/DECYZJE.md](docs/DECYZJE.md). The only connection is the manually run `scripts/pobierz-pokered.sh`
-script: `git clone` from github.com (pret/pokered).
+Only one, on an explicit click: the **“Download game data”** button (shown when the data is missing) downloads over
+HTTPS the archive `https://codeload.github.com/pret/pokered/tar.gz/3c814341c81307b3193a9ea890ff3a197b09b4e3` — no
+redirects, no telemetry, no background connections (D61). Every file is checked with SHA-256 against a list built into
+the program before it reaches the disk. Otherwise the program does not connect to the network; `deny.toml` (checked in CI)
+allows `ureq`/`rustls` only in the program window and bans other network crates. Building downloads dependencies from
+crates.io through `cargo`: the program uses `png` (PNG decoder/encoder), `eframe`/`egui` (the window; without clipboard,
+links or saved settings) and `ureq`, `rustls`, `flate2`, `tar`, `sha2` (downloading the game data); the tests also use
+`proptest` and `tempfile`; the `rustred-golden` developer tool uses the `boytacean` emulator (not shipped in releases).
+Every dependency is justified in [docs/DECYZJE.md](docs/DECYZJE.md). The `scripts/pobierz-pokered.sh` script (run
+manually) does `git clone` from github.com (pret/pokered).
 
 ### Undoing changes
 
 The window writes nothing (settings last until it is closed), and `rustred-headless` only writes the PNG file given to
-`--out`. The downloaded game data is the `pokered/` directory — it is removed together with the repository. Once persistent settings and saves exist, they will live in a single application data directory (its
-location and how to remove it will be added here). The program does not change system settings and does
-not install services or extensions.
+`--out`. The downloaded game data lives in the data directory (`~/Library/Application Support/RustRed` on macOS,
+`%APPDATA%\RustRed` on Windows, `~/.local/share/RustRed` on Linux) — removing that directory undoes everything.
+Persistent settings and saves, once they exist, will live there too. The program does not change system settings and
+does not install services or extensions.
 
 ### Security and standards
 

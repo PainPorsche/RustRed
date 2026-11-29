@@ -710,3 +710,18 @@ fn dane_gatunkow_z_pokered() {
     assert_eq!(data.growth_rates[3], [6, 5, -15, 100, 140]);
     assert_eq!((data.icons.len(), data.icons[3], data.icons[0]), (151, 0, 7)); // ICON_MON, ICON_GRASS
 }
+
+#[test]
+fn symbole_zgodne_z_pokered_sym() {
+    let Some(dir) = pokered() else { return };
+    let Ok(text) = std::fs::read_to_string(dir.root().join("pokered.sym")) else {
+        return;
+    };
+    let sym = rustred_asm::sym::read_sym(&text);
+    for (name, address) in rustred_asm::symbole::RAM {
+        assert_eq!(sym.get(*name).map(|a| a.address), Some(*address), "{name}");
+    }
+    for (name, bank) in rustred_asm::symbole::BANKS {
+        assert_eq!(sym.get(*name).map(|a| a.bank), Some(*bank), "{name}");
+    }
+}
