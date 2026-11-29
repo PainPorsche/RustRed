@@ -90,7 +90,8 @@ porównującymi pamięć z emulatorem klatka po klatce.
 | R8a | Oak zatrzymuje gracza i prowadzi do laboratorium: skrypty map, ruch skryptowy NPC, mowa w laboratorium | ✅ 2026-11-29 (v0.2.0) |
 | R8b | Wybór startera: strona Pokédexu, YES/NO, przezwisko, drużyna, rywal wyzywa | ✅ 2026-11-29 (v0.2.0) |
 | R8c | Paczka z Viridian, Pokédex, leczenie u mamy | planowany |
-| R9 | Dzikie walki (wzór obrażeń Gen 1); w launcherze Dzika walka i Następny dziki; przyspieszacze walk w PORSCHE | planowany |
+| R9a | Dzikie walki: spotkanie w trawie, przejście, wejście do walki, menu walki i ucieczka; w launcherze Dzika walka i Następny dziki | ✅ 2026-11-29 |
+| R9b–R9d | Tura walki (obrażenia Gen 1, statusy, doświadczenie), animacje ataków i przyspieszacze PORSCHE, drużyna, torba i łapanie | planowany |
 | RB | Wybór wersji Red / Blue (zadanie dodatkowe, razem z R9) | planowany |
 | R10 | Trenerzy i rywal (`CheckTrainerSight`); w launcherze „Następny przeciwnik” | planowany |
 | R11 | Prawdziwe pliki `.sav`: Zapisz, Wczytaj, CONTINUE (walidacja); zapamiętywanie ustawień launchera | planowany |
@@ -286,7 +287,8 @@ compare memory with an emulator frame by frame.
 | R8a | Oak stops the player and leads them to the lab: map scripts, scripted NPC movement, speech in the lab | ✅ 2026-11-29 (v0.2.0) |
 | R8b | Choosing a starter: Pokédex page, YES/NO, nickname, party, the rival's challenge | ✅ 2026-11-29 (v0.2.0) |
 | R8c | The Viridian parcel, Pokédex, healing at mom's | planned |
-| R9 | Wild battles (Gen 1 damage formula); Wild battle and Next wild in the launcher; battle speed-ups in PORSCHE | planned |
+| R9a | Wild battles: grass encounter, transition, battle intro, battle menu and running away; Wild battle and Next wild in the launcher | ✅ 2026-11-29 |
+| R9b–R9d | Battle turns (Gen 1 damage, status, experience), attack animations and PORSCHE speed-ups, party, bag and catching | planned |
 | RB | Choosing the Red / Blue version (additional task, together with R9) | planned |
 | R10 | Trainers and the rival (`CheckTrainerSight`); “Next opponent” in the launcher | planned |
 | R11 | Real `.sav` files: Save, Load, CONTINUE (validated); remembered launcher settings | planned |

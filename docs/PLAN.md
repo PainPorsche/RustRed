@@ -58,12 +58,24 @@ kolejności z raportu po R3 (R4–R12); właściciel nie zatwierdził jej formal
    - [x] **R8b — Wybór startera.** Poké Balle ze stroną Pokédexu, menu YES/NO, przezwisko (ekran `NAME_MON_SCREEN`),
      `AddPartyMon` (statystyki, doświadczenie, ruchy), rywal bierze startera, wyzywa i podchodzi; walka czeka na R10.
      — commity `4cbb263` + dokumentacja, raport [etapy/ETAP-R8b.md](etapy/ETAP-R8b.md).
-   - [ ] **R8c — Paczka, Pokédex, mama.** Viridian Mart, Pokédex od Oaka, leczenie u mamy (po R10).
-9. [ ] **R9 — Dzikie walki.** `TryDoWildEncounter`, wzór obrażeń Gen 1; w launcherze **#16 Dzika walka** (losowanie slotu
-   `WildMonEncounterSlotChances` bieżącej mapy, na mapie bez dzikich — komunikat) i **#18 Następny dziki** (teleport po
-   kolei na każde pole trawy bieżącej mapy, w kółko); do przełącznika PAIN/PORSCHE dochodzą **#27 Szybkie walki**,
+   - [ ] **R8c — Paczka, Pokédex, mama.** Viridian Mart, Pokédex od Oaka, leczenie u mamy (po R10 — w oryginale po walce
+     z rywalem i drodze przez trawę, D65).
+9. **R9 — Dzikie walki** (podział na R9a–R9d, pełny port 1:1 — D65). `TryDoWildEncounter`, wzór obrażeń Gen 1;
+   w launcherze **#16 Dzika walka** i **#18 Następny dziki**; do przełącznika PAIN/PORSCHE dochodzą **#27 Szybkie walki**,
    **#28 przyspieszenie animacji ataków** (domyślnie 4×; wł./wył. tylko w OPTION gry), **#29 A pomija** przejście,
    animacje i pasek HP.
+   - [x] **R9a — Spotkanie, wejście do walki, ucieczka.** `NewBattle`, `TryDoWildEncounter`, `LoadWildData`,
+     8 przejść, `LoadEnemyMonData`, sylwetki, HUD i paski HP, wypuszczenie Pokémona („poof”), menu walki, RUN, koniec
+     walki i powrót na mapę; #16 i #18 w launcherze. — commit `5f82e17` + dokumentacja, raport
+     [etapy/ETAP-R9a.md](etapy/ETAP-R9a.md).
+   - [ ] **R9b — Tura walki.** `MoveSelectionMenu`, ruch dzikiego Pokémona, kolejność i priorytet, `CalculateDamage`,
+     krytyk, celność, typy, teksty, `UpdateHPBar`, całe `effects.asm` ze statusami, omdlenie, doświadczenie, awans,
+     nauka ruchu, ewolucja po walce, porażka (`HandlePlayerBlackOut`, leczenie); nieudana ucieczka. Trace'y z animacjami
+     wyłączonymi w OPTION.
+   - [ ] **R9c — Animacje ataków i PORSCHE.** Efekty specjalne animacji (`SpecialEffectPointers`), dźwięki ruchów jako
+     czas, animacja trafienia (`PlayApplyingAttackAnimation`); przyspieszacze #27, #28, #29.
+   - [ ] **R9d — PKMN, ITEM, łapanie.** Ekran drużyny i torba (wspólne z menu START), zmiana Pokémona, Poké Ball
+     (`ItemUseBall`, `TossBallAnimation`), przezwisko, Pokédex, mikstury; trace z Poké Ballami wpisanymi do torby.
    - [ ] **RB — Wersja Red/Blue (zadanie dodatkowe, D62).** Wybór wersji w launcherze: parser z `_RED`/`_BLUE` jako
      parametrem (dziś `_RED` na stałe w `crates/asm/src/consts.rs`, imiona w `oak_speech.rs`); różnice z 47 plików
      pokered (dzikie Pokémony 38 map, tytuł, intro, imiona z listy, Game Corner, SGB, napisy końcowe); zmiana przed

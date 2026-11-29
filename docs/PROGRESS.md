@@ -1,13 +1,14 @@
 # RustRed — postęp i zasady pracy (przekazanie do nowej sesji)
 
-Stan na 2026-11-29 (po R8b). Plan kroków ze statusami: [PLAN.md](PLAN.md). Sprawdzone: `cargo test --workspace`
-z `POKERED_DIR` → 187 testów, 0 nieudanych; clippy, rustdoc, fmt, `cargo deny`, gitleaks bez uwag.
+Stan na 2026-11-29 (po R9a). Plan kroków ze statusami: [PLAN.md](PLAN.md). Sprawdzone: `cargo test --workspace`
+z `POKERED_DIR` → 199 testów, 0 nieudanych (także na czystym klonie pokered); clippy, rustdoc, fmt, `cargo deny`,
+`cargo audit`, gitleaks bez uwag.
 
 ## Stan
 
-**ETAP R8b (wybór startera) jest UKOŃCZONY**: kod `4cbb263` + dokumentacja, raport
-[etapy/ETAP-R8b.md](etapy/ETAP-R8b.md); 187 testów, 15 golden trace'ów zgodnych. Następny krok według planu: **R9 — dzikie
-walki** (R8c po R10; czeka na „dalej”). Krok 8a (R8a): kod `ff3554f`. Krok 7b (R7b): kod `cb4b9f4`. Krok 7a (R7a): kod `d129932`. Krok 6 (R6): kod `a042d75`. Krok 5 (R5): kod `74d43dd`, przełącznik w oknie
+**ETAP R9a (dzikie walki: spotkanie, wejście do walki, ucieczka) jest UKOŃCZONY**: kod `5f82e17` + dokumentacja,
+raport [etapy/ETAP-R9a.md](etapy/ETAP-R9a.md); 199 testów, 16 golden trace'ów zgodnych. Następny krok: **R9b — tura
+walki** (potem R9c, R9d, R10, R8c; czeka na „dalej”). Krok 8b (R8b): kod `4cbb263`. Krok 8a (R8a): kod `ff3554f`. Krok 7b (R7b): kod `cb4b9f4`. Krok 7a (R7a): kod `d129932`. Krok 6 (R6): kod `a042d75`. Krok 5 (R5): kod `74d43dd`, przełącznik w oknie
 głównym `31ed074`. Krok 4 (R4): kod `3c96dce`, dokumentacja `c0a4e9d`.
 
 **Etap W (wygląd jak PyRed [Hardware] / Strings Finder) — UKOŃCZONY**: W0 `0f1f105`, W1–W7 `72ebb25` + dokumentacja,
@@ -36,16 +37,16 @@ Windows/Linux.
 | 11, 17, 20 | kolejka „Następne kroki gry” + „Następna interakcja” | ❌ brak (wymaga intra i fabuły) | R12 |
 | 12 | powiększenie domyślnie 3×, zmiana w Ustawieniach | ✅ | — |
 | 13 | nakładka debugowania F1 | ❌ brak | R12 |
-| 16 | Dzika walka przez `TryDoWildEncounter` | ❌ brak (wymaga walk) | R9 |
+| 16 | Dzika walka przez `TryDoWildEncounter` | ✅ etykietka pod ekranem (`tools::force_wild_encounter`; walka do menu i ucieczki, tura — R9b) | — |
 | 17+ | „Następny przeciwnik” (trenerzy w lokacji) | ❌ brak | R10 |
-| 18 | Następny dziki — trawy bieżącej mapy w kółko | ❌ brak | R9 |
+| 18 | Następny dziki — trawy bieżącej mapy w kółko | ✅ etykietka pod ekranem (`tools::next_grass`) | — |
 | 19, E1–E9 | edytor save'ów | ❌ brak | R12 |
 | 21 | LOKACJE z wyszukiwarką i teleportem | ✅ (220 pozycji, PyRed 221 — niesprawdzone) | R12 (sprawdzenie) |
 | 23 | konsola + Wyczyść, limit linii, czyszczenie znaków sterujących | ✅ limit 500, CWE-150 | — |
 | 24 | Szybki tekst (sam wył., włączany przez PORSCHE) | ✅ Ustawienia → Szybki tekst (`HostPort::set_porsche`) | — |
 | 25 | Jakość PAIN / BEST (dawniej OG / BEST) | ❌ brak | R12 |
-| 27, 28, 29 | Szybkie walki, animacje 4×, A pomija — część PORSCHE | ❌ brak (wymaga walk) | R9 |
-| 30 | Wersja Red / Blue (D62, zadanie dodatkowe) | ❌ brak (dziś tylko Red) | RB (z R9) |
+| 27, 28, 29 | Szybkie walki, animacje 4×, A pomija — część PORSCHE | ❌ brak (wymaga tury i animacji) | R9c |
+| 30 | Wersja Red / Blue (D62, zadanie dodatkowe) | ❌ brak (dziś tylko Red) | RB (przy R9) |
 | — | **przełącznik PAIN \| PORSCHE** (domyślnie PORSCHE) | ✅ okno główne pod opisem (D44); kolejne przyspieszacze w R9 | — |
 | — | zatrzask klawiszy: stuknięcie krótsze niż klatka = jedna klatka | ✅ `HostPort::tapped` | — |
 | — | tryb ciemny, PL/EN, O projekcie, Zakończ | ✅ (etap W) | — |
@@ -84,8 +85,9 @@ Pełna lista z uzasadnieniami: [DECYZJE.md](DECYZJE.md) (D1–D51) i [DECYZJE-ME
 | `crates/core/src/engine/**` | procedury z `engine/*.asm` (joypad, losowość, OAM, ruch gracza, półki, drzwi, tilesety) |
 | `crates/core/src/render.rs` | obraz LCD (tło z przewinięciem + sprite'y) |
 | `crates/core/src/golden.rs` | format skryptów wejść i trace'ów (parsery z limitami) |
+| `crates/core/src/engine/battle/`, `crates/core/src/ram.rs`, `crates/asm/src/battle.rs` | walki (R9a): `core.rs` (InitBattle … ucieczka), przejścia, animacje, HUD; adresy zmiennych walki (D63); dane walk i animacji |
 | `crates/core/src/tools.rs` | narzędzia hosta spoza ROM-u: `place_player`, `place_player_on_warp`, `locations`, `outdoor_start` |
-| `crates/core/tests/golden.rs` + `tests/golden/*.wej|*.csv` | 10 golden trace'ów (R3–R6 od `OverworldLoop`; `wlaczenie`, `menu_glowne` od włączenia konsoli — `start wlaczenie`) |
+| `crates/core/tests/golden.rs` + `tests/golden/*.wej|*.csv` | 16 golden trace'ów (R9a: `start walka`, diagnostyka `RUSTRED_KOLUMNY`, `RUSTRED_KLATKA`); (R3–R6 od `OverworldLoop`; `wlaczenie`, `menu_glowne` od włączenia konsoli — `start wlaczenie`) |
 | `crates/core/src/engine/movie/`, `home/init.rs`, `home/pics.rs`, `home/pokemon.rs` | intro, ekran tytułowy, `Init`, obrazki Pokémonów (czasy z tabel D49) |
 | `crates/golden/` (`rustred-golden`) | narzędzie deweloperskie: emulator, SHA-1 ROM-u, nagrywanie CSV (nie trafia do wydań) |
 | `crates/headless/` (`rustred-headless`) | `render` (PNG) i `pomiar` |
@@ -151,9 +153,14 @@ Pełna lista z uzasadnieniami: [DECYZJE.md](DECYZJE.md) (D1–D51) i [DECYZJE-ME
 - R8b: VBlanki w `AddPartyMon` (`CalcStat`), w `_Joypad` po nim i zerowanie `wSpriteFlipped` w dekompresji z emulatora
   (D60); w grze przybliżenie z trace'u `starter`. Czas dekompresji odbitego obrazka zmierzony tylko dla CHARMANDERA,
   dźwięk `get_key_item` 121 klatek. Walka z rywalem (krok 11) — R10.
-- Nieprzeniesione: skrypty map poza pokojem Reda, Pallet Town i laboratorium (R8c: paczka, Pokédex, mama), walki
-  i dzikie Pokémony (R9–R10, w tym walka z rywalem w laboratorium), dźwięk, rower, Surf, lot, czas pracy przy
-  wyłączonym LCD.
+- R9a: VBlanki w długiej pracy walki (`work_vblank`, D64) w testach z trace'u, w grze w stałych miejscach — mogą się
+  mylić o klatkę dla innych gatunków i sytuacji; czasy dekompresji i krzyków tylko dla RATTATY, CHARMANDERA (z tyłu)
+  i gracza — inne gatunki z tabel tytułu albo 0 (narzędzie pomiaru 151 gatunków otwarte, D65); `SFX_RUN`
+  i `SFX_BALL_POOF` bez zmierzonej długości. Sprawdzone tylko przejście „podwójne koło”; w trace'ie walki 18 klatek
+  z kopią ekranu przerwaną przez VBlank (tolerancja z R8a). FIGHT, PkMn i ITEM w menu walki zapisują `[R9b]`/`[R9d]`
+  i wracają do menu; ucieczka nieudana i porażka — R9b.
+- Nieprzeniesione: skrypty map poza pokojem Reda, Pallet Town i laboratorium (R8c: paczka, Pokédex, mama), tura walki,
+  trenerzy (R9b–R10, w tym walka z rywalem w laboratorium), dźwięk, rower, Surf, lot, czas pracy przy wyłączonym LCD.
 - Tylko wersja Red: `_RED` na stałe w parserze; wybór Red/Blue — zadanie dodatkowe RB (D62, z R9).
 - Tryb PAIN/PORSCHE, zapis/odczyt `.sav`, Walkthrough, nakładka F1, kolejka kroków, edytor save'ów, osobne okno —
   jeszcze nie ma (kroki 9, 11, 12).

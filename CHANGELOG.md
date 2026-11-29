@@ -4,6 +4,16 @@
 
 ## Wersja PL
 
+### [Unreleased]
+
+#### Dodano
+- ETAP R9a: dzikie walki — spotkanie w trawie (częstość i sloty z pokered), przejście z błyskami, wsunięcie
+  sylwetek, „Wild X appeared!”, wypuszczenie Pokémona z animacją Poké Balla, HUD z paskami HP, menu walki
+  FIGHT/PkMn/ITEM/RUN, ucieczka „Got away safely!” i powrót na mapę — klatka w klatkę z emulatorem (golden trace 1503
+  klatek). Tura walki, drużyna, torba i łapanie — kolejne kroki (R9b–R9d).
+- W launcherze przyciski **Dzika walka** (#16: walka z losowym Pokémonem bieżącej mapy) i **Następny dziki** (#18:
+  kolejne pole trawy na mapie). Opis: [docs/etapy/ETAP-R9a.md](docs/etapy/ETAP-R9a.md).
+
 ### [0.3.0] - 2026-11-29
 
 #### Dodano
@@ -159,6 +169,16 @@
   z lokalnymi ścieżkami.
 
 ## Wersja ENG
+
+### [Unreleased]
+
+#### Added
+- Stage R9a: wild battles — grass encounters (rates and slots from pokered), flashing transition, sliding
+  silhouettes, “Wild X appeared!”, sending out the Pokémon with the Poké Ball animation, HUD with HP bars, the
+  FIGHT/PkMn/ITEM/RUN battle menu, “Got away safely!” and the return to the map — frame for frame with the emulator
+  (1503-frame golden trace). Battle turns, party, bag and catching come next (R9b–R9d).
+- Launcher buttons **Wild battle** (#16: battle a random Pokémon of the current map) and **Next wild** (#18: next
+  grass tile on the map). Details: [docs/etapy/ETAP-R9a.md](docs/etapy/ETAP-R9a.md).
 
 ### [0.3.0] - 2026-11-29
 
