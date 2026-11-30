@@ -35,8 +35,6 @@ const UNCOMPRESS_FRAMES: &[(&str, u8)] = &[
     ("Rival1Pic", 33),
     ("ShrinkPic1", 28),
     ("ShrinkPic2", 28),
-    // ETAP R9a: dzikie Pokémony (golden trace `dziki_ucieczka`, muzyka walki).
-    ("RATTATA", 19),
 ];
 
 /// Obrazki odbite (`wSpriteFlipped` ≠ 0, strona Pokédexu): przerwania `VBlank` w trakcie dekompresji i przedział
@@ -45,12 +43,19 @@ const UNCOMPRESS_FRAMES: &[(&str, u8)] = &[
 const FLIPPED_UNCOMPRESS_FRAMES: &[(&str, u8, u8, u8)] = &[("CHARMANDER", 27, 18, 21)];
 
 /// Liczba przerwań `VBlank` w trakcie dekompresji obrazka (0 dla obrazka spoza tabeli albo przy wyłączonym LCD).
+/// W walce (`wIsInBattle` ≠ 0, muzyka walki) — tabela wszystkich gatunków z pomiaru (D66), poza walką — tabela
+/// z ekranu tytułowego i przemowy (D49).
 #[must_use]
 pub fn uncompress_frames(gb: &Gb, pic: &MonPic) -> u8 {
     if !gb.io.lcd_on() {
         return 0;
     }
-    UNCOMPRESS_FRAMES
+    let table = if gb.r8(crate::ram::W_IS_IN_BATTLE) != 0 {
+        crate::home::pomiary::BATTLE_UNCOMPRESS_FRAMES
+    } else {
+        UNCOMPRESS_FRAMES
+    };
+    table
         .iter()
         .find(|(name, _)| *name == pic.name)
         .map_or(0, |(_, frames)| *frames)
@@ -157,5 +162,34 @@ mod tests {
         // ostatnia kolumna 1 + 4 = 5, ostatni wiersz 6 → 5 × 7 + 6
         assert_eq!(out[41], [2; 64]);
         assert_eq!(out.iter().filter(|t| **t != [0; 64]).count(), 2);
+    }
+
+    /// Tabele mają 151 gatunków i wartości zgodne z golden trace'em `dziki_ucieczka` (RATTATA: obrazek 19, krzyk 23;
+    /// CHARMANDER: obrazek z tyłu 15, krzyk 45).
+    #[test]
+    fn tabele_zgodne_z_trace() {
+        let get = |table: &[(&str, u8)], name: &str| table.iter().find(|(n, _)| *n == name).map(|(_, f)| *f);
+        for table in [
+            crate::home::pomiary::BATTLE_UNCOMPRESS_FRAMES,
+            crate::home::pomiary::BACK_UNCOMPRESS_FRAMES,
+            crate::home::pomiary::ENEMY_CRY_FRAMES,
+            crate::home::pomiary::SEND_OUT_CRY_FRAMES,
+        ] {
+            assert_eq!(table.len(), 151);
+            assert!(table.iter().all(|(_, f)| *f > 0));
+        }
+        assert_eq!(
+            get(crate::home::pomiary::BATTLE_UNCOMPRESS_FRAMES, "RATTATA"),
+            Some(19)
+        );
+        assert_eq!(get(crate::home::pomiary::ENEMY_CRY_FRAMES, "RATTATA"), Some(23));
+        assert_eq!(
+            get(crate::home::pomiary::BACK_UNCOMPRESS_FRAMES, "CHARMANDER"),
+            Some(15)
+        );
+        assert_eq!(
+            get(crate::home::pomiary::SEND_OUT_CRY_FRAMES, "CHARMANDER"),
+            Some(45)
+        );
     }
 }

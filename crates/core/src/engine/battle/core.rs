@@ -49,7 +49,7 @@ use crate::home::load_font::{load_font_tile_patterns, load_hp_bar_and_status_til
 use crate::home::names::get_mon_name;
 use crate::home::palettes::{delay3, run_palette_command};
 use crate::home::pics::load_mon_front_sprite;
-use crate::home::pokemon::{get_mon_header, index_to_pokedex, play_cry};
+use crate::home::pokemon::{get_mon_header, index_to_pokedex};
 use crate::home::print_num::{LEFT_ALIGN, print_number};
 use crate::home::random::random_with_carry;
 use crate::home::text::{Src, clear_screen_area, coord, poke, print_text};
@@ -529,17 +529,24 @@ async fn slide_player_and_enemy_silhouettes_on_screen(gb: &mut Gb) -> GameResult
     print_beginning_battle_text(gb).await
 }
 
-/// Czas obrazków z tyłu w klatkach, zmierzony w emulatorze (D49): przerwania VBlank w dekompresji
+/// Czas obrazka gracza z tyłu w klatkach, zmierzony w emulatorze (D49): przerwania VBlank w dekompresji
 /// (`UncompressSpriteData`) i `ScaleSpriteByTwo` oraz w `InterlaceMergeSpriteBuffers` (przed `CopyVideoData`).
-/// `RED` = obrazek gracza.
-const BACK_PIC_FRAMES: &[(&str, u8, u8)] = &[("RED", 14, 1), ("CHARMANDER", 14, 1)];
+/// Obrazki Pokémonów — razem z tabeli pomiaru (`home::pomiary::BACK_UNCOMPRESS_FRAMES`, D66).
+const BACK_PIC_FRAMES: &[(&str, u8, u8)] = &[("RED", 14, 1)];
 
 /// Przerwania VBlank w dekompresji i powiększaniu obrazka z tyłu `name` (0 dla nieznanego).
 async fn back_pic_uncompress(gb: &mut Gb, name: &str) {
     let frames = BACK_PIC_FRAMES
         .iter()
         .find(|(n, ..)| *n == name)
-        .map_or(0, |(_, f, _)| *f);
+        .map(|(_, f, _)| *f)
+        .or_else(|| {
+            crate::home::pomiary::BACK_UNCOMPRESS_FRAMES
+                .iter()
+                .find(|(n, _)| *n == name)
+                .map(|(_, f)| *f)
+        })
+        .unwrap_or(0);
     for _ in 0..frames {
         vblank_interrupt(gb).await;
     }
@@ -867,7 +874,7 @@ async fn send_out_mon(gb: &mut Gb) -> GameResult {
     play_move_animation(gb, POOF_ANIM).await;
     animate_sending_out_mon(gb, coord(4, 11)).await;
     let species = gb.wram.cur_party_species;
-    play_cry(gb, species).await;
+    crate::home::pokemon::play_cry_in_battle(gb, species, true).await;
     print_empty_string(gb).await?;
     save_screen_tiles_to_buffer1(gb);
     Ok(())

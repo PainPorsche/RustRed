@@ -25,8 +25,6 @@ const CRY_FRAMES: &[(&str, u8)] = &[
     ("PONYTA", 44),
     // ETAP R7b: `sound_cry_nidorina` w przemowie Oaka (golden trace `przemowa`).
     ("NIDORINA", 38),
-    // ETAP R9a: dzikie Pokémony (golden trace `dziki_ucieczka`).
-    ("RATTATA", 23),
 ];
 
 /// Jak [`load_front_sprite_by_mon_index`], ale obrazek odbity w poziomie (`wSpriteFlipped = 1`).
@@ -77,7 +75,34 @@ pub async fn play_cry(gb: &mut Gb, species: u8) {
             .mon_pic(species)
             .map_or_else(String::new, |p| p.name.clone())
     };
-    let frames = CRY_FRAMES.iter().find(|(n, _)| *n == name).map_or(0, |(_, f)| *f);
+    play_cry_from(gb, &name, CRY_FRAMES).await;
+}
+
+/// Krzyk gatunku `species` w walce: długość z tabeli pomiaru (D66) — `send_out` = krzyk Pokémona gracza po „Go!”
+/// (`SendOutMon`), inaczej krzyk przeciwnika (`PrintBeginningBattleText`).
+///
+/// # Źródło asm
+/// `home/pokemon.asm` → `PlayCry`.
+///
+/// # Uproszczenia
+/// Jak [`play_cry`].
+pub async fn play_cry_in_battle(gb: &mut Gb, species: u8, send_out: bool) {
+    let name = gb
+        .data
+        .intro
+        .mon_pic(species)
+        .map_or_else(String::new, |p| p.name.clone());
+    let table = if send_out {
+        crate::home::pomiary::SEND_OUT_CRY_FRAMES
+    } else {
+        crate::home::pomiary::ENEMY_CRY_FRAMES
+    };
+    play_cry_from(gb, &name, table).await;
+}
+
+/// Czekanie na koniec krzyku `name` według tabeli `table` (0 dla gatunku spoza tabeli).
+async fn play_cry_from(gb: &mut Gb, name: &str, table: &[(&str, u8)]) {
+    let frames = table.iter().find(|(n, _)| *n == name).map_or(0, |(_, f)| *f);
     for _ in 0..frames {
         vblank_interrupt(gb).await;
     }

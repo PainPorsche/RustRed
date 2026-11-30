@@ -3,7 +3,7 @@
 use crate::engine::battle::draw_hud_pokeball_gfx::draw_all_pokeballs;
 use crate::engine::movie::oak_speech::oak_speech::far_text;
 use crate::exec::GameResult;
-use crate::home::pokemon::play_cry;
+use crate::home::pokemon::play_cry_in_battle;
 use crate::home::text::print_text;
 
 use crate::hw::{POKEMON_TOWER_3F, POKEMON_TOWER_7F};
@@ -34,7 +34,7 @@ pub async fn print_beginning_battle_text(gb: &mut Gb) -> GameResult {
         gb.port.log("[R12] duch w Pokémon Tower — kolejny etap");
     }
     let species = gb.r8(W_ENEMY_MON_SPECIES2);
-    play_cry(gb, species).await;
+    play_cry_in_battle(gb, species, false).await;
     let text = if gb.r8(W_MOVE_MISSED) != 0 {
         "_HookedMonAttackedText"
     } else {

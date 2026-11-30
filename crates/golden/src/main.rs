@@ -425,17 +425,23 @@ struct Args {
     shots: u64,
     /// Diagnostyka: bajty RAM w nagranej klatce (`--ram K:$ADRES:DŁUGOŚĆ`).
     ram: Option<(usize, usize, u16, u16)>,
+    /// Polecenie `pomiar` (ETAP R9m) zamiast `nagraj`.
+    pomiar: bool,
 }
 
 /// Czyta argumenty `nagraj --skrypt … --out … [--pokered …]`.
 fn parse_args() -> Result<Args, String> {
     let mut args = std::env::args().skip(1);
-    if args.next().as_deref() != Some("nagraj") {
-        return Err(
-            "użycie: rustred-golden nagraj --skrypt PLIK.wej --out PLIK.csv [--pokered DIR] [--pc PLIK] [--zrzuty N]"
-                .into(),
-        );
-    }
+    let pomiar = match args.next().as_deref() {
+        Some("nagraj") => false,
+        Some("pomiar") => true,
+        _ => {
+            return Err("użycie: rustred-golden nagraj --skrypt PLIK.wej --out PLIK.csv [--pokered DIR] [--pc PLIK] \
+                        [--zrzuty N] [--ram K1-K2:$ADRES:N]\n       rustred-golden pomiar --skrypt PRZYGOTOWANIE.wej \
+                        --out PLIK.rs [--pokered DIR]"
+                .into());
+        }
+    };
     let (mut script, mut out, mut pc, mut shots, mut ram) = (None, None, None, 0, None);
     let mut pokered = std::env::var_os("POKERED_DIR").map_or_else(|| PathBuf::from("pokered"), PathBuf::from);
     while let Some(flag) = args.next() {
@@ -475,6 +481,7 @@ fn parse_args() -> Result<Args, String> {
         pc,
         shots,
         ram,
+        pomiar,
     })
 }
 
@@ -722,6 +729,9 @@ fn run() -> Result<String, String> {
     };
 
     let plan = build_plan(&symbols, &consts, script.power_on(), script.battle())?;
+    if args.pomiar {
+        return pomiar(&args, &dir, &rom, &script, &plan, &symbols, &consts);
+    }
     let mut emulator = Emulator::new(&rom)?;
     emulator.shot_every = args.shots;
     emulator.ram_dump = args.ram;
@@ -780,6 +790,118 @@ fn run() -> Result<String, String> {
         "zapisano {} ({} klatek)",
         args.out.display(),
         trace.rows.len()
+    ))
+}
+
+/// `rustred-golden pomiar` (ETAP R9m, D66): przygotowanie ze skryptu (do `start walka` — gracz przed trawą), potem
+/// dla każdego gatunku ten sam stan, trawa i drużyna z tym gatunkiem, spotkanie i wypuszczenie Pokémona; wynik —
+/// tabele czasów w Ruście (przerwania VBlank w obrazku z przodu, z tyłu i w krzyku).
+fn pomiar(
+    args: &Args,
+    dir: &PokeredDir,
+    rom: &[u8],
+    script: &Script,
+    plan: &emu::RecordPlan,
+    symbols: &HashMap<String, SymAddress>,
+    consts: &rustred_asm::consts::Constants,
+) -> Result<String, String> {
+    if !script.battle() {
+        return Err("pomiar: skrypt musi kończyć przygotowanie poleceniem `start walka`".into());
+    }
+    let commands: Vec<_> = script
+        .commands
+        .iter()
+        .take_while(|c| **c != rustred_core::golden::Command::StartBattle)
+        .cloned()
+        .chain([rustred_core::golden::Command::StartBattle])
+        .collect();
+    let prep = Script { commands };
+    let event = |name: &str| -> Result<(u16, u8), String> {
+        let index = u16::try_from(consts.require(name).map_err(|e| e.to_string())?)
+            .map_err(|_| format!("zły numer zdarzenia: {name}"))?;
+        Ok((
+            resolve(symbols, &format!("wEventFlags+{}", index / 8))?,
+            1 << (index % 8),
+        ))
+    };
+    let mut emulator = Emulator::new(rom)?;
+    emulator.run(&prep, plan, |t| resolve(symbols, t), event, &mut Vec::new())?;
+    let state = emulator.save_state()?;
+    let back = symbols.get("LoadMonBackPic").ok_or("brak LoadMonBackPic")?;
+    let points = emu::MeasurePoints {
+        front: resolve(symbols, "LoadMonFrontSprite")?,
+        cry: resolve(symbols, "PlayCry")?,
+        back: (back.bank, back.address),
+        delay_frame: resolve(symbols, "DelayFrame")?,
+        loaded_rom_bank: resolve(symbols, "hLoadedROMBank")?,
+    };
+    let data = rustred_asm::intro::load_intro_data(dir, consts).map_err(|e| e.to_string())?;
+    let grass = resolve(symbols, "wGrassRate")?;
+    let party_species = resolve(symbols, "wPartySpecies")?;
+    let party_mon = resolve(symbols, "wPartyMons")?;
+    let mut rows = Vec::new();
+    let mut failed = Vec::new();
+    for pic in &data.mon_pics {
+        emulator.load_state(&state)?;
+        emulator.poke(grass, 255);
+        for slot in 0..10_u16 {
+            emulator.poke(grass + 1 + slot * 2, 5);
+            emulator.poke(grass + 2 + slot * 2, pic.species);
+        }
+        emulator.poke(party_species, pic.species);
+        emulator.poke(party_mon, pic.species);
+        let m = emulator.measure(&points, 3000)?;
+        if m.iter().any(Option::is_none) {
+            failed.push(pic.name.clone());
+        }
+        rows.push((pic.name.clone(), m));
+    }
+    rows.sort();
+    let value = |v: Option<u8>| v.map_or_else(|| "0".to_owned(), |v| v.to_string());
+    let mut text = String::from(
+        "//! Czasy obrazków i krzyków wszystkich gatunków zmierzone w emulatorze (ETAP R9m, D49, D66):\n\
+         //! `rustred-golden pomiar --skrypt crates/core/tests/golden/dziki_ucieczka.wej --out …` (walka z dzikim\n\
+         //! Pokémonem na Route 1, muzyka walki). Plik generowany — nie edytować ręcznie.\n\n",
+    );
+    for (title, column, name) in [
+        (
+            "Przerwania VBlank w dekompresji obrazka z przodu w walce (`LoadMonFrontSprite` do `CopyVideoData`).",
+            0,
+            "BATTLE_UNCOMPRESS_FRAMES",
+        ),
+        (
+            "Przerwania VBlank w `LoadMonBackPic` (dekompresja, `ScaleSpriteByTwo`, `InterlaceMergeSpriteBuffers`).",
+            2,
+            "BACK_UNCOMPRESS_FRAMES",
+        ),
+        (
+            "Przerwania VBlank w `PlayCry` przeciwnika (`PrintBeginningBattleText`, do końca `WaitForSoundToFinish`).",
+            1,
+            "ENEMY_CRY_FRAMES",
+        ),
+        (
+            "Przerwania VBlank w `PlayCry` Pokémona gracza (`SendOutMon`, do `PrintEmptyString`).",
+            3,
+            "SEND_OUT_CRY_FRAMES",
+        ),
+    ] {
+        let _ = writeln!(text, "/// {title}");
+        let _ = writeln!(text, "pub const {name}: &[(&str, u8)] = &[");
+        for (species, m) in &rows {
+            let _ = writeln!(text, "    (\"{species}\", {}),", value(m[column]));
+        }
+        text.push_str("];\n\n");
+    }
+    write_atomic(&args.out, &format!("{}\n", text.trim_end()))?;
+    Ok(format!(
+        "zapisano {} ({} gatunków; niepełne pomiary: {})",
+        args.out.display(),
+        rows.len(),
+        if failed.is_empty() {
+            "brak".to_owned()
+        } else {
+            failed.join(", ")
+        }
     ))
 }
 

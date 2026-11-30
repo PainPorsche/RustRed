@@ -94,6 +94,25 @@ pub struct Emulator {
     pub ram_dump: Option<(usize, usize, u16, u16)>,
 }
 
+/// Miejsca pomiaru czasów obrazków i krzyków (ETAP R9m, D66): adresy procedur i `DelayFrame`.
+#[derive(Debug, Clone, Copy)]
+pub struct MeasurePoints {
+    /// `LoadMonFrontSprite` (bank 0).
+    pub front: u16,
+    /// `PlayCry` (bank 0).
+    pub cry: u16,
+    /// `LoadMonBackPic` (bank i adres).
+    pub back: (u8, u16),
+    /// `DelayFrame`.
+    pub delay_frame: u16,
+    /// `hLoadedROMBank`.
+    pub loaded_rom_bank: u16,
+}
+
+/// Wynik pomiaru jednego gatunku: przerwania VBlank w obrazku z przodu, krzyku przeciwnika, obrazku z tyłu i krzyku
+/// Pokémona gracza (od wejścia w procedurę do pierwszego `DelayFrame`).
+pub type Measured = [Option<u8>; 4];
+
 /// Przyciski `PAD_*` i odpowiadające im klawisze emulatora.
 const KEYS: [(u8, PadKey); 8] = [
     (PAD_A, PadKey::A),
@@ -124,6 +143,79 @@ impl Emulator {
             start_frame: 0,
             ram_dump: None,
         })
+    }
+
+    /// Zapis stanu emulatora (`boytacean` BOSC).
+    pub fn save_state(&mut self) -> Result<Vec<u8>, String> {
+        boytacean::state::StateManager::save(&mut self.gb, None, None).map_err(|e| format!("stan: {e:?}"))
+    }
+
+    /// Odczyt stanu emulatora i zwolnienie przycisków.
+    pub fn load_state(&mut self, data: &[u8]) -> Result<(), String> {
+        boytacean::state::StateManager::load(data, &mut self.gb, None, None)
+            .map_err(|e| format!("stan: {e:?}"))?;
+        self.set_buttons(0);
+        Ok(())
+    }
+
+    /// Zapis bajtu RAM.
+    pub fn poke(&mut self, address: u16, value: u8) {
+        self.gb.mmu().write(address, value);
+    }
+
+    /// Pomiar czasów (ETAP R9m): krok w górę, potem A co 32 klatki; liczy przerwania VBlank poza `DelayFrame`
+    /// w kolejnych oknach — obrazek z przodu, krzyk przeciwnika, obrazek z tyłu, krzyk gracza — od wejścia w procedurę
+    /// do pierwszego wejścia w `DelayFrame`.
+    pub fn measure(&mut self, points: &MeasurePoints, max_frames: u32) -> Result<Measured, String> {
+        let mut out: Measured = [None; 4];
+        let mut window: Option<(usize, u8)> = None;
+        let mut next = 0_usize;
+        let mut frame: u32 = 0;
+        let mut last_pc = 0;
+        let mut cycles: u64 = 0;
+        while frame < max_frames && next < 4 {
+            cycles += u64::from(self.gb.clock());
+            let pc = self.gb.cpu_i().pc();
+            if pc == VBLANK_VECTOR && last_pc != pc {
+                frame += 1;
+                cycles = 0;
+                let buttons = match frame {
+                    1..=16 => PAD_UP,
+                    f if f > 120 && f % 32 < 2 => PAD_A,
+                    _ => 0,
+                };
+                self.set_buttons(buttons);
+                if let Some((_, count)) = window.as_mut() {
+                    let sp = self.gb.cpu_i().sp();
+                    let ret = u16::from_le_bytes([self.read(sp), self.read(sp.wrapping_add(1))]);
+                    if !(points.delay_frame..points.delay_frame.wrapping_add(16)).contains(&ret) {
+                        *count = count.saturating_add(1);
+                    }
+                }
+            } else if pc != last_pc {
+                let bank = self.read(points.loaded_rom_bank);
+                let start = match next {
+                    0 => pc == points.front,
+                    1 | 3 => pc == points.cry,
+                    _ => pc == points.back.1 && bank == points.back.0,
+                };
+                if window.is_none() && start {
+                    window = Some((next, 0));
+                } else if pc == points.delay_frame
+                    && let Some((which, count)) = window.take()
+                {
+                    if let Some(slot) = out.get_mut(which) {
+                        *slot = Some(count);
+                    }
+                    next += 1;
+                }
+            }
+            last_pc = pc;
+            if cycles > MAX_CYCLES_PER_FRAME {
+                return Err("pomiar: brak VBlank".into());
+            }
+        }
+        Ok(out)
     }
 
     /// Ustawia przyciski na następną klatkę.
