@@ -182,3 +182,4 @@ Szczegóły (liczby klatek, zmienne, uproszczenia) są w rustdoc każdej funkcji
 | LOKACJE (lista i teleport) | `rustred_core::tools::{locations, outdoor_start, place_player_on_warp}` | `pyred/locations.py`, `pyred/overworld/warps.py:teleport` |
 | #16 Dzika walka, #18 Następny dziki | `rustred_core::tools::{force_wild_encounter, next_grass, grass_positions}`, `port::HostRequest` | `pyred/battle.py:try_wild_encounter`, `pyred/story.py` |
 | zrzuty i bajty RAM emulatora (diagnostyka trace'ów) | `rustred-golden nagraj --zrzuty N`, `--ram K1-K2:$ADRES:N` | — |
+| pomiar czasów obrazków i krzyków 151 gatunków (tabele `home::pomiary`) | `rustred-golden pomiar` | — |

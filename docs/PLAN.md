@@ -68,9 +68,10 @@ kolejności z raportu po R3 (R4–R12); właściciel nie zatwierdził jej formal
      8 przejść, `LoadEnemyMonData`, sylwetki, HUD i paski HP, wypuszczenie Pokémona („poof”), menu walki, RUN, koniec
      walki i powrót na mapę; #16 i #18 w launcherze. — commit `5f82e17` + dokumentacja, raport
      [etapy/ETAP-R9a.md](etapy/ETAP-R9a.md).
-   - [ ] **R9m — Pomiar czasów 151 gatunków (D66).** Polecenie `rustred-golden` mierzy w emulatorze przerwania VBlank
+   - [x] **R9m — Pomiar czasów 151 gatunków (D66).** Polecenie `rustred-golden` mierzy w emulatorze przerwania VBlank
      dekompresji obrazka z przodu, z tyłu (z `ScaleSpriteByTwo`) i długość krzyku każdego gatunku; wynik — pełne tabele
-     `UNCOMPRESS_FRAMES`, `BACK_PIC_FRAMES`, `CRY_FRAMES` (D49) z testem zgodności z trace'ami.
+     `home::pomiary` (D49) z testem zgodności z trace'ami. — commit `08a04db` + dokumentacja, raport
+     [etapy/ETAP-R9m.md](etapy/ETAP-R9m.md).
    - [ ] **R9b1 — Tura walki: atak i wynik.** `MoveSelectionMenu`, ruch dzikiego Pokémona, kolejność i priorytet,
      `CalculateDamage`, krytyk, celność, typy, teksty, `UpdateHPBar`, omdlenie, doświadczenie i awans, porażka
      (`HandlePlayerBlackOut`, leczenie), nieudana ucieczka. Trace'y z animacjami wyłączonymi w OPTION.

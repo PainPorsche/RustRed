@@ -13,6 +13,8 @@
   klatek). Tura walki, drużyna, torba i łapanie — kolejne kroki (R9b–R9d).
 - W launcherze przyciski **Dzika walka** (#16: walka z losowym Pokémonem bieżącej mapy) i **Następny dziki** (#18:
   kolejne pole trawy na mapie). Opis: [docs/etapy/ETAP-R9a.md](docs/etapy/ETAP-R9a.md).
+- ETAP R9m: czasy pojawiania się obrazków i krzyków w walce dla wszystkich 151 gatunków zmierzone w emulatorze —
+  każdy dziki Pokémon pojawia się i krzyczy tak długo jak na Game Boyu.
 
 ### [0.3.0] - 2026-11-29
 
@@ -179,6 +181,8 @@
   (1503-frame golden trace). Battle turns, party, bag and catching come next (R9b–R9d).
 - Launcher buttons **Wild battle** (#16: battle a random Pokémon of the current map) and **Next wild** (#18: next
   grass tile on the map). Details: [docs/etapy/ETAP-R9a.md](docs/etapy/ETAP-R9a.md).
+- Stage R9m: battle timings of pictures and cries for all 151 species measured in the emulator — every wild
+  Pokémon appears and cries for as long as on the Game Boy.
 
 ### [0.3.0] - 2026-11-29
 

@@ -7,8 +7,9 @@ z `POKERED_DIR` → 199 testów, 0 nieudanych (także na czystym klonie pokered)
 ## Stan
 
 **ETAP R9a (dzikie walki: spotkanie, wejście do walki, ucieczka) jest UKOŃCZONY**: kod `5f82e17` + dokumentacja,
-raport [etapy/ETAP-R9a.md](etapy/ETAP-R9a.md); 199 testów, 16 golden trace'ów zgodnych. Następny krok: **R9b — tura
-walki** (potem R9c, R9d, R10, R8c; czeka na „dalej”). Krok 8b (R8b): kod `4cbb263`. Krok 8a (R8a): kod `ff3554f`. Krok 7b (R7b): kod `cb4b9f4`. Krok 7a (R7a): kod `d129932`. Krok 6 (R6): kod `a042d75`. Krok 5 (R5): kod `74d43dd`, przełącznik w oknie
+raport [etapy/ETAP-R9a.md](etapy/ETAP-R9a.md); 199 testów, 16 golden trace'ów zgodnych. **R9m (pomiar czasów 151
+gatunków) UKOŃCZONY**: kod `08a04db`, raport [etapy/ETAP-R9m.md](etapy/ETAP-R9m.md); 200 testów. Następny krok:
+**R9b1 — tura walki: atak i wynik** (potem R9b2, R9c, R9d, R10, R8c; czeka na „dalej”). Krok 8b (R8b): kod `4cbb263`. Krok 8a (R8a): kod `ff3554f`. Krok 7b (R7b): kod `cb4b9f4`. Krok 7a (R7a): kod `d129932`. Krok 6 (R6): kod `a042d75`. Krok 5 (R5): kod `74d43dd`, przełącznik w oknie
 głównym `31ed074`. Krok 4 (R4): kod `3c96dce`, dokumentacja `c0a4e9d`.
 
 **Etap W (wygląd jak PyRed [Hardware] / Strings Finder) — UKOŃCZONY**: W0 `0f1f105`, W1–W7 `72ebb25` + dokumentacja,
@@ -154,8 +155,8 @@ Pełna lista z uzasadnieniami: [DECYZJE.md](DECYZJE.md) (D1–D51) i [DECYZJE-ME
   (D60); w grze przybliżenie z trace'u `starter`. Czas dekompresji odbitego obrazka zmierzony tylko dla CHARMANDERA,
   dźwięk `get_key_item` 121 klatek. Walka z rywalem (krok 11) — R10.
 - R9a: VBlanki w długiej pracy walki (`work_vblank`, D64) w testach z trace'u, w grze w stałych miejscach — mogą się
-  mylić o klatkę dla innych gatunków i sytuacji; czasy dekompresji i krzyków tylko dla RATTATY, CHARMANDERA (z tyłu)
-  i gracza — inne gatunki z tabel tytułu albo 0 (narzędzie pomiaru 151 gatunków otwarte, D65); `SFX_RUN`
+  mylić o klatkę dla innych gatunków i sytuacji; czasy obrazków i krzyków w walce dla 151 gatunków z pomiaru (R9m,
+  D66; zmierzone w dzikiej walce — walki z trenerami ±1 do sprawdzenia w R10); `SFX_RUN`
   i `SFX_BALL_POOF` bez zmierzonej długości. Sprawdzone tylko przejście „podwójne koło”; w trace'ie walki 18 klatek
   z kopią ekranu przerwaną przez VBlank (tolerancja z R8a). FIGHT, PkMn i ITEM w menu walki zapisują `[R9b]`/`[R9d]`
   i wracają do menu; ucieczka nieudana i porażka — R9b.
