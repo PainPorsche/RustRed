@@ -68,10 +68,14 @@ kolejności z raportu po R3 (R4–R12); właściciel nie zatwierdził jej formal
      8 przejść, `LoadEnemyMonData`, sylwetki, HUD i paski HP, wypuszczenie Pokémona („poof”), menu walki, RUN, koniec
      walki i powrót na mapę; #16 i #18 w launcherze. — commit `5f82e17` + dokumentacja, raport
      [etapy/ETAP-R9a.md](etapy/ETAP-R9a.md).
-   - [ ] **R9b — Tura walki.** `MoveSelectionMenu`, ruch dzikiego Pokémona, kolejność i priorytet, `CalculateDamage`,
-     krytyk, celność, typy, teksty, `UpdateHPBar`, całe `effects.asm` ze statusami, omdlenie, doświadczenie, awans,
-     nauka ruchu, ewolucja po walce, porażka (`HandlePlayerBlackOut`, leczenie); nieudana ucieczka. Trace'y z animacjami
-     wyłączonymi w OPTION.
+   - [ ] **R9m — Pomiar czasów 151 gatunków (D66).** Polecenie `rustred-golden` mierzy w emulatorze przerwania VBlank
+     dekompresji obrazka z przodu, z tyłu (z `ScaleSpriteByTwo`) i długość krzyku każdego gatunku; wynik — pełne tabele
+     `UNCOMPRESS_FRAMES`, `BACK_PIC_FRAMES`, `CRY_FRAMES` (D49) z testem zgodności z trace'ami.
+   - [ ] **R9b1 — Tura walki: atak i wynik.** `MoveSelectionMenu`, ruch dzikiego Pokémona, kolejność i priorytet,
+     `CalculateDamage`, krytyk, celność, typy, teksty, `UpdateHPBar`, omdlenie, doświadczenie i awans, porażka
+     (`HandlePlayerBlackOut`, leczenie), nieudana ucieczka. Trace'y z animacjami wyłączonymi w OPTION.
+   - [ ] **R9b2 — Efekty ruchów.** Całe `effects.asm` i `move_effects/` ze statusami (sen, trucizna, paraliż,
+     oparzenie, zamrożenie, dezorientacja), stopnie statystyk, nauka ruchu, ewolucja po walce.
    - [ ] **R9c — Animacje ataków i PORSCHE.** Efekty specjalne animacji (`SpecialEffectPointers`), dźwięki ruchów jako
      czas, animacja trafienia (`PlayApplyingAttackAnimation`); przyspieszacze #27, #28, #29.
    - [ ] **R9d — PKMN, ITEM, łapanie.** Ekran drużyny i torba (wspólne z menu START), zmiana Pokémona, Poké Ball
