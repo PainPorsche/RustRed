@@ -291,7 +291,7 @@ async fn overworld_iteration(gb: &mut Gb, lag: &mut bool) -> GameResult<Next> {
                         if crate::tools::force_wild_encounter(gb)
                             && crate::engine::battle::core::init_battle_common(gb).await?
                         {
-                            return Ok(battle_occurred(gb).await);
+                            return battle_occurred(gb).await;
                         }
                     }
                     Some(crate::port::HostRequest::NextGrass) => crate::tools::next_grass(gb),
@@ -355,7 +355,7 @@ async fn overworld_iteration(gb: &mut Gb, lag: &mut bool) -> GameResult<Next> {
             {
                 hold_intermediate_direction(gb);
                 if new_battle(gb).await? {
-                    return Ok(battle_occurred(gb).await);
+                    return battle_occurred(gb).await;
                 }
                 return Ok(Next::OverworldLoop);
             }
@@ -402,7 +402,7 @@ async fn overworld_iteration(gb: &mut Gb, lag: &mut bool) -> GameResult<Next> {
         let battle = new_battle(gb).await?;
         gb.wram.movement_flags &= !(1 << BIT_STANDING_ON_WARP);
         if battle {
-            return Ok(battle_occurred(gb).await);
+            return battle_occurred(gb).await;
         }
         check_warps_no_collision(gb).await
     }
@@ -428,15 +428,15 @@ async fn new_battle(gb: &mut Gb) -> GameResult<bool> {
 }
 
 /// Po walce: kasuje flagi trenera, oznacza mapę do ponownego wczytania i — gdy drużyna żyje (albo to laboratorium
-/// Oaka) — po 10 klatkach wraca przez `EnterMap`.
+/// Oaka) — po 10 klatkach wraca przez `EnterMap`; po porażce skrypt mapy z `wIsInBattle = $FF` i `HandleBlackOut`.
 ///
 /// # Źródło asm
 /// `home/overworld.asm` → `OverworldLoopLessDelay.battleOccurred` (`.notCinnabarGym`, `.noFaintCheck`,
 /// `.allPokemonFainted`).
 ///
-/// # Uproszczenia
-/// Porażka (`HandleBlackOut`) — ETAP R10 (zapis w konsoli, gra wraca na mapę).
-async fn battle_occurred(gb: &mut Gb) -> Next {
+/// # Errors
+/// Soft reset w skrypcie mapy.
+async fn battle_occurred(gb: &mut Gb) -> GameResult<Next> {
     gb.wram.status_flags3 &= !(1 << BIT_TALKED_TO_TRAINER);
     gb.wram.status_flags7 &= !(1 << crate::hw::BIT_TRAINER_BATTLE);
     gb.wram.current_map_script_flags |=
@@ -455,11 +455,33 @@ async fn battle_occurred(gb: &mut Gb) -> Next {
                 .is_some_and(|hp| hp != [0, 0])
         });
         if !alive {
-            gb.port.log("[R10] porażka (HandleBlackOut) — kolejny etap");
+            gb.w8(crate::ram::W_IS_IN_BATTLE, 0xFF);
+            crate::home::overworld_maps::run_map_script(gb).await?;
+            handle_black_out(gb).await;
+            return Ok(Next::EnterMap);
         }
     }
     crate::home::delay::delay_frames(gb, 10).await;
-    Next::EnterMap
+    Ok(Next::EnterMap)
+}
+
+/// Porażka (wszystkie Pokémony omdlałe): ściemnienie, wyciszenie muzyki, połowa pieniędzy, leczenie i warp do
+/// `wLastBlackoutMap`; dalej `EnterMap` (komunikat „blacked out” wypisała już walka).
+///
+/// # Źródło asm
+/// `home/overworld.asm` → `HandleBlackOut` (`GBFadeOutToBlack`, `StopMusic` z `$08`,
+/// `res BIT_BATTLE_OVER_OR_BLACKOUT`, `ResetStatusAndHalveMoneyOnBlackout`, `PrepareForSpecialWarp`,
+/// `PlayDefaultMusicFadeOutCurrent`, `jp SpecialEnterMap`).
+///
+/// # Uproszczenia
+/// Muzyka nie gra (`PlayDefaultMusicFadeOutCurrent` pominięte, wyciszenie tylko jako czas).
+async fn handle_black_out(gb: &mut Gb) {
+    crate::home::fade::gb_fade_out_to_black(gb).await;
+    crate::home::audio::stop_music(gb, 8).await;
+    gb.wram.status_flags4 &= !(1 << crate::hw::BIT_BATTLE_OVER_OR_BLACKOUT);
+    crate::engine::events::black_out::reset_status_and_halve_money_on_blackout(gb);
+    crate::engine::overworld::special_warps::prepare_for_special_warp(gb);
+    crate::engine::menus::main_menu::special_enter_map_prepare(gb).await;
 }
 
 /// `wStatusFlags3`, bit `BIT_TALKED_TO_TRAINER`.

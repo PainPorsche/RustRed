@@ -235,6 +235,12 @@ pub const EFFECTIVE: u8 = 0x0A;
 pub const NOT_VERY_EFFECTIVE: u8 = 0x05;
 /// `BIT_STAB_DAMAGE`.
 pub const BIT_STAB_DAMAGE: u8 = 0x07;
+/// `OPP_RIVAL1` (`OPP_ID_OFFSET` + `RIVAL1`; ETAP R10).
+pub const OPP_RIVAL1: u8 = 0xE1;
+/// `wStatusFlags6`, bit `BIT_ALWAYS_ON_BIKE` (ETAP R10).
+pub const BIT_ALWAYS_ON_BIKE: u8 = 0x05;
+/// `wStatusFlags6`, bit `BIT_ESCAPE_WARP` (ETAP R10).
+pub const BIT_ESCAPE_WARP: u8 = 0x06;
 
 /// Nazwy i wartości wszystkich stałych modułu — do testu zgodności z pokered.
 pub const ALL: &[(&str, u8)] = &[
@@ -355,4 +361,7 @@ pub const ALL: &[(&str, u8)] = &[
     ("EFFECTIVE", EFFECTIVE),
     ("NOT_VERY_EFFECTIVE", NOT_VERY_EFFECTIVE),
     ("BIT_STAB_DAMAGE", BIT_STAB_DAMAGE),
+    ("OPP_RIVAL1", OPP_RIVAL1),
+    ("BIT_ALWAYS_ON_BIKE", BIT_ALWAYS_ON_BIKE),
+    ("BIT_ESCAPE_WARP", BIT_ESCAPE_WARP),
 ];

@@ -102,6 +102,10 @@ pub async fn play_cry_in_battle(gb: &mut Gb, species: u8, send_out: bool) {
 
 /// Czekanie na koniec krzyku `name` według tabeli `table` (0 dla gatunku spoza tabeli).
 async fn play_cry_from(gb: &mut Gb, name: &str, table: &[(&str, u8)]) {
+    // `WaitForSoundToFinish` wraca od razu przy włączonym alarmie niskiego HP (bit 7 `wLowHealthAlarm`, ETAP R10).
+    if gb.r8(crate::ram::W_LOW_HEALTH_ALARM) & 0x80 != 0 {
+        return;
+    }
     let frames = table.iter().find(|(n, _)| *n == name).map_or(0, |(_, f)| *f);
     for _ in 0..frames {
         vblank_interrupt(gb).await;

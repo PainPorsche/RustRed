@@ -133,6 +133,19 @@ pub async fn start_new_game(gb: &mut Gb) -> GameResult {
 /// # Uproszczenia
 /// Klub kablowy (`wEnteringCableClub`) — R19; port zawsze wchodzi na mapę.
 pub async fn special_enter_map(gb: &mut Gb) {
+    special_enter_map_prepare(gb).await;
+    enter_map(gb).await;
+}
+
+/// `SpecialEnterMap` do `jp EnterMap`: zerowanie przycisków, licznik czasu, sprite gracza i 20 klatek (ETAP R10:
+/// `HandleBlackOut` wraca potem do pętli chodzenia przez [`crate::home::overworld_maps::Next::EnterMap`]).
+///
+/// # Źródło asm
+/// `engine/menus/main_menu.asm` → `SpecialEnterMap` (bez `jp EnterMap`).
+///
+/// # Uproszczenia
+/// Jak w [`special_enter_map`].
+pub async fn special_enter_map_prepare(gb: &mut Gb) {
     gb.hram.joy_pressed = 0;
     gb.hram.joy_held = 0;
     gb.hram.joy5 = 0;
@@ -140,7 +153,6 @@ pub async fn special_enter_map(gb: &mut Gb) {
     gb.wram.status_flags6 |= 1 << BIT_GAME_TIMER_COUNTING;
     reset_player_sprite_data(gb);
     delay_frames(gb, 20).await;
-    enter_map(gb).await;
 }
 
 /// Domyślne opcje: TEXT SPEED MEDIUM, animacje i styl SHIFT; opóźnienie liter z TEXT SPEED.

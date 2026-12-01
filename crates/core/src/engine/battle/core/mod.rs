@@ -620,8 +620,7 @@ async fn load_mon_back_pic(gb: &mut Gb) {
 /// `.playerSendOutFirstMon`, `.findFirstAliveMonLoop`, `.foundFirstAliveMon`), potem `MainInBattleLoop`.
 ///
 /// # Uproszczenia
-/// Walka z trenerem (`EnemySendOutFirstMon`), Safari Zone, porażka (`HandlePlayerBlackOut`) — etapy R10, R16, R19
-/// (zapis w konsoli).
+/// Walka z trenerem (`EnemySendOutFirstMon`), Safari Zone — etapy R16, R19 (zapis w konsoli).
 ///
 /// # Errors
 /// Soft reset w tekstach i menu walki.
@@ -646,8 +645,7 @@ async fn start_battle(gb: &mut Gb) -> GameResult {
     delay_frames(gb, 40).await;
     save_screen_tiles_to_buffer1(gb);
     if !any_party_alive(gb) {
-        gb.port.log("[R10] porażka (HandlePlayerBlackOut) — kolejny etap");
-        return Ok(());
+        return turn::handle_player_black_out(gb).await;
     }
     load_screen_tiles_from_buffer1(gb);
     if gb.r8(W_BATTLE_TYPE) != 0 {
@@ -697,7 +695,7 @@ pub fn flag_set(gb: &mut Gb, hl: u16, bit: u8) {
 ///
 /// # Źródło asm
 /// `engine/battle/core.asm` → `AnyPartyAlive`.
-fn any_party_alive(gb: &Gb) -> bool {
+pub(crate) fn any_party_alive(gb: &Gb) -> bool {
     let count = gb.r8(W_PARTY_COUNT);
     let n = if count == 0 { 256 } else { u16::from(count) };
     (0..n).any(|i| {
@@ -975,8 +973,16 @@ async fn draw_player_hud_and_hp_bar_split(gb: &mut Gb, vblank: HudVblank) {
     poke(gb, coord(18, 9), 0x73);
     let at = center_mon_name(gb, W_BATTLE_MON_NICK, coord(10, 7));
     for i in 0..11_u16 {
-        if vblank == HudVblank::Letter(usize::from(i)) {
-            crate::home::update_sprites::work_vblank(gb, true).await;
+        if let HudVblank::Letter(default) = vblank {
+            // W testach miejsce z wyroczni `# pc K: PlaceNextChar $HL` (HL = pole litery; ETAP R10: przy alarmie
+            // niskiego HP krzyk po „Go!” nie czeka i VBlank wypada literę wcześniej), w grze — litera `default`.
+            crate::home::update_sprites::work_vblank_at_hl(
+                gb,
+                "PlaceNextChar",
+                at.wrapping_add(i),
+                default == usize::from(i),
+            )
+            .await;
         }
         let byte = gb.r8(W_BATTLE_MON_NICK.wrapping_add(i));
         if byte == crate::hw::ch::TERMINATOR {

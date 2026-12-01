@@ -211,7 +211,7 @@ fn move_order(gb: &mut Gb, player_move: u8, enemy_move: u8) -> bool {
 /// `CheckNumAttacksLeft`.
 ///
 /// # Uproszczenia
-/// Omdlenie Pokémona gracza i porażka, walka przez kabel, AI trenera — R10/R16 (zapis w konsoli, koniec walki).
+/// Walka przez kabel, AI trenera — R16 (zapis w konsoli).
 ///
 /// # Errors
 /// Soft reset w tekstach i menu.
@@ -221,8 +221,7 @@ pub async fn main_in_battle_loop(gb: &mut Gb) -> GameResult {
     loop {
         read_player_mon_cur_hp_and_status(gb);
         if gb.r16be(W_BATTLE_MON_HP) == 0 {
-            gb.port.log("[R10] omdlenie Pokémona gracza — kolejny etap");
-            return Ok(());
+            return handle_player_mon_fainted(gb).await;
         }
         if gb.r16be(W_ENEMY_MON_HP) == 0 {
             return handle_enemy_mon_fainted(gb).await;
@@ -286,8 +285,7 @@ pub async fn main_in_battle_loop(gb: &mut Gb) -> GameResult {
                 return Ok(());
             }
             if !handle_poison_burn_leech_seed(gb).await? {
-                gb.port.log("[R11] omdlenie od trucizny/oparzenia — kolejny etap");
-                return Ok(());
+                return handle_player_mon_fainted(gb).await;
             }
             draw_huds_and_hp_bars_at(gb, HudVblank::None).await;
             gb.w8(H_WHOSE_TURN, 1);
@@ -295,8 +293,7 @@ pub async fn main_in_battle_loop(gb: &mut Gb) -> GameResult {
                 if gb.r8(W_ESCAPED_FROM_BATTLE) != 0 {
                     return Ok(());
                 }
-                gb.port.log("[R10] omdlenie Pokémona gracza — kolejny etap");
-                return Ok(());
+                return handle_player_mon_fainted(gb).await;
             }
             if gb.r8(W_ESCAPED_FROM_BATTLE) != 0 {
                 return Ok(());
@@ -310,8 +307,7 @@ pub async fn main_in_battle_loop(gb: &mut Gb) -> GameResult {
                 if gb.r8(W_ESCAPED_FROM_BATTLE) != 0 {
                     return Ok(());
                 }
-                gb.port.log("[R10] omdlenie Pokémona gracza — kolejny etap");
-                return Ok(());
+                return handle_player_mon_fainted(gb).await;
             }
             if gb.r8(W_ESCAPED_FROM_BATTLE) != 0 {
                 return Ok(());
@@ -330,8 +326,7 @@ pub async fn main_in_battle_loop(gb: &mut Gb) -> GameResult {
                 return Ok(());
             }
             if !handle_poison_burn_leech_seed(gb).await? {
-                gb.port.log("[R11] omdlenie od trucizny/oparzenia — kolejny etap");
-                return Ok(());
+                return handle_player_mon_fainted(gb).await;
             }
         }
         draw_huds_and_hp_bars_at(gb, HudVblank::None).await;
@@ -1640,16 +1635,39 @@ async fn handle_poison_burn_leech_seed(gb: &mut Gb) -> GameResult<bool> {
 /// `PlayBattleVictoryMusic`.
 ///
 /// # Uproszczenia
-/// Walka z trenerem (następny Pokémon, nagroda), EXP. ALL, oba Pokémony omdlałe — R10/R16.
+/// Walka z trenerem (następny Pokémon, nagroda), EXP. ALL — R16.
 ///
 /// # Errors
 /// Soft reset w tekstach.
 async fn handle_enemy_mon_fainted(gb: &mut Gb) -> GameResult {
+    gb.w8(crate::ram::W_IN_HANDLE_PLAYER_MON_FAINTED, 0);
+    faint_enemy_pokemon(gb).await?;
+    if !super::any_party_alive(gb) {
+        return handle_player_black_out(gb).await;
+    }
+    // HandleEnemyMonFainted: drużyna żyje, HUD gracza, koniec walki z dzikim.
+    if gb.r16be(W_BATTLE_MON_HP) != 0 {
+        crate::engine::battle::core::draw_player_hud_and_hp_bar_at(gb, HudVblank::PlayerHpLength).await;
+    }
+    Ok(())
+}
+
+/// Omdlenie przeciwnika: zerowanie stanów, zsunięcie obrazka, muzyka zwycięstwa, przy omdlałym Pokémonie gracza —
+/// [`remove_fainted_player_mon`]; gdy drużyna żyje — tekst i doświadczenie.
+///
+/// # Źródło asm
+/// `engine/battle/core.asm` → `FaintEnemyPokemon` (`.wild`, `.wild_win`, `.sfxplayed`, `.playermonnotfaint`,
+/// `.giveExpToMonsThatFought`).
+///
+/// # Uproszczenia
+/// Jak w [`handle_enemy_mon_fainted`].
+///
+/// # Errors
+/// Soft reset w tekstach.
+async fn faint_enemy_pokemon(gb: &mut Gb) -> GameResult {
     use crate::ram::{
         W_BATTLE_RESULT, W_ENEMY_DISABLED_MOVE_NUMBER, W_ENEMY_MON_MINIMIZED, W_ENEMY_STATS_TO_DOUBLE,
     };
-    gb.w8(crate::ram::W_IN_HANDLE_PLAYER_MON_FAINTED, 0);
-    // FaintEnemyPokemon
     read_player_mon_cur_hp_and_status(gb);
     if gb.r8(W_IS_IN_BATTLE) != 1 {
         gb.port.log("[R16] omdlenie Pokémona trenera — kolejny etap");
@@ -1670,19 +1688,119 @@ async fn handle_enemy_mon_fainted(gb: &mut Gb) -> GameResult {
     crate::home::audio::wait_for_sound_to_finish(gb).await;
     gb.sound_end = gb.frame; // SFX_STOP_ALL_MUSIC
     delay3(gb).await;
-    if gb.r16be(W_BATTLE_MON_HP) == 0 {
-        gb.port.log("[R10] oba Pokémony omdlałe — kolejny etap");
+    // .sfxplayed: muzyka zwycięstwa gra także wtedy, gdy Pokémon gracza też omdlał (błąd oryginału).
+    if gb.r16be(W_BATTLE_MON_HP) == 0 && gb.r8(crate::ram::W_IN_HANDLE_PLAYER_MON_FAINTED) == 0 {
+        remove_fainted_player_mon(gb).await?;
+    }
+    if !super::any_party_alive(gb) {
+        return Ok(());
     }
     print_far(gb, &["_EnemyMonFaintedText"]).await?;
     print_empty_string(gb).await?;
     save_screen_tiles_to_buffer1(gb);
     gb.w8(W_BATTLE_RESULT, 0);
     gb.w8(crate::ram::W_BOOST_EXP_BY_EXP_ALL, 0);
-    crate::engine::battle::experience::gain_experience(gb).await?;
-    // HandleEnemyMonFainted: drużyna żyje, HUD gracza, koniec walki z dzikim.
-    if gb.r16be(W_BATTLE_MON_HP) != 0 {
-        crate::engine::battle::core::draw_player_hud_and_hp_bar_at(gb, HudVblank::PlayerHpLength).await;
+    crate::engine::battle::experience::gain_experience(gb).await
+}
+
+/// Omdlenie Pokémona gracza: [`remove_fainted_player_mon`], porażka, gdy nikt w drużynie nie ma HP, a przy
+/// jednoczesnym omdleniu przeciwnika w dzikiej walce — koniec walki.
+///
+/// # Źródło asm
+/// `engine/battle/core.asm` → `HandlePlayerMonFainted`.
+///
+/// # Uproszczenia
+/// Wybór następnego Pokémona (`DoUseNextMonDialogue`: „Use next #MON?”, YES/NO, ucieczka; `ChooseNextMon`: menu
+/// drużyny) — R15 razem z menu drużyny (zapis w konsoli, koniec walki); w grze nie da się jeszcze mieć dwóch
+/// Pokémonów (łapanie — R15). Walka z trenerem — R16.
+///
+/// # Errors
+/// Soft reset w tekstach.
+pub(crate) async fn handle_player_mon_fainted(gb: &mut Gb) -> GameResult {
+    gb.w8(crate::ram::W_IN_HANDLE_PLAYER_MON_FAINTED, 1);
+    remove_fainted_player_mon(gb).await?;
+    if !super::any_party_alive(gb) {
+        return handle_player_black_out(gb).await;
     }
+    if gb.r16be(W_ENEMY_MON_HP) == 0 {
+        faint_enemy_pokemon(gb).await?;
+        if gb.r8(W_IS_IN_BATTLE) == 1 {
+            return Ok(());
+        }
+        gb.port
+            .log("[R16] zwycięstwo z trenerem po omdleniu obu Pokémonów — kolejny etap");
+        return Ok(());
+    }
+    gb.port
+        .log("[R15] wybór następnego Pokémona (Use next #MON?, menu drużyny) — kolejny etap");
+    Ok(())
+}
+
+/// Zeruje flagi omdlałego Pokémona gracza, wyłącza alarm niskiego HP, zsuwa obrazek; przy wywołaniu z
+/// [`handle_player_mon_fainted`] — krzyk i „X fainted!”.
+///
+/// # Źródło asm
+/// `engine/battle/core.asm` → `RemoveFaintedPlayerMon` (`FlagActionPredef` z `FLAG_RESET`, `.skipWaitForSound`,
+/// `ClearScreenArea`, `SlideDownFaintedMonPic`, `PlayCry`, `PlayerMonFaintedText`).
+///
+/// # Zgodność ze sprzętem
+/// Rejestr `a` po teście alarmu trafia do `wEnemyBideAccumulatedDamage` i `wBattleMonStatus`: wartość
+/// `wLowHealthAlarm` (bit 7 = 0, zwykle 0), a przy włączonym alarmie `$80` (`WaitForSoundToFinish` wraca od razu
+/// z `and $80`) — jak w oryginale.
+///
+/// # Errors
+/// Soft reset w tekście.
+async fn remove_fainted_player_mon(gb: &mut Gb) -> GameResult {
+    use crate::ram::{
+        W_BATTLE_RESULT, W_ENEMY_BIDE_ACCUMULATED_DAMAGE, W_LOW_HEALTH_ALARM, W_PARTY_GAIN_EXP_FLAGS,
+    };
+    let which = gb.r8(W_PLAYER_MON_NUMBER);
+    let at = W_PARTY_GAIN_EXP_FLAGS.wrapping_add(u16::from(which / 8));
+    let flags = gb.r8(at) & !(1 << (which % 8));
+    gb.w8(at, flags);
+    set_bit(gb, W_ENEMY_BATTLE_STATUS1, ATTACKING_MULTIPLE_TIMES, false);
+    let mut a = gb.r8(W_LOW_HEALTH_ALARM);
+    if a & 0x80 != 0 {
+        gb.w8(W_LOW_HEALTH_ALARM, 0xFF); // DISABLE_LOW_HEALTH_ALARM
+        crate::home::audio::wait_for_sound_to_finish(gb).await;
+        a = 0x80;
+    }
+    gb.w8(W_ENEMY_BIDE_ACCUMULATED_DAMAGE, a);
+    gb.w8(W_ENEMY_BIDE_ACCUMULATED_DAMAGE + 1, a);
+    gb.w8(W_BATTLE_MON_STATUS, a);
+    read_player_mon_cur_hp_and_status(gb);
+    crate::home::text::clear_screen_area(gb, coord(9, 7), 5, 11);
+    slide_down_fainted_mon_pic(gb, coord(1, 10), coord(1, 11)).await?;
+    gb.w8(W_BATTLE_RESULT, 1);
+    if gb.r8(crate::ram::W_IN_HANDLE_PLAYER_MON_FAINTED) == 0 {
+        return Ok(());
+    }
+    let species = gb.r8(W_BATTLE_MON_SPECIES);
+    crate::home::pokemon::play_cry_in_battle(gb, species, true).await;
+    print_far(gb, &["_PlayerMonFaintedText"]).await
+}
+
+/// Koniec drużyny: „X is out of useable #MON! X blacked out!”, zejście z roweru na stałe, czyszczenie ekranu.
+///
+/// # Źródło asm
+/// `engine/battle/core.asm` → `HandlePlayerBlackOut` (`.notRival1Battle`, `.noLinkBattle`; paleta
+/// `SET_PAL_BATTLE_BLACK`, `res BIT_ALWAYS_ON_BIKE`, `ClearScreen`).
+///
+/// # Uproszczenia
+/// Pierwsza walka z rywalem (`OPP_RIVAL1`: tekst rywala, bez porażki w laboratorium) — R16; walka przez kabel nie
+/// istnieje. Paleta SGB — R19 (na DMG bez zmian).
+///
+/// # Errors
+/// Soft reset w tekście.
+pub(crate) async fn handle_player_black_out(gb: &mut Gb) -> GameResult {
+    if gb.r8(crate::ram::W_CUR_OPPONENT) == crate::engine::battle::consts::OPP_RIVAL1 {
+        gb.port
+            .log("[R16] przegrana pierwsza walka z rywalem — kolejny etap");
+    }
+    crate::home::palettes::run_palette_command(gb);
+    print_far(gb, &["_PlayerBlackedOutText2"]).await?;
+    gb.wram.status_flags6 &= !(1 << crate::engine::battle::consts::BIT_ALWAYS_ON_BIKE);
+    crate::home::copy2::clear_screen(gb).await;
     Ok(())
 }
 

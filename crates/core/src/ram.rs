@@ -593,6 +593,14 @@ pub const W_PARTY_MON1_HP_EXP: u16 = 0xD17C;
 pub const W_PLAYER_NUM_HITS: u16 = 0xD074;
 /// `wEnemyBideAccumulatedDamage` ($CD05).
 pub const W_ENEMY_BIDE_ACCUMULATED_DAMAGE: u16 = 0xCD05;
+/// `wLastBlackoutMap` ($D719): mapa powrotu po porażce (ETAP R10).
+pub const W_LAST_BLACKOUT_MAP: u16 = 0xD719;
+/// `wNormalMaxPPList` ($CD78): PP ruchów bez PP Up (`RestoreBonusPP`).
+pub const W_NORMAL_MAX_PP_LIST: u16 = 0xCD78;
+/// `wUsingPPUp` ($D11E).
+pub const W_USING_PP_UP: u16 = 0xD11E;
+/// `wAudioFadeOutControl` ($CFC7).
+pub const W_AUDIO_FADE_OUT_CONTROL: u16 = 0xCFC7;
 /// `wEnemyMon1` ($D8A4).
 pub const W_ENEMY_MON1: u16 = 0xD8A4;
 /// `wPartyMon1Defense` ($D191).
@@ -938,6 +946,10 @@ pub const LABELS: &[(&str, u16)] = &[
     ("wPartyMon1HPExp", W_PARTY_MON1_HP_EXP),
     ("wPlayerNumHits", W_PLAYER_NUM_HITS),
     ("wEnemyBideAccumulatedDamage", W_ENEMY_BIDE_ACCUMULATED_DAMAGE),
+    ("wLastBlackoutMap", W_LAST_BLACKOUT_MAP),
+    ("wNormalMaxPPList", W_NORMAL_MAX_PP_LIST),
+    ("wUsingPPUp", W_USING_PP_UP),
+    ("wAudioFadeOutControl", W_AUDIO_FADE_OUT_CONTROL),
     ("wEnemyMon1", W_ENEMY_MON1),
     ("wPartyMon1Defense", W_PARTY_MON1_DEFENSE),
     ("wPartyMon1Special", W_PARTY_MON1_SPECIAL),

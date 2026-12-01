@@ -488,6 +488,16 @@ fn dzika_walka_wygrana_klatka_w_klatke() {
     );
 }
 
+/// Przegrana dzika walka (ETAP R10): starter z 1 HP, SCRATCH, TACKLE RATTATY, omdlenie startera, „blacked out”,
+/// ściemnienie, wyciszenie muzyki, połowa pieniędzy, leczenie i warp do Pallet Town.
+#[test]
+fn dzika_walka_przegrana_klatka_w_klatke() {
+    check(
+        include_str!("golden/dziki_porazka.wej"),
+        include_str!("golden/dziki_porazka.csv"),
+    );
+}
+
 /// Narzędzia launchera #16 i #18 (ETAP R9a): ze stanu trace'u `dziki_ucieczka` (Route 1, CHARMANDER) prośba
 /// „Następny dziki” stawia gracza na trawie, a „Dzika walka” zaczyna walkę bez trace'u (losowość z modelu `rDIV`).
 #[test]

@@ -75,3 +75,68 @@ pub async fn play_sound_wait_for_current(gb: &mut Gb, sfx: Sfx) {
     wait_for_sound_to_finish(gb).await;
     play_sound(gb, sfx);
 }
+
+/// Klatki wyciszania muzyki w `StopMusic` przy `wAudioFadeOutControl = 8` (golden trace `dziki_porazka`: pętla
+/// `StopMusic.wait` od wywołania do zera licznika; ETAP R10).
+pub const STOP_MUSIC_FADE_8_FRAMES: u64 = 72;
+
+/// Wycisza muzykę: `wAudioFadeOutControl = fade`, `SFX_STOP_ALL_MUSIC`, czekanie na koniec wyciszania.
+///
+/// # Źródło asm
+/// `home/overworld.asm` → `StopMusic` (`.wait` na `wAudioFadeOutControl`, `StopAllSounds`).
+///
+/// # Zgodność ze sprzętem
+/// Pętla bez `DelayFrame` — licznik zeruje silnik dźwięku w VBlank, więc czas liczy się przerwaniami.
+///
+/// # Uproszczenia
+/// Dźwięk nie gra: długość wyciszenia z pomiaru ([`STOP_MUSIC_FADE_8_FRAMES`], tylko `fade = 8`; inne wartości —
+/// ta sama długość, do zmierzenia z kolejnymi trasami). `StopAllSounds` kończy też efekty dźwiękowe.
+pub async fn stop_music(gb: &mut Gb, fade: u8) {
+    gb.w8(crate::ram::W_AUDIO_FADE_OUT_CONTROL, fade);
+    let end = gb.frame.saturating_add(STOP_MUSIC_FADE_8_FRAMES);
+    while gb.frame < end {
+        vblank_interrupt(gb).await;
+    }
+    gb.w8(crate::ram::W_AUDIO_FADE_OUT_CONTROL, 0);
+    gb.sound_end = gb.frame;
+}
+
+/// `CRY_SFX_END` (`SFX_CRY_25 + 3`): identyfikator „koniec dźwięku” wpisywany na kanał 5 przez alarm.
+const CRY_SFX_END: u8 = 0x86;
+/// `DISABLE_LOW_HEALTH_ALARM`.
+const DISABLE_LOW_HEALTH_ALARM: u8 = 0xFF;
+
+/// Alarm niskiego HP w VBlank: licznik 30 klatek w `wLowHealthAlarm` (ton wysoki przy 0, niski przy 20), kanał 5
+/// zajęty przez `CRY_SFX_END`; `$FF` wyłącza alarm.
+///
+/// # Źródło asm
+/// `audio/low_health_alarm.asm` → `Music_DoLowHealthAlarm` (`.notToneHi`, `.noTone`, `.resetTimer`,
+/// `.disableAlarm`); `home/vblank.asm` → `VBlank.audio2`.
+///
+/// # Zgodność ze sprzętem
+/// VBlank woła procedurę tylko przy banku muzyki `Audio2` (muzyka walk) — port: tylko w walce (`wIsInBattle` ≠ 0).
+///
+/// # Uproszczenia
+/// Rejestry kanału 1 (ton alarmu) pominięte — dźwięk nie gra.
+pub fn music_do_low_health_alarm(gb: &mut Gb) {
+    if gb.r8(crate::ram::W_IS_IN_BATTLE) == 0 {
+        return;
+    }
+    let alarm = gb.r8(W_LOW_HEALTH_ALARM);
+    if alarm == DISABLE_LOW_HEALTH_ALARM {
+        gb.w8(W_LOW_HEALTH_ALARM, 0);
+        gb.w8(crate::ram::W_CHANNEL_SOUND_IDS + 4, 0);
+        return;
+    }
+    if alarm & 0x80 == 0 {
+        return;
+    }
+    let timer = alarm & 0x7F;
+    let next = if timer == 0 {
+        30
+    } else {
+        gb.w8(crate::ram::W_CHANNEL_SOUND_IDS + 4, CRY_SFX_END);
+        timer - 1
+    };
+    gb.w8(W_LOW_HEALTH_ALARM, next | 0x80);
+}
