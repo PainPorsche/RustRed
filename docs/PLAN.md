@@ -79,10 +79,11 @@ kolejności z raportu po R3 (R4–R12); właściciel nie zatwierdził jej formal
      pokered (dzikie Pokémony 38 map, tytuł, intro, imiona z listy, Game Corner, SGB, napisy końcowe); zmiana przed
      „Odpal grę” albo od następnego wczytania mapy; golden trace'y Blue (`make blue`, odcisk ROM-u Blue). Razem z
      wczytywaniem dzikich Pokémonów (R9). Miejsce przełącznika (Ustawienia czy okno główne) — do decyzji właściciela.
-10. [ ] **R10 — Omdlenie Pokémona gracza i porażka** (D69; do D69 część R10). `HandlePlayerMonFainted`,
-    `RemoveFaintedPlayerMon`, wybór następnego Pokémona (`ChooseNextMon`, pytanie o ucieczkę w dzikiej walce),
-    oba Pokémony omdlałe, `HandlePlayerBlackOut` i `HandleBlackOut` (utrata pieniędzy, leczenie, powrót do ostatniego
-    Pokémon Center/domu); trace z przegraną walką.
+10. [x] **R10 — Omdlenie Pokémona gracza i porażka** (D69, D70). `HandlePlayerMonFainted`, `RemoveFaintedPlayerMon`,
+    oba Pokémony omdlałe, `HandlePlayerBlackOut` i `HandleBlackOut` (połowa pieniędzy, leczenie, warp do
+    `wLastBlackoutMap`), alarm niskiego HP; wybór następnego Pokémona (`DoUseNextMonDialogue`, `ChooseNextMon`)
+    przeniesiony do R15 z menu drużyny (D70). — commit `3ded648` + dokumentacja, raport
+    [etapy/ETAP-R10.md](etapy/ETAP-R10.md).
 11. [ ] **R11 — Statusy** (D69; do D69 część R10). Sen, trucizna, paraliż, oparzenie, zamrożenie, dezorientacja:
     `CheckPlayerStatusConditions`/`CheckEnemyStatusConditions`, efekty nakładające statusy, obrażenia od trucizny,
     oparzenia i Leech Seed (`HandlePoisonBurnLeechSeed`), omdlenie od nich; trace ze statusami.
@@ -97,7 +98,8 @@ kolejności z raportu po R3 (R4–R12); właściciel nie zatwierdził jej formal
     (`SpecialEffectPointers`), dźwięki ruchów jako czas; przyspieszacze **#27 Szybkie walki**, **#28 animacje ataków
     4×** (wł./wył. tylko w OPTION gry), **#29 A pomija** przejście, animacje i pasek HP.
 15. [ ] **R15 — PKMN, ITEM, łapanie** (D68: R12; dawniej R9d). Ekran drużyny i torba (wspólne z menu START), zmiana Pokémona,
-    Poké Ball (`ItemUseBall`, `TossBallAnimation`), przezwisko, Pokédex, mikstury; trace z Poké Ballami w torbie.
+    Poké Ball (`ItemUseBall`, `TossBallAnimation`), przezwisko, Pokédex, mikstury; trace z Poké Ballami w torbie;
+    wybór następnego Pokémona po omdleniu (`DoUseNextMonDialogue`, `ChooseNextMon`, D70).
 16. [ ] **R16 — Trenerzy i rywal** (D68: R13; dawniej R10). `CheckTrainerSight`, walki z trenerami, w tym walka z rywalem w laboratorium
     (`OaksLabRivalStartBattleScript`/`OaksLabRivalEndBattleScript` — kroki 11–12 wstrzymane w R8b, D59); w launcherze **„Następny przeciwnik”** (nowy
     przycisk: teleport przed kolejnego niepokonanego trenera, tylko w bieżącej lokacji).

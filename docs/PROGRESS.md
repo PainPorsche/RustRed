@@ -1,18 +1,21 @@
 # RustRed — postęp i zasady pracy (przekazanie do nowej sesji)
 
-Stan na 2026-12-01 (po R9b1, wydanie v0.4.0). Plan kroków ze statusami: [PLAN.md](PLAN.md). Sprawdzone:
-`cargo test --workspace` z `POKERED_DIR` → 202 testy, 0 nieudanych; clippy, rustdoc, fmt, `cargo deny`, `cargo audit`,
+Stan na 2026-12-01 (po R10; wydanie v0.4.0 czeka na runner macOS w CI). Plan kroków ze statusami:
+[PLAN.md](PLAN.md). Sprawdzone: `cargo test --workspace` z `POKERED_DIR` → 204 testy, 0 nieudanych; clippy, rustdoc, fmt, `cargo deny`, `cargo audit`,
 gitleaks bez uwag (`sha2` 0.11.2, wycofane z crates.io, zastąpione przez 0.11.3).
 
 ## Stan
+
+**ETAP R10 (omdlenie Pokémona gracza i porażka) jest UKOŃCZONY**: kod `3ded648`, raport
+[etapy/ETAP-R10.md](etapy/ETAP-R10.md); 204 testy, 19 golden (nowy `dziki_porazka`, 3577 klatek); D69 (podział
+dawnego R10 na R10–R13), D70. Następny krok: **R11 — statusy** (czeka na „dalej”).
 
 **ETAP R9 (dzikie walki do zwycięstwa) jest UKOŃCZONY** (nowa numeracja D68: R9 = dawne R9a + R9m + R9b1). R9a
 (spotkanie, wejście do walki, ucieczka): kod `5f82e17` + dokumentacja,
 raport [etapy/ETAP-R9a.md](etapy/ETAP-R9a.md); 199 testów, 16 golden trace'ów zgodnych. **R9m (pomiar czasów 151
 gatunków) UKOŃCZONY**: kod `08a04db`, raport [etapy/ETAP-R9m.md](etapy/ETAP-R9m.md); 200 testów. **R9b1 (tura
 walki do zwycięstwa) UKOŃCZONY**: kod `6d3d241`, raport [etapy/ETAP-R9b1.md](etapy/ETAP-R9b1.md); 202 testy,
-18 golden (nowy `dziki_wygrana`, 2977 klatek), wyrocznie VBlank D67. Następny krok: **R10 — omdlenie Pokémona gracza
-i porażka** (D69: dawne R10 rozbite na R10–R13). Krok 8b (R8b): kod `4cbb263`. Krok 8a (R8a): kod `ff3554f`. Krok 7b (R7b): kod `cb4b9f4`. Krok 7a (R7a): kod `d129932`. Krok 6 (R6): kod `a042d75`. Krok 5 (R5): kod `74d43dd`, przełącznik w oknie
+18 golden (nowy `dziki_wygrana`, 2977 klatek), wyrocznie VBlank D67. Krok 8b (R8b): kod `4cbb263`. Krok 8a (R8a): kod `ff3554f`. Krok 7b (R7b): kod `cb4b9f4`. Krok 7a (R7a): kod `d129932`. Krok 6 (R6): kod `a042d75`. Krok 5 (R5): kod `74d43dd`, przełącznik w oknie
 głównym `31ed074`. Krok 4 (R4): kod `3c96dce`, dokumentacja `c0a4e9d`.
 
 **Etap W (wygląd jak PyRed [Hardware] / Strings Finder) — UKOŃCZONY**: W0 `0f1f105`, W1–W7 `72ebb25` + dokumentacja,
@@ -162,7 +165,10 @@ Pełna lista z uzasadnieniami: [DECYZJE.md](DECYZJE.md) (D1–D51) i [DECYZJE-ME
   D66; zmierzone w dzikiej walce — walki z trenerami ±1 do sprawdzenia w R16); `SFX_RUN`
   i `SFX_BALL_POOF` bez zmierzonej długości. Sprawdzone tylko przejście „podwójne koło”; w trace'ie walki 18 klatek
   z kopią ekranu przerwaną przez VBlank (tolerancja z R8a). FIGHT prowadzi turę do zwycięstwa (R9b1); PkMn i ITEM
-  zapisują `[R15]` i wracają do menu; porażka — R10, statusy — R11, efekty i ucieczka nieudana — R12.
+  zapisują `[R15]` i wracają do menu; porażka działa (R10), wybór następnego Pokémona — R15 (D70), statusy — R11,
+  efekty i ucieczka nieudana — R12.
+- R10: `StopMusic` zmierzone tylko dla `$08` (72 klatki); alarm niskiego HP w VBlank tylko w walce (D70); omdlenie
+  obu Pokémonów naraz i `wLastBlackoutMap` ≠ Pallet Town bez trace'u.
 - Nieprzeniesione: skrypty map poza pokojem Reda, Pallet Town i laboratorium (R17: paczka, Pokédex, mama), statusy
   i efekty ruchów (R11–R12), trenerzy (R16, w tym walka z rywalem w laboratorium), dźwięk, rower, Surf, lot, czas pracy przy wyłączonym LCD.
 - Tylko wersja Red: `_RED` na stałe w parserze; wybór Red/Blue — zadanie dodatkowe RB (D62, z R9).

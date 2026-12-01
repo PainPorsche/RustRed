@@ -6,6 +6,12 @@
 
 ### [Unreleased]
 
+#### Dodano
+- ETAP R10: przegrana walka — omdlenie Pokémona gracza (obrazek zsuwa się, krzyk, „fainted!”), „is out of useable
+  POKéMON! … blacked out!”, ściemnienie, połowa pieniędzy, leczenie drużyny i powrót do Pallet Town albo ostatniego
+  Pokémon Center; alarm niskiego HP; klatka w klatkę z emulatorem (golden trace 3577 klatek). Opis:
+  [docs/etapy/ETAP-R10.md](docs/etapy/ETAP-R10.md).
+
 ### [0.4.0] - 2026-12-01
 
 #### Dodano
@@ -184,6 +190,12 @@
 ## Wersja ENG
 
 ### [Unreleased]
+
+#### Added
+- Stage R10: losing a battle — the player's Pokémon fainting (the picture slides down, cry, “fainted!”), “is out of
+  useable POKéMON! … blacked out!”, fade to black, half the money, healing the party and returning to Pallet Town or
+  the last Pokémon Center; the low-HP alarm; frame for frame with the emulator (3577-frame golden trace). Details:
+  [docs/etapy/ETAP-R10.md](docs/etapy/ETAP-R10.md).
 
 ### [0.4.0] - 2026-12-01
 
