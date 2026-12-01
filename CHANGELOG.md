@@ -6,6 +6,18 @@
 
 ### [Unreleased]
 
+### [0.4.1] - 2026-12-01
+
+Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
+
+#### Zmieniono
+- Nowa procedura wydań ([docs/WYDANIE.md](docs/WYDANIE.md), D71): rekomendacja wydania po każdym etapie, jedna zgoda
+  na całe wydanie, zamrożony zakres od commita wersji do publikacji, pilnowanie CI po każdym pushu.
+- Workflow wydań: budowanie paczek bez prawa zapisu do repozytorium, publikacja paczek, `SHA256SUMS` i atestacji
+  w osobnym jobie; ręczna próba na sucho (budowanie, testy, archiwa i sumy bez publikacji) przed każdym wydaniem.
+- CI: limity czasu dla wszystkich jobów (zawieszony job kończy się błędem zamiast czekać godzinami).
+- Numeracja kroków planu wyłącznie R1, R2, … R(n), bez liter i podnumerów.
+
 ### [0.4.0] - 2026-12-01
 
 #### Dodano
@@ -192,6 +204,20 @@
 ## Wersja ENG
 
 ### [Unreleased]
+
+### [0.4.1] - 2026-12-01
+
+A release that tidies up how releases are made; the game works exactly as in v0.4.0.
+
+#### Changed
+- New release procedure ([docs/WYDANIE.md](docs/WYDANIE.md), D71, in Polish): a release recommendation after every
+  stage, one approval for the whole release, a frozen scope from the version commit until publication, CI watched
+  after every push.
+- Release workflow: packages are built without write access to the repository; packages, `SHA256SUMS` and the
+  attestation are published by a separate job; a manual dry run (build, tests, archives and checksums without
+  publishing) before every release.
+- CI: time limits for all jobs (a stuck job fails instead of waiting for hours).
+- Plan steps are numbered only R1, R2, … R(n), without letters or sub-numbers.
 
 ### [0.4.0] - 2026-12-01
 
