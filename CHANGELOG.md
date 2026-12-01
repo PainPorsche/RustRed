@@ -15,6 +15,11 @@
   kolejne pole trawy na mapie). Opis: [docs/etapy/ETAP-R9a.md](docs/etapy/ETAP-R9a.md).
 - ETAP R9m: czasy pojawiania się obrazków i krzyków w walce dla wszystkich 151 gatunków zmierzone w emulatorze —
   każdy dziki Pokémon pojawia się i krzyczy tak długo jak na Game Boyu.
+- ETAP R9b1: FIGHT działa — wybór ruchu (ramka TYPE/PP), ruch dzikiego Pokémona, kolejność, obrażenia Gen 1 z
+  trafieniem krytycznym, celnością i typami, „X used Y!”, animowany pasek HP, efekty zmiany statystyk (np. TAIL WHIP),
+  mrugnięcie i potrząsanie ekranem przy wyłączonych animacjach, omdlenie przeciwnika, doświadczenie z awansem
+  i powrót na mapę — klatka w klatkę z emulatorem (golden trace 2977 klatek). Statusy, pozostałe efekty ruchów, nauka
+  ruchu, ewolucja i porażka — kolejny krok. Opis: [docs/etapy/ETAP-R9b1.md](docs/etapy/ETAP-R9b1.md).
 
 ### [0.3.0] - 2026-11-29
 
@@ -183,6 +188,11 @@
   grass tile on the map). Details: [docs/etapy/ETAP-R9a.md](docs/etapy/ETAP-R9a.md).
 - Stage R9m: battle timings of pictures and cries for all 151 species measured in the emulator — every wild
   Pokémon appears and cries for as long as on the Game Boy.
+- Stage R9b1: FIGHT works — move selection (TYPE/PP box), the wild Pokémon's move, turn order, Gen 1 damage with
+  critical hits, accuracy and types, “X used Y!”, the animated HP bar, stat-changing effects (e.g. TAIL WHIP), blinking
+  and screen shaking with animations off, the enemy fainting, experience with level-ups and the return to the map —
+  frame for frame with the emulator (2977-frame golden trace). Status conditions, other move effects, learning moves,
+  evolution and losing come next. Details: [docs/etapy/ETAP-R9b1.md](docs/etapy/ETAP-R9b1.md).
 
 ### [0.3.0] - 2026-11-29
 

@@ -72,9 +72,11 @@ kolejności z raportu po R3 (R4–R12); właściciel nie zatwierdził jej formal
      dekompresji obrazka z przodu, z tyłu (z `ScaleSpriteByTwo`) i długość krzyku każdego gatunku; wynik — pełne tabele
      `home::pomiary` (D49) z testem zgodności z trace'ami. — commit `08a04db` + dokumentacja, raport
      [etapy/ETAP-R9m.md](etapy/ETAP-R9m.md).
-   - [ ] **R9b1 — Tura walki: atak i wynik.** `MoveSelectionMenu`, ruch dzikiego Pokémona, kolejność i priorytet,
-     `CalculateDamage`, krytyk, celność, typy, teksty, `UpdateHPBar`, omdlenie, doświadczenie i awans, porażka
-     (`HandlePlayerBlackOut`, leczenie), nieudana ucieczka. Trace'y z animacjami wyłączonymi w OPTION.
+   - [x] **R9b1 — Tura walki: atak i wynik.** `MoveSelectionMenu`, ruch dzikiego Pokémona, kolejność i priorytet,
+     `CalculateDamage`, krytyk, celność, typy, teksty, `UpdateHPBar`, efekty zmiany statystyk, animacja trafienia przy
+     wyłączonych animacjach, omdlenie przeciwnika, doświadczenie i awans, koniec walki; wyrocznie VBlank (D67).
+     Porażka (`HandlePlayerBlackOut`) przeniesiona do R9b2. — commit `6d3d241` + dokumentacja, raport
+     [etapy/ETAP-R9b1.md](etapy/ETAP-R9b1.md).
    - [ ] **R9b2 — Efekty ruchów.** Całe `effects.asm` i `move_effects/` ze statusami (sen, trucizna, paraliż,
      oparzenie, zamrożenie, dezorientacja), stopnie statystyk, nauka ruchu, ewolucja po walce.
    - [ ] **R9c — Animacje ataków i PORSCHE.** Efekty specjalne animacji (`SpecialEffectPointers`), dźwięki ruchów jako

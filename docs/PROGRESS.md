@@ -1,15 +1,17 @@
 # RustRed — postęp i zasady pracy (przekazanie do nowej sesji)
 
-Stan na 2026-11-29 (po R9a). Plan kroków ze statusami: [PLAN.md](PLAN.md). Sprawdzone: `cargo test --workspace`
-z `POKERED_DIR` → 199 testów, 0 nieudanych (także na czystym klonie pokered); clippy, rustdoc, fmt, `cargo deny`,
-`cargo audit`, gitleaks bez uwag.
+Stan na 2026-12-01 (po R9b1). Plan kroków ze statusami: [PLAN.md](PLAN.md). Sprawdzone: `cargo test --workspace`
+z `POKERED_DIR` → 202 testy, 0 nieudanych; clippy, rustdoc, fmt, `cargo deny`, gitleaks bez uwag; `cargo audit` —
+ostrzeżenie o wycofanym `sha2 0.11.2` (do decyzji właściciela).
 
 ## Stan
 
 **ETAP R9a (dzikie walki: spotkanie, wejście do walki, ucieczka) jest UKOŃCZONY**: kod `5f82e17` + dokumentacja,
 raport [etapy/ETAP-R9a.md](etapy/ETAP-R9a.md); 199 testów, 16 golden trace'ów zgodnych. **R9m (pomiar czasów 151
-gatunków) UKOŃCZONY**: kod `08a04db`, raport [etapy/ETAP-R9m.md](etapy/ETAP-R9m.md); 200 testów. Następny krok:
-**R9b1 — tura walki: atak i wynik** (potem R9b2, R9c, R9d, R10, R8c; czeka na „dalej”). Krok 8b (R8b): kod `4cbb263`. Krok 8a (R8a): kod `ff3554f`. Krok 7b (R7b): kod `cb4b9f4`. Krok 7a (R7a): kod `d129932`. Krok 6 (R6): kod `a042d75`. Krok 5 (R5): kod `74d43dd`, przełącznik w oknie
+gatunków) UKOŃCZONY**: kod `08a04db`, raport [etapy/ETAP-R9m.md](etapy/ETAP-R9m.md); 200 testów. **R9b1 (tura
+walki do zwycięstwa) UKOŃCZONY**: kod `6d3d241`, raport [etapy/ETAP-R9b1.md](etapy/ETAP-R9b1.md); 202 testy,
+18 golden (nowy `dziki_wygrana`, 2977 klatek), wyrocznie VBlank D67. Następny krok: **R9b2 — statusy i efekty
+ruchów** (czeka na „dalej”). Krok 8b (R8b): kod `4cbb263`. Krok 8a (R8a): kod `ff3554f`. Krok 7b (R7b): kod `cb4b9f4`. Krok 7a (R7a): kod `d129932`. Krok 6 (R6): kod `a042d75`. Krok 5 (R5): kod `74d43dd`, przełącznik w oknie
 głównym `31ed074`. Krok 4 (R4): kod `3c96dce`, dokumentacja `c0a4e9d`.
 
 **Etap W (wygląd jak PyRed [Hardware] / Strings Finder) — UKOŃCZONY**: W0 `0f1f105`, W1–W7 `72ebb25` + dokumentacja,
@@ -158,8 +160,8 @@ Pełna lista z uzasadnieniami: [DECYZJE.md](DECYZJE.md) (D1–D51) i [DECYZJE-ME
   mylić o klatkę dla innych gatunków i sytuacji; czasy obrazków i krzyków w walce dla 151 gatunków z pomiaru (R9m,
   D66; zmierzone w dzikiej walce — walki z trenerami ±1 do sprawdzenia w R10); `SFX_RUN`
   i `SFX_BALL_POOF` bez zmierzonej długości. Sprawdzone tylko przejście „podwójne koło”; w trace'ie walki 18 klatek
-  z kopią ekranu przerwaną przez VBlank (tolerancja z R8a). FIGHT, PkMn i ITEM w menu walki zapisują `[R9b]`/`[R9d]`
-  i wracają do menu; ucieczka nieudana i porażka — R9b.
+  z kopią ekranu przerwaną przez VBlank (tolerancja z R8a). FIGHT prowadzi turę do zwycięstwa (R9b1); PkMn i ITEM
+  zapisują `[R9d]` i wracają do menu; statusy, efekty, ucieczka nieudana i porażka — R9b2.
 - Nieprzeniesione: skrypty map poza pokojem Reda, Pallet Town i laboratorium (R8c: paczka, Pokédex, mama), tura walki,
   trenerzy (R9b–R10, w tym walka z rywalem w laboratorium), dźwięk, rower, Surf, lot, czas pracy przy wyłączonym LCD.
 - Tylko wersja Red: `_RED` na stałe w parserze; wybór Red/Blue — zadanie dodatkowe RB (D62, z R9).
