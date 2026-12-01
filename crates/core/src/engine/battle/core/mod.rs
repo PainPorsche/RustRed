@@ -1,5 +1,7 @@
 //! `engine/battle/core.asm`: `CopyUncompressedPicToHL` (ETAP R7a: Pokémon na ekranie tytułowym).
 
+pub mod turn;
+
 use crate::engine::battle::animations::write_tile;
 use crate::mem::Gb;
 
@@ -73,16 +75,15 @@ use crate::ram::{
     W_ENEMY_MON_CATCH_RATE, W_ENEMY_MON_DVS, W_ENEMY_MON_HP, W_ENEMY_MON_LEVEL, W_ENEMY_MON_MAX_HP,
     W_ENEMY_MON_MOVES, W_ENEMY_MON_NICK, W_ENEMY_MON_PP, W_ENEMY_MON_SPECIES, W_ENEMY_MON_SPECIES2,
     W_ENEMY_MON_SPEED, W_ENEMY_MON_STAT_MODS, W_ENEMY_MON_STATUS, W_ENEMY_MON_TYPE1, W_ENEMY_MON_TYPE2,
-    W_ENEMY_MON_UNMODIFIED_LEVEL, W_ENEMY_MON1_HP, W_ESCAPED_FROM_BATTLE, W_FIRST_MONS_NOT_OUT_YET,
-    W_FORCE_PLAYER_TO_CHOOSE_MON, W_HP_BAR_TYPE, W_IS_IN_BATTLE, W_LEARNING_MOVES_FROM_DAY_CARE,
-    W_LOADED_MON, W_LOADED_MON_HP, W_LOADED_MON_LEVEL, W_LOADED_MON_MAX_HP, W_LOADED_MON_SPECIES,
-    W_LOADED_MON_STATUS, W_LOW_HEALTH_ALARM, W_LOW_HEALTH_ALARM_DISABLED, W_MAP_PAL_OFFSET,
-    W_MONH_SPRITE_DIM, W_NUM_BAG_ITEMS, W_NUM_RUN_ATTEMPTS, W_OBTAINED_BADGES,
-    W_PARTY_FOUGHT_CURRENT_ENEMY_FLAGS, W_PARTY_GAIN_EXP_FLAGS, W_PARTY_MON_NICKS, W_PLAYER_BATTLE_STATUS1,
-    W_PLAYER_BATTLE_STATUS2, W_PLAYER_DISABLED_MOVE, W_PLAYER_DISABLED_MOVE_NUMBER, W_PLAYER_HP_BAR_COLOR,
-    W_PLAYER_MON_ATTACK_MOD, W_PLAYER_MON_MINIMIZED, W_PLAYER_MON_NUMBER, W_PLAYER_MON_UNMODIFIED_LEVEL,
-    W_PLAYER_MOVE_LIST_INDEX, W_PLAYER_MOVE_NUM, W_PLAYER_STATS_TO_DOUBLE, W_PLAYER_USED_MOVE,
-    W_SAVED_TILE_ANIMATIONS, W_TEMP_BYTE_VALUE, W_TRAINER_CLASS, W_TRANSFORMED_ENEMY_MON_ORIGINAL_DVS,
+    W_ENEMY_MON_UNMODIFIED_LEVEL, W_ENEMY_MON1_HP, W_FIRST_MONS_NOT_OUT_YET, W_FORCE_PLAYER_TO_CHOOSE_MON,
+    W_HP_BAR_TYPE, W_IS_IN_BATTLE, W_LEARNING_MOVES_FROM_DAY_CARE, W_LOADED_MON, W_LOADED_MON_HP,
+    W_LOADED_MON_LEVEL, W_LOADED_MON_MAX_HP, W_LOADED_MON_SPECIES, W_LOADED_MON_STATUS, W_LOW_HEALTH_ALARM,
+    W_LOW_HEALTH_ALARM_DISABLED, W_MAP_PAL_OFFSET, W_MONH_SPRITE_DIM, W_NUM_BAG_ITEMS, W_NUM_RUN_ATTEMPTS,
+    W_OBTAINED_BADGES, W_PARTY_FOUGHT_CURRENT_ENEMY_FLAGS, W_PARTY_GAIN_EXP_FLAGS, W_PARTY_MON_NICKS,
+    W_PLAYER_DISABLED_MOVE, W_PLAYER_DISABLED_MOVE_NUMBER, W_PLAYER_HP_BAR_COLOR, W_PLAYER_MON_ATTACK_MOD,
+    W_PLAYER_MON_MINIMIZED, W_PLAYER_MON_NUMBER, W_PLAYER_MON_UNMODIFIED_LEVEL, W_PLAYER_MOVE_LIST_INDEX,
+    W_PLAYER_MOVE_NUM, W_PLAYER_STATS_TO_DOUBLE, W_PLAYER_USED_MOVE, W_SAVED_TILE_ANIMATIONS,
+    W_TEMP_BYTE_VALUE, W_TRAINER_CLASS, W_TRANSFORMED_ENEMY_MON_ORIGINAL_DVS,
 };
 
 /// `vFrontPic` (`vChars2`, kafelek 0).
@@ -113,18 +114,8 @@ const FRZ: u8 = 5;
 const PAR: u8 = 6;
 /// `SLP_MASK`.
 const SLP_MASK: u8 = 0b111;
-/// `wPlayerBattleStatus1`: `THRASHING_ABOUT`, `FLINCHED`, `CHARGING_UP`, `USING_TRAPPING_MOVE`.
-const THRASHING_ABOUT: u8 = 1;
-/// `FLINCHED`.
-const FLINCHED: u8 = 3;
-/// `CHARGING_UP`.
-const CHARGING_UP: u8 = 4;
 /// `USING_TRAPPING_MOVE`.
 const USING_TRAPPING_MOVE: u8 = 5;
-/// `wPlayerBattleStatus2`: `NEEDS_TO_RECHARGE`, `USING_RAGE`.
-const NEEDS_TO_RECHARGE: u8 = 5;
-/// `USING_RAGE`.
-const USING_RAGE: u8 = 6;
 /// `wEnemyBattleStatus3`: `TRANSFORMED`.
 const TRANSFORMED: u8 = 3;
 /// `MAX_STAT_VALUE`.
@@ -689,7 +680,7 @@ async fn start_battle(gb: &mut Gb) -> GameResult {
     load_battle_mon_from_party(gb);
     load_screen_tiles_from_buffer1(gb);
     send_out_mon(gb).await?;
-    main_in_battle_loop(gb).await
+    turn::main_in_battle_loop(gb).await
 }
 
 /// `FlagActionPredef` z `b = FLAG_SET`: ustawia bit `bit` w tablicy flag od `hl`.
@@ -797,7 +788,7 @@ fn load_battle_mon_from_party(gb: &mut Gb) {
 /// # Źródło asm
 /// `engine/battle/core.asm` → `ApplyBurnAndParalysisPenalties`, `QuarterSpeedDueToParalysis`,
 /// `HalveAttackDueToBurn` (`hWhoseTurn` = `whose`; przy 0 kary dostaje przeciwnik).
-fn apply_burn_and_paralysis_penalties(gb: &mut Gb, whose: u8) {
+pub(crate) fn apply_burn_and_paralysis_penalties(gb: &mut Gb, whose: u8) {
     gb.w8(H_WHOSE_TURN, whose);
     let (status, speed, attack) = if whose == 0 {
         (W_ENEMY_MON_STATUS, W_ENEMY_MON_SPEED, W_ENEMY_MON_ATTACK)
@@ -818,7 +809,7 @@ fn apply_burn_and_paralysis_penalties(gb: &mut Gb, whose: u8) {
 ///
 /// # Źródło asm
 /// `engine/battle/core.asm` → `ApplyBadgeStatBoosts` (`.loop`, `.applyBoostToStat`).
-fn apply_badge_stat_boosts(gb: &mut Gb) {
+pub(crate) fn apply_badge_stat_boosts(gb: &mut Gb) {
     if gb.wram.link_state == LINK_STATE_BATTLING {
         return;
     }
@@ -923,7 +914,7 @@ pub async fn print_empty_string(gb: &mut Gb) -> GameResult {
 ///
 /// # Źródło asm
 /// `engine/battle/core.asm` → `ReadPlayerMonCurHPAndStatus`.
-fn read_player_mon_cur_hp_and_status(gb: &mut Gb) {
+pub(crate) fn read_player_mon_cur_hp_and_status(gb: &mut Gb) {
     let at = W_PARTY_MON1_HP.wrapping_add(u16::from(gb.r8(W_PLAYER_MON_NUMBER)) * 44);
     gb.copy_mem(W_BATTLE_MON_HP, at, 4);
 }
@@ -932,9 +923,32 @@ fn read_player_mon_cur_hp_and_status(gb: &mut Gb) {
 ///
 /// # Źródło asm
 /// `engine/battle/core.asm` → `DrawHUDsAndHPBars`.
-async fn draw_huds_and_hp_bars(gb: &mut Gb) {
-    draw_player_hud_and_hp_bar_split(gb, Some(2)).await;
-    draw_enemy_hud_and_hp_bar(gb);
+pub(crate) async fn draw_huds_and_hp_bars(gb: &mut Gb) {
+    draw_huds_and_hp_bars_at(gb, HudVblank::Letter(2)).await;
+}
+
+/// Miejsce możliwego `VBlank` w [`draw_player_hud_and_hp_bar`] (D64: wybiera wywołujący z analizy trace'ów).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum HudVblank {
+    /// Bez `VBlank`.
+    None,
+    /// Przed literą nazwy o tym indeksie.
+    Letter(usize),
+    /// Miejsca według wyrocznii `# pc` (w grze — VBlank w HUD-zie przeciwnika przed dzieleniem długości paska):
+    /// pętla `.fill` paska gracza i `_Divide` paska przeciwnika (`wHPBarType` jeszcze 1).
+    Labels,
+    /// Tylko HUD gracza: `_Divide` długości paska w `DrawHP` (wyrocznia `# pc`; w grze bez VBlank).
+    PlayerHpLength,
+}
+
+/// [`draw_huds_and_hp_bars`] z wybranym miejscem `VBlank`.
+pub(crate) async fn draw_huds_and_hp_bars_at(gb: &mut Gb, vblank: HudVblank) {
+    draw_player_hud_and_hp_bar_split(gb, vblank).await;
+    draw_enemy_hud(gb);
+    if vblank == HudVblank::Labels {
+        crate::home::update_sprites::work_vblank_at(gb, "_Divide", true).await;
+    }
+    draw_enemy_hp_bar(gb);
 }
 
 /// HUD gracza: ramka, nazwa, status albo poziom, pasek HP z liczbami, kolor paska i alarm niskiego HP.
@@ -943,20 +957,25 @@ async fn draw_huds_and_hp_bars(gb: &mut Gb) {
 /// `engine/battle/core.asm` → `DrawPlayerHUDAndHPBar` (`.doNotPrintLevel`, `.fainted`, `.setLowHealthAlarm`);
 /// `engine/pokemon/status_screen.asm` → `DrawHP` (`wHPBarType` = 1, liczby pod paskiem).
 pub async fn draw_player_hud_and_hp_bar(gb: &mut Gb) {
-    draw_player_hud_and_hp_bar_split(gb, None).await;
+    draw_player_hud_and_hp_bar_split(gb, HudVblank::None).await;
+}
+
+/// [`draw_player_hud_and_hp_bar`] z wybranym miejscem `VBlank`.
+pub(crate) async fn draw_player_hud_and_hp_bar_at(gb: &mut Gb, vblank: HudVblank) {
+    draw_player_hud_and_hp_bar_split(gb, vblank).await;
 }
 
 /// [`draw_player_hud_and_hp_bar`] z możliwym `VBlank` przed literą `vblank_at` nazwy
 /// ([`crate::home::update_sprites::work_vblank`]; w trace `dziki_ucieczka` po 2 literach w menu walki: praca od
 /// `Delay3` w `PrintEmptyString` — kopie `wTileMap` — przekracza klatkę).
-async fn draw_player_hud_and_hp_bar_split(gb: &mut Gb, vblank_at: Option<usize>) {
+async fn draw_player_hud_and_hp_bar_split(gb: &mut Gb, vblank: HudVblank) {
     gb.hram.auto_bg_transfer_enabled = 0;
     clear_screen_area(gb, coord(9, 7), 5, 11);
     place_player_hud_tiles(gb);
     poke(gb, coord(18, 9), 0x73);
     let at = center_mon_name(gb, W_BATTLE_MON_NICK, coord(10, 7));
     for i in 0..11_u16 {
-        if vblank_at == Some(usize::from(i)) {
+        if vblank == HudVblank::Letter(usize::from(i)) {
             crate::home::update_sprites::work_vblank(gb, true).await;
         }
         let byte = gb.r8(W_BATTLE_MON_NICK.wrapping_add(i));
@@ -980,7 +999,7 @@ async fn draw_player_hud_and_hp_bar_split(gb: &mut Gb, vblank_at: Option<usize>)
         print_level(gb, coord(14, 8), level);
     }
     gb.wram.cur_party_species = gb.r8(W_LOADED_MON_SPECIES);
-    let e = draw_hp(gb, coord(10, 9));
+    let e = draw_hp(gb, coord(10, 9), vblank).await;
     gb.hram.auto_bg_transfer_enabled = 1;
     get_battle_health_bar_color(gb, W_PLAYER_HP_BAR_COLOR, e);
     let fainted = gb.r16be(W_BATTLE_MON_HP) == 0;
@@ -1007,6 +1026,12 @@ async fn draw_player_hud_and_hp_bar_split(gb: &mut Gb, vblank_at: Option<usize>)
 /// `engine/battle/core.asm` → `DrawEnemyHUDAndHPBar` (`.hpNonzero`: HP × 48 / maks. HP, przy maks. > 255 obie
 /// wartości / 4; `.doDivide`, `.drawHPBar`), `GetBattleHealthBarColor`.
 pub fn draw_enemy_hud_and_hp_bar(gb: &mut Gb) {
+    draw_enemy_hud(gb);
+    draw_enemy_hp_bar(gb);
+}
+
+/// Pierwsza część [`draw_enemy_hud_and_hp_bar`]: ramka, nazwa, status albo poziom.
+fn draw_enemy_hud(gb: &mut Gb) {
     gb.hram.auto_bg_transfer_enabled = 0;
     clear_screen_area(gb, coord(0, 0), 4, 12);
     place_enemy_hud_tiles(gb);
@@ -1017,6 +1042,10 @@ pub fn draw_enemy_hud_and_hp_bar(gb: &mut Gb) {
         gb.w8(W_LOADED_MON_LEVEL, level);
         print_level(gb, coord(4, 1), level);
     }
+}
+
+/// Druga część [`draw_enemy_hud_and_hp_bar`]: pasek HP i jego kolor.
+fn draw_enemy_hp_bar(gb: &mut Gb) {
     let hp = gb.r16be(W_ENEMY_MON_HP);
     let (d, e, c) = if hp == 0 {
         (6, 0, 0)
@@ -1051,8 +1080,12 @@ fn get_battle_health_bar_color(gb: &mut Gb, hl: u16, e: u8) {
 /// # Źródło asm
 /// `engine/pokemon/status_screen.asm` → `DrawHP`, `DrawHP_` (`.nonzeroHP`, `.printFractionBelowBar`);
 /// `engine/gfx/hp_bar.asm` → `HPBarLength`.
-fn draw_hp(gb: &mut Gb, hl: u16) -> u8 {
+async fn draw_hp(gb: &mut Gb, hl: u16, vblank: HudVblank) -> u8 {
     gb.w8(W_HP_BAR_TYPE, 1);
+    if vblank == HudVblank::PlayerHpLength {
+        crate::home::update_sprites::work_vblank_at(gb, "_Divide", false).await;
+    }
+    let split = vblank == HudVblank::Labels;
     let hp = gb.r16be(W_LOADED_MON_HP);
     let max = gb.r16be(W_LOADED_MON_MAX_HP);
     let (d, e, c) = if hp == 0 {
@@ -1060,7 +1093,11 @@ fn draw_hp(gb: &mut Gb, hl: u16) -> u8 {
     } else {
         (6, get_hp_bar_length(hp, max), 6)
     };
-    draw_hp_bar(gb, hl, d, e, c);
+    if split {
+        crate::engine::gfx::hp_bar::draw_hp_bar_split(gb, hl, d, e, c).await;
+    } else {
+        draw_hp_bar(gb, hl, d, e, c);
+    }
     let below = hl.wrapping_add(21);
     let after = print_number(gb, below, u32::from(hp), 3, 0);
     poke(gb, after, slash(gb));
@@ -1152,47 +1189,6 @@ fn print_level(gb: &mut Gb, hl: u16, level: u8) {
     }
 }
 
-/// Pętla tury (ETAP R9a: do menu walki i ucieczki).
-///
-/// # Źródło asm
-/// `engine/battle/core.asm` → `MainInBattleLoop` (do `DisplayBattleMenu`).
-///
-/// # Uproszczenia
-/// Wybór ruchu, tura, omdlenie i porażka — ETAP R9b: po FIGHT menu wraca (zapis w konsoli).
-///
-/// # Errors
-/// Soft reset w tekstach i menu.
-async fn main_in_battle_loop(gb: &mut Gb) -> GameResult {
-    loop {
-        read_player_mon_cur_hp_and_status(gb);
-        if gb.r16be(W_BATTLE_MON_HP) == 0 || gb.r16be(W_ENEMY_MON_HP) == 0 {
-            gb.port.log("[R9b] omdlenie Pokémona — kolejny etap");
-            return Ok(());
-        }
-        save_screen_tiles_to_buffer1(gb);
-        gb.w8(W_FIRST_MONS_NOT_OUT_YET, 0);
-        if gb.r8(W_PLAYER_BATTLE_STATUS2) & (1 << NEEDS_TO_RECHARGE | 1 << USING_RAGE) != 0 {
-            gb.port.log("[R9b] ładowanie/Rage — kolejny etap");
-            return Ok(());
-        }
-        let enemy1 = gb.r8(W_ENEMY_BATTLE_STATUS1) & !(1 << FLINCHED);
-        gb.w8(W_ENEMY_BATTLE_STATUS1, enemy1);
-        let player1 = gb.r8(W_PLAYER_BATTLE_STATUS1) & !(1 << FLINCHED);
-        gb.w8(W_PLAYER_BATTLE_STATUS1, player1);
-        if player1 & (1 << THRASHING_ABOUT | 1 << CHARGING_UP) != 0 {
-            gb.port.log("[R9b] Thrash/ładowanie — kolejny etap");
-            return Ok(());
-        }
-        if display_battle_menu(gb).await? {
-            return Ok(()); // ucieczka
-        }
-        if gb.r8(W_ESCAPED_FROM_BATTLE) != 0 {
-            return Ok(());
-        }
-        gb.port.log("[R9b] wybór ruchu i tura walki — kolejny etap");
-    }
-}
-
 /// Menu walki `FIGHT` / `PkMn` / `ITEM` / `RUN` w dwóch kolumnach; `true` = ucieczka udana.
 ///
 /// # Źródło asm
@@ -1205,12 +1201,12 @@ async fn main_in_battle_loop(gb: &mut Gb) -> GameResult {
 ///
 /// # Errors
 /// Soft reset w menu.
-async fn display_battle_menu(gb: &mut Gb) -> GameResult<bool> {
+pub(crate) async fn display_battle_menu(gb: &mut Gb, vblank: HudVblank) -> GameResult<bool> {
     loop {
         load_screen_tiles_from_buffer1(gb);
         let battle_type = gb.r8(W_BATTLE_TYPE);
         if battle_type == 0 {
-            draw_huds_and_hp_bars(gb).await;
+            draw_huds_and_hp_bars_at(gb, vblank).await;
             print_empty_string(gb).await?;
             save_screen_tiles_to_buffer1(gb);
         }

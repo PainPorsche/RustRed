@@ -96,10 +96,25 @@ fn run_port(data: GameData, script: &Script, golden: &TraceFile) -> Vec<Vec<Opti
 
     // Wynik każdego `Random` z emulatora (ETAP R6: VBlank i NPC), w kolejności wywołań.
     let values = golden.randoms.iter().map(|&(_, add, sub)| (add, sub)).collect();
-    gb.random_script = Some(RandomScript { values, next: 0 });
+    let frames = golden.randoms.iter().map(|&(frame, _, _)| frame).collect();
+    let interrupted = golden.random_interrupts.clone();
+    gb.random_script = Some(RandomScript {
+        values,
+        next: 0,
+        frames,
+        interrupted,
+    });
     gb.sprite_interrupts = Some(golden.sprite_interrupts.clone());
     gb.view_interrupts = Some(golden.view_interrupts.clone());
     gb.stat_interrupts = Some(golden.stat_interrupts.clone());
+    gb.joypad_interrupts = Some(golden.joypad_interrupts.clone());
+    gb.vblank_labels = Some(
+        golden
+            .vblank_labels
+            .iter()
+            .map(|(k, l, hl)| (*k, (l.clone(), *hl)))
+            .collect(),
+    );
     // Kolumny golden trace'u + cały wTileMap (tylko port: do sprawdzenia przerwanej kopii w klatkach lag).
     let tile_map: Vec<String> = (0..360).map(|i| format!("wTileMap+{i}")).collect();
     let mut columns: Vec<&str> = golden.columns.iter().map(String::as_str).collect();
@@ -146,10 +161,25 @@ fn run_port_power_on(data: GameData, script: &Script, golden: &TraceFile) -> Vec
     let port = Rc::new(HostPort::new());
     let mut gb = Gb::after_init(port.clone(), Rc::new(data), DivModel::default());
     let values = golden.randoms.iter().map(|&(_, add, sub)| (add, sub)).collect();
-    gb.random_script = Some(RandomScript { values, next: 0 });
+    let frames = golden.randoms.iter().map(|&(frame, _, _)| frame).collect();
+    let interrupted = golden.random_interrupts.clone();
+    gb.random_script = Some(RandomScript {
+        values,
+        next: 0,
+        frames,
+        interrupted,
+    });
     gb.sprite_interrupts = Some(golden.sprite_interrupts.clone());
     gb.view_interrupts = Some(golden.view_interrupts.clone());
     gb.stat_interrupts = Some(golden.stat_interrupts.clone());
+    gb.joypad_interrupts = Some(golden.joypad_interrupts.clone());
+    gb.vblank_labels = Some(
+        golden
+            .vblank_labels
+            .iter()
+            .map(|(k, l, hl)| (*k, (l.clone(), *hl)))
+            .collect(),
+    );
     // Jak w `run_port`: dodatkowo cały wTileMap (przerwana kopia widoku w klatkach lag — od ETAPU R8a na mapie).
     let tile_map: Vec<String> = (0..360).map(|i| format!("wTileMap+{i}")).collect();
     let mut columns: Vec<&str> = golden.columns.iter().map(String::as_str).collect();
@@ -445,6 +475,16 @@ fn dzika_walka_i_ucieczka_klatka_w_klatke() {
     check(
         include_str!("golden/dziki_ucieczka.wej"),
         include_str!("golden/dziki_ucieczka.csv"),
+    );
+}
+
+/// Dzika walka do zwycięstwa (ETAP R9b1): animacje wyłączone, SCRATCH do omdlenia RATTATY, TACKLE i TAIL WHIP
+/// przeciwnika, doświadczenie, powrót na Route 1.
+#[test]
+fn dzika_walka_wygrana_klatka_w_klatke() {
+    check(
+        include_str!("golden/dziki_wygrana.wej"),
+        include_str!("golden/dziki_wygrana.csv"),
     );
 }
 

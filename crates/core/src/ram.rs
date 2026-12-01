@@ -511,6 +511,99 @@ pub const W_WHICH_BATTLE_ANIM_TILESET: u16 = 0xD09F;
 /// `wTempByteValue` ($D11E).
 pub const W_TEMP_BYTE_VALUE: u16 = 0xD11E;
 
+/// `wMoves` ($D0DC).
+pub const W_MOVES: u16 = 0xD0DC;
+/// `wMovesString` ($D0E1).
+pub const W_MOVES_STRING: u16 = 0xD0E1;
+/// `wNumMovesMinusOne` ($CD6C).
+pub const W_NUM_MOVES_MINUS_ONE: u16 = 0xCD6C;
+/// `wMaxPP` ($D11E).
+pub const W_MAX_PP: u16 = 0xD11E;
+/// `wBattleMenuCurrentPP` ($CD6D).
+pub const W_BATTLE_MENU_CURRENT_PP: u16 = 0xCD6D;
+/// `wMonDataLocation` ($CC49).
+pub const W_MON_DATA_LOCATION: u16 = 0xCC49;
+/// `wMoveType` ($D11E).
+pub const W_MOVE_TYPE: u16 = 0xD11E;
+/// `wHPBarOldHP` ($CEEB).
+pub const W_HP_BAR_OLD_HP: u16 = 0xCEEB;
+/// `wHPBarNewHP` ($CEED).
+pub const W_HP_BAR_NEW_HP: u16 = 0xCEED;
+/// `wHPBarMaxHP` ($CEE9).
+pub const W_HP_BAR_MAX_HP: u16 = 0xCEE9;
+/// `wHPBarDelta` ($CEEF).
+pub const W_HP_BAR_DELTA: u16 = 0xCEEF;
+/// `wHPBarTempHP` ($CEF0).
+pub const W_HP_BAR_TEMP_HP: u16 = 0xCEF0;
+/// `wHPBarHPDifference` ($CEFD).
+pub const W_HP_BAR_HP_DIFFERENCE: u16 = 0xCEFD;
+/// `wMoveGrammar` ($D11E).
+pub const W_MOVE_GRAMMAR: u16 = 0xD11E;
+/// `wAILayer2Encouragement` ($CCD5).
+pub const W_AI_LAYER2_ENCOURAGEMENT: u16 = 0xCCD5;
+/// `wMoveData` ($CD6D).
+pub const W_MOVE_DATA: u16 = 0xCD6D;
+/// `wExpAmountGained` ($CF4B).
+pub const W_EXP_AMOUNT_GAINED: u16 = 0xCF4B;
+/// `wGainBoostedExp` ($CF4D).
+pub const W_GAIN_BOOSTED_EXP: u16 = 0xCF4D;
+/// `wPlayerID` ($D359).
+pub const W_PLAYER_ID: u16 = 0xD359;
+/// `wNameListIndex` ($D0B5).
+pub const W_NAME_LIST_INDEX: u16 = 0xD0B5;
+/// `wPPUpCountAndMaxPP` ($CD73).
+pub const W_PP_UP_COUNT_AND_MAX_PP: u16 = 0xCD73;
+/// `wMonIsDisobedient` ($CCED).
+pub const W_MON_IS_DISOBEDIENT: u16 = 0xCCED;
+/// `wPlayerBideAccumulatedDamage` ($D074).
+pub const W_PLAYER_BIDE_ACCUMULATED_DAMAGE: u16 = 0xD074;
+/// `wPlayerMonEvasionMod` ($CD1F).
+pub const W_PLAYER_MON_EVASION_MOD: u16 = 0xCD1F;
+/// `wEnemyMonEvasionMod` ($CD33).
+pub const W_ENEMY_MON_EVASION_MOD: u16 = 0xCD33;
+/// `wPlayerMonAccuracyMod` ($CD1E).
+pub const W_PLAYER_MON_ACCURACY_MOD: u16 = 0xCD1E;
+/// `wEnemyMonAccuracyMod` ($CD32).
+pub const W_ENEMY_MON_ACCURACY_MOD: u16 = 0xCD32;
+/// `wPartyMon1Attack` ($D18F).
+pub const W_PARTY_MON1_ATTACK: u16 = 0xD18F;
+/// `wPartyMon1OTID` ($D177).
+pub const W_PARTY_MON1_OTID: u16 = 0xD177;
+/// `hMutateWX` ($FF97).
+pub const H_MUTATE_WX: u16 = 0xFF97;
+/// `hMutateWY` ($FF96).
+pub const H_MUTATE_WY: u16 = 0xFF96;
+/// `wStringBuffer` ($CF4B).
+pub const W_STRING_BUFFER: u16 = 0xCF4B;
+/// `wEnemyMonUnmodifiedAttack` ($CD26).
+pub const W_ENEMY_MON_UNMODIFIED_ATTACK: u16 = 0xCD26;
+/// `wPlayerMonUnmodifiedAttack` ($CD12).
+pub const W_PLAYER_MON_UNMODIFIED_ATTACK: u16 = 0xCD12;
+/// `wEnemyMonAttackMod` ($CD2E).
+pub const W_ENEMY_MON_ATTACK_MOD: u16 = 0xCD2E;
+/// `wPartyMon1Moves` ($D173).
+pub const W_PARTY_MON1_MOVES: u16 = 0xD173;
+/// `wPartyMon1PP` ($D188).
+pub const W_PARTY_MON1_PP: u16 = 0xD188;
+/// `wPartyMon1Exp` ($D179).
+pub const W_PARTY_MON1_EXP: u16 = 0xD179;
+/// `wPartyMon1HPExp` ($D17C).
+pub const W_PARTY_MON1_HP_EXP: u16 = 0xD17C;
+/// `wPlayerNumHits` ($D074).
+pub const W_PLAYER_NUM_HITS: u16 = 0xD074;
+/// `wEnemyBideAccumulatedDamage` ($CD05).
+pub const W_ENEMY_BIDE_ACCUMULATED_DAMAGE: u16 = 0xCD05;
+/// `wEnemyMon1` ($D8A4).
+pub const W_ENEMY_MON1: u16 = 0xD8A4;
+/// `wPartyMon1Defense` ($D191).
+pub const W_PARTY_MON1_DEFENSE: u16 = 0xD191;
+/// `wPartyMon1Special` ($D195).
+pub const W_PARTY_MON1_SPECIAL: u16 = 0xD195;
+/// `wLoadedMonSpeedExp` ($CFAF).
+pub const W_LOADED_MON_SPEED_EXP: u16 = 0xCFAF;
+/// `wCalculateWhoseStats` ($D11E).
+pub const W_CALCULATE_WHOSE_STATS: u16 = 0xD11E;
+
 /// Wszystkie etykiety modułu z adresami — do [`crate::mem::Gb::address_of`] (stan startowy, kolumny trace'u).
 pub const LABELS: &[(&str, u16)] = &[
     ("wChannelSoundIDs", W_CHANNEL_SOUND_IDS),
@@ -804,4 +897,50 @@ pub const LABELS: &[(&str, u16)] = &[
     ("wFBMode", W_FB_MODE),
     ("wWhichBattleAnimTileset", W_WHICH_BATTLE_ANIM_TILESET),
     ("wTempByteValue", W_TEMP_BYTE_VALUE),
+    ("wMoves", W_MOVES),
+    ("wMovesString", W_MOVES_STRING),
+    ("wNumMovesMinusOne", W_NUM_MOVES_MINUS_ONE),
+    ("wMaxPP", W_MAX_PP),
+    ("wBattleMenuCurrentPP", W_BATTLE_MENU_CURRENT_PP),
+    ("wMonDataLocation", W_MON_DATA_LOCATION),
+    ("wMoveType", W_MOVE_TYPE),
+    ("wHPBarOldHP", W_HP_BAR_OLD_HP),
+    ("wHPBarNewHP", W_HP_BAR_NEW_HP),
+    ("wHPBarMaxHP", W_HP_BAR_MAX_HP),
+    ("wHPBarDelta", W_HP_BAR_DELTA),
+    ("wHPBarTempHP", W_HP_BAR_TEMP_HP),
+    ("wHPBarHPDifference", W_HP_BAR_HP_DIFFERENCE),
+    ("wMoveGrammar", W_MOVE_GRAMMAR),
+    ("wAILayer2Encouragement", W_AI_LAYER2_ENCOURAGEMENT),
+    ("wMoveData", W_MOVE_DATA),
+    ("wExpAmountGained", W_EXP_AMOUNT_GAINED),
+    ("wGainBoostedExp", W_GAIN_BOOSTED_EXP),
+    ("wPlayerID", W_PLAYER_ID),
+    ("wNameListIndex", W_NAME_LIST_INDEX),
+    ("wPPUpCountAndMaxPP", W_PP_UP_COUNT_AND_MAX_PP),
+    ("wMonIsDisobedient", W_MON_IS_DISOBEDIENT),
+    ("wPlayerBideAccumulatedDamage", W_PLAYER_BIDE_ACCUMULATED_DAMAGE),
+    ("wPlayerMonEvasionMod", W_PLAYER_MON_EVASION_MOD),
+    ("wEnemyMonEvasionMod", W_ENEMY_MON_EVASION_MOD),
+    ("wPlayerMonAccuracyMod", W_PLAYER_MON_ACCURACY_MOD),
+    ("wEnemyMonAccuracyMod", W_ENEMY_MON_ACCURACY_MOD),
+    ("wPartyMon1Attack", W_PARTY_MON1_ATTACK),
+    ("wPartyMon1OTID", W_PARTY_MON1_OTID),
+    ("hMutateWX", H_MUTATE_WX),
+    ("hMutateWY", H_MUTATE_WY),
+    ("wStringBuffer", W_STRING_BUFFER),
+    ("wEnemyMonUnmodifiedAttack", W_ENEMY_MON_UNMODIFIED_ATTACK),
+    ("wPlayerMonUnmodifiedAttack", W_PLAYER_MON_UNMODIFIED_ATTACK),
+    ("wEnemyMonAttackMod", W_ENEMY_MON_ATTACK_MOD),
+    ("wPartyMon1Moves", W_PARTY_MON1_MOVES),
+    ("wPartyMon1PP", W_PARTY_MON1_PP),
+    ("wPartyMon1Exp", W_PARTY_MON1_EXP),
+    ("wPartyMon1HPExp", W_PARTY_MON1_HP_EXP),
+    ("wPlayerNumHits", W_PLAYER_NUM_HITS),
+    ("wEnemyBideAccumulatedDamage", W_ENEMY_BIDE_ACCUMULATED_DAMAGE),
+    ("wEnemyMon1", W_ENEMY_MON1),
+    ("wPartyMon1Defense", W_PARTY_MON1_DEFENSE),
+    ("wPartyMon1Special", W_PARTY_MON1_SPECIAL),
+    ("wLoadedMonSpeedExp", W_LOADED_MON_SPEED_EXP),
+    ("wCalculateWhoseStats", W_CALCULATE_WHOSE_STATS),
 ];

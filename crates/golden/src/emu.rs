@@ -65,6 +65,9 @@ pub struct RecordPlan {
     pub load_current_map_view: (u16, u16),
     /// `CalcStat` i `AddEnemyMonToPlayerParty` (koniec jej kodu) — zakres adresów (bank 0, ETAP R8b).
     pub calc_stat: (u16, u16),
+    /// `Joypad` (bank 0: `homecall _Joypad`, `call` pod +$0A), `_Joypad` (bank 3: pierwsza instrukcja czyta
+    /// `hJoyInput`), `PrintLetterDelay.checkButtons` i `PrintLetterDelay.buttonsNotPressed` (ETAP R9b1).
+    pub joypad: (u16, u16, u16, u16),
 }
 
 /// Gdzie dopisywać wyniki `Random`: lista (numer wiersza, `hRandomAdd`, `hRandomSub`) i bieżący numer wiersza.
@@ -296,6 +299,36 @@ impl Emulator {
         Ok(())
     }
 
+    /// VBlank w pętli `PrintLetterDelay` przed odczytem `hJoyInput` (przed `call Joypad`, w `Joypad` przed
+    /// `call _Joypad`, na pierwszej instrukcji `_Joypad` albo po odczycie licznika w `.buttonsNotPressed`, przed
+    /// skokiem do `.checkButtons`): po VBlank pętla widzi nowe przyciski (ETAP R9b1).
+    fn interrupted_before_joypad_read(&self, plan: &RecordPlan) -> bool {
+        const JOYPAD_BANK: u8 = 3;
+        let (joypad, read, check, not_pressed) = plan.joypad;
+        if joypad == 0 {
+            return false;
+        }
+        let (bank, pc) = self.interrupted_pc(plan);
+        (joypad..=joypad.wrapping_add(0x0A)).contains(&pc)
+            || (pc == read && bank == JOYPAD_BANK)
+            || pc == check
+            || (not_pressed.wrapping_add(2)..not_pressed.wrapping_add(5)).contains(&pc)
+    }
+
+    /// VBlank w środku `Random` (PC w `Random` albo adres powrotu do niego na stosie) po zapisie nowej pary
+    /// `hRandomAdd`/`hRandomSub` — ta para (ETAP R9b1); `None`, gdy para równa ostatnio zwróconej.
+    fn interrupted_random(&self, plan: &RecordPlan, last: Option<&(usize, u8, u8)>) -> Option<(u8, u8)> {
+        let (_, pc) = self.interrupted_pc(plan);
+        let sp = self.gb.cpu_i().sp();
+        let word = |at: u16| u16::from_le_bytes([self.read(at), self.read(at.wrapping_add(1))]);
+        let random = plan.random_done.wrapping_sub(11);
+        let in_random = (random..plan.random_done).contains(&pc)
+            || (0..8_u16).any(|i| word(sp.wrapping_add(i * 2)) == plan.random_done);
+        let pair = (self.read(plan.random_vars.0), self.read(plan.random_vars.1));
+        let changed = last.is_none_or(|&(_, add, sub)| (add, sub) != pair);
+        (in_random && changed).then_some(pair)
+    }
+
     /// Klatka, w której VBlank przerwał kod poza `DelayFrame`: liczba wejść w `_UpdateSprites` od poprzedniego
     /// VBlank i — gdy przerwane jest ostatnie z nich — sprite (`hCurrentSpriteOffset`), przed którym wypadło
     /// przerwanie; `None` dla zwykłej klatki (ETAP R8a, D57).
@@ -409,7 +442,7 @@ impl Emulator {
         plan: &RecordPlan,
         resolve: impl Fn(&str) -> Result<u16, String>,
         event: impl Fn(&str) -> Result<(u16, u8), String>,
-        pcs: &mut Vec<(u8, u16)>,
+        pcs: &mut Vec<(u8, u16, u16)>,
     ) -> Result<TraceFile, String> {
         let mut trace = TraceFile {
             columns: plan.columns.iter().map(|(name, _)| name.clone()).collect(),
@@ -441,7 +474,8 @@ impl Emulator {
                             trace
                                 .rows
                                 .push(plan.columns.iter().map(|(_, s)| self.sample(*s)).collect());
-                            pcs.push(self.interrupted_pc(plan));
+                            let (bank, pc) = self.interrupted_pc(plan);
+                            pcs.push((bank, pc, self.gb.cpu_i().hl()));
                             if let Some((from, to, address, len)) = self.ram_dump
                                 && (from..=to).contains(&(trace.rows.len() - 1))
                             {
@@ -462,6 +496,12 @@ impl Emulator {
                             }
                             if self.interrupted_calc_stat(plan) {
                                 trace.stat_interrupts.push((key, self.stat_calls));
+                            }
+                            if self.interrupted_before_joypad_read(plan) {
+                                trace.joypad_interrupts.push(key);
+                            }
+                            if let Some((add, sub)) = self.interrupted_random(plan, trace.randoms.last()) {
+                                trace.random_interrupts.push((key, add, sub));
                             }
                         }
                         self.set_buttons(*buttons);

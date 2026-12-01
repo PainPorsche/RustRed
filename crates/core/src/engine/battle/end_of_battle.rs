@@ -11,20 +11,61 @@ use crate::ram::{
     W_PARTY_AND_BILLS_PC_SAVED_MENU_ITEM,
 };
 
+/// `wTotalPayDayMoney`.
+const W_TOTAL_PAY_DAY_MONEY: u16 = 0xCCE5;
+/// `wForceEvolution`.
+const W_FORCE_EVOLUTION: u16 = 0xCCD4;
+/// `wEvolutionOccurred`.
+const W_EVOLUTION_OCCURRED: u16 = 0xD121;
+/// `wPartyCount` (gatunki od następnego bajtu, koniec `$FF`).
+const W_PARTY_COUNT: u16 = 0xD163;
+/// `wCanEvolveFlags`.
+const W_CAN_EVOLVE_FLAGS: u16 = 0xCCD3;
+
+/// Pętla po drużynie: `wWhichPokemon`, `wEvoOldSpecies` i flaga `wCanEvolveFlags` każdego Pokémona.
+///
+/// # Źródło asm
+/// `engine/pokemon/evos_moves.asm` → `EvolutionAfterBattle` (`Evolution_PartyMonLoop`, `.done`).
+///
+/// # Uproszczenia
+/// Sama ewolucja (`.evoEntryLoop`, `EvolveMon`) — ETAP R9b2 (zapis w konsoli).
+fn evolution_after_battle(gb: &mut Gb) {
+    gb.w8(W_EVOLUTION_OCCURRED, 0);
+    let mut which: u8 = 0;
+    loop {
+        let species = gb.r8(W_PARTY_COUNT + 1 + u16::from(which));
+        if species == 0xFF || which > 6 {
+            break;
+        }
+        gb.wram.naming_screen_name_length = species; // wEvoOldSpecies
+        if gb.r8(W_CAN_EVOLVE_FLAGS) & (1 << which) != 0 {
+            gb.port.log("[R9b2] ewolucja po walce — kolejny etap");
+        }
+        which += 1;
+    }
+    gb.wram.which_pokemon = which;
+}
+
 /// Kończy walkę: zeruje zmienne walki, włącza blokadę spotkań i wybiela ekran.
 ///
 /// # Źródło asm
 /// `engine/battle/end_of_battle.asm` → `EndOfBattle` (`.notLinkBattle`, `.resetVariables`).
 ///
 /// # Uproszczenia
-/// Walka przez kabel, pieniądze z Pay Day i ewolucja po wygranej (`wBattleResult` = 0) — ETAP R9b (zapis
-/// w konsoli).
+/// Walka przez kabel; pieniądze z Pay Day i sama ewolucja — ETAP R9b2 (zapis w konsoli). Pętla
+/// `EvolutionAfterBattle` po drużynie działa jak w oryginale (ETAP R9b1).
 pub async fn end_of_battle(gb: &mut Gb) {
     if gb.r8(W_BATTLE_RESULT) == 0 {
-        gb.port.log("[R9b] Pay Day i ewolucja po walce — kolejny etap");
+        if (0..3).any(|i| gb.r8(W_TOTAL_PAY_DAY_MONEY + i) != 0) {
+            gb.port.log("[R9b2] pieniądze z Pay Day — kolejny etap");
+        }
+        gb.w8(W_FORCE_EVOLUTION, 0);
+        evolution_after_battle(gb);
     }
     gb.w8(W_LOW_HEALTH_ALARM, 0);
     gb.w8(W_CHANNEL_SOUND_IDS + 4, 0);
+    // Wyzerowany kanał 5 kończy efekt (np. `SFX_PRESS_AB` po ostatnim tekście): `WaitForSoundToFinish` niżej nie czeka.
+    gb.sound_end = gb.sound_end.min(gb.frame);
     for address in [
         W_IS_IN_BATTLE,
         W_BATTLE_TYPE,

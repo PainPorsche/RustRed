@@ -800,3 +800,12 @@ fn symbole_zgodne_z_pokered_sym() {
         assert_eq!(sym.get(*name).map(|a| a.bank), Some(*bank), "{name}");
     }
 }
+
+#[test]
+fn stale_walki_zgadzaja_sie_z_pokered() {
+    let Some(dir) = pokered() else { return };
+    let c = rustred_asm::loader::load_constants(&dir).unwrap();
+    for (name, value) in rustred_core::engine::battle::consts::ALL {
+        assert_eq!(c.require(name).unwrap(), i32::from(*value), "{name}");
+    }
+}

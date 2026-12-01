@@ -60,6 +60,7 @@ pub const BANKS: &[(&str, u8)] = &[
     ("Mansion2Script_Switches", 0x14),
     ("Mansion3Script_Switches", 0x14),
     ("Mansion4Script_Switches", 0x14),
+    ("MoveNames", 0x2C),
     ("Moves", 0x0E),
     ("OpenPokemonCenterPC", 0x18),
     ("OpenRedsPC", 0x17),

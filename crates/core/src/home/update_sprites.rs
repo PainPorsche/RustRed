@@ -99,6 +99,53 @@ fn take(list: &mut Vec<Interrupt>, matches: impl Fn(&Interrupt) -> bool) -> Opti
 /// klatce wpis `# przerwanie K: n` z bieżącą liczbą wywołań `UpdateSprites` (zużywany), w grze — `default`
 /// (przybliżenie z trace'u, D63). Miejsce w procedurze wybiera wywołujący (analiza trace'ów).
 pub async fn work_vblank(gb: &mut Gb, default: bool) {
+    work_vblank_take(gb, default).await;
+}
+
+/// [`work_vblank`] w procedurze `label` (etykieta pokered; `X` pasuje też do lokalnych `X.y`): w testach zgodności —
+/// tylko gdy trace zapisał w tej klatce VBlank właśnie tam (`# pc K: label`), w grze — `default` (ETAP R9b1, D64).
+pub async fn work_vblank_at(gb: &mut Gb, label: &str, default: bool) {
+    if label_matches(gb, label, None) {
+        work_vblank_take(gb, default).await;
+    }
+}
+
+/// Jak [`work_vblank_at`], ale w testach także z wartością rejestru HL przerwanego kodu (np. kafelek w pętli).
+pub async fn work_vblank_at_hl(gb: &mut Gb, label: &str, hl: u16, default: bool) {
+    if label_matches(gb, label, Some(hl)) {
+        work_vblank_take(gb, default).await;
+    }
+}
+
+/// Jak [`work_vblank_at`], ale w testach z HL przerwanego kodu w zakresie `hl` (np. wskaźnik do tabeli w ROM-ie,
+/// trzymany przez całą procedurę).
+pub async fn work_vblank_at_hl_in(gb: &mut Gb, label: &str, hl: std::ops::Range<u16>, default: bool) {
+    let ok = gb.vblank_labels.as_ref().is_none_or(|labels| {
+        let key = usize::try_from(gb.frame).unwrap_or(usize::MAX);
+        labels.get(&key).is_some_and(|(name, at)| {
+            (name == label || name.strip_prefix(label).is_some_and(|rest| rest.starts_with('.')))
+                && hl.contains(at)
+        })
+    });
+    if ok {
+        work_vblank_take(gb, default).await;
+    }
+}
+
+/// Czy wyrocznia `# pc` pozwala na VBlank w `label` (poza testami — zawsze).
+fn label_matches(gb: &Gb, label: &str, hl: Option<u16>) -> bool {
+    let Some(labels) = gb.vblank_labels.as_ref() else {
+        return true;
+    };
+    let key = usize::try_from(gb.frame).unwrap_or(usize::MAX);
+    labels.get(&key).is_some_and(|(name, at)| {
+        let name_ok = name == label || name.strip_prefix(label).is_some_and(|rest| rest.starts_with('.'));
+        name_ok && hl.is_none_or(|hl| hl == *at)
+    })
+}
+
+/// Wspólna część [`work_vblank`] i [`work_vblank_at`].
+async fn work_vblank_take(gb: &mut Gb, default: bool) {
     let take = if gb.sprite_interrupts.is_some() {
         take_vblank_before_next_call(gb)
     } else {

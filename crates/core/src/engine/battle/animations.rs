@@ -39,12 +39,14 @@ use crate::home::clear_sprites::clear_sprites;
 use crate::home::copy2::copy_video_data;
 use crate::home::delay::delay_frames;
 use crate::home::palettes::delay3;
+use crate::home::text::{clear_screen_area, coord};
 use crate::home::vblank::delay_frame;
 use crate::hw::{BIT_BATTLE_ANIMATION, FIRST_SE_ID, GROWL, POOF_ANIM, TOSS_ANIM};
 use crate::ram::{
-    H_WHOSE_TURN, W_ANIM_PALETTE, W_ANIM_SOUND_ID, W_ANIMATION_ID, W_ANIMATION_TYPE, W_FB_MODE,
-    W_FB_TILE_COUNTER, W_NUM_FB_TILES, W_SUB_ANIM_COUNTER, W_SUB_ANIM_FRAME_DELAY, W_SUB_ANIM_SUB_ENTRY_ADDR,
-    W_SUB_ANIM_TRANSFORM, W_TEMP_TILESET_NUM_TILES, W_UNUSED_MOVE_ANIM_BYTE, W_WHICH_BATTLE_ANIM_TILESET,
+    H_MUTATE_WX, H_MUTATE_WY, H_WHOSE_TURN, W_ANIM_PALETTE, W_ANIM_SOUND_ID, W_ANIMATION_ID,
+    W_ANIMATION_TYPE, W_FB_MODE, W_FB_TILE_COUNTER, W_FREQUENCY_MODIFIER, W_NUM_FB_TILES, W_SUB_ANIM_COUNTER,
+    W_SUB_ANIM_FRAME_DELAY, W_SUB_ANIM_SUB_ENTRY_ADDR, W_SUB_ANIM_TRANSFORM, W_TEMP_TILESET_NUM_TILES,
+    W_TEMPO_MODIFIER, W_UNUSED_MOVE_ANIM_BYTE, W_WHICH_BATTLE_ANIM_TILESET,
 };
 
 /// `wShadowOAM`.
@@ -108,9 +110,7 @@ pub async fn move_animation(gb: &mut Gb) {
                 share_move_animations(gb);
                 play_animation(gb).await;
             }
-            if gb.r8(W_ANIMATION_TYPE) != 0 {
-                gb.port.log("[R9b] animacja trafienia — kolejny etap");
-            }
+            play_applying_attack_animation(gb).await;
         }
     }
     wait_for_sound_to_finish(gb).await;
@@ -118,6 +118,159 @@ pub async fn move_animation(gb: &mut Gb) {
     gb.w8(W_UNUSED_MOVE_ANIM_BYTE, 0);
     gb.w8(W_SUB_ANIM_TRANSFORM, 0);
     gb.w8(W_ANIM_SOUND_ID, 0xFF);
+}
+
+/// Animacja trafienia według `wAnimationType`: potrząsanie ekranem (pion, poziom szybko/wolno) albo mrugnięcie
+/// obrazka przeciwnika, z dźwiękiem trafienia.
+///
+/// # Źródło asm
+/// `engine/battle/animations.asm` → `PlayApplyingAttackAnimation`, `AnimationTypePointerTable`,
+/// `ShakeScreenVertically` … `ShakeScreenHorizontallySlow2`, `AnimationShakeScreenHorizontallySlow`,
+/// `PlayApplyingAttackSound`, `AnimationBlinkEnemyMon`, `CallWithTurnFlipped`, `AnimationBlinkMon`;
+/// `engine/gfx/screen_effects.asm` → `PredefShakeScreenVertically`, `PredefShakeScreenHorizontally`.
+///
+/// # Uproszczenia
+/// Dźwięk tylko jako czas (`home::audio`); modyfikatory częstotliwości i tempa zapisywane, bez skutku.
+async fn play_applying_attack_animation(gb: &mut Gb) {
+    match gb.r8(W_ANIMATION_TYPE) {
+        1 => {
+            play_applying_attack_sound(gb).await;
+            shake_screen_vertically(gb, 8).await;
+        }
+        2 => {
+            play_applying_attack_sound(gb).await;
+            shake_screen_horizontally(gb, 8).await;
+        }
+        3 => shake_screen_horizontally_slow(gb, 6, 2).await,
+        4 => {
+            play_applying_attack_sound(gb).await;
+            let turn = gb.r8(H_WHOSE_TURN);
+            gb.w8(H_WHOSE_TURN, turn ^ 1);
+            for _ in 0..6 {
+                animation_hide_mon_pic(gb);
+                delay_frames(gb, 5).await;
+                animation_show_mon_pic(gb).await;
+                delay_frames(gb, 5).await;
+            }
+            gb.w8(H_WHOSE_TURN, turn);
+        }
+        5 => {
+            play_applying_attack_sound(gb).await;
+            shake_screen_horizontally(gb, 2).await;
+        }
+        6 => shake_screen_horizontally_slow(gb, 3, 2).await,
+        _ => {}
+    }
+}
+
+/// `PlayApplyingAttackSound`: po końcu poprzedniego dźwięku `SFX_DAMAGE`, `SFX_SUPER_EFFECTIVE` albo
+/// `SFX_NOT_VERY_EFFECTIVE` według `wDamageMultipliers` (bez dźwięku przy 0).
+async fn play_applying_attack_sound(gb: &mut Gb) {
+    wait_for_sound_to_finish(gb).await;
+    let m = gb.r8(crate::ram::W_DAMAGE_MULTIPLIERS) & 0x7F;
+    if m == 0 {
+        return;
+    }
+    let (freq, tempo, sfx) = match m.cmp(&10) {
+        std::cmp::Ordering::Equal => (0x20, 0x30, Sfx::Damage),
+        std::cmp::Ordering::Greater => (0xE0, 0xFF, Sfx::SuperEffective),
+        std::cmp::Ordering::Less => (0x50, 0x01, Sfx::NotVeryEffective),
+    };
+    gb.w8(W_FREQUENCY_MODIFIER, freq);
+    gb.w8(W_TEMPO_MODIFIER, tempo);
+    play_sound(gb, sfx);
+}
+
+/// `PredefShakeScreenVertically`: `rWY` = `hMutateWY` ^ `b` dwa razy po 3 klatki, `b` razy (bez kopiowania `hWY`
+/// w VBlank).
+async fn shake_screen_vertically(gb: &mut Gb, b: u8) {
+    gb.wram.disable_vblank_wy_update = 1;
+    let mut b = b;
+    let mut a = 0_u8;
+    loop {
+        gb.w8(H_MUTATE_WY, a);
+        for _ in 0..2 {
+            let value = gb.r8(H_MUTATE_WY) ^ b;
+            gb.w8(H_MUTATE_WY, value);
+            gb.io.wy = value;
+            delay_frames(gb, 3).await;
+        }
+        b -= 1;
+        a = b;
+        if b == 0 {
+            break;
+        }
+    }
+    gb.wram.disable_vblank_wy_update = 0;
+}
+
+/// `PredefShakeScreenHorizontally`: `rWX` = 7 + (`hMutateWX` ^ `b`, ujemne → 0) po 4 klatki, z 1 klatką między,
+/// `b` razy; na końcu `rWX` = 7.
+async fn shake_screen_horizontally(gb: &mut Gb, b: u8) {
+    let mutate = |gb: &mut Gb, b: u8| {
+        let value = gb.r8(H_MUTATE_WX) ^ b;
+        gb.w8(H_MUTATE_WX, value);
+        let base = if value & 0x80 != 0 { 0 } else { value };
+        gb.io.wx = base.wrapping_add(7);
+    };
+    let mut b = b;
+    let mut a = 0_u8;
+    loop {
+        gb.w8(H_MUTATE_WX, a);
+        mutate(gb, b);
+        delay_frames(gb, 4).await;
+        delay_frames(gb, 1).await;
+        mutate(gb, b);
+        delay_frames(gb, 4).await;
+        b -= 1;
+        a = b;
+        if b == 0 {
+            break;
+        }
+    }
+    gb.io.wx = 7;
+}
+
+/// `AnimationShakeScreenHorizontallySlow`: `rWX` w górę o `b` (po 2 klatki) i z powrotem, `c` razy.
+async fn shake_screen_horizontally_slow(gb: &mut Gb, b: u8, c: u8) {
+    for _ in 0..c {
+        for _ in 0..b {
+            gb.io.wx = gb.io.wx.wrapping_add(1);
+            delay_frames(gb, 2).await;
+        }
+        for _ in 0..b {
+            gb.io.wx = gb.io.wx.wrapping_sub(1);
+            delay_frames(gb, 2).await;
+        }
+    }
+}
+
+/// `AnimationHideMonPic`: czyści obrazek 7×7 strony `hWhoseTurn` (przeciwnik — (12, 0), gracz — (1, 5)).
+fn animation_hide_mon_pic(gb: &mut Gb) {
+    let at = if gb.r8(H_WHOSE_TURN) != 0 {
+        coord(12, 0)
+    } else {
+        coord(1, 5)
+    };
+    clear_screen_area(gb, at, 7, 7);
+}
+
+/// `AnimationShowMonPic`: kafelki obrazka z `MonTiles` (baza $31 dla gracza, 0 dla przeciwnika), `Delay3`.
+///
+/// # Źródło asm
+/// `engine/battle/animations.asm` → `AnimationShowMonPic`, `GetTileIDList`, `GetMonSpriteTileMapPointerFromRowCount`,
+/// `CopyPicTiles`, `CopyTileIDs_NoBGTransfer`.
+async fn animation_show_mon_pic(gb: &mut Gb) {
+    let enemy = gb.r8(H_WHOSE_TURN) != 0;
+    let (at, base) = if enemy {
+        (coord(12, 0), 0)
+    } else {
+        (coord(1, 5), 0x31)
+    };
+    gb.hram.auto_bg_transfer_enabled = 0;
+    let tiles = gb.data.battle.front_tilemap.clone();
+    copy_tile_ids_from_list(gb, at, base, &tiles, 7, 7);
+    delay3(gb).await;
 }
 
 /// W turze przeciwnika AMNESIA i REST używają animacji stanów (`CONF_ANIM`, `SLP_ANIM`).

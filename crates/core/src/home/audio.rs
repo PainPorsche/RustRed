@@ -17,6 +17,12 @@ pub enum Sfx {
     BallPoof,
     /// `SFX_PRESS_AB` (A/B w menu i w przewijaniu tekstu).
     PressAb,
+    /// `SFX_DAMAGE` (trafienie zwykłe; ETAP R9b1).
+    Damage,
+    /// `SFX_SUPER_EFFECTIVE`.
+    SuperEffective,
+    /// `SFX_NOT_VERY_EFFECTIVE`.
+    NotVeryEffective,
 }
 
 impl Sfx {
@@ -25,7 +31,7 @@ impl Sfx {
     #[must_use]
     pub const fn frames(self) -> u8 {
         match self {
-            Self::Run | Self::BallPoof => 0,
+            Self::Run | Self::BallPoof | Self::Damage | Self::SuperEffective | Self::NotVeryEffective => 0,
             Self::PressAb => 17,
         }
     }

@@ -363,6 +363,17 @@ pub struct TraceFile {
     /// Klatki, w których VBlank przerwał `CalcStat` (wolne mnożenie i dzielenie w `AddPartyMon`), z liczbą wejść
     /// w nią od poprzedniego VBlank — linie `# przerwanie statystyki K: n` (ETAP R8b, D60).
     pub stat_interrupts: Vec<(usize, u8)>,
+    /// Klatki, w których VBlank przerwał `Random` po zapisie nowych `hRandomAdd`/`hRandomSub`, z tą parą (nie
+    /// trafia na listę `losowe`, bo przerwane wywołanie zwraca wynik `Random` z VBlank) — linie
+    /// `# przerwane losowanie K: a/b` (ETAP R9b1).
+    pub random_interrupts: Vec<(usize, u8, u8)>,
+    /// Klatki, w których VBlank przerwał pętlę `PrintLetterDelay` przed odczytem `hJoyInput` (po VBlank pętla widzi
+    /// nowe przyciski) — linie `# przerwanie przycisków K` (ETAP R9b1).
+    pub joypad_interrupts: Vec<usize>,
+    /// Etykieta z `pokered.sym` (także lokalna, np. `DrawHPBar.fill`) i rejestr HL kodu, który VBlank przerwał poza
+    /// `DelayFrame` — linie `# pc K: Etykieta $HL` (ETAP R9b1; wyrocznia
+    /// [`crate::home::update_sprites::work_vblank_at`]).
+    pub vblank_labels: Vec<(usize, String, u16)>,
 }
 
 impl TraceFile {
@@ -440,6 +451,48 @@ impl TraceFile {
                     }
                     trace.randoms.push((key, add, sub));
                 }
+            } else if let Some(rest) = line.strip_prefix("# pc ") {
+                let parsed = rest.split_once(':').and_then(|(k, v)| {
+                    let (label, hl) = v.trim().split_once(' ')?;
+                    let ok = !label.is_empty()
+                        && label.len() <= 64
+                        && label
+                            .chars()
+                            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.');
+                    let hl = u16::try_from(parse_number(hl.trim())?).ok()?;
+                    ok.then(|| Some((k.trim().parse::<usize>().ok()?, label.to_owned(), hl)))?
+                });
+                let Some(entry) = parsed else {
+                    return err(line_no, "zła linia pc");
+                };
+                if trace.vblank_labels.len() >= MAX_LINES {
+                    return err(line_no, "za dużo przerwań");
+                }
+                trace.vblank_labels.push(entry);
+            } else if let Some(rest) = line.strip_prefix("# przerwanie przycisków ") {
+                let Ok(key) = rest.trim().parse::<usize>() else {
+                    return err(line_no, "zła linia przerwania przycisków");
+                };
+                if trace.joypad_interrupts.len() >= MAX_LINES {
+                    return err(line_no, "za dużo przerwań");
+                }
+                trace.joypad_interrupts.push(key);
+            } else if let Some(rest) = line.strip_prefix("# przerwane losowanie ") {
+                let parsed = rest.split_once(':').and_then(|(k, v)| {
+                    let (add, sub) = v.trim().split_once('/')?;
+                    Some((
+                        k.trim().parse::<usize>().ok()?,
+                        add.parse::<u8>().ok()?,
+                        sub.parse::<u8>().ok()?,
+                    ))
+                });
+                let Some(entry) = parsed else {
+                    return err(line_no, "zła linia przerwanego losowania");
+                };
+                if trace.random_interrupts.len() >= MAX_LINES {
+                    return err(line_no, "za dużo przerwań");
+                }
+                trace.random_interrupts.push(entry);
             } else if let Some(rest) = line.strip_prefix("# przerwanie statystyki ") {
                 let parsed = rest
                     .split_once(':')
@@ -569,6 +622,15 @@ impl TraceFile {
         for (key, calls) in &self.stat_interrupts {
             let _ = writeln!(out, "# przerwanie statystyki {key}: {calls}");
         }
+        for (key, add, sub) in &self.random_interrupts {
+            let _ = writeln!(out, "# przerwane losowanie {key}: {add}/{sub}");
+        }
+        for key in &self.joypad_interrupts {
+            let _ = writeln!(out, "# przerwanie przycisków {key}");
+        }
+        for (key, label, hl) in &self.vblank_labels {
+            let _ = writeln!(out, "# pc {key}: {label} ${hl:04X}");
+        }
         out.push_str("klatka");
         for column in &self.columns {
             out.push(',');
@@ -675,6 +737,9 @@ mod tests {
             sprite_interrupts: vec![(1, 2, Some(0x20), true), (2, 0, None, false)],
             view_interrupts: vec![(0, 1), (1, 0)],
             stat_interrupts: vec![(1, 2)],
+            random_interrupts: vec![(2, 88, 244)],
+            joypad_interrupts: vec![0, 1],
+            vblank_labels: vec![(1, "DrawHPBar.fill".into(), 0xC4D5)],
         };
         let parsed = TraceFile::parse(&trace.to_csv()).unwrap();
         assert_eq!(parsed, trace);

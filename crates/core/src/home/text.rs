@@ -160,6 +160,32 @@ fn fixed(gb: &Gb, text: &str) -> Src {
 /// # Uproszczenia
 /// Brak.
 pub fn text_box_border(gb: &mut Gb, hl: u16, b: u8, c: u8) {
+    text_box_border_top(gb, hl, c);
+    text_box_border_rest(gb, hl, b, c);
+}
+
+/// [`text_box_border`] z możliwym `VBlank` po górnej krawędzi ([`crate::home::update_sprites::work_vblank`],
+/// `default` — w grze; D64).
+pub async fn text_box_border_split(gb: &mut Gb, hl: u16, b: u8, c: u8, default: bool) {
+    text_box_border_top(gb, hl, c);
+    crate::home::update_sprites::work_vblank(gb, default).await;
+    text_box_border_rest(gb, hl, b, c);
+}
+
+/// Górna krawędź ramki `TextBoxBorder`.
+fn text_box_border_top(gb: &mut Gb, hl: u16, c: u8) {
+    let count = |n: u8| if n == 0 { 256 } else { u16::from(n) };
+    poke(gb, hl, ch::BOX_TOP_LEFT);
+    let mut at = hl.wrapping_add(1);
+    for _ in 0..count(c) {
+        poke(gb, at, ch::BOX_HORIZONTAL);
+        at = at.wrapping_add(1);
+    }
+    poke(gb, at, ch::BOX_TOP_RIGHT);
+}
+
+/// Środkowe wiersze i dolna krawędź ramki `TextBoxBorder`.
+fn text_box_border_rest(gb: &mut Gb, hl: u16, b: u8, c: u8) {
     let count = |n: u8| if n == 0 { 256 } else { u16::from(n) };
     let place = |gb: &mut Gb, mut at: u16, tile: u8| {
         for _ in 0..count(c) {
@@ -168,9 +194,6 @@ pub fn text_box_border(gb: &mut Gb, hl: u16, b: u8, c: u8) {
         }
         at
     };
-    poke(gb, hl, ch::BOX_TOP_LEFT);
-    let end = place(gb, hl.wrapping_add(1), ch::BOX_HORIZONTAL);
-    poke(gb, end, ch::BOX_TOP_RIGHT);
     let mut row = hl;
     for _ in 0..count(b) {
         row = row.wrapping_add(ROW);
@@ -243,6 +266,17 @@ pub async fn print_letter_delay(gb: &mut Gb) -> GameResult {
         }
         joypad(gb).await?; // pętla bez DelayFrame czyta Joypad dalej w tej samej klatce
         delay_frame(gb).await;
+        // Pętla bez `DelayFrame`: gdy VBlank wypadł po odczycie `hJoyInput` w `Joypad`, obrót kończy się ze starymi
+        // przyciskami i sprawdzeniem licznika (nowe A/B widać dopiero w następnym obrocie). W testach — wyrocznia
+        // z trace'u (`# przerwanie przycisków`), w grze — odczyt od nowa (ETAP R9b1).
+        let key = usize::try_from(gb.frame.saturating_sub(1)).unwrap_or(usize::MAX);
+        let fresh = gb
+            .joypad_interrupts
+            .as_ref()
+            .is_none_or(|list| list.contains(&key));
+        if !fresh && gb.hram.frame_counter == 0 {
+            return Ok(());
+        }
     }
 }
 
@@ -396,7 +430,22 @@ pub async fn place_string(gb: &mut Gb, src: Src, hl: u16) -> GameResult<Placed> 
                     after: After::Stop,
                 });
             }
-            ch::TARGET | ch::USER => {} // imiona w walce — etap walk
+            ch::TARGET | ch::USER => {
+                // PlaceMoveTargetsName / PlaceMoveUsersName: Pokémon gracza albo „Enemy ” + przeciwnik.
+                let turn = gb.r8(crate::ram::H_WHOSE_TURN);
+                let side = if a == ch::TARGET { turn ^ 1 } else { turn };
+                if side == 0 {
+                    hl = Box::pin(place_string(gb, Src::Ram(crate::ram::W_BATTLE_MON_NICK), hl))
+                        .await?
+                        .bc;
+                } else {
+                    let enemy = fixed(gb, "Enemy @");
+                    hl = Box::pin(place_string(gb, enemy, hl)).await?.bc;
+                    hl = Box::pin(place_string(gb, Src::Ram(crate::ram::W_ENEMY_MON_NICK), hl))
+                        .await?
+                        .bc;
+                }
+            }
             _ => {
                 poke(gb, hl, a);
                 hl = hl.wrapping_add(1);
@@ -536,6 +585,22 @@ pub async fn text_command_processor(gb: &mut Gb, src: Src, bc: u16) -> GameResul
                     log_unsupported(gb, index, "text_asm");
                 }
                 break; // `jp TextScriptEnd` → `TextScriptEndingText` (`TX_END`)
+            }
+            0x09 => {
+                // `TX_NUM` (`text_decimal`): liczba big-endian z RAM-u, `PrintNumber` z `LEFT_ALIGN` (ETAP R9b1).
+                let address = args.word(gb);
+                let spec = args.add(2).byte(gb);
+                let bytes = u16::from(spec >> 4).clamp(1, 3);
+                let digits = spec & 0x0F;
+                let value = (0..bytes).fold(0_u32, |v, i| v << 8 | u32::from(gb.r8(address.wrapping_add(i))));
+                bc = crate::home::print_num::print_number(
+                    gb,
+                    bc,
+                    value,
+                    digits,
+                    crate::home::print_num::LEFT_ALIGN,
+                );
+                hl = args.add(3);
             }
             0x0A => {
                 joypad(gb).await?;

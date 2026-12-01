@@ -997,6 +997,40 @@ pub struct RandomScript {
     pub values: Vec<(u8, u8)>,
     /// Indeks następnej pary.
     pub next: usize,
+    /// Klatka trace'u każdej pary (pusta, gdy nieznana): wyrocznia `VBlank` w pętlach z `Random` (ETAP R9b1).
+    pub frames: Vec<usize>,
+    /// Pary zapisane przez `Random_` przed `VBlank`, który przerwał `Random` (klatka, `hRandomAdd`, `hRandomSub`).
+    pub interrupted: Vec<(usize, u8, u8)>,
+}
+
+impl Gb {
+    /// W testach zgodności: następne `Random` należy do późniejszej klatki trace'u niż bieżąca — przed nim musi
+    /// wypaść `VBlank` (pętla z `Random` w środku długiej pracy, np. `RandomizeDamage`). Poza testami `false`.
+    #[must_use]
+    pub fn random_needs_vblank(&self) -> bool {
+        self.random_script.as_ref().is_some_and(|script| {
+            script
+                .frames
+                .get(script.next)
+                .is_some_and(|&frame| u64::try_from(frame).is_ok_and(|f| f > self.frame))
+        })
+    }
+
+    /// W testach zgodności: gdy `VBlank` z [`Gb::random_needs_vblank`] przerywa samo `Random` (już po zapisie nowej
+    /// pary przez `Random_`), wpisuje tę parę do `hRandomAdd`/`hRandomSub`; przerwane wywołanie zwróci potem wynik
+    /// `Random` z `VBlank` (następna para listy).
+    pub fn apply_random_interrupt(&mut self) {
+        let frame = usize::try_from(self.frame).unwrap_or(usize::MAX);
+        let pair = self
+            .random_script
+            .as_ref()
+            .and_then(|script| script.interrupted.iter().find(|(key, _, _)| *key == frame))
+            .map(|&(_, add, sub)| (add, sub));
+        if let Some((add, sub)) = pair {
+            self.hram.random_add = add;
+            self.hram.random_sub = sub;
+        }
+    }
 }
 
 /// Cały stan Game Boya widziany przez procedury gry.
@@ -1036,6 +1070,11 @@ pub struct Gb {
     pub view_interrupts: Option<Vec<(usize, u8)>>,
     /// Klatki z przerwanym `CalcStat` z golden trace'u (D60); `None` = przybliżenie w `AddPartyMon`.
     pub stat_interrupts: Option<Vec<(usize, u8)>>,
+    /// Klatki z golden trace'u, w których VBlank przerwał pętlę `PrintLetterDelay` przed odczytem `hJoyInput`
+    /// (ETAP R9b1); `None` = w grze pętla po VBlank zawsze czyta przyciski od nowa.
+    pub joypad_interrupts: Option<Vec<usize>>,
+    /// Procedura, w której VBlank przerwał pracę, dla klatek golden trace'u (ETAP R9b1; `None` w grze).
+    pub vblank_labels: Option<std::collections::HashMap<usize, (String, u16)>>,
     /// Wejścia w `CalcStat` od ostatniego VBlank (do porównania z [`Gb::stat_interrupts`]).
     pub calc_stat_calls: u8,
     /// VBlank wypada w środku następnego `_Joypad` (po `hJoyReleased`/`hJoyPressed`, przed `hJoyHeld`) — praca
@@ -1488,6 +1527,8 @@ impl Gb {
             update_sprites_calls: 0,
             view_interrupts: None,
             stat_interrupts: None,
+            joypad_interrupts: None,
+            vblank_labels: None,
             calc_stat_calls: 0,
             vblank_in_next_joypad: false,
             sound_end: 0,

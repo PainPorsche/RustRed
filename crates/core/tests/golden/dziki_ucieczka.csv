@@ -2080,6 +2080,571 @@
 # przerwanie widoku 340: 1
 # przerwanie widoku 363: 1
 # przerwanie widoku 388: 1
+# przerwanie przycisków 692
+# przerwanie przycisków 698
+# przerwanie przycisków 701
+# przerwanie przycisków 702
+# przerwanie przycisków 705
+# przerwanie przycisków 727
+# przerwanie przycisków 732
+# przerwanie przycisków 733
+# przerwanie przycisków 736
+# przerwanie przycisków 742
+# przerwanie przycisków 745
+# przerwanie przycisków 746
+# przerwanie przycisków 751
+# przerwanie przycisków 753
+# przerwanie przycisków 770
+# przerwanie przycisków 772
+# przerwanie przycisków 847
+# przerwanie przycisków 848
+# przerwanie przycisków 849
+# przerwanie przycisków 860
+# przerwanie przycisków 865
+# przerwanie przycisków 872
+# przerwanie przycisków 877
+# przerwanie przycisków 879
+# przerwanie przycisków 882
+# przerwanie przycisków 883
+# przerwanie przycisków 1032
+# przerwanie przycisków 1048
+# przerwanie przycisków 1053
+# przerwanie przycisków 1054
+# przerwanie przycisków 1059
+# przerwanie przycisków 1063
+# przerwanie przycisków 1073
+# przerwanie przycisków 1082
+# przerwanie przycisków 1086
+# przerwanie przycisków 1090
+# przerwanie przycisków 1091
+# przerwanie przycisków 1104
+# przerwanie przycisków 1107
+# przerwanie przycisków 1112
+# przerwanie przycisków 1141
+# przerwanie przycisków 1142
+# przerwanie przycisków 1144
+# przerwanie przycisków 1148
+# przerwanie przycisków 1153
+# przerwanie przycisków 1163
+# przerwanie przycisków 1165
+# przerwanie przycisków 1167
+# przerwanie przycisków 1169
+# przerwanie przycisków 1171
+# przerwanie przycisków 1174
+# przerwanie przycisków 1178
+# przerwanie przycisków 1180
+# przerwanie przycisków 1186
+# pc 2: LoadCurrentMapView.rowInnerLoop2 $C678
+# pc 27: LoadCurrentMapView.rowInnerLoop2 $C693
+# pc 52: LoadCurrentMapView.rowInnerLoop2 $C664
+# pc 75: LoadCurrentMapView.rowInnerLoop2 $C6A1
+# pc 100: LoadCurrentMapView.rowInnerLoop2 $C662
+# pc 123: LoadCurrentMapView.rowInnerLoop2 $C692
+# pc 148: LoadCurrentMapView.rowInnerLoop2 $C64B
+# pc 171: LoadCurrentMapView.rowInnerLoop2 $C69A
+# pc 196: LoadCurrentMapView.rowInnerLoop2 $C65B
+# pc 219: LoadCurrentMapView.rowInnerLoop2 $C6A1
+# pc 244: LoadCurrentMapView.rowInnerLoop2 $C669
+# pc 267: LoadCurrentMapView.rowInnerLoop2 $C646
+# pc 292: LoadCurrentMapView.rowInnerLoop2 $C66B
+# pc 315: LoadCurrentMapView.rowInnerLoop2 $C69A
+# pc 340: LoadCurrentMapView.rowInnerLoop2 $C669
+# pc 363: LoadCurrentMapView.rowInnerLoop2 $C68D
+# pc 388: LoadCurrentMapView.rowInnerLoop2 $C515
+# pc 410: AddNTimes.loop $40A8
+# pc 531: MoveToNextBufferPosition $A19C
+# pc 532: UncompressSpriteDataLoop.readNextInput $A1AC
+# pc 533: WriteSpriteBitsToBuffer.offset1 $A1BB
+# pc 534: UncompressSpriteDataLoop.noCarry $26A6
+# pc 535: WriteSpriteBitsToBuffer.offset0 $A1E7
+# pc 536: MoveToNextBufferPosition $A209
+# pc 537: WriteSpriteBitsToBuffer.offset0 $A246
+# pc 538: WriteSpriteBitsToBuffer $A32C
+# pc 539: UncompressSpriteDataLoop.readNumberOfZerosLoop $26A2
+# pc 540: ReadNextInputBit $26A0
+# pc 541: ReadNextInputBit $A37E
+# pc 542: ReadNextInputBit.curByteHasMoreBitsToRead $A382
+# pc 543: ReadNextInputBit.curByteHasMoreBitsToRead $A3A1
+# pc 544: ReadNextInputByte $5041
+# pc 545: DifferentialDecodeNybble.tableLookup $27A7
+# pc 546: SpriteDifferentialDecode.noCarry $A1C3
+# pc 547: DifferentialDecodeNybble.selectLowNybble $27AD
+# pc 548: ZeroSpriteBuffer.nextByteLoop $A057
+# pc 549: InterlaceMergeSpriteBuffers.interlaceLoop $A25B
+# pc 557: MoveToNextBufferPosition $A310
+# pc 558: MoveToNextBufferPosition $A340
+# pc 559: ReadNextInputBit $7E31
+# pc 560: UncompressSpriteDataLoop.countConsecutiveOnesFinished $269F
+# pc 561: WriteSpriteBitsToBuffer $A387
+# pc 562: ReadNextInputBit.curByteHasMoreBitsToRead $A19B
+# pc 563: MoveToNextBufferPosition $A1C2
+# pc 564: WriteSpriteBitsToBuffer $A1E6
+# pc 565: WriteSpriteBitsToBuffer $A1F8
+# pc 566: DifferentialDecodeNybble $27AF
+# pc 567: SpriteDifferentialDecode.noCarry $A19B
+# pc 568: DifferentialDecodeNybble.noCarry $27A9
+# pc 569: DifferentialDecodeNybble.tableLookup $27AF
+# pc 570: ScalePixelsByTwo $7EA8
+# pc 571: InterlaceMergeSpriteBuffers.interlaceLoop $A39F
+# pc 590: SetScrollXForSlidingPlayerBodyLeft $7240
+# pc 591: SetScrollXForSlidingPlayerBodyLeft $7440
+# pc 592: SetScrollXForSlidingPlayerBodyLeft $7640
+# pc 593: SetScrollXForSlidingPlayerBodyLeft $7840
+# pc 594: SetScrollXForSlidingPlayerBodyLeft $7A40
+# pc 595: SetScrollXForSlidingPlayerBodyLeft $7C40
+# pc 596: SetScrollXForSlidingPlayerBodyLeft $7E40
+# pc 597: SetScrollXForSlidingPlayerBodyLeft $8040
+# pc 598: SetScrollXForSlidingPlayerBodyLeft $8240
+# pc 599: SetScrollXForSlidingPlayerBodyLeft $8440
+# pc 600: SetScrollXForSlidingPlayerBodyLeft $8640
+# pc 601: SetScrollXForSlidingPlayerBodyLeft $8840
+# pc 602: SetScrollXForSlidingPlayerBodyLeft $8A40
+# pc 603: SetScrollXForSlidingPlayerBodyLeft $8C40
+# pc 604: SetScrollXForSlidingPlayerBodyLeft $8E40
+# pc 605: SetScrollXForSlidingPlayerBodyLeft $9040
+# pc 606: SetScrollXForSlidingPlayerBodyLeft $9240
+# pc 607: SetScrollXForSlidingPlayerBodyLeft $9440
+# pc 608: SetScrollXForSlidingPlayerBodyLeft $9640
+# pc 609: SetScrollXForSlidingPlayerBodyLeft $9840
+# pc 610: SetScrollXForSlidingPlayerBodyLeft $9A40
+# pc 611: SetScrollXForSlidingPlayerBodyLeft $9C40
+# pc 612: SetScrollXForSlidingPlayerBodyLeft $9E40
+# pc 613: SetScrollXForSlidingPlayerBodyLeft $A040
+# pc 614: SetScrollXForSlidingPlayerBodyLeft $A240
+# pc 615: SetScrollXForSlidingPlayerBodyLeft $A440
+# pc 616: SetScrollXForSlidingPlayerBodyLeft $A640
+# pc 617: SetScrollXForSlidingPlayerBodyLeft $A840
+# pc 618: SetScrollXForSlidingPlayerBodyLeft $AA40
+# pc 619: SetScrollXForSlidingPlayerBodyLeft $AC40
+# pc 620: SetScrollXForSlidingPlayerBodyLeft $AE40
+# pc 621: SetScrollXForSlidingPlayerBodyLeft $B040
+# pc 622: SetScrollXForSlidingPlayerBodyLeft $B240
+# pc 623: SetScrollXForSlidingPlayerBodyLeft $B440
+# pc 624: SetScrollXForSlidingPlayerBodyLeft $B640
+# pc 625: SetScrollXForSlidingPlayerBodyLeft $B840
+# pc 626: SetScrollXForSlidingPlayerBodyLeft $BA40
+# pc 627: SetScrollXForSlidingPlayerBodyLeft $BC40
+# pc 628: SetScrollXForSlidingPlayerBodyLeft $BE40
+# pc 629: SetScrollXForSlidingPlayerBodyLeft $C040
+# pc 630: SetScrollXForSlidingPlayerBodyLeft $C240
+# pc 631: SetScrollXForSlidingPlayerBodyLeft $C440
+# pc 632: SetScrollXForSlidingPlayerBodyLeft $C640
+# pc 633: SetScrollXForSlidingPlayerBodyLeft $C840
+# pc 634: SetScrollXForSlidingPlayerBodyLeft $CA40
+# pc 635: SetScrollXForSlidingPlayerBodyLeft $CC40
+# pc 636: SetScrollXForSlidingPlayerBodyLeft $CE40
+# pc 637: SetScrollXForSlidingPlayerBodyLeft $D040
+# pc 638: SetScrollXForSlidingPlayerBodyLeft $D240
+# pc 639: SetScrollXForSlidingPlayerBodyLeft $D440
+# pc 640: SetScrollXForSlidingPlayerBodyLeft $D640
+# pc 641: SetScrollXForSlidingPlayerBodyLeft $D840
+# pc 642: SetScrollXForSlidingPlayerBodyLeft $DA40
+# pc 643: SetScrollXForSlidingPlayerBodyLeft $DC40
+# pc 644: SetScrollXForSlidingPlayerBodyLeft $DE40
+# pc 645: SetScrollXForSlidingPlayerBodyLeft $E040
+# pc 646: SetScrollXForSlidingPlayerBodyLeft $E240
+# pc 647: SetScrollXForSlidingPlayerBodyLeft $E440
+# pc 648: SetScrollXForSlidingPlayerBodyLeft $E640
+# pc 649: SetScrollXForSlidingPlayerBodyLeft $E840
+# pc 650: SetScrollXForSlidingPlayerBodyLeft $EA40
+# pc 651: SetScrollXForSlidingPlayerBodyLeft $EC40
+# pc 652: SetScrollXForSlidingPlayerBodyLeft $EE40
+# pc 653: SetScrollXForSlidingPlayerBodyLeft $F040
+# pc 654: SetScrollXForSlidingPlayerBodyLeft $F240
+# pc 655: SetScrollXForSlidingPlayerBodyLeft $F440
+# pc 656: SetScrollXForSlidingPlayerBodyLeft $F640
+# pc 657: SetScrollXForSlidingPlayerBodyLeft $F840
+# pc 658: SetScrollXForSlidingPlayerBodyLeft $FA40
+# pc 659: SetScrollXForSlidingPlayerBodyLeft $FC40
+# pc 660: SetScrollXForSlidingPlayerBodyLeft $FE40
+# pc 664: WaitForSoundToFinish.waitLoop $C02C
+# pc 665: WaitForSoundToFinish.waitLoop $C02C
+# pc 666: WaitForSoundToFinish.waitLoop $C02A
+# pc 667: WaitForSoundToFinish.waitLoop $C02A
+# pc 668: WaitForSoundToFinish.waitLoop $C02D
+# pc 669: WaitForSoundToFinish.waitLoop $C02B
+# pc 670: WaitForSoundToFinish.waitLoop $C02B
+# pc 671: WaitForSoundToFinish.waitLoop $C02A
+# pc 672: WaitForSoundToFinish.waitLoop $C02D
+# pc 673: WaitForSoundToFinish.waitLoop $C02D
+# pc 674: WaitForSoundToFinish.waitLoop $C02D
+# pc 675: WaitForSoundToFinish.waitLoop $C02C
+# pc 676: WaitForSoundToFinish.waitLoop $C02A
+# pc 677: WaitForSoundToFinish.waitLoop $C02D
+# pc 678: WaitForSoundToFinish.waitLoop $C02D
+# pc 679: WaitForSoundToFinish.waitLoop $C02D
+# pc 680: WaitForSoundToFinish.waitLoop $C02C
+# pc 681: WaitForSoundToFinish.waitLoop $C02A
+# pc 682: WaitForSoundToFinish.waitLoop $C02A
+# pc 683: WaitForSoundToFinish.waitLoop $C02A
+# pc 684: WaitForSoundToFinish.waitLoop $C02B
+# pc 685: WaitForSoundToFinish.waitLoop $C02B
+# pc 686: WaitForSoundToFinish.waitLoop $C02A
+# pc 691: PrintLetterDelay.checkBButton $C4BA
+# pc 692: Joypad $C4BA
+# pc 693: _Joypad $C4BA
+# pc 694: PrintLetterDelay.checkBButton $C4BB
+# pc 695: PrintLetterDelay.checkButtons $C4BB
+# pc 696: _Joypad $C4BB
+# pc 697: _Joypad $C4BC
+# pc 698: Joypad $C4BC
+# pc 699: PrintLetterDelay.checkButtons $C4BC
+# pc 700: PrintLetterDelay.checkBButton $C4BD
+# pc 701: Joypad $C4BD
+# pc 702: Joypad $C4BD
+# pc 703: _Joypad $C4BE
+# pc 704: _Joypad $C4BE
+# pc 705: Joypad $C4BE
+# pc 706: _Joypad $C4BF
+# pc 707: _Joypad $C4BF
+# pc 708: _Joypad $C4BF
+# pc 709: _Joypad $C4C0
+# pc 710: _Joypad $C4C0
+# pc 711: _Joypad $C4C0
+# pc 712: _Joypad $C4C1
+# pc 713: _Joypad $C4C1
+# pc 714: Joypad $C4C1
+# pc 715: Joypad $C4C2
+# pc 716: Joypad $C4C2
+# pc 717: _Joypad $C4C2
+# pc 718: _Joypad $C4C3
+# pc 719: _Joypad $C4C3
+# pc 720: _Joypad $C4C3
+# pc 721: PrintLetterDelay.checkButtons $C4C4
+# pc 722: _Joypad $C4C4
+# pc 723: _Joypad $C4C4
+# pc 724: _Joypad $C4C5
+# pc 725: _Joypad $C4C5
+# pc 726: PrintLetterDelay.buttonsNotPressed $C4C5
+# pc 727: PrintLetterDelay.buttonsNotPressed $C4E2
+# pc 728: Joypad $C4E2
+# pc 729: _Joypad $C4E2
+# pc 730: _Joypad $C4E3
+# pc 731: _Joypad $C4E3
+# pc 732: Joypad $C4E3
+# pc 733: Joypad $C4E4
+# pc 734: PrintLetterDelay.checkBButton $C4E4
+# pc 735: _Joypad $C4E4
+# pc 736: Joypad $C4E5
+# pc 737: Joypad $C4E5
+# pc 738: PrintLetterDelay.checkBButton $C4E5
+# pc 739: PrintLetterDelay.buttonsNotPressed $C4E6
+# pc 740: Joypad $C4E6
+# pc 741: PrintLetterDelay.checkButtons $C4E6
+# pc 742: Joypad $C4E7
+# pc 743: PrintLetterDelay.checkButtons $C4E7
+# pc 744: PrintLetterDelay.buttonsNotPressed $C4E7
+# pc 745: PrintLetterDelay.buttonsNotPressed $C4E8
+# pc 746: Joypad $C4E8
+# pc 747: PrintLetterDelay.checkButtons $C4E8
+# pc 748: PrintLetterDelay.checkButtons $C4E9
+# pc 749: _Joypad $C4E9
+# pc 750: Joypad $C4E9
+# pc 751: _Joypad $C4EA
+# pc 752: PrintLetterDelay.checkBButton $C4EA
+# pc 753: Joypad $C4EA
+# pc 757: _Joypad $5A5F
+# pc 758: Predef $5A5F
+# pc 759: _Joypad $5A5F
+# pc 760: GetPredefPointer $7E79
+# pc 761: WaitForTextScrollButtonPress.skipAnimation $C4F2
+# pc 762: Predef $5A5F
+# pc 763: WaitForTextScrollButtonPress.loop $5A5F
+# pc 764: JoypadLowSensitivity $5A5F
+# pc 765: Predef $5A5F
+# pc 766: Predef.done $5A5F
+# pc 767: _Joypad $5A5F
+# pc 768: JoypadLowSensitivity.storeButtonState $5A5F
+# pc 769: GetPredefPointer.nocarry $5A5F
+# pc 770: Joypad $5A5F
+# pc 771: GetPredefPointer.nocarry $5A5F
+# pc 772: Joypad $5A5F
+# pc 773: _Joypad $5A5F
+# pc 823: SlideTrainerPicOffScreen.columnLoop $C471
+# pc 842: TextBoxBorder.loop $C4BE
+# pc 846: _Joypad $C4BA
+# pc 847: Joypad $C4BA
+# pc 848: Joypad $C4BA
+# pc 849: PrintLetterDelay.buttonsNotPressed $C4BB
+# pc 850: _Joypad $C4BB
+# pc 851: _Joypad $C4BB
+# pc 852: _Joypad $C4BC
+# pc 853: _Joypad $C4BC
+# pc 854: _Joypad $C4BC
+# pc 855: Joypad $C4BD
+# pc 856: _Joypad $C4BD
+# pc 857: _Joypad $C4BD
+# pc 858: _Joypad $C4BE
+# pc 859: _Joypad $C4BE
+# pc 860: Joypad $C4BE
+# pc 861: _Joypad $C4BF
+# pc 862: _Joypad $C4BF
+# pc 863: _Joypad $C4BF
+# pc 864: _Joypad $C4C0
+# pc 865: Joypad $C4C0
+# pc 866: PrintLetterDelay.buttonsNotPressed $C4C0
+# pc 867: _Joypad $C4C1
+# pc 868: _Joypad $C4C1
+# pc 869: _Joypad $C4C1
+# pc 870: _Joypad $C4C2
+# pc 871: _Joypad $C4C2
+# pc 872: Joypad $C4C2
+# pc 873: PrintLetterDelay.buttonsNotPressed $C4C3
+# pc 874: _Joypad $C4C3
+# pc 875: _Joypad $C4C3
+# pc 876: _Joypad $C4C4
+# pc 877: Joypad $C4C4
+# pc 878: _Joypad $C4C4
+# pc 879: _Joypad $C4C5
+# pc 880: _Joypad $C4C5
+# pc 881: _Joypad $C4C5
+# pc 882: Joypad $C4C6
+# pc 883: _Joypad $C4C6
+# pc 884: _Joypad $C4C6
+# pc 885: PrintLetterDelay.checkBButton $C4C7
+# pc 886: PrintLetterDelay.checkButtons $C4C7
+# pc 887: PrintLetterDelay.checkButtons $C4C7
+# pc 888: PrintLetterDelay.checkButtons $C4C8
+# pc 889: _Joypad $C4C8
+# pc 890: Joypad $C4C8
+# pc 891: FillMemory.loop $A2F3
+# pc 892: UncompressSpriteDataLoop.readNextInput $A32B
+# pc 893: UncompressSpriteDataLoop.readNextInput $A33C
+# pc 894: UncompressSpriteDataLoop.readNumberOfZerosLoop $5D82
+# pc 895: MoveToNextBufferPosition $A384
+# pc 896: WriteSpriteBitsToBuffer.offset1 $A198
+# pc 897: MoveToNextBufferPosition $A1C2
+# pc 898: WriteSpriteBitsToBuffer.offset0 $5DD4
+# pc 899: WriteSpriteBitsToBuffer $A206
+# pc 900: DifferentialDecodeNybble.noCarry $27A7
+# pc 901: DifferentialDecodeNybble.selectLowNybble $27B3
+# pc 902: SpriteDifferentialDecode.noCarry $A35B
+# pc 903: StoreSpriteOutputPointer $A32E
+# pc 904: ScaleFirstThreeSpriteColumnsByTwo.columnInnerLoop $A00D
+# pc 905: InterlaceMergeSpriteBuffers.interlaceLoop $A22F
+# pc 975: WaitForSoundToFinish.waitLoop $C02B
+# pc 976: WaitForSoundToFinish.waitLoop $C02D
+# pc 977: WaitForSoundToFinish.waitLoop $C02D
+# pc 978: WaitForSoundToFinish.waitLoop $C02C
+# pc 979: WaitForSoundToFinish.waitLoop $C02D
+# pc 980: WaitForSoundToFinish.waitLoop $C02D
+# pc 981: WaitForSoundToFinish.waitLoop $C02C
+# pc 982: WaitForSoundToFinish.waitLoop $C02A
+# pc 983: WaitForSoundToFinish.waitLoop $C02A
+# pc 984: WaitForSoundToFinish.waitLoop $C02D
+# pc 985: WaitForSoundToFinish.waitLoop $C02C
+# pc 986: WaitForSoundToFinish.waitLoop $C02A
+# pc 987: WaitForSoundToFinish.waitLoop $C02D
+# pc 988: WaitForSoundToFinish.waitLoop $C02C
+# pc 989: WaitForSoundToFinish.waitLoop $C02C
+# pc 990: WaitForSoundToFinish.waitLoop $C02D
+# pc 991: WaitForSoundToFinish.waitLoop $C02C
+# pc 992: WaitForSoundToFinish.waitLoop $C02C
+# pc 993: WaitForSoundToFinish.waitLoop $C02D
+# pc 994: WaitForSoundToFinish.waitLoop $C02C
+# pc 995: WaitForSoundToFinish.waitLoop $C02C
+# pc 996: WaitForSoundToFinish.waitLoop $C02A
+# pc 997: WaitForSoundToFinish.waitLoop $C02D
+# pc 998: WaitForSoundToFinish.waitLoop $C02B
+# pc 999: WaitForSoundToFinish.waitLoop $C02A
+# pc 1000: WaitForSoundToFinish.waitLoop $C02B
+# pc 1001: WaitForSoundToFinish.waitLoop $C02B
+# pc 1002: WaitForSoundToFinish.waitLoop $C02A
+# pc 1003: WaitForSoundToFinish.waitLoop $C02D
+# pc 1004: WaitForSoundToFinish.waitLoop $C02D
+# pc 1005: WaitForSoundToFinish.waitLoop $C02D
+# pc 1006: WaitForSoundToFinish.waitLoop $C02D
+# pc 1007: WaitForSoundToFinish.waitLoop $C02D
+# pc 1008: WaitForSoundToFinish.waitLoop $C02B
+# pc 1009: WaitForSoundToFinish.waitLoop $C02A
+# pc 1010: WaitForSoundToFinish.waitLoop $C02D
+# pc 1011: WaitForSoundToFinish.waitLoop $C02B
+# pc 1012: WaitForSoundToFinish.waitLoop $C02A
+# pc 1013: WaitForSoundToFinish.waitLoop $C02A
+# pc 1014: WaitForSoundToFinish.waitLoop $C02D
+# pc 1015: WaitForSoundToFinish.waitLoop $C02D
+# pc 1016: WaitForSoundToFinish.waitLoop $C02A
+# pc 1017: WaitForSoundToFinish.waitLoop $C02A
+# pc 1018: WaitForSoundToFinish.waitLoop $C02B
+# pc 1019: WaitForSoundToFinish.waitLoop $C02A
+# pc 1023: PlaceNextChar.NotLine $C438
+# pc 1030: JoypadLowSensitivity.storeButtonState $C4C1
+# pc 1031: _Joypad $C4C1
+# pc 1032: Joypad $C4C1
+# pc 1033: HandleDownArrowBlinkTiming.downArrowOff $C48E
+# pc 1034: HandleMenuInput_.getJoypadState $C4C1
+# pc 1035: _Joypad $C4C1
+# pc 1036: HandleMenuInput_.loop2 $C4C1
+# pc 1037: HandleMenuInput_.getJoypadState $C4C1
+# pc 1038: Joypad $C4C1
+# pc 1039: HandleMenuInput_.getJoypadState $C4C1
+# pc 1040: _Joypad $C4C1
+# pc 1041: HandleMenuInput_.loop2 $C4C1
+# pc 1042: HandleMenuInput_.getJoypadState $C4C1
+# pc 1043: Joypad $C4C1
+# pc 1044: JoypadLowSensitivity $C4C1
+# pc 1045: _Joypad $C4C1
+# pc 1046: JoypadLowSensitivity.storeButtonState $C4C1
+# pc 1047: _Joypad $C4C1
+# pc 1048: Joypad $C4C1
+# pc 1049: JoypadLowSensitivity $C4C1
+# pc 1050: _Joypad $C4C1
+# pc 1051: HandleMenuInput_.loop2 $C4C1
+# pc 1052: _Joypad $C4C1
+# pc 1053: _Joypad $C4C1
+# pc 1054: Joypad $C4C1
+# pc 1055: HandleDownArrowBlinkTiming $C48E
+# pc 1056: JoypadLowSensitivity.storeButtonState $C4C1
+# pc 1057: _Joypad $C4C1
+# pc 1058: HandleMenuInput_.getJoypadState $C4C1
+# pc 1059: Joypad $C4C1
+# pc 1060: HandleDownArrowBlinkTiming $C48E
+# pc 1061: JoypadLowSensitivity.storeButtonState $C4C1
+# pc 1062: _Joypad $C4C1
+# pc 1063: Joypad $C4C1
+# pc 1064: _Joypad $C4C1
+# pc 1065: _Joypad $C4C1
+# pc 1066: _Joypad $C4C1
+# pc 1067: _Joypad $C4C1
+# pc 1068: _Joypad $C4C1
+# pc 1069: _Joypad $C4C1
+# pc 1070: _Joypad $C4C1
+# pc 1071: HandleDownArrowBlinkTiming.downArrowOff $C48E
+# pc 1072: HandleMenuInput_.getJoypadState $C4C1
+# pc 1073: Joypad $C4C1
+# pc 1074: Joypad $C4C1
+# pc 1075: _Joypad $C4C1
+# pc 1079: _Joypad $C4C7
+# pc 1080: JoypadLowSensitivity $C4C7
+# pc 1081: _Joypad $C4C7
+# pc 1082: _Joypad $C4C7
+# pc 1083: JoypadLowSensitivity $C4C7
+# pc 1084: _Joypad $C4C7
+# pc 1085: HandleMenuInput_.getJoypadState $C4C7
+# pc 1086: Joypad $C4C7
+# pc 1087: HandleDownArrowBlinkTiming.downArrowOff $C48E
+# pc 1088: JoypadLowSensitivity.storeButtonState $C4C7
+# pc 1089: _Joypad $C4C7
+# pc 1090: Joypad $C4C7
+# pc 1091: _Joypad $C4C7
+# pc 1092: HandleMenuInput_.loop2 $C4C7
+# pc 1093: HandleDownArrowBlinkTiming $C48E
+# pc 1094: HandleDownArrowBlinkTiming $C48E
+# pc 1095: HandleDownArrowBlinkTiming.downArrowOff $C48E
+# pc 1096: HandleDownArrowBlinkTiming $C48E
+# pc 1097: HandleDownArrowBlinkTiming $C48E
+# pc 1101: HandleMenuInput_.getJoypadState $C48E
+# pc 1102: _Joypad $C4EF
+# pc 1103: _Joypad $C4EF
+# pc 1104: _Joypad $C4EF
+# pc 1105: HandleMenuInput_.getJoypadState $C4EF
+# pc 1106: _Joypad $C4EF
+# pc 1107: Joypad $C4EF
+# pc 1108: Joypad $C4EF
+# pc 1109: _Joypad $C4EF
+# pc 1110: HandleMenuInput_.getJoypadState $C4EF
+# pc 1111: HandleMenuInput_.getJoypadState $C48E
+# pc 1112: Joypad $C4EF
+# pc 1113: _Joypad $C4EF
+# pc 1114: HandleMenuInput_.getJoypadState $C4EF
+# pc 1115: JoypadLowSensitivity.noNewlyPressedButtons $C4EF
+# pc 1116: Joypad $C4EF
+# pc 1117: _Joypad $C4EF
+# pc 1118: _Joypad $C4EF
+# pc 1119: HandleMenuInput_.getJoypadState $C4EF
+# pc 1120: WaitForSoundToFinish.waitLoop $C02A
+# pc 1121: WaitForSoundToFinish.waitLoop $C02A
+# pc 1122: WaitForSoundToFinish.waitLoop $C02C
+# pc 1123: WaitForSoundToFinish.waitLoop $C02D
+# pc 1124: WaitForSoundToFinish.waitLoop $C02D
+# pc 1125: WaitForSoundToFinish.waitLoop $C02D
+# pc 1126: WaitForSoundToFinish.waitLoop $C02D
+# pc 1127: WaitForSoundToFinish.waitLoop $C02B
+# pc 1128: WaitForSoundToFinish.waitLoop $C02D
+# pc 1129: WaitForSoundToFinish.waitLoop $C02C
+# pc 1130: WaitForSoundToFinish.waitLoop $C02D
+# pc 1131: WaitForSoundToFinish.waitLoop $C02D
+# pc 1132: WaitForSoundToFinish.waitLoop $C02A
+# pc 1133: WaitForSoundToFinish.waitLoop $C02D
+# pc 1134: WaitForSoundToFinish.waitLoop $C02A
+# pc 1135: WaitForSoundToFinish.waitLoop $C02D
+# pc 1136: WaitForSoundToFinish.waitLoop $C02A
+# pc 1140: _Joypad $C4BA
+# pc 1141: PrintLetterDelay.buttonsNotPressed $C4BA
+# pc 1142: PrintLetterDelay.buttonsNotPressed $C4BA
+# pc 1143: PrintLetterDelay.checkButtons $C4BB
+# pc 1144: Joypad $C4BB
+# pc 1145: _Joypad $C4BB
+# pc 1146: _Joypad $C4BC
+# pc 1147: _Joypad $C4BC
+# pc 1148: Joypad $C4BC
+# pc 1149: PrintLetterDelay.checkButtons $C4BD
+# pc 1150: PrintLetterDelay.checkButtons $C4BD
+# pc 1151: _Joypad $C4BD
+# pc 1152: _Joypad $C4BE
+# pc 1153: Joypad $C4BE
+# pc 1154: _Joypad $C4BE
+# pc 1155: Joypad $C4BF
+# pc 1156: _Joypad $C4BF
+# pc 1157: _Joypad $C4BF
+# pc 1158: PrintLetterDelay.checkButtons $C4C0
+# pc 1159: _Joypad $C4C0
+# pc 1160: _Joypad $C4C0
+# pc 1161: _Joypad $C4C1
+# pc 1162: _Joypad $C4C1
+# pc 1163: PrintLetterDelay.checkButtons $C4C1
+# pc 1164: _Joypad $C4C2
+# pc 1165: _Joypad $C4C2
+# pc 1166: _Joypad $C4C2
+# pc 1167: Joypad $C4C3
+# pc 1168: _Joypad $C4C3
+# pc 1169: Joypad $C4C3
+# pc 1170: _Joypad $C4C4
+# pc 1171: PrintLetterDelay.buttonsNotPressed $C4C4
+# pc 1172: _Joypad $C4C4
+# pc 1173: PrintLetterDelay.checkBButton $C4C5
+# pc 1174: PrintLetterDelay.buttonsNotPressed $C4C5
+# pc 1175: _Joypad $C4C5
+# pc 1176: PrintLetterDelay.checkBButton $C4C6
+# pc 1177: _Joypad $C4C6
+# pc 1178: Joypad $C4C6
+# pc 1179: _Joypad $C4C7
+# pc 1180: PrintLetterDelay.checkButtons $C4C7
+# pc 1181: _Joypad $C4C7
+# pc 1182: PrintLetterDelay.buttonsNotPressed $C4C8
+# pc 1183: _Joypad $C4C8
+# pc 1184: _Joypad $C4C8
+# pc 1185: _Joypad $C4C9
+# pc 1186: Joypad $C4C9
+# pc 1187: _Joypad $C4C9
+# pc 1191: WaitForTextScrollButtonPress.loop $5A5F
+# pc 1192: Predef $5A5F
+# pc 1193: HandleDownArrowBlinkTiming $C4F2
+# pc 1194: Predef $5A5F
+# pc 1195: Predef.done $5A5F
+# pc 1196: _Joypad $5A5F
+# pc 1197: CableClub_Run $5A5F
+# pc 1198: JoypadLowSensitivity $5A5F
+# pc 1199: Predef.done $5A5F
+# pc 1200: GetPredefPointer $CC54
+# pc 1201: WaitForTextScrollButtonPress.skipAnimation $5A5F
+# pc 1202: WaitForSoundToFinish.waitLoop $C02D
+# pc 1203: WaitForSoundToFinish.waitLoop $C02D
+# pc 1204: WaitForSoundToFinish.waitLoop $C02A
+# pc 1205: WaitForSoundToFinish.waitLoop $C02D
+# pc 1206: WaitForSoundToFinish.waitLoop $C02D
+# pc 1207: WaitForSoundToFinish.waitLoop $C02D
+# pc 1208: WaitForSoundToFinish.waitLoop $C02D
+# pc 1209: WaitForSoundToFinish.waitLoop $C02A
+# pc 1210: WaitForSoundToFinish.waitLoop $C02D
+# pc 1211: WaitForSoundToFinish.waitLoop $C02C
+# pc 1212: WaitForSoundToFinish.waitLoop $C02D
+# pc 1213: WaitForSoundToFinish.waitLoop $C02C
+# pc 1214: WaitForSoundToFinish.waitLoop $C02D
+# pc 1215: WaitForSoundToFinish.waitLoop $C02C
+# pc 1216: WaitForSoundToFinish.waitLoop $C02B
+# pc 1217: WaitForSoundToFinish.waitLoop $C02A
+# pc 1218: WaitForSoundToFinish.waitLoop $C02B
 klatka,hJoyHeld,hJoyPressed,hJoyReleased,hRandomAdd,hRandomSub,hSCX,hSCY,rSCX,rSCY,rBGP,rOBP0,rOBP1,hRedrawRowOrColumnMode,hRedrawRowOrColumnDest,hRedrawRowOrColumnDest+1,wCurMap,wWalkCounter,wYCoord,wXCoord,wYBlockCoord,wXBlockCoord,wPlayerDirection,wPlayerMovingDirection,wPlayerLastStopDirection,wCheckFor180DegreeTurn,wMiscFlags,wMovementFlags,wStatusFlags5,wJoyIgnore,wCurrentTileBlockMapViewPointer,wCurrentTileBlockMapViewPointer+1,wMapViewVRAMPointer,wMapViewVRAMPointer+1,wXOffsetSinceLastSpecialWarp,wYOffsetSinceLastSpecialWarp,wSimulatedJoypadStatesIndex,wPlayerJumpingYScreenCoordsIndex,wTileInFrontOfPlayer,wStepCounter,wSpritePlayerStateData1,wSpritePlayerStateData1+1,wSpritePlayerStateData1+2,wSpritePlayerStateData1+3,wSpritePlayerStateData1+4,wSpritePlayerStateData1+5,wSpritePlayerStateData1+6,wSpritePlayerStateData1+7,wSpritePlayerStateData1+8,wSpritePlayerStateData1+9,wSpritePlayerStateData1+10,wSpritePlayerStateData1+11,wSpritePlayerStateData1+12,wSpritePlayerStateData2,wSpritePlayerStateData2+2,wSpritePlayerStateData2+3,wSpritePlayerStateData2+4,wSpritePlayerStateData2+5,wSpritePlayerStateData2+6,wSpritePlayerStateData2+7,wSpritePlayerStateData2+14,#wShadowOAMSprite00,#wShadowOAMSprite36,#wTileMap,#tlo,wLastMap,wDestinationWarpID,wNumberOfWarps,wWarpedFromWhichWarp,wWarpedFromWhichMap,wCurMapTileset,wCurMapHeight,wCurMapWidth,wCurrentMapHeight2,wCurrentMapWidth2,wCurMapConnections,wMapBackgroundTile,wIgnoreInputCounter,wGrassTile,wMapPalOffset,wStatusFlags6,wCurrentMapScriptFlags,#wWarpEntries,#wOverworldMap,hWY,rWY,hAutoBGTransferEnabled,hAutoBGTransferPortion,hFrameCounter,wFontLoaded,wLetterPrintingDelayFlags,wOptions,wTextDest,wTextDest+1,wCurrentMenuItem,wLastMenuItem,wMaxMenuItem,wTopMenuItemX,wTopMenuItemY,wMenuCursorLocation,wMenuCursorLocation+1,wTileBehindCursor,wBattleAndStartSavedMenuItem,wOptionsTextSpeedCursorX,wOptionsBattleAnimCursorX,wOptionsBattleStyleCursorX,wSpriteSetID,#okno,#wSpriteStateData1,#wSpriteStateData2,#wShadowOAM,rLCDC,hAutoBGTransferDest,hAutoBGTransferDest+1,hDisableJoypadPolling,hJoy5,hJoy6,hJoy7,hTileAnimations,wUpdateSpritesEnabled,wOnSGB,wCurOpponent,wTitleMonSpecies,wMoveDownSmallStarsOAMCount,wIntroNidorinoBaseTile,wBaseCoordX,wBaseCoordY,wPlayerCharacterOAMTile,wStatusFlags7,wElite4Flags,wSaveFileStatus,wCurPartySpecies,wCurSpecies,#wPlayerName,#wRivalName,#vChars0,#vChars1,#vChars2,#vBGMap0,#vBGMap1,#oam,rWX,wPlayerID,wPlayerID+1,wPlayerMoney,wPlayerMoney+1,wPlayerMoney+2,wNumBoxItems,wBoxItems,wBoxItems+1,wBoxItems+2,wPartyCount,wNumBagItems,wDestinationMap,wDefaultMap,wMenuWatchedKeys,wNamingScreenType,wAlphabetCase,wNamingScreenSubmitName,wNamingScreenNameLength,wNamingScreenLetter,wAnimCounter,wSpriteFlipped,#wStringBuffer,#wNameBuffer,#wPartyMons,#wPartyMonOT,#wPartyMonNicks,#wPokedexOwned,#wPokedexSeen,wPlayerStarter,wRivalStarter,wPartySpecies,wIsInBattle,wBattleType,wEnemyMonSpecies2,wBattleMonSpecies2,wCurEnemyLevel,wBattleResult,wNumRunAttempts,wActionResultOrTookBattleTurn,wPlayerMonNumber,wWhichPokemon,wFirstMonsNotOutYet,wEscapedFromBattle,wPartyGainExpFlags,wPartyFoughtCurrentEnemyFlags,wSavedTileAnimations,wPlayerHPBarColor,wEnemyHPBarColor,wLowHealthAlarm,wHPBarType,hWhoseTurn,hStartTileID,wRepelRemainingSteps,wNumberOfNoRandomBattleStepsLeft,wGrassRate,wWaterRate,wStatusFlags2,wStatusFlags4,wAnimationID,wForcePlayerToChooseMon,wCriticalHitOrOHKO,wMoveMissed,wTextBoxID,wDamage,wDamage+1,#wGrassMons:20,#wWaterMons:20,#wEnemyMonNick:11,#wEnemyMon:36,#wBattleMonNick:11,#wBattleMon:29,#wMiscBattleData:60,#wPlayerMonUnmodifiedLevel:39,#wBattleStatusData:24,#wPlayerMoveNum:6,#wEnemyMoveNum:6,wNorthConnectionHeader+0,wNorthConnectionHeader+3,wNorthConnectionHeader+4,wNorthConnectionHeader+5,wNorthConnectionHeader+6,wNorthConnectionHeader+7,wNorthConnectionHeader+8,wNorthConnectionHeader+9,wNorthConnectionHeader+10,wSouthConnectionHeader+0,wSouthConnectionHeader+3,wSouthConnectionHeader+4,wSouthConnectionHeader+5,wSouthConnectionHeader+6,wSouthConnectionHeader+7,wSouthConnectionHeader+8,wSouthConnectionHeader+9,wSouthConnectionHeader+10,wWestConnectionHeader+0,wWestConnectionHeader+3,wWestConnectionHeader+4,wWestConnectionHeader+5,wWestConnectionHeader+6,wWestConnectionHeader+7,wWestConnectionHeader+8,wWestConnectionHeader+9,wWestConnectionHeader+10,wEastConnectionHeader+0,wEastConnectionHeader+3,wEastConnectionHeader+4,wEastConnectionHeader+5,wEastConnectionHeader+6,wEastConnectionHeader+7,wEastConnectionHeader+8,wEastConnectionHeader+9,wEastConnectionHeader+10
 0,0,0,0,243,115,224,64,224,64,228,208,224,0,28,153,12,0,35,10,1,0,8,0,8,1,0,0,0,0,14,200,28,153,3,253,0,0,82,239,1,0,4,0,60,0,64,0,0,4,64,64,0,0,0,0,0,0,0,128,1,721976806,2944219397,2701507547,2701507547,0,2,0,0,40,0,18,10,36,20,12,11,78,82,0,1,96,1781547321,3505949543,144,144,0,0,0,0,1,3,241,196,0,1,3,5,12,169,196,127,0,0,0,0,1,3573399855,3643065341,1484521655,1746605774,227,0,156,0,1,0,0,2,1,0,0,0,0,0,120,48,0,0,0,1,176,176,9927987,1159329606,1484791366,1144655593,3468452727,2257570545,1285360215,1746605774,7,24,187,0,49,117,1,20,1,255,1,0,0,10,199,79,0,0,14,0,0,0,4228472729,4121992146,3285325976,3180052421,3868781922,3372987343,4142182671,176,177,176,0,0,0,176,5,0,0,0,0,0,0,0,1,1,2,1,2,0,0,1,0,0,0,25,0,0,8,10,0,0,0,1,0,3,4141112391,447235412,3407229152,4045166308,2324323846,2267498184,1571627333,2906758645,3803845797,1034717681,4111444156,1,232,198,16,20,35,10,189,200,0,59,200,10,10,0,0,249,198,255,0,0,0,0,0,0,0,0,255,0,0,0,0,0,0,0,0
 1,0,0,0,238,119,224,64,224,64,228,208,224,0,28,153,12,0,35,10,1,0,8,0,8,1,0,0,0,0,14,200,28,153,3,253,0,0,82,239,1,0,4,0,60,0,64,0,0,4,64,64,0,0,0,0,0,0,0,128,1,721976806,2944219397,2701507547,2701507547,0,2,0,0,40,0,18,10,36,20,12,11,77,82,0,1,96,1781547321,3505949543,144,144,0,0,0,0,1,3,241,196,0,1,3,5,12,169,196,127,0,0,0,0,1,3573399855,3643065341,1484521655,1746605774,227,0,156,0,1,0,0,2,1,0,0,0,0,0,120,48,0,0,0,1,176,176,9927987,1159329606,1484791366,1144655593,3468452727,2257570545,1285360215,1746605774,7,24,187,0,49,117,1,20,1,255,1,0,0,10,199,79,0,0,14,0,0,0,4228472729,4121992146,3285325976,3180052421,3868781922,3372987343,4142182671,176,177,176,0,0,0,176,5,0,0,0,0,0,0,0,1,1,2,1,2,0,0,1,0,0,0,25,0,0,8,10,0,0,0,1,0,3,4141112391,447235412,3407229152,4045166308,2324323846,2267498184,1571627333,2906758645,3803845797,1034717681,4111444156,1,232,198,16,20,35,10,189,200,0,59,200,10,10,0,0,249,198,255,0,0,0,0,0,0,0,0,255,0,0,0,0,0,0,0,0

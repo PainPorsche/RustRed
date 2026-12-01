@@ -343,6 +343,7 @@ pub fn load_battle_data(dir: &PokeredDir, consts: &Constants) -> AsmResult<Battl
     data.old_man_back = crate::intro::read_pic(dir, &pics, "OldManPicBack", 0, "OLD_MAN")?;
     data.ghost = crate::intro::read_pic(dir, &pics, "GhostPic", 0, "GHOST")?;
     data.anims = load_anim_data(dir, consts)?;
+    load_turn_data(dir, consts, &mut data)?;
     for (file, len, out) in [
         ("gfx/pokemon/downscaled_5x5.tilemap", 25, &mut data.downscaled_5x5),
         ("gfx/pokemon/downscaled_3x3.tilemap", 9, &mut data.downscaled_3x3),
@@ -534,6 +535,118 @@ pub fn load_anim_data(dir: &PokeredDir, consts: &Constants) -> AsmResult<rustred
     data.tiles0 = image(dir, "gfx/battle/move_anim_0.png")?.tiles();
     data.tiles1 = image(dir, "gfx/battle/move_anim_1.png")?.tiles();
     Ok(data)
+}
+
+/// Napisy z linii `li "NAPIS"` (np. `MoveNames`), w kolejności.
+fn read_li_strings(text: &str, file: &str) -> AsmResult<Vec<String>> {
+    let mut out = Vec::new();
+    for raw in text.lines() {
+        let (word, args) = keyword(strip_comment(raw));
+        if word == "li" {
+            let name = args.trim().trim_matches('"').to_owned();
+            out.push(name);
+            if out.len() > 256 {
+                return Err(invalid(file, "za dużo napisów"));
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// `TypeNames`: tabela `dw .Etykieta` (indeks = numer typu) i linie `.Etykieta: db "NAZWA@"`.
+fn read_type_names(text: &str, file: &str) -> AsmResult<Vec<String>> {
+    let mut labels = Vec::new();
+    let mut names = std::collections::HashMap::new();
+    for raw in text.lines() {
+        let line = strip_comment(raw).trim();
+        let (word, args) = keyword(line);
+        if word == "dw" {
+            labels.push(args.trim().to_owned());
+        } else if let Some(label) = word.strip_suffix(':') {
+            let (db, value) = keyword(args.trim());
+            if db == "db" {
+                names.insert(
+                    label.to_owned(),
+                    value.trim().trim_matches('"').trim_end_matches('@').to_owned(),
+                );
+            }
+        }
+        if labels.len() > 64 {
+            return Err(invalid(file, "za dużo typów"));
+        }
+    }
+    labels
+        .iter()
+        .map(|l| {
+            names
+                .get(l)
+                .cloned()
+                .ok_or_else(|| invalid(file, format!("brak {l}")))
+        })
+        .collect()
+}
+
+/// Dane tury walki (ETAP R9b1): nazwy ruchów i typów, skuteczność typów, modyfikatory statystyk, ruchy z wysokim
+/// krytykiem, gramatyka „used”, tilemapa obrazka, listy efektów.
+///
+/// # Errors
+/// Błąd odczytu albo parsowania z nazwą pliku.
+pub fn load_turn_data(dir: &PokeredDir, consts: &Constants, data: &mut BattleData) -> AsmResult<()> {
+    data.move_names_bank = crate::symbole::bank("MoveNames").unwrap_or(0);
+    let names_file = "data/moves/names.asm";
+    data.move_names = read_li_strings(&asm(dir, names_file)?, names_file)?;
+    let types_file = "data/types/names.asm";
+    data.type_names = read_type_names(&asm(dir, types_file)?, types_file)?;
+    let tm_file = "data/types/type_matchups.asm";
+    data.type_effects = read_terminated(&asm(dir, tm_file)?, "TypeEffects", consts)
+        .and_then(|b| rows::<3>(&b, "TypeEffects"))
+        .map_err(|e| e.in_file(tm_file))?;
+    let sm_file = "data/battle/stat_modifiers.asm";
+    data.stat_mod_ratios = read_label_bytes(&asm(dir, sm_file)?, "StatModifierRatios", consts)
+        .and_then(|b| rows::<2>(&b, "StatModifierRatios"))
+        .map_err(|e| e.in_file(sm_file))?;
+    let hc_file = "data/battle/critical_hit_moves.asm";
+    data.high_crit_moves =
+        read_terminated(&asm(dir, hc_file)?, "HighCriticalMoves", consts).map_err(|e| e.in_file(hc_file))?;
+    let gr_file = "data/moves/grammar.asm";
+    let grammar =
+        read_label_bytes(&asm(dir, gr_file)?, "MoveGrammar", consts).map_err(|e| e.in_file(gr_file))?;
+    data.move_grammar = grammar
+        .split(|b| *b == 0)
+        .take_while(|set| set.first() != Some(&0xFF))
+        .map(<[u8]>::to_vec)
+        .collect();
+    data.front_tilemap = dir.read("gfx/pokemon/front.tilemap", FileKind::Blocks)?;
+    if data.front_tilemap.len() != 49 {
+        return Err(invalid("gfx/pokemon/front.tilemap", "oczekiwano 49 bajtów"));
+    }
+    let lists = [
+        ("data/battle/residual_effects_1.asm", "ResidualEffects1"),
+        ("data/battle/residual_effects_2.asm", "ResidualEffects2"),
+        ("data/battle/always_happen_effects.asm", "AlwaysHappenSideEffects"),
+        ("data/battle/set_damage_effects.asm", "SetDamageEffects"),
+        ("data/battle/special_effects.asm", "SpecialEffectsCont"),
+    ];
+    let mut out = Vec::new();
+    for (file, label) in lists {
+        out.push(read_terminated(&asm(dir, file)?, label, consts).map_err(|e| e.in_file(file))?);
+    }
+    let special_file = "data/battle/special_effects.asm";
+    let mut special = read_label_bytes(&asm(dir, special_file)?, "SpecialEffects", consts)
+        .map_err(|e| e.in_file(special_file))?;
+    special.extend(out.get(4).cloned().unwrap_or_default());
+    data.effect_lists = rustred_core::data::EffectLists {
+        residual1: out.first().cloned().unwrap_or_default(),
+        residual2: out.get(1).cloned().unwrap_or_default(),
+        always_happen: out.get(2).cloned().unwrap_or_default(),
+        set_damage: out.get(3).cloned().unwrap_or_default(),
+        special_cont: out.get(4).cloned().unwrap_or_default(),
+        special,
+    };
+    if data.move_names.len() < 165 || data.stat_mod_ratios.len() != 13 {
+        return Err(invalid(names_file, "za mało ruchów albo modyfikatorów"));
+    }
+    Ok(())
 }
 
 #[cfg(test)]

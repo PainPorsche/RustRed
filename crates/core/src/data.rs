@@ -135,6 +135,41 @@ pub struct BattleData {
     pub downscaled_5x5: Vec<u8>,
     /// `DownscaledMonTiles_3x3`.
     pub downscaled_3x3: Vec<u8>,
+    /// `MoveNames` (indeks = numer ruchu − 1), bez `@` (ETAP R9b1).
+    pub move_names: Vec<String>,
+    /// `BANK(MoveNames)` (`wPredefBank` w `GetName`).
+    pub move_names_bank: u8,
+    /// `TypeNames` (indeks = numer typu).
+    pub type_names: Vec<String>,
+    /// `TypeEffects`: (typ ataku, typ obrońcy, mnożnik × 10).
+    pub type_effects: Vec<[u8; 3]>,
+    /// `StatModifierRatios`: (licznik, mianownik) dla modyfikatora 1–13.
+    pub stat_mod_ratios: Vec<[u8; 2]>,
+    /// `HighCriticalMoves`.
+    pub high_crit_moves: Vec<u8>,
+    /// `MoveGrammar`: zbiory ruchów gramatyki 0–3 (pozostałe — 4).
+    pub move_grammar: Vec<Vec<u8>>,
+    /// `MonTiles` (`gfx/pokemon/front.tilemap`, 7 × 7).
+    pub front_tilemap: Vec<u8>,
+    /// Listy efektów ruchów (`data/battle/*.asm`).
+    pub effect_lists: EffectLists,
+}
+
+/// Listy efektów ruchów sterujące `ExecutePlayerMove`/`ExecuteEnemyMove` (ETAP R9b1).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct EffectLists {
+    /// `ResidualEffects1` (bez obrażeń i testu celności).
+    pub residual1: Vec<u8>,
+    /// `ResidualEffects2` (po animacji, zamiast obrażeń).
+    pub residual2: Vec<u8>,
+    /// `AlwaysHappenSideEffects`.
+    pub always_happen: Vec<u8>,
+    /// `SpecialEffects` razem z `SpecialEffectsCont` (jak `IsInArray` do $FF).
+    pub special: Vec<u8>,
+    /// `SpecialEffectsCont`.
+    pub special_cont: Vec<u8>,
+    /// `SetDamageEffects`.
+    pub set_damage: Vec<u8>,
 }
 
 /// Dane animacji walki (ETAP R9a): polecenia, podanimacje, bloki klatek, współrzędne, efekty specjalne, kafelki.
