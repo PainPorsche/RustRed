@@ -1,8 +1,8 @@
 # RustRed — postęp i zasady pracy (przekazanie do nowej sesji)
 
-Stan na 2026-12-01 (po R9b1). Plan kroków ze statusami: [PLAN.md](PLAN.md). Sprawdzone: `cargo test --workspace`
-z `POKERED_DIR` → 202 testy, 0 nieudanych; clippy, rustdoc, fmt, `cargo deny`, gitleaks bez uwag; `cargo audit` —
-ostrzeżenie o wycofanym `sha2 0.11.2` (do decyzji właściciela).
+Stan na 2026-12-01 (po R9b1, wydanie v0.4.0). Plan kroków ze statusami: [PLAN.md](PLAN.md). Sprawdzone:
+`cargo test --workspace` z `POKERED_DIR` → 202 testy, 0 nieudanych; clippy, rustdoc, fmt, `cargo deny`, `cargo audit`,
+gitleaks bez uwag (`sha2` 0.11.2, wycofane z crates.io, zastąpione przez 0.11.3).
 
 ## Stan
 
@@ -56,7 +56,7 @@ Windows/Linux.
 | — | tryb ciemny, PL/EN, O projekcie, Zakończ | ✅ (etap W) | — |
 | — | zapamiętywanie ustawień | ❌ brak (wszystko do zamknięcia okna) | R15 |
 
-Repozytorium: `github.com/PainPorsche/RustRed` (publiczne od 2026-11-28, wydania v0.1.0–v0.3.0, D52; pobieranie danych gry — D61).
+Repozytorium: `github.com/PainPorsche/RustRed` (publiczne od 2026-11-28, wydania v0.1.0–v0.4.0, D52; pobieranie danych gry — D61).
 
 ## Decyzje techniczne i architektoniczne (nie zmieniać)
 

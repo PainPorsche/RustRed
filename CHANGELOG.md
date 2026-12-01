@@ -6,11 +6,13 @@
 
 ### [Unreleased]
 
+### [0.4.0] - 2026-12-01
+
 #### Dodano
 - ETAP R9a: dzikie walki — spotkanie w trawie (częstość i sloty z pokered), przejście z błyskami, wsunięcie
   sylwetek, „Wild X appeared!”, wypuszczenie Pokémona z animacją Poké Balla, HUD z paskami HP, menu walki
   FIGHT/PkMn/ITEM/RUN, ucieczka „Got away safely!” i powrót na mapę — klatka w klatkę z emulatorem (golden trace 1503
-  klatek). Tura walki, drużyna, torba i łapanie — kolejne kroki (R9b–R9d).
+  klatek). Drużyna, torba i łapanie — kolejne kroki (R12).
 - W launcherze przyciski **Dzika walka** (#16: walka z losowym Pokémonem bieżącej mapy) i **Następny dziki** (#18:
   kolejne pole trawy na mapie). Opis: [docs/etapy/ETAP-R9a.md](docs/etapy/ETAP-R9a.md).
 - ETAP R9m: czasy pojawiania się obrazków i krzyków w walce dla wszystkich 151 gatunków zmierzone w emulatorze —
@@ -20,6 +22,10 @@
   mrugnięcie i potrząsanie ekranem przy wyłączonych animacjach, omdlenie przeciwnika, doświadczenie z awansem
   i powrót na mapę — klatka w klatkę z emulatorem (golden trace 2977 klatek). Statusy, pozostałe efekty ruchów, nauka
   ruchu, ewolucja i porażka — kolejny krok. Opis: [docs/etapy/ETAP-R9b1.md](docs/etapy/ETAP-R9b1.md).
+
+#### Bezpieczeństwo
+- `sha2` 0.11.2 (wersja wycofana z crates.io) zastąpione przez 0.11.3 — sprawdzanie sum SHA-256 przy „Pobierz dane
+  gry”.
 
 ### [0.3.0] - 2026-11-29
 
@@ -179,11 +185,13 @@
 
 ### [Unreleased]
 
+### [0.4.0] - 2026-12-01
+
 #### Added
 - Stage R9a: wild battles — grass encounters (rates and slots from pokered), flashing transition, sliding
   silhouettes, “Wild X appeared!”, sending out the Pokémon with the Poké Ball animation, HUD with HP bars, the
   FIGHT/PkMn/ITEM/RUN battle menu, “Got away safely!” and the return to the map — frame for frame with the emulator
-  (1503-frame golden trace). Battle turns, party, bag and catching come next (R9b–R9d).
+  (1503-frame golden trace). Party, bag and catching come next (R12).
 - Launcher buttons **Wild battle** (#16: battle a random Pokémon of the current map) and **Next wild** (#18: next
   grass tile on the map). Details: [docs/etapy/ETAP-R9a.md](docs/etapy/ETAP-R9a.md).
 - Stage R9m: battle timings of pictures and cries for all 151 species measured in the emulator — every wild
@@ -193,6 +201,9 @@
   and screen shaking with animations off, the enemy fainting, experience with level-ups and the return to the map —
   frame for frame with the emulator (2977-frame golden trace). Status conditions, other move effects, learning moves,
   evolution and losing come next. Details: [docs/etapy/ETAP-R9b1.md](docs/etapy/ETAP-R9b1.md).
+
+#### Security
+- `sha2` 0.11.2 (a version yanked from crates.io) replaced with 0.11.3 — SHA-256 checks in “Download game data”.
 
 ### [0.3.0] - 2026-11-29
 

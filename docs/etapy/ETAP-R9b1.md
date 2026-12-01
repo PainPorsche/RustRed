@@ -70,7 +70,7 @@ Windows/Linux.
 
 | # | Waga | Miejsce | Znalezisko | Stan |
 |---|---|---|---|---|
-| 1 | niska | `Cargo.lock` (`sha2 0.11.2`) | wersja wycofana (yanked) z crates.io — `cargo audit` ostrzega, `cargo deny` przepuszcza; bez znanej podatności (RUSTSEC) | do decyzji właściciela (aktualizacja wymaga sieci) |
+| 1 | średnia | `Cargo.lock` (`sha2 0.11.2`) | wersja wycofana (yanked) z crates.io — `cargo audit` ostrzega, `cargo deny` **blokuje** (CI czerwone od `424d418`; wcześniejszy zapis „przepuszcza” był błędny); bez znanej podatności (RUSTSEC) | poprawione przed v0.4.0: `sha2 0.11.3` |
 
 Nowe parsery (`load_turn_data`, linie `# pc`, `# przerwane losowanie`, `# przerwanie przycisków`) zwracają `Result`
 z limitem linii; etykiety `# pc` tylko ze znaków `[A-Za-z0-9_.]`, do 64 znaków. Wyrocznie działają tylko w testach.

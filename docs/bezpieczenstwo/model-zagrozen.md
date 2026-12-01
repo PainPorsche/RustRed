@@ -1,6 +1,6 @@
 # Model zagrożeń RustRed
 
-Stan: v0.3.0 (2026-11-29: pobieranie danych gry, D61; pierwsza wersja w ETAPIE R1). Krok 1 z zasad przeglądu bezpieczeństwa właściciela projektu, zastosowany **projektowo**:
+Stan: v0.4.0 (2026-12-01; pobieranie danych gry od v0.3.0, D61; pierwsza wersja w ETAPIE R1). Krok 1 z zasad przeglądu bezpieczeństwa właściciela projektu, zastosowany **projektowo**:
 to nowy kod, więc wymagania poniżej obowiązują od pierwszego commita.
 
 ## Rozpoznanie
@@ -9,7 +9,7 @@ to nowy kod, więc wymagania poniżej obowiązują od pierwszego commita.
 |---|---|
 | Język / framework | Rust 1.100.0 (edycja 2024), GUI `eframe/egui` od ETAPU R3 |
 | Typ aplikacji | aplikacja desktopowa, jeden proces; dodatkowo narzędzie wiersza poleceń `rustred-headless` |
-| Dystrybucja | źródła; binarki z GitHub Releases (workflow przygotowany, nieuruchamiany): macOS (uniwersalna, podpis ad hoc + Hardened Runtime), Linux, Windows |
+| Dystrybucja | źródła; binarki z GitHub Releases (`release.yml` przy każdym wydaniu: `SHA256SUMS`, atestacja): macOS (uniwersalna, podpis ad hoc + Hardened Runtime), Linux, Windows |
 | Zależności | `png` 0.18 (D25), `eframe`/`egui` 0.37 w launcherze — bez schowka, linków i zapisu ustawień (D30); `ureq` 3.5 + `rustls` (ring, `webpki-roots`), `flate2` (miniz_oxide), `tar`, `sha2` w launcherze do pobierania danych (D61); w testach `proptest`, `tempfile`; narzędzie deweloperskie `rustred-golden`: emulator `boytacean` 0.15 (D29, poza wydaniami); każda nowa → `docs/DECYZJE.md` + `cargo-deny` |
 | Sieć | tylko przycisk „Pobierz dane gry” (D61): jedno HTTPS do `codeload.github.com` na kliknięcie, bez przekierowań; `ureq`/`rustls` dozwolone w `deny.toml` tylko w launcherze, inne crate'y sieciowe zakazane |
 | Uprawnienia | brak `sudo`, brak hasła; dostęp tylko do katalogu pokered (odczyt), katalogu danych aplikacji i plików wskazanych w oknie wyboru. Na macOS pokered w `~/Documents` może wywołać systemowe pytanie o dostęp do folderu (TCC) |

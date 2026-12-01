@@ -13,11 +13,12 @@ RustRed zastępuje projekt PyRed [Hardware] (Python), który służy tylko jako 
 
 ![RustRed — okno w trybie jasnym (PL)](assets/zrzut_pl.png)
 
-> **Stan: ETAP R7b — przemowa Oaka i imiona.** „Odpal grę” włącza konsolę: ekran copyright, logo Game Freak, walka
-> Nidorino z Gengarem, ekran tytułowy i menu główne, a po NEW GAME — przemowa profesora Oaka, wybór albo wpisanie imion
-> gracza i rywala i wejście do pokoju Reda. Dalej można chodzić po całym świecie (schody, drzwi, przejścia map, LOKACJE), czytać tabliczki, rozmawiać z NPC,
-> otwierać menu START i OPTION — dokładnie jak na Game Boyu, co potwierdza porównanie z emulatorem klatka po klatce.
-> Przełącznik PAIN | PORSCHE (szybki tekst) pod opisem w oknie. Fabuła i walki to kolejne etapy. Plan:
+> **Stan: ETAP R9 — dzikie walki (v0.4.0).** „Odpal grę” włącza konsolę: ekran copyright, logo Game Freak, walka
+> Nidorino z Gengarem, ekran tytułowy i menu główne, a po NEW GAME — przemowa profesora Oaka, imiona, pokój Reda, Oak
+> prowadzący do laboratorium i wybór startera. Można chodzić po całym świecie (schody, drzwi, przejścia map, LOKACJE),
+> czytać tabliczki, rozmawiać z NPC, otwierać menu START i OPTION, a w trawie walczyć z dzikimi Pokémonami: uciec albo
+> atakować do zwycięstwa (obrażenia, doświadczenie, awans) — dokładnie jak na Game Boyu, co potwierdza porównanie
+> z emulatorem klatka po klatce. Statusy, przegrana, łapanie i trenerzy to kolejne etapy. Plan:
 > [docs/PLAN.md](docs/PLAN.md).
 
 ### Funkcje
@@ -89,7 +90,7 @@ porównującymi pamięć z emulatorem klatka po klatce.
 | R7b | Przemowa Oaka, wybór i wpisywanie imion, wejście do pokoju Reda | ✅ 2026-11-28 |
 | R8a | Oak zatrzymuje gracza i prowadzi do laboratorium: skrypty map, ruch skryptowy NPC, mowa w laboratorium | ✅ 2026-11-29 (v0.2.0) |
 | R8b | Wybór startera: strona Pokédexu, YES/NO, przezwisko, drużyna, rywal wyzywa | ✅ 2026-11-29 (v0.2.0) |
-| R9 | Dzikie walki: spotkanie w trawie, przejście, menu walki, ucieczka i tura do zwycięstwa (obrażenia Gen 1, krytyk, celność, typy, zmiany statystyk, doświadczenie); w launcherze Dzika walka i Następny dziki | ✅ 2026-12-01 |
+| R9 | Dzikie walki: spotkanie w trawie, przejście, menu walki, ucieczka i tura do zwycięstwa (obrażenia Gen 1, krytyk, celność, typy, zmiany statystyk, doświadczenie); w launcherze Dzika walka i Następny dziki | ✅ 2026-12-01 (v0.4.0) |
 | R10 | Statusy i efekty ruchów, nauka ruchu, ewolucja, omdlenie Pokémona gracza i porażka | planowany |
 | R11 | Animacje ataków i przyspieszacze PORSCHE (szybkie walki, animacje 4×, A pomija) | planowany |
 | R12 | Drużyna, torba i łapanie w walce | planowany |
@@ -213,12 +214,13 @@ RustRed replaces the PyRed [Hardware] project (Python), which serves only as an 
 
 ![RustRed — window in dark mode (EN)](assets/zrzut_en.png)
 
-> **Status: stage R7b — Oak's speech and names.** “Run game” powers on the console: copyright screen, Game Freak logo,
-> Nidorino vs Gengar fight, title screen and main menu, and after NEW GAME — Professor Oak's speech, choosing or typing
-> the player's and rival's names and entering Red's room. From there you can walk around the whole world (stairs, doors, map transitions, LOCATIONS), read signs, talk to NPCs,
-> open the START menu and OPTION — exactly like on a Game Boy, confirmed by a frame-by-frame comparison with an
-> emulator. A PAIN | PORSCHE switch (instant text) sits under the description. The story and battles are the next
-> stages. Plan (Polish): [docs/PLAN.md](docs/PLAN.md).
+> **Status: stage R9 — wild battles (v0.4.0).** “Run game” powers on the console: copyright screen, Game Freak logo,
+> Nidorino vs Gengar fight, title screen and main menu, and after NEW GAME — Professor Oak's speech, names, Red's room,
+> Oak leading you to the lab and choosing a starter. You can walk around the whole world (stairs, doors, map
+> transitions, LOCATIONS), read signs, talk to NPCs, open the START menu and OPTION, and fight wild Pokémon in the
+> grass: run away or attack until you win (damage, experience, level-ups) — exactly like on a Game Boy, confirmed by a
+> frame-by-frame comparison with an emulator. Status conditions, losing, catching and trainers are the next stages.
+> Plan (Polish): [docs/PLAN.md](docs/PLAN.md).
 
 ### Features
 
@@ -288,7 +290,7 @@ compare memory with an emulator frame by frame.
 | R7b | Oak's speech, choosing and typing names, entering Red's room | ✅ 2026-11-28 |
 | R8a | Oak stops the player and leads them to the lab: map scripts, scripted NPC movement, speech in the lab | ✅ 2026-11-29 (v0.2.0) |
 | R8b | Choosing a starter: Pokédex page, YES/NO, nickname, party, the rival's challenge | ✅ 2026-11-29 (v0.2.0) |
-| R9 | Wild battles: grass encounter, transition, battle menu, running away and a turn to victory (Gen 1 damage, critical hits, accuracy, types, stat changes, experience); Wild battle and Next wild in the launcher | ✅ 2026-12-01 |
+| R9 | Wild battles: grass encounter, transition, battle menu, running away and a turn to victory (Gen 1 damage, critical hits, accuracy, types, stat changes, experience); Wild battle and Next wild in the launcher | ✅ 2026-12-01 (v0.4.0) |
 | R10 | Status conditions and move effects, learning moves, evolution, the player's Pokémon fainting and losing | planned |
 | R11 | Attack animations and PORSCHE speed-ups (quick battles, 4× animations, A skips) | planned |
 | R12 | Party, bag and catching in battle | planned |

@@ -1,7 +1,7 @@
 name: Release
 
 # Pliki wydania budowane z otagowanego kodu po opublikowaniu wydania na GitHubie.
-# Przygotowane w ETAPIE R1, jeszcze nieuruchamiane.
+# Przygotowane w ETAPIE R1; uruchamiane przy każdym wydaniu od v0.1.0.
 
 on:
   release:
