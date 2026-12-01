@@ -374,6 +374,9 @@ pub struct TraceFile {
     /// `DelayFrame` — linie `# pc K: Etykieta $HL` (ETAP R9b1; wyrocznia
     /// [`crate::home::update_sprites::work_vblank_at`]).
     pub vblank_labels: Vec<(usize, String, u16)>,
+    /// Rejestry BC i DE oraz przesunięcie PC od etykiety kodu przerwanego w klatkach z [`TraceFile::vblank_labels`] —
+    /// opcjonalne pola linii `# pc K: Etykieta $HL $BC $DE +N` (ETAP R11; starsze trace'y ich nie mają).
+    pub vblank_regs: Vec<(usize, u16, u16, u16)>,
 }
 
 impl TraceFile {
@@ -452,8 +455,20 @@ impl TraceFile {
                     trace.randoms.push((key, add, sub));
                 }
             } else if let Some(rest) = line.strip_prefix("# pc ") {
+                let mut extra = None;
                 let parsed = rest.split_once(':').and_then(|(k, v)| {
-                    let (label, hl) = v.trim().split_once(' ')?;
+                    let (label, regs) = v.trim().split_once(' ')?;
+                    let (hl, rest) = regs.trim().split_once(' ').unwrap_or((regs, ""));
+                    if !rest.trim().is_empty() {
+                        let mut fields = rest.split_whitespace();
+                        let bc = u16::try_from(parse_number(fields.next()?)?).ok()?;
+                        let de = u16::try_from(parse_number(fields.next()?)?).ok()?;
+                        let offset = fields.next()?.strip_prefix('+')?.parse::<u16>().ok()?;
+                        if fields.next().is_some() {
+                            return None;
+                        }
+                        extra = Some((bc, de, offset));
+                    }
                     let ok = !label.is_empty()
                         && label.len() <= 64
                         && label
@@ -467,6 +482,9 @@ impl TraceFile {
                 };
                 if trace.vblank_labels.len() >= MAX_LINES {
                     return err(line_no, "za dużo przerwań");
+                }
+                if let Some((bc, de, offset)) = extra {
+                    trace.vblank_regs.push((entry.0, bc, de, offset));
                 }
                 trace.vblank_labels.push(entry);
             } else if let Some(rest) = line.strip_prefix("# przerwanie przycisków ") {
@@ -629,7 +647,14 @@ impl TraceFile {
             let _ = writeln!(out, "# przerwanie przycisków {key}");
         }
         for (key, label, hl) in &self.vblank_labels {
-            let _ = writeln!(out, "# pc {key}: {label} ${hl:04X}");
+            match self.vblank_regs.iter().find(|(k, _, _, _)| k == key) {
+                Some((_, bc, de, offset)) => {
+                    let _ = writeln!(out, "# pc {key}: {label} ${hl:04X} ${bc:04X} ${de:04X} +{offset}");
+                }
+                None => {
+                    let _ = writeln!(out, "# pc {key}: {label} ${hl:04X}");
+                }
+            }
         }
         out.push_str("klatka");
         for column in &self.columns {
@@ -739,7 +764,11 @@ mod tests {
             stat_interrupts: vec![(1, 2)],
             random_interrupts: vec![(2, 88, 244)],
             joypad_interrupts: vec![0, 1],
-            vblank_labels: vec![(1, "DrawHPBar.fill".into(), 0xC4D5)],
+            vblank_labels: vec![
+                (1, "DrawHPBar.fill".into(), 0xC4D5),
+                (2, "GetName.nextChar".into(), 0x4075),
+            ],
+            vblank_regs: vec![(2, 0x4901, 0xCCF6, 3)],
         };
         let parsed = TraceFile::parse(&trace.to_csv()).unwrap();
         assert_eq!(parsed, trace);

@@ -801,6 +801,20 @@ fn symbole_zgodne_z_pokered_sym() {
     }
 }
 
+/// ETAP R11: `TypeNames` z rozwiniętym `REPT` — indeks = numer typu (FIRE $14, GRASS $16, DRAGON $1A).
+#[test]
+fn nazwy_typow_wedlug_numeru() {
+    let Some(dir) = pokered() else { return };
+    let data = rustred_asm::loader::load_game_data(&dir).unwrap();
+    let names = &data.battle.type_names;
+    assert_eq!(names.len(), 0x1B);
+    assert_eq!(names[0x08], "GHOST");
+    assert_eq!(names[0x09], "NORMAL");
+    assert_eq!(names[0x14], "FIRE");
+    assert_eq!(names[0x16], "GRASS");
+    assert_eq!(names[0x1A], "DRAGON");
+}
+
 #[test]
 fn stale_walki_zgadzaja_sie_z_pokered() {
     let Some(dir) = pokered() else { return };

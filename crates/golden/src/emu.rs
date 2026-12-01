@@ -442,7 +442,7 @@ impl Emulator {
         plan: &RecordPlan,
         resolve: impl Fn(&str) -> Result<u16, String>,
         event: impl Fn(&str) -> Result<(u16, u8), String>,
-        pcs: &mut Vec<(u8, u16, u16)>,
+        pcs: &mut Vec<(u8, u16, u16, u16, u16)>,
     ) -> Result<TraceFile, String> {
         let mut trace = TraceFile {
             columns: plan.columns.iter().map(|(name, _)| name.clone()).collect(),
@@ -475,7 +475,8 @@ impl Emulator {
                                 .rows
                                 .push(plan.columns.iter().map(|(_, s)| self.sample(*s)).collect());
                             let (bank, pc) = self.interrupted_pc(plan);
-                            pcs.push((bank, pc, self.gb.cpu_i().hl()));
+                            let cpu = self.gb.cpu_i();
+                            pcs.push((bank, pc, cpu.hl(), cpu.bc(), cpu.de()));
                             if let Some((from, to, address, len)) = self.ram_dump
                                 && (from..=to).contains(&(trace.rows.len() - 1))
                             {

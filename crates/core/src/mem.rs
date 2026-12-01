@@ -1075,6 +1075,9 @@ pub struct Gb {
     pub joypad_interrupts: Option<Vec<usize>>,
     /// Procedura, w której VBlank przerwał pracę, dla klatek golden trace'u (ETAP R9b1; `None` w grze).
     pub vblank_labels: Option<std::collections::HashMap<usize, (String, u16)>>,
+    /// Rejestry BC i DE oraz przesunięcie PC od etykiety kodu przerwanego przez VBlank z wyroczni `# pc` (ETAP R11;
+    /// `None` w grze i w starszych trace'ach).
+    pub vblank_regs: Option<std::collections::HashMap<usize, (u16, u16, u16)>>,
     /// Wejścia w `CalcStat` od ostatniego VBlank (do porównania z [`Gb::stat_interrupts`]).
     pub calc_stat_calls: u8,
     /// VBlank wypada w środku następnego `_Joypad` (po `hJoyReleased`/`hJoyPressed`, przed `hJoyHeld`) — praca
@@ -1529,6 +1532,7 @@ impl Gb {
             stat_interrupts: None,
             joypad_interrupts: None,
             vblank_labels: None,
+            vblank_regs: None,
             calc_stat_calls: 0,
             vblank_in_next_joypad: false,
             sound_end: 0,

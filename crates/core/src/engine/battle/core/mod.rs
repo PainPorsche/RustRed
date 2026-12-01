@@ -1,5 +1,6 @@
 //! `engine/battle/core.asm`: `CopyUncompressedPicToHL` (ETAP R7a: Pokémon na ekranie tytułowym).
 
+pub mod status;
 pub mod turn;
 
 use crate::engine::battle::animations::write_tile;
@@ -784,19 +785,40 @@ fn load_battle_mon_from_party(gb: &mut Gb) {
 /// Kary za paraliż (szybkość / 4) i oparzenie (atak / 2), najmniej 1; `whose` = 1 — Pokémon gracza.
 ///
 /// # Źródło asm
-/// `engine/battle/core.asm` → `ApplyBurnAndParalysisPenalties`, `QuarterSpeedDueToParalysis`,
-/// `HalveAttackDueToBurn` (`hWhoseTurn` = `whose`; przy 0 kary dostaje przeciwnik).
+/// `engine/battle/core.asm` → `ApplyBurnAndParalysisPenalties` (`hWhoseTurn` = `whose`; przy 0 kary dostaje
+/// przeciwnik).
 pub(crate) fn apply_burn_and_paralysis_penalties(gb: &mut Gb, whose: u8) {
     gb.w8(H_WHOSE_TURN, whose);
-    let (status, speed, attack) = if whose == 0 {
-        (W_ENEMY_MON_STATUS, W_ENEMY_MON_SPEED, W_ENEMY_MON_ATTACK)
+    quarter_speed_due_to_paralysis(gb);
+    halve_attack_due_to_burn(gb);
+}
+
+/// Szybkość / 4 (najmniej 1) sparaliżowanego Pokémona strony, której nie jest tura (`hWhoseTurn`).
+///
+/// # Źródło asm
+/// `engine/battle/core.asm` → `QuarterSpeedDueToParalysis`.
+pub(crate) fn quarter_speed_due_to_paralysis(gb: &mut Gb) {
+    let (status, speed) = if gb.r8(H_WHOSE_TURN) == 0 {
+        (W_ENEMY_MON_STATUS, W_ENEMY_MON_SPEED)
     } else {
-        (W_BATTLE_MON_STATUS, W_BATTLE_MON_SPEED, W_BATTLE_MON_ATTACK)
+        (W_BATTLE_MON_STATUS, W_BATTLE_MON_SPEED)
     };
     if gb.r8(status) & (1 << PAR) != 0 {
         let value = (gb.r16be(speed) >> 2).max(1);
         gb.w16be(speed, value);
     }
+}
+
+/// Atak / 2 (najmniej 1) oparzonego Pokémona strony, której nie jest tura (`hWhoseTurn`).
+///
+/// # Źródło asm
+/// `engine/battle/core.asm` → `HalveAttackDueToBurn`.
+pub(crate) fn halve_attack_due_to_burn(gb: &mut Gb) {
+    let (status, attack) = if gb.r8(H_WHOSE_TURN) == 0 {
+        (W_ENEMY_MON_STATUS, W_ENEMY_MON_ATTACK)
+    } else {
+        (W_BATTLE_MON_STATUS, W_BATTLE_MON_ATTACK)
+    };
     if gb.r8(status) & (1 << BRN) != 0 {
         let value = (gb.r16be(attack) >> 1).max(1);
         gb.w16be(attack, value);
@@ -937,16 +959,46 @@ pub(crate) enum HudVblank {
     Labels,
     /// Tylko HUD gracza: `_Divide` długości paska w `DrawHP` (wyrocznia `# pc`; w grze bez VBlank).
     PlayerHpLength,
+    /// `_Multiply` / `_Divide` długości paska gracza (w `DrawHP`) i przeciwnika (wyrocznia `# pc`; w grze bez VBlank;
+    /// ETAP R11 — HUD-y na końcu tury).
+    HpLengths,
+}
+
+/// VBlank w liczeniu długości paska HP (`Multiply`, `_Multiply`, `Divide`, `_Divide` — wyrocznia `# pc`; w grze bez;
+/// ETAP R11). Praca przed zapisem paska nie zmienia pamięci poza rejestrami HRAM mnożenia, więc miejsce jest jedno.
+async fn hp_length_vblank(gb: &mut Gb) {
+    for label in ["Multiply", "_Multiply", "Divide", "_Divide"] {
+        crate::home::update_sprites::work_vblank_at(gb, label, false).await;
+    }
 }
 
 /// [`draw_huds_and_hp_bars`] z wybranym miejscem `VBlank`.
 pub(crate) async fn draw_huds_and_hp_bars_at(gb: &mut Gb, vblank: HudVblank) {
     draw_player_hud_and_hp_bar_split(gb, vblank).await;
-    draw_enemy_hud(gb);
+    if matches!(vblank, HudVblank::Labels | HudVblank::HpLengths) {
+        draw_enemy_hud_split(gb).await;
+    } else {
+        draw_enemy_hud(gb);
+    }
+    if matches!(vblank, HudVblank::Labels | HudVblank::HpLengths) {
+        // ETAP R11: przygotowanie dzielenia w samym `DrawEnemyHUDAndHPBar` (wyrocznia `# pc`; w grze bez).
+        for label in ["DrawEnemyHUDAndHPBar.hpNonzero", "DrawEnemyHUDAndHPBar.doDivide"] {
+            crate::home::update_sprites::work_vblank_at(gb, label, false).await;
+        }
+    }
     if vblank == HudVblank::Labels {
+        // ETAP R11: VBlank bywa też wcześniej — w mnożeniu HP × 48 (wyrocznia `# pc`; w grze bez).
+        hp_length_vblank(gb).await;
         crate::home::update_sprites::work_vblank_at(gb, "_Divide", true).await;
     }
-    draw_enemy_hp_bar(gb);
+    if vblank == HudVblank::HpLengths {
+        hp_length_vblank(gb).await;
+    }
+    if vblank == HudVblank::None {
+        draw_enemy_hp_bar(gb);
+    } else {
+        draw_enemy_hp_bar_split(gb).await;
+    }
 }
 
 /// HUD gracza: ramka, nazwa, status albo poziom, pasek HP z liczbami, kolor paska i alarm niskiego HP.
@@ -968,7 +1020,15 @@ pub(crate) async fn draw_player_hud_and_hp_bar_at(gb: &mut Gb, vblank: HudVblank
 /// `Delay3` w `PrintEmptyString` — kopie `wTileMap` — przekracza klatkę).
 async fn draw_player_hud_and_hp_bar_split(gb: &mut Gb, vblank: HudVblank) {
     gb.hram.auto_bg_transfer_enabled = 0;
-    clear_screen_area(gb, coord(9, 7), 5, 11);
+    if vblank == HudVblank::Labels {
+        clear_screen_area_split(gb, coord(9, 7), 5, 11).await;
+    } else {
+        clear_screen_area(gb, coord(9, 7), 5, 11);
+    }
+    if vblank == HudVblank::Labels {
+        // ETAP R11: VBlank bywa na wejściu do `PlacePlayerHUDTiles` (wyrocznia `# pc`; w grze bez).
+        crate::home::update_sprites::work_vblank_at(gb, "PlacePlayerHUDTiles", false).await;
+    }
     place_player_hud_tiles(gb);
     poke(gb, coord(18, 9), 0x73);
     let at = center_mon_name(gb, W_BATTLE_MON_NICK, coord(10, 7));
@@ -1050,26 +1110,73 @@ fn draw_enemy_hud(gb: &mut Gb) {
     }
 }
 
+/// `ClearScreenArea` (spacje w prostokącie `rows` × `cols` od `hl`) z możliwym VBlank przed kafelkiem (wyrocznia
+/// `# pc K: ClearScreenArea… $HL`; w grze bez; ETAP R11).
+async fn clear_screen_area_split(gb: &mut Gb, hl: u16, rows: u16, cols: u16) {
+    for row in 0..rows {
+        for col in 0..cols {
+            let at = hl.wrapping_add(row * 20 + col);
+            crate::home::update_sprites::work_vblank_at_hl(gb, "ClearScreenArea", at, false).await;
+            poke(gb, at, SPACE);
+        }
+    }
+}
+
+/// [`draw_enemy_hud`] z możliwym VBlank przed literą nazwy (wyrocznia `# pc K: PlaceNextChar $HL`; w grze bez;
+/// ETAP R11).
+async fn draw_enemy_hud_split(gb: &mut Gb) {
+    gb.hram.auto_bg_transfer_enabled = 0;
+    clear_screen_area_split(gb, coord(0, 0), 4, 12).await;
+    place_enemy_hud_tiles(gb);
+    let at = center_mon_name(gb, W_ENEMY_MON_NICK, coord(1, 0));
+    for i in 0..11_u16 {
+        crate::home::update_sprites::work_vblank_at_place_char(gb, at.wrapping_add(i), true).await;
+        let byte = gb.r8(W_ENEMY_MON_NICK.wrapping_add(i));
+        if byte == crate::hw::ch::TERMINATOR {
+            break;
+        }
+        poke(gb, at.wrapping_add(i), byte);
+    }
+    if !print_status_condition_not_fainted(gb, W_ENEMY_MON_STATUS, coord(5, 1)) {
+        let level = gb.r8(W_ENEMY_MON_LEVEL);
+        gb.w8(W_LOADED_MON_LEVEL, level);
+        print_level(gb, coord(4, 1), level);
+    }
+}
+
 /// Druga część [`draw_enemy_hud_and_hp_bar`]: pasek HP i jego kolor.
 fn draw_enemy_hp_bar(gb: &mut Gb) {
-    let hp = gb.r16be(W_ENEMY_MON_HP);
-    let (d, e, c) = if hp == 0 {
-        (6, 0, 0)
-    } else {
-        let max = gb.r16be(W_ENEMY_MON_MAX_HP);
-        let mut product = u32::from(hp) * 48;
-        let mut divisor = u32::from(max & 0xFF);
-        if max > 0xFF {
-            divisor = u32::from((max >> 2) & 0xFF);
-            product = (product & 0xFFFF) >> 2;
-        }
-        let e = product.checked_div(divisor).unwrap_or(0) & 0xFF;
-        (6, u8::try_from(e).unwrap_or(0), 6)
-    };
+    let (d, e, c) = enemy_hp_bar_length(gb);
     gb.w8(W_HP_BAR_TYPE, 0);
     draw_hp_bar(gb, coord(2, 2), d, e, c);
     gb.hram.auto_bg_transfer_enabled = 1;
     get_battle_health_bar_color(gb, W_ENEMY_HP_BAR_COLOR, e);
+}
+
+/// [`draw_enemy_hp_bar`] z możliwym VBlank przed kafelkiem paska (wyrocznia `# pc K: DrawHPBar… $HL`; ETAP R11).
+async fn draw_enemy_hp_bar_split(gb: &mut Gb) {
+    let (d, e, c) = enemy_hp_bar_length(gb);
+    gb.w8(W_HP_BAR_TYPE, 0);
+    crate::engine::gfx::hp_bar::draw_hp_bar_split(gb, coord(2, 2), d, e, c).await;
+    gb.hram.auto_bg_transfer_enabled = 1;
+    get_battle_health_bar_color(gb, W_ENEMY_HP_BAR_COLOR, e);
+}
+
+/// Długość paska HP przeciwnika (`d`, `e`, `c` dla `DrawHPBar`): HP × 48 / maks. HP, przy maks. > 255 obie wartości / 4.
+fn enemy_hp_bar_length(gb: &Gb) -> (u8, u8, u8) {
+    let hp = gb.r16be(W_ENEMY_MON_HP);
+    if hp == 0 {
+        return (6, 0, 0);
+    }
+    let max = gb.r16be(W_ENEMY_MON_MAX_HP);
+    let mut product = u32::from(hp) * 48;
+    let mut divisor = u32::from(max & 0xFF);
+    if max > 0xFF {
+        divisor = u32::from((max >> 2) & 0xFF);
+        product = (product & 0xFFFF) >> 2;
+    }
+    let e = product.checked_div(divisor).unwrap_or(0) & 0xFF;
+    (6, u8::try_from(e).unwrap_or(0), 6)
 }
 
 /// Kolor paska HP pod `hl` według długości `e` (`RunPaletteCommand` przy zmianie — na DMG bez skutku).
@@ -1088,8 +1195,8 @@ fn get_battle_health_bar_color(gb: &mut Gb, hl: u16, e: u8) {
 /// `engine/gfx/hp_bar.asm` → `HPBarLength`.
 async fn draw_hp(gb: &mut Gb, hl: u16, vblank: HudVblank) -> u8 {
     gb.w8(W_HP_BAR_TYPE, 1);
-    if vblank == HudVblank::PlayerHpLength {
-        crate::home::update_sprites::work_vblank_at(gb, "_Divide", false).await;
+    if vblank == HudVblank::PlayerHpLength || vblank == HudVblank::HpLengths {
+        hp_length_vblank(gb).await;
     }
     let split = vblank == HudVblank::Labels;
     let hp = gb.r16be(W_LOADED_MON_HP);

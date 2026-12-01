@@ -242,6 +242,31 @@ pub const BIT_ALWAYS_ON_BIKE: u8 = 0x05;
 /// `wStatusFlags6`, bit `BIT_ESCAPE_WARP` (ETAP R10).
 pub const BIT_ESCAPE_WARP: u8 = 0x06;
 
+/// `POUND` (ruch; ETAP R11).
+pub const POUND: u8 = 0x01;
+/// `ABSORB` (ruch; animacja Leech Seed).
+pub const ABSORB: u8 = 0x47;
+/// `TOXIC` (ruch).
+pub const TOXIC: u8 = 0x5C;
+/// `STATUS_AFFECTED_ANIM`.
+pub const STATUS_AFFECTED_ANIM: u8 = 0xA7;
+/// `ENEMY_HUD_SHAKE_ANIM`.
+pub const ENEMY_HUD_SHAKE_ANIM: u8 = 0xA9;
+/// `BURN_PSN_ANIM`.
+pub const BURN_PSN_ANIM: u8 = 0xBA;
+/// `SLP_PLAYER_ANIM`.
+pub const SLP_PLAYER_ANIM: u8 = 0xBC;
+/// `SLP_ANIM`.
+pub const SLP_ANIM: u8 = 0xBD;
+/// `CONF_PLAYER_ANIM`.
+pub const CONF_PLAYER_ANIM: u8 = 0xBE;
+/// `CONF_ANIM`.
+pub const CONF_ANIM: u8 = 0xBF;
+/// `SHAKE_SCREEN_ANIM`.
+pub const SHAKE_SCREEN_ANIM: u8 = 0xC7;
+/// `wPlayerBattleStatus3`, bit `BADLY_POISONED` (Toxic).
+pub const BADLY_POISONED: u8 = 0x00;
+
 /// Nazwy i wartości wszystkich stałych modułu — do testu zgodności z pokered.
 pub const ALL: &[(&str, u8)] = &[
     ("NO_ADDITIONAL_EFFECT", NO_ADDITIONAL_EFFECT),
@@ -364,4 +389,16 @@ pub const ALL: &[(&str, u8)] = &[
     ("OPP_RIVAL1", OPP_RIVAL1),
     ("BIT_ALWAYS_ON_BIKE", BIT_ALWAYS_ON_BIKE),
     ("BIT_ESCAPE_WARP", BIT_ESCAPE_WARP),
+    ("POUND", POUND),
+    ("ABSORB", ABSORB),
+    ("TOXIC", TOXIC),
+    ("STATUS_AFFECTED_ANIM", STATUS_AFFECTED_ANIM),
+    ("ENEMY_HUD_SHAKE_ANIM", ENEMY_HUD_SHAKE_ANIM),
+    ("BURN_PSN_ANIM", BURN_PSN_ANIM),
+    ("SLP_PLAYER_ANIM", SLP_PLAYER_ANIM),
+    ("SLP_ANIM", SLP_ANIM),
+    ("CONF_PLAYER_ANIM", CONF_PLAYER_ANIM),
+    ("CONF_ANIM", CONF_ANIM),
+    ("SHAKE_SCREEN_ANIM", SHAKE_SCREEN_ANIM),
+    ("BADLY_POISONED", BADLY_POISONED),
 ];

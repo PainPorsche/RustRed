@@ -323,6 +323,11 @@ pub async fn place_string(gb: &mut Gb, src: Src, hl: u16) -> GameResult<Placed> 
     let mut hl = hl;
     let mut de = src;
     loop {
+        // Długi napis bez opóźnienia liter (np. menu ruchów) może przekroczyć klatkę: w testach VBlank przed znakiem
+        // (albo tuż po `ld [hli], a` poprzedniego) z wyroczni `# pc K: PlaceNextChar… $HL` (ETAP R11), w grze bez.
+        let no_delay = gb.wram.status_flags5 & (1 << BIT_NO_TEXT_DELAY) != 0
+            || gb.wram.letter_printing_delay_flags & (1 << BIT_TEXT_DELAY) == 0;
+        crate::home::update_sprites::work_vblank_at_place_char(gb, hl, no_delay).await;
         let a = de.byte(gb);
         match a {
             ch::TERMINATOR => {

@@ -132,6 +132,51 @@ pub async fn work_vblank_at_hl_in(gb: &mut Gb, label: &str, hl: std::ops::Range<
     }
 }
 
+/// VBlank przed znakiem `PlaceString` pod `hl` (ETAP R11): w testach, gdy wyrocznia `# pc` wskazuje `PlaceNextChar…`
+/// albo `NextChar` z HL = `hl` (przed `ld [hli], a` tego znaku albo po poprzednim), a przy tekście bez opóźnienia
+/// (`no_delay`) także `PrintLetterDelay…`; w grze — bez VBlank.
+pub async fn work_vblank_at_place_char(gb: &mut Gb, hl: u16, no_delay: bool) {
+    let hit = oracle(gb).is_some_and(|(label, at, _)| {
+        at == hl
+            && (label == "PlaceNextChar"
+                || label.starts_with("PlaceNextChar.")
+                || label == "NextChar"
+                || (no_delay && (label == "PrintLetterDelay" || label.starts_with("PrintLetterDelay."))))
+    });
+    if hit {
+        work_vblank_take(gb, false).await;
+    }
+}
+
+/// `CopyData` `bytes` pod `dest` z możliwym VBlank przed bajtem (ETAP R11): w testach, gdy wyrocznia `# pc` wskazuje
+/// `CopyData` — liczba skopiowanych bajtów z rejestru DE i przesunięcia PC (`+2` = po `ld [de], a`, przed `inc de`:
+/// bajt pod DE już zapisany); w grze — kopia bez VBlank.
+pub async fn copy_data_split(gb: &mut Gb, dest: u16, bytes: &[u8]) {
+    let written = oracle(gb).and_then(|(label, _, regs)| {
+        let (_, de, offset) = regs?;
+        (label == "CopyData").then(|| usize::from(de.wrapping_sub(dest)) + usize::from(offset == 2))
+    });
+    for (i, &byte) in bytes.iter().enumerate() {
+        if written == Some(i) {
+            work_vblank_take(gb, false).await;
+        }
+        gb.w8(dest.wrapping_add(u16::try_from(i).unwrap_or(u16::MAX)), byte);
+    }
+}
+
+/// Rejestry BC i DE oraz przesunięcie PC od etykiety z wyroczni `# pc` (ETAP R11).
+pub type OracleRegs = (u16, u16, u16);
+
+/// Wyrocznia `# pc` bieżącej klatki w testach zgodności: etykieta, HL oraz BC, DE i przesunięcie PC od etykiety (od
+/// ETAPU R11); poza testami `None`.
+#[must_use]
+pub fn oracle(gb: &Gb) -> Option<(&str, u16, Option<OracleRegs>)> {
+    let key = usize::try_from(gb.frame).unwrap_or(usize::MAX);
+    let (label, hl) = gb.vblank_labels.as_ref()?.get(&key)?;
+    let regs = gb.vblank_regs.as_ref().and_then(|map| map.get(&key)).copied();
+    Some((label.as_str(), *hl, regs))
+}
+
 /// Czy wyrocznia `# pc` pozwala na VBlank w `label` (poza testami — zawsze).
 fn label_matches(gb: &Gb, label: &str, hl: Option<u16>) -> bool {
     let Some(labels) = gb.vblank_labels.as_ref() else {

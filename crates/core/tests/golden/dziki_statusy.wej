@@ -1,0 +1,108 @@
+# Golden trace: statusy w dzikiej walce na Route 1 (ETAP R11) — jak dziki_porazka.wej do Route 1; przed walką `poke`:
+# starter oparzony (BRN), 48/48 HP, ruchy CONFUSE RAY, LEECH SEED, TOXIC, SCRATCH. Przebieg: 4× CONFUSE RAY
+# (dezorientacja, „But it failed!”, rana w siebie, koniec dezorientacji), LEECH SEED (obsianie, wysysanie), TOXIC
+# (ciężkie zatrucie), oparzenie co turę, RATTATA mdleje od Leech Seed.
+# Nagranie: rustred-golden nagraj --skrypt crates/core/tests/golden/dziki_statusy.wej --out crates/core/tests/golden/dziki_statusy.csv
+- 330
+A 2, - 45
+A 2, - 300
+START 2, - 200
+A 2, - 15
+A 2, - 58 x 28
+DOWN 2, - 18
+A 2, - 58
+A 2, - 58 x 11
+DOWN 2, - 8
+DOWN 2, - 8
+A 2, - 58
+A 2, - 58 x 9
+- 1
+A 2, - 57
+A 2, - 58 x 2
+- 250
+- 20
+RIGHT 32, - 10
+UP 80, - 10
+RIGHT 32, - 120
+DOWN 16, - 10
+LEFT 96, - 10
+DOWN 64, - 10
+RIGHT 16, - 10
+DOWN 48, - 150
+RIGHT 64, - 10
+UP 64, - 10
+RIGHT 16, - 10
+UP 16, - 30
+A 2, - 58 x 7
+- 1
+A 2, - 57
+A 2, - 58 x 21
+- 1
+A 2, - 57
+A 2, - 58 x 13
+- 1
+A 2, - 57
+A 2, - 58 x 3
+- 1
+A 2, - 57
+A 2, - 58 x 2
+- 1
+A 2, - 57
+- 1
+A 2, - 57
+A 2, - 58 x 2
+- 40
+DOWN 16, - 10
+RIGHT 16, - 10
+UP 4, - 30
+A 2, - 58 x 5
+- 1
+A 2, - 57
+A 2, - 58 x 4
+- 1
+A 2, - 57
+A 2, - 58 x 4
+DOWN 2, - 8
+A 2, - 48
+A 2, - 58 x 11
+- 40
+DOWN 24, - 10
+LEFT 20, - 10
+DOWN 20, - 30
+A 2, - 58 x 6
+- 98
+A 2, - 30 x 175
+DOWN 100, - 120
+LEFT 48, - 10
+UP 160, - 10
+RIGHT 16, - 10
+UP 48, - 60
+poke wOptions $83
+poke wPartyMon1Status $10
+poke wPartyMon1HP 0
+poke wPartyMon1HP+1 48
+poke wPartyMon1MaxHP 0
+poke wPartyMon1MaxHP+1 48
+poke wPartyMon1Moves $6D
+poke wPartyMon1Moves+1 $49
+poke wPartyMon1Moves+2 $5C
+poke wPartyMon1Moves+3 $0A
+poke wPartyMon1PP 10
+poke wPartyMon1PP+1 10
+poke wPartyMon1PP+2 10
+poke wPartyMon1PP+3 35
+start walka
+UP 16, - 8, DOWN 16, - 8 x 8
+UP 16, - 8
+DOWN 2
+- 363
+A 2, - 300
+A 2, - 40
+A 2, - 60 x 57
+A 2, - 30
+DOWN 2, - 28
+A 2, - 60 x 16
+A 2, - 30
+DOWN 2, - 28
+A 2, - 60 x 27
+- 300

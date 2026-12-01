@@ -10,5 +10,6 @@ pub mod effects;
 pub mod end_of_battle;
 pub mod experience;
 pub mod init_battle_variables;
+pub mod move_effects;
 pub mod scale_sprites;
 pub mod wild_encounters;

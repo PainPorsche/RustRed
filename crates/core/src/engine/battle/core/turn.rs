@@ -1,4 +1,4 @@
-//! `engine/battle/core.asm` — tura walki (ETAP R9b1): pętla tury, wybór ruchu gracza i przeciwnika, kolejność,
+//! `engine/battle/core.asm` — tura walki (ETAP R9b1; statusy — moduł [`super::status`], ETAP R11): pętla tury, wybór ruchu gracza i przeciwnika, kolejność,
 //! wykonanie ruchu (obrażenia, krytyk, celność, typy, pasek HP), omdlenie przeciwnika.
 
 use crate::engine::battle::animations::play_move_animation;
@@ -6,8 +6,8 @@ use crate::engine::battle::consts::{
     ATTACK_DOWN1_EFFECT, ATTACK_DOWN2_EFFECT, CHARGE_EFFECT, COUNTER, DRAGON_RAGE, DRAIN_HP_EFFECT,
     DREAM_EATER_EFFECT, EFFECT_1E, EFFECTIVE, EXPLODE_EFFECT, FIGHTING, FLY_EFFECT, HAZE_EFFECT,
     METRONOME_EFFECT, MIRROR_MOVE_EFFECT, NIGHT_SHADE, NORMAL, OHKO_EFFECT, QUICK_ATTACK, REFLECT_EFFECT,
-    SEISMIC_TOSS, SONICBOOM, SPECIAL, SPECIAL_DAMAGE_EFFECT, STRUGGLE, SUPER_FANG_EFFECT, SWIFT_EFFECT,
-    TWO_TO_FIVE_ATTACKS_EFFECT,
+    SEISMIC_TOSS, SONICBOOM, SPECIAL, SPECIAL_DAMAGE_EFFECT, STATUS_AFFECTED_ANIM, STRUGGLE,
+    SUPER_FANG_EFFECT, SWIFT_EFFECT, TWO_TO_FIVE_ATTACKS_EFFECT,
 };
 use crate::engine::battle::core::{
     HudVblank, battle_random, display_battle_menu, draw_enemy_hud_and_hp_bar, draw_huds_and_hp_bars,
@@ -27,7 +27,7 @@ use crate::home::text::{
     Src, coord, place_string, poke, print_text, text_box_border, text_box_border_split,
     text_command_processor,
 };
-use crate::home::update_sprites::work_vblank;
+use crate::home::update_sprites::{work_vblank, work_vblank_at};
 use crate::home::window::{erase_menu_cursor, handle_menu_input};
 use crate::hw::{
     LINK_STATE_BATTLING, PAD_A, PAD_B, PAD_CTRL_PAD, PAD_DOWN, PAD_LEFT, PAD_RIGHT, PAD_SELECT, PAD_START,
@@ -66,44 +66,44 @@ const W_UNUSED_NAME_POINTER: u16 = 0xCF8D;
 /// `wEnemyMoveListIndex`.
 const W_ENEMY_MOVE_LIST_INDEX: u16 = 0xCCE2;
 /// `wPlayerMoveEffect` … `wPlayerMoveMaxPP` = `wPlayerMoveNum` + 1 … + 5.
-const MOVE_EFFECT: u16 = 1;
+pub(super) const MOVE_EFFECT: u16 = 1;
 /// Przesunięcie mocy w danych ruchu.
-const MOVE_POWER: u16 = 2;
+pub(super) const MOVE_POWER: u16 = 2;
 /// Przesunięcie typu.
-const MOVE_TYPE: u16 = 3;
+pub(super) const MOVE_TYPE: u16 = 3;
 /// Przesunięcie celności.
 const MOVE_ACCURACY: u16 = 4;
 /// `CANNOT_MOVE`.
-const CANNOT_MOVE: u8 = 0xFF;
+pub(super) const CANNOT_MOVE: u8 = 0xFF;
 /// `PP_MASK`.
 const PP_MASK: u8 = 0x3F;
 /// Bity statusu.
-const SLP_MASK: u8 = 0b111;
+pub(super) const SLP_MASK: u8 = 0b111;
 /// `FRZ`.
-const FRZ: u8 = 5;
+pub(super) const FRZ: u8 = 5;
 /// `PAR`.
-const PAR: u8 = 6;
+pub(super) const PAR: u8 = 6;
 /// `PSN`.
-const PSN: u8 = 3;
+pub(super) const PSN: u8 = 3;
 /// `BRN`.
-const BRN: u8 = 4;
+pub(super) const BRN: u8 = 4;
 /// `wPlayerBattleStatus1`: `STORING_ENERGY`, `THRASHING_ABOUT`, `ATTACKING_MULTIPLE_TIMES`, `FLINCHED`,
 /// `CHARGING_UP`, `USING_TRAPPING_MOVE`, `INVULNERABLE`, `CONFUSED`.
-const STORING_ENERGY: u8 = 0;
+pub(super) const STORING_ENERGY: u8 = 0;
 /// `THRASHING_ABOUT`.
-const THRASHING_ABOUT: u8 = 1;
+pub(super) const THRASHING_ABOUT: u8 = 1;
 /// `ATTACKING_MULTIPLE_TIMES`.
 const ATTACKING_MULTIPLE_TIMES: u8 = 2;
 /// `FLINCHED`.
-const FLINCHED: u8 = 3;
+pub(super) const FLINCHED: u8 = 3;
 /// `CHARGING_UP`.
-const CHARGING_UP: u8 = 4;
+pub(super) const CHARGING_UP: u8 = 4;
 /// `USING_TRAPPING_MOVE`.
-const USING_TRAPPING_MOVE: u8 = 5;
+pub(super) const USING_TRAPPING_MOVE: u8 = 5;
 /// `INVULNERABLE`.
 const INVULNERABLE: u8 = 6;
 /// `CONFUSED`.
-const CONFUSED: u8 = 7;
+pub(super) const CONFUSED: u8 = 7;
 /// `wPlayerBattleStatus2`: `USING_X_ACCURACY`, `PROTECTED_BY_MIST`, `GETTING_PUMPED`, `HAS_SUBSTITUTE_UP`,
 /// `NEEDS_TO_RECHARGE`, `USING_RAGE`, `SEEDED`.
 const USING_X_ACCURACY: u8 = 0;
@@ -112,13 +112,13 @@ const PROTECTED_BY_MIST: u8 = 1;
 /// `GETTING_PUMPED`.
 const GETTING_PUMPED: u8 = 2;
 /// `HAS_SUBSTITUTE_UP`.
-const HAS_SUBSTITUTE_UP: u8 = 4;
+pub(super) const HAS_SUBSTITUTE_UP: u8 = 4;
 /// `NEEDS_TO_RECHARGE`.
-const NEEDS_TO_RECHARGE: u8 = 5;
+pub(super) const NEEDS_TO_RECHARGE: u8 = 5;
 /// `USING_RAGE`.
-const USING_RAGE: u8 = 6;
+pub(super) const USING_RAGE: u8 = 6;
 /// `SEEDED`.
-const SEEDED: u8 = 7;
+pub(super) const SEEDED: u8 = 7;
 /// `wPlayerBattleStatus3`: `HAS_LIGHT_SCREEN_UP`, `HAS_REFLECT_UP`, `TRANSFORMED`.
 const HAS_LIGHT_SCREEN_UP: u8 = 1;
 /// `HAS_REFLECT_UP`.
@@ -137,18 +137,18 @@ const ANIM_SHAKE_SCREEN_HORIZONTALLY_LIGHT: u8 = 5;
 const MAX_DAMAGE_SPAN: u32 = 997;
 
 /// Bit zmiennej.
-fn bit(gb: &Gb, address: u16, n: u8) -> bool {
+pub(super) fn bit(gb: &Gb, address: u16, n: u8) -> bool {
     gb.r8(address) & (1 << n) != 0
 }
 
 /// Ustawia albo kasuje bit zmiennej.
-fn set_bit(gb: &mut Gb, address: u16, n: u8, on: bool) {
+pub(super) fn set_bit(gb: &mut Gb, address: u16, n: u8, on: bool) {
     let value = gb.r8(address);
     gb.w8(address, if on { value | 1 << n } else { value & !(1 << n) });
 }
 
 /// Czy tura należy do przeciwnika (`hWhoseTurn` ≠ 0).
-fn enemy_turn(gb: &Gb) -> bool {
+pub(super) fn enemy_turn(gb: &Gb) -> bool {
     gb.r8(H_WHOSE_TURN) != 0
 }
 
@@ -172,7 +172,7 @@ fn in_list(list: &[u8], value: u8) -> bool {
 }
 
 /// Tekst `text_far label` (z `text_end`).
-async fn print_far(gb: &mut Gb, labels: &[&str]) -> GameResult {
+pub(super) async fn print_far(gb: &mut Gb, labels: &[&str]) -> GameResult {
     let src = far_text(gb, labels);
     print_text(gb, src).await
 }
@@ -284,7 +284,7 @@ pub async fn main_in_battle_loop(gb: &mut Gb) -> GameResult {
             if gb.r8(W_ESCAPED_FROM_BATTLE) != 0 {
                 return Ok(());
             }
-            if !handle_poison_burn_leech_seed(gb).await? {
+            if !super::status::handle_poison_burn_leech_seed(gb).await? {
                 return handle_player_mon_fainted(gb).await;
             }
             draw_huds_and_hp_bars_at(gb, HudVblank::None).await;
@@ -298,7 +298,7 @@ pub async fn main_in_battle_loop(gb: &mut Gb) -> GameResult {
             if gb.r8(W_ESCAPED_FROM_BATTLE) != 0 {
                 return Ok(());
             }
-            if !handle_poison_burn_leech_seed(gb).await? {
+            if !super::status::handle_poison_burn_leech_seed(gb).await? {
                 return handle_enemy_mon_fainted(gb).await;
             }
         } else {
@@ -312,7 +312,7 @@ pub async fn main_in_battle_loop(gb: &mut Gb) -> GameResult {
             if gb.r8(W_ESCAPED_FROM_BATTLE) != 0 {
                 return Ok(());
             }
-            if !handle_poison_burn_leech_seed(gb).await? {
+            if !super::status::handle_poison_burn_leech_seed(gb).await? {
                 return handle_enemy_mon_fainted(gb).await;
             }
             draw_huds_and_hp_bars(gb).await;
@@ -325,11 +325,11 @@ pub async fn main_in_battle_loop(gb: &mut Gb) -> GameResult {
             if gb.r8(W_ESCAPED_FROM_BATTLE) != 0 {
                 return Ok(());
             }
-            if !handle_poison_burn_leech_seed(gb).await? {
+            if !super::status::handle_poison_burn_leech_seed(gb).await? {
                 return handle_player_mon_fainted(gb).await;
             }
         }
-        draw_huds_and_hp_bars_at(gb, HudVblank::None).await;
+        draw_huds_and_hp_bars_at(gb, HudVblank::HpLengths).await;
         check_num_attacks_left(gb);
         after_turn = true;
     }
@@ -364,10 +364,12 @@ async fn move_selection_menu(gb: &mut Gb) -> GameResult<bool> {
             return Ok(true);
         }
         gb.copy_mem(W_BATTLE_MON_MOVES, W_MOVES, 4);
-        format_moves_string(gb);
+        format_moves_string(gb).await;
         text_box_border(gb, coord(4, 12), 4, 14);
         poke(gb, coord(4, 12), 0x7A); // '─'
         poke(gb, coord(10, 12), 0x7E); // '┘'
+        // `ei` po ramce: VBlank zablokowany przez `di` wypada tutaj (wyrocznia `# pc`; ETAP R11; w grze bez).
+        work_vblank_at(gb, "MoveSelectionMenu", false).await;
         gb.hram.ui_layout_flags |= 1 << crate::hw::BIT_SINGLE_SPACED_LINES;
         place_string(gb, Src::Ram(W_MOVES_STRING), coord(6, 13)).await?;
         gb.hram.ui_layout_flags &= !(1 << crate::hw::BIT_SINGLE_SPACED_LINES);
@@ -459,7 +461,12 @@ async fn any_move_to_select(gb: &mut Gb) -> GameResult<bool> {
 
 /// `FormatMovesString`: nazwy ruchów z `wMoves` (przez `GetName`) rozdzielone `<NEXT>`, puste — `-`;
 /// `wNumMovesMinusOne`.
-fn format_moves_string(gb: &mut Gb) {
+///
+/// # Zgodność ze sprzętem
+/// `GetName` szuka nazwy liniowo od początku listy — przy dalekich ruchach budowa trwa ponad klatkę: VBlank w
+/// skanie nazwy ruchu, który wskazuje wyrocznia (`# pc K: GetName… $HL $BC`, B = numer ruchu; ETAP R11); w grze bez
+/// VBlank.
+async fn format_moves_string(gb: &mut Gb) {
     let mut out: Vec<u8> = Vec::new();
     let mut count = 0_u8;
     for i in 0..4_u16 {
@@ -467,7 +474,7 @@ fn format_moves_string(gb: &mut Gb) {
         if id == 0 {
             break;
         }
-        get_move_name(gb, id);
+        get_move_name_vblank(gb, id, Some(count)).await;
         for j in 0..20_u16 {
             let byte = gb.r8(W_NAME_BUFFER + j);
             if byte == crate::hw::ch::TERMINATOR {
@@ -504,11 +511,69 @@ fn format_moves_string(gb: &mut Gb) {
 ///
 /// # Źródło asm
 /// `home/names2.asm` → `GetName` (`.otherEntries`, `.nextName`, `CopyData` `NAME_BUFFER_LENGTH`, `.gotPtr`).
-fn get_move_name(gb: &mut Gb, id: u8) {
+pub(super) fn get_move_name(gb: &mut Gb, id: u8) {
+    get_move_name_start(gb, id);
+    get_move_name_copy(gb, id);
+}
+
+/// Początek [`get_move_name`]: zmienne listy nazw i `wNamedObjectIndex` (przed przeszukaniem listy).
+fn get_move_name_start(gb: &mut Gb, id: u8) {
     gb.w8(W_NAME_LIST_INDEX, id);
     gb.w8(W_PREDEF_BANK, gb.data.battle.move_names_bank);
     gb.w8(W_NAME_LIST_TYPE, 2); // MOVE_NAME
     gb.w8(W_MOVE_TYPE, id); // wNamedObjectIndex
+}
+
+/// [`get_move_name`] z `FormatMovesString` z możliwym VBlank (tylko w testach, z wyroczni `# pc`): na wejściu
+/// `GetName` (przed `wNamedObjectIndex`; B = licznik ruchów `count`) albo w przeszukiwaniu listy (`GetName.…`;
+/// B = numer ruchu `id`; z `GetCurrentMove` — `count` = `None`, tylko przeszukiwanie). Trace bez BC — pierwsze
+/// wywołanie w klatce.
+async fn get_move_name_vblank(gb: &mut Gb, id: u8, count: Option<u8>) {
+    let at = |gb: &Gb, local: bool, b: u8| {
+        crate::home::update_sprites::oracle(gb).is_some_and(|(label, _, regs)| {
+            let name_ok = if local {
+                label.starts_with("GetName.")
+            } else {
+                label == "GetName"
+            };
+            name_ok && regs.is_none_or(|(bc, _, _)| bc.to_be_bytes()[0] == b)
+        })
+    };
+    gb.w8(W_NAME_LIST_INDEX, id);
+    gb.w8(W_PREDEF_BANK, gb.data.battle.move_names_bank);
+    gb.w8(W_NAME_LIST_TYPE, 2); // MOVE_NAME
+    if let Some(count) = count
+        && at(gb, false, count)
+    {
+        work_vblank(gb, false).await;
+    }
+    gb.w8(W_MOVE_TYPE, id); // wNamedObjectIndex
+    if at(gb, true, id) {
+        work_vblank(gb, false).await;
+    }
+    get_move_name_copy_split(gb, id).await;
+}
+
+/// Koniec [`get_move_name`]: nazwa (z kolejnymi) do `wNameBuffer`, `wUnusedNamePointer`.
+fn get_move_name_copy(gb: &mut Gb, id: u8) {
+    let bytes = move_name_bytes(gb, id);
+    gb.copy_bytes_to(W_NAME_BUFFER, &bytes);
+    let [lo, hi] = (W_NAME_BUFFER + 20).to_le_bytes();
+    gb.w8(W_UNUSED_NAME_POINTER, lo);
+    gb.w8(W_UNUSED_NAME_POINTER + 1, hi);
+}
+
+/// [`get_move_name_copy`] z możliwym VBlank w `CopyData` (wyrocznia `# pc` z DE; ETAP R11).
+async fn get_move_name_copy_split(gb: &mut Gb, id: u8) {
+    let bytes = move_name_bytes(gb, id);
+    crate::home::update_sprites::copy_data_split(gb, W_NAME_BUFFER, &bytes).await;
+    let [lo, hi] = (W_NAME_BUFFER + 20).to_le_bytes();
+    gb.w8(W_UNUSED_NAME_POINTER, lo);
+    gb.w8(W_UNUSED_NAME_POINTER + 1, hi);
+}
+
+/// 20 bajtów listy `MoveNames` od nazwy ruchu `id` (z kolejnymi nazwami, jak `CopyData` `NAME_BUFFER_LENGTH`).
+fn move_name_bytes(gb: &Gb, id: u8) -> Vec<u8> {
     let mut bytes = Vec::with_capacity(20);
     let mut index = id.wrapping_sub(1);
     while bytes.len() < 20 {
@@ -521,10 +586,7 @@ fn get_move_name(gb: &mut Gb, id: u8) {
         index = index.wrapping_add(1);
     }
     bytes.truncate(20);
-    gb.copy_bytes_to(W_NAME_BUFFER, &bytes);
-    let [lo, hi] = (W_NAME_BUFFER + 20).to_le_bytes();
-    gb.w8(W_UNUSED_NAME_POINTER, lo);
-    gb.w8(W_UNUSED_NAME_POINTER + 1, hi);
+    bytes
 }
 
 /// Ramka TYPE/PP wskazanego ruchu (`wPlayerSelectedMove` też ustawiany); `first` — pierwsze rysowanie po zbudowaniu
@@ -565,10 +627,17 @@ async fn print_menu_item(gb: &mut Gb, first: bool) -> GameResult {
             .unwrap_or(0xF3);
         poke(gb, coord(7, 11), slash);
         poke(gb, coord(5, 9), slash);
+        // ETAP R11: VBlank na wejściu `PrintNumber` (wyrocznia `# pc` z HL = pole liczby; w grze bez).
+        crate::home::update_sprites::work_vblank_at_hl(gb, "PrintNumber", coord(5, 11), false).await;
         print_number(gb, coord(5, 11), u32::from(pp & PP_MASK), 2, 0);
         let max = gb.r8(W_MAX_PP);
+        crate::home::update_sprites::work_vblank_at_hl(gb, "PrintNumber", coord(8, 11), false).await;
         print_number(gb, coord(8, 11), u32::from(max), 2, 0);
-        get_current_move(gb);
+        get_current_move(gb).await;
+        // ETAP R11: `predef PrintMoveType` — VBlank w mechanizmie `Predef` (wyrocznia `# pc`; w grze bez).
+        for label in ["Predef", "GetPredefPointer", "GetPredefRegisters"] {
+            work_vblank_at(gb, label, false).await;
+        }
         let move_type = gb.r8(W_PLAYER_MOVE_NUM + MOVE_TYPE);
         let name = gb
             .data
@@ -605,11 +674,14 @@ async fn get_max_pp(gb: &mut Gb, id: u8, pp: u8, vblank: bool) {
         .get(usize::from(id.wrapping_sub(1)))
         .copied()
         .unwrap_or_default();
+    add_n_times_vblank(gb, None).await;
     gb.wram.naming_screen_name_length = gb.data.pokemon.moves_bank; // wBuffer
     gb.copy_bytes_to(W_NAME_BUFFER, &data); // wMoveData
     let base = data[5];
     gb.w8(W_NAME_BUFFER + 6, (pp & 0xC0) | base); // wPPUpCountAndMaxPP
     crate::home::update_sprites::work_vblank_at(gb, "_Divide", vblank).await;
+    // ETAP R11: VBlank bywa też w pętli `AddBonusPP` (wyrocznia `# pc`; w grze bez).
+    crate::home::update_sprites::work_vblank_at(gb, "AddBonusPP", false).await;
     let ups = pp >> 6;
     let bonus = (base / 5).min(7);
     let mut value = (pp & 0xC0) | base;
@@ -620,6 +692,23 @@ async fn get_max_pp(gb: &mut Gb, id: u8, pp: u8, vblank: bool) {
     gb.w8(W_MAX_PP, value & PP_MASK);
 }
 
+/// VBlank w `AddNTimes` (adres danych ruchu: `Moves` + 6 × (numer − 1), dla dalekich ruchów długa pętla) — tylko
+/// w testach, z wyroczni `# pc` (ETAP R11). `GetCurrentMove` ma w DE adres docelowy (`de` = `Some`), `GetMaxPP` —
+/// inny; trace bez rejestrów — pierwsze wywołanie w klatce.
+async fn add_n_times_vblank(gb: &mut Gb, de: Option<u16>) {
+    let hit = crate::home::update_sprites::oracle(gb).is_some_and(|(label, _, regs)| {
+        let name_ok = label == "AddNTimes" || label.starts_with("AddNTimes.");
+        let de_ok = regs.is_none_or(|(_, reg, _)| match de {
+            Some(de) => reg == de,
+            None => reg != W_PLAYER_MOVE_NUM && reg != W_ENEMY_MOVE_NUM,
+        });
+        name_ok && de_ok
+    });
+    if hit {
+        work_vblank(gb, false).await;
+    }
+}
+
 /// Dane bieżącego ruchu strony `hWhoseTurn` do `wPlayerMoveNum`/`wEnemyMoveNum` i jego nazwa do `wNameBuffer`
 /// i `wStringBuffer`.
 ///
@@ -627,15 +716,18 @@ async fn get_max_pp(gb: &mut Gb, id: u8, pp: u8, vblank: bool) {
 /// `engine/battle/core.asm` → `GetCurrentMove`; `home/names2.asm` → `GetName`; `home/copy.asm` → `FarCopyData`;
 /// `CopyToStringBuffer`.
 ///
+/// # Zgodność ze sprzętem
+/// VBlank w przeszukiwaniu listy nazw w testach z wyroczni `# pc` (ETAP R11; w grze bez).
+///
 /// # Uproszczenia
 /// `TestBattle` nie istnieje w wersji detalicznej.
-pub fn get_current_move(gb: &mut Gb) {
+pub async fn get_current_move(gb: &mut Gb) {
     let (dest, id) = if enemy_turn(gb) {
         (W_ENEMY_MOVE_NUM, gb.r8(W_ENEMY_SELECTED_MOVE))
     } else {
         (W_PLAYER_MOVE_NUM, gb.r8(W_PLAYER_SELECTED_MOVE))
     };
-    gb.w8(W_MOVE_TYPE, id); // wNamedObjectIndex
+    gb.w8(W_NAME_LIST_INDEX, id); // `.selected`: wNameListIndex (wNamedObjectIndex ustawia dopiero GetName)
     let data = gb
         .data
         .pokemon
@@ -643,9 +735,10 @@ pub fn get_current_move(gb: &mut Gb) {
         .get(usize::from(id.wrapping_sub(1)))
         .copied()
         .unwrap_or_default();
+    add_n_times_vblank(gb, Some(dest)).await;
     gb.wram.naming_screen_name_length = gb.data.pokemon.moves_bank; // wBuffer
     gb.copy_bytes_to(dest, &data);
-    get_move_name(gb, id);
+    get_move_name_vblank(gb, id, None).await;
     // CopyToStringBuffer: do `@` włącznie.
     for i in 0..20_u16 {
         let byte = gb.r8(W_NAME_BUFFER + i);
@@ -712,8 +805,8 @@ fn select_enemy_move(gb: &mut Gb) {
 /// `PlayerCheckIfFlyOrChargeEffect`, `MirrorMoveCheck`, `ExecutePlayerMoveDone`; `engine/battle/decrement_pp.asm`.
 ///
 /// # Uproszczenia
-/// Statusy przed ruchem, nieposłuszeństwo, Mirror Move, Metronome, Substitute, Rage, ataki wielokrotne i efekty
-/// ruchów poza zmianą statystyk — R12 (zapis w konsoli).
+/// Nieposłuszeństwo, Mirror Move, Metronome, Substitute, Rage, Bide, Thrash, ataki wielokrotne i efekty ruchów poza
+/// zmianą statystyk i statusami — R12 (zapis w konsoli).
 ///
 /// # Errors
 /// Soft reset w tekstach.
@@ -729,10 +822,10 @@ async fn execute_player_move(gb: &mut Gb) -> GameResult<bool> {
     if gb.r8(W_ACTION_RESULT_OR_TOOK_BATTLE_TURN) != 0 {
         return Ok(execute_move_done(gb));
     }
-    if !check_status_conditions(gb) {
+    if !super::status::check_status_conditions(gb).await? {
         return Ok(execute_move_done(gb));
     }
-    get_current_move(gb);
+    get_current_move(gb).await;
     if bit(gb, W_PLAYER_BATTLE_STATUS1, CHARGING_UP) {
         gb.port.log("[R12] ruch dwuturowy — kolejny etap");
         return Ok(execute_move_done(gb));
@@ -777,14 +870,14 @@ async fn execute_enemy_move(gb: &mut Gb) -> GameResult<bool> {
     gb.w8(W_MOVE_MISSED, 0);
     gb.w8(W_MOVE_DIDNT_MISS, 0);
     gb.w8(W_DAMAGE_MULTIPLIERS, EFFECTIVE);
-    if !check_status_conditions(gb) {
+    if !super::status::check_status_conditions(gb).await? {
         return Ok(execute_move_done(gb));
     }
     if bit(gb, W_ENEMY_BATTLE_STATUS1, CHARGING_UP) {
         gb.port.log("[R12] ruch dwuturowy przeciwnika — kolejny etap");
         return Ok(execute_move_done(gb));
     }
-    get_current_move(gb);
+    get_current_move(gb).await;
     let effect = move_effect(gb);
     if effect == CHARGE_EFFECT || effect == FLY_EFFECT {
         return jump_move_effect(gb).await.map(|()| execute_move_done(gb));
@@ -843,9 +936,20 @@ async fn execute_move_tail(gb: &mut Gb, enemy: bool) -> GameResult<bool> {
             }
             match vars {
                 Some((power, attack, defense, level)) => {
+                    // ETAP R11: VBlank w mnożeniu / dzieleniu `CalculateDamage` (przed zapisem `wDamage`), gdy
+                    // następne losowanie należy już do późniejszej klatki (wyrocznia `# pc`; w grze bez).
+                    if gb.random_needs_vblank() {
+                        for label in ["Multiply", "_Multiply", "Divide", "_Divide"] {
+                            work_vblank_at(gb, label, false).await;
+                        }
+                    }
                     if calculate_damage(gb, power, attack, defense, level) {
                         adjust_damage_for_move_type(gb);
                         randomize_damage(gb).await;
+                        // VBlank w `CalcHitChance` (przed zapisem przeliczonej celności) — wyrocznia `# pc`.
+                        if hit_chance_vblank(gb) {
+                            work_vblank(gb, false).await;
+                        }
                         move_hit_test(gb);
                     } else {
                         zero_power = true;
@@ -864,7 +968,7 @@ async fn execute_move_tail(gb: &mut Gb, enemy: bool) -> GameResult<bool> {
         delay_frames(gb, 30).await;
         if effect == FLY_EFFECT || effect == CHARGE_EFFECT {
             gb.w8(W_ANIMATION_TYPE, 0);
-            play_move_animation(gb, 0xC6).await; // STATUS_AFFECTED_ANIM
+            play_move_animation(gb, STATUS_AFFECTED_ANIM).await;
         }
     } else {
         let animation = if missed {
@@ -946,55 +1050,6 @@ async fn execute_move_tail(gb: &mut Gb, enemy: bool) -> GameResult<bool> {
         jump_move_effect(gb).await?;
     }
     Ok(execute_move_done(gb))
-}
-
-/// Statusy przed ruchem (sen, zamrożenie, uwięzienie, wzdrygnięcie, ładowanie, blokada, dezorientacja, paraliż,
-/// Bide, Thrash, Wrap, Rage); `true` = ruch normalnie.
-///
-/// # Źródło asm
-/// `engine/battle/core.asm` → `CheckPlayerStatusConditions`, `CheckEnemyStatusConditions`.
-///
-/// # Uproszczenia
-/// Statusy powstają z efektów ruchów (R11); tu tylko wykrycie i zapis w konsoli.
-fn check_status_conditions(gb: &mut Gb) -> bool {
-    let enemy = enemy_turn(gb);
-    let (status, s1, s2, disabled) = if enemy {
-        (
-            W_ENEMY_MON_STATUS,
-            W_ENEMY_BATTLE_STATUS1,
-            W_ENEMY_BATTLE_STATUS2,
-            W_ENEMY_DISABLED_MOVE,
-        )
-    } else {
-        (
-            W_BATTLE_MON_STATUS,
-            W_PLAYER_BATTLE_STATUS1,
-            W_PLAYER_BATTLE_STATUS2,
-            W_PLAYER_DISABLED_MOVE,
-        )
-    };
-    let other_trapping = bit(
-        gb,
-        if enemy {
-            W_PLAYER_BATTLE_STATUS1
-        } else {
-            W_ENEMY_BATTLE_STATUS1
-        },
-        USING_TRAPPING_MOVE,
-    );
-    let flags = gb.r8(status) & (SLP_MASK | 1 << FRZ | 1 << PAR)
-        | gb.r8(s1)
-            & (1 << FLINCHED
-                | 1 << CONFUSED
-                | 1 << STORING_ENERGY
-                | 1 << THRASHING_ABOUT
-                | 1 << USING_TRAPPING_MOVE)
-        | gb.r8(s2) & (1 << NEEDS_TO_RECHARGE | 1 << USING_RAGE)
-        | gb.r8(disabled);
-    if flags != 0 || other_trapping {
-        gb.port.log("[R11] status przed ruchem — kolejny etap");
-    }
-    true
 }
 
 /// `CheckForDisobedience`: Pokémon z innym OT (wymieniony) może nie słuchać — R12 (zapis w konsoli).
@@ -1184,7 +1239,7 @@ fn handle_counter_move(gb: &mut Gb) -> bool {
 /// `engine/battle/core.asm` → `GetDamageVarsForPlayerAttack`, `GetDamageVarsForEnemyAttack` (Reflect / Light
 /// Screen podwajają obronę; przy krytyku statystyki bez modyfikatorów z drużyny / `GetEnemyMonStat`; > 255 —
 /// obie / 4, atak najmniej 1; poziom × 2 przy krytyku).
-fn get_damage_vars(gb: &mut Gb) -> Option<(u8, u8, u16, u8)> {
+pub(super) fn get_damage_vars(gb: &mut Gb) -> Option<(u8, u8, u16, u8)> {
     gb.w16be(W_DAMAGE, 0);
     let enemy = enemy_turn(gb);
     let data = move_data(gb);
@@ -1275,7 +1330,7 @@ fn get_enemy_mon_stat(gb: &mut Gb, stat: u8) -> u16 {
 ///
 /// # Uproszczenia
 /// OHKO (`JumpToOHKOMoveEffect`) i ruchy wielokrotne bez mocy — R12.
-fn calculate_damage(gb: &mut Gb, power: u8, attack: u8, defense: u16, level: u8) -> bool {
+pub(super) fn calculate_damage(gb: &mut Gb, power: u8, attack: u8, defense: u16, level: u8) -> bool {
     let effect = move_effect(gb);
     let mut c = u32::from(defense & 0xFF);
     if effect == EXPLODE_EFFECT {
@@ -1344,6 +1399,32 @@ fn adjust_damage_for_move_type(gb: &mut Gb) {
     }
 }
 
+/// Czy w testach wyrocznia `# pc` bieżącej klatki wskazuje `MoveHitTest` / `CalcHitChance` (ETAP R11): wprost albo `Multiply` /
+/// `Divide` wołane z jego pętli. Rozróżnienie od tych samych procedur w `RandomizeDamage`: w mnożeniu rejestr D =
+/// licznik pętli `CalcHitChance` (2 albo 1; w `RandomizeDamage` — typ obrońcy), w dzieleniu (D i E robocze) HL ≠
+/// `wDamage + 1` (`RandomizeDamage` trzyma tam wskaźnik obrażeń).
+fn hit_chance_vblank(gb: &Gb) -> bool {
+    let is = |label: &str, name: &str| {
+        label == name || label.strip_prefix(name).is_some_and(|rest| rest.starts_with('.'))
+    };
+    crate::home::update_sprites::oracle(gb).is_some_and(|(label, hl, regs)| {
+        // `MoveHitTest` przed `CalcHitChance` tylko sprawdza warunki — ten sam stan pamięci.
+        if label.starts_with("CalcHitChance") || is(label, "MoveHitTest") {
+            return true;
+        }
+        let Some((_, de, _)) = regs else {
+            return false;
+        };
+        if is(label, "Multiply") || is(label, "_Multiply") {
+            matches!(de.to_be_bytes()[0], 1 | 2)
+        } else if is(label, "Divide") || is(label, "_Divide") {
+            hl != W_DAMAGE + 1
+        } else {
+            false
+        }
+    })
+}
+
 /// `RandomizeDamage`: obrażenia ≥ 2 × los z 217–255 / 255.
 async fn randomize_damage(gb: &mut Gb) {
     let damage = gb.r16be(W_DAMAGE);
@@ -1362,8 +1443,9 @@ async fn randomize_damage(gb: &mut Gb) {
         }
     };
     let value = u32::from(damage) * u32::from(r) / 255;
-    // `Multiply` i `Divide` (`callfar`) po pętli też bywają przerwane przez VBlank (przed zapisem `wDamage`).
-    if gb.random_needs_vblank() {
+    // `Multiply` i `Divide` (`callfar`) po pętli też bywają przerwane przez VBlank (przed zapisem `wDamage`); gdy
+    // wyrocznia wskazuje `CalcHitChance`, VBlank wypada dopiero tam (ETAP R11, [`execute_move_tail`]).
+    if gb.random_needs_vblank() && !hit_chance_vblank(gb) {
         work_vblank(gb, false).await;
     }
     gb.w16be(W_DAMAGE, u16::try_from(value & 0xFFFF).unwrap_or(0));
@@ -1481,10 +1563,10 @@ async fn apply_attack(gb: &mut Gb) {
     let enemy = enemy_turn(gb);
     let data = move_data(gb);
     let effect = gb.r8(data + MOVE_EFFECT);
-    let (target_hp, target_max, own_level) = if enemy {
-        (W_BATTLE_MON_HP, W_BATTLE_MON_MAX_HP, W_ENEMY_MON_LEVEL)
+    let (target_hp, own_level) = if enemy {
+        (W_BATTLE_MON_HP, W_ENEMY_MON_LEVEL)
     } else {
-        (W_ENEMY_MON_HP, W_ENEMY_MON_MAX_HP, W_BATTLE_MON_LEVEL)
+        (W_ENEMY_MON_HP, W_BATTLE_MON_LEVEL)
     };
     if effect == SUPER_FANG_EFFECT {
         let half = gb.r16be(target_hp) >> 1;
@@ -1512,7 +1594,24 @@ async fn apply_attack(gb: &mut Gb) {
         draw_huds_and_hp_bars(gb).await;
         return;
     }
-    // ApplyDamageTo…Pokemon
+    apply_damage_to_pokemon(gb, enemy).await;
+}
+
+/// Odejmuje `wDamage` od HP Pokémona gracza (`to_player`) albo przeciwnika (przy przekroczeniu HP `wDamage` = HP
+/// sprzed ataku), animuje pasek i rysuje oba HUD-y.
+///
+/// # Źródło asm
+/// `engine/battle/core.asm` → `ApplyDamageToEnemyPokemon`, `ApplyDamageToPlayerPokemon`,
+/// `ApplyAttackToEnemyPokemonDone`, `ApplyAttackToPlayerPokemonDone`.
+///
+/// # Uproszczenia
+/// Substitute (`AttackSubstitute`) — R12 (zapis w konsoli).
+pub(super) async fn apply_damage_to_pokemon(gb: &mut Gb, to_player: bool) {
+    let (target_hp, target_max) = if to_player {
+        (W_BATTLE_MON_HP, W_BATTLE_MON_MAX_HP)
+    } else {
+        (W_ENEMY_MON_HP, W_ENEMY_MON_MAX_HP)
+    };
     let damage = gb.r16be(W_DAMAGE);
     if damage == 0 {
         draw_huds_and_hp_bars(gb).await;
@@ -1520,7 +1619,7 @@ async fn apply_attack(gb: &mut Gb) {
     }
     let substitute = bit(
         gb,
-        if enemy {
+        if to_player {
             W_PLAYER_BATTLE_STATUS2
         } else {
             W_ENEMY_BATTLE_STATUS2
@@ -1544,7 +1643,7 @@ async fn apply_attack(gb: &mut Gb) {
     gb.w8(W_HP_BAR_MAX_HP + 1, max.to_le_bytes()[1]);
     gb.w8(W_HP_BAR_NEW_HP, new.to_le_bytes()[0]);
     gb.w8(W_HP_BAR_NEW_HP + 1, new.to_le_bytes()[1]);
-    let (hl, kind) = if enemy {
+    let (hl, kind) = if to_player {
         (coord(10, 9), 1)
     } else {
         (coord(2, 2), 0)
@@ -1603,28 +1702,6 @@ async fn print_move_failure_text(gb: &mut Gb) -> GameResult {
         gb.port.log("[R12] Jump Kick — kolejny etap");
     }
     Ok(())
-}
-
-/// `HandlePoisonBurnLeechSeed`; `false` = Pokémon strony `hWhoseTurn` omdlał.
-///
-/// # Uproszczenia
-/// Trucizna, oparzenie i Leech Seed — R11 (zapis w konsoli).
-async fn handle_poison_burn_leech_seed(gb: &mut Gb) -> GameResult<bool> {
-    let enemy = enemy_turn(gb);
-    let (hp, status, status2) = if enemy {
-        (W_ENEMY_MON_HP, W_ENEMY_MON_STATUS, W_ENEMY_BATTLE_STATUS2)
-    } else {
-        (W_BATTLE_MON_HP, W_BATTLE_MON_STATUS, W_PLAYER_BATTLE_STATUS2)
-    };
-    if gb.r8(status) & (1 << BRN | 1 << PSN) != 0 || bit(gb, status2, SEEDED) {
-        gb.port.log("[R11] trucizna/oparzenie/Leech Seed — kolejny etap");
-    }
-    if gb.r16be(hp) != 0 {
-        return Ok(true);
-    }
-    draw_huds_and_hp_bars(gb).await;
-    delay_frames(gb, 20).await;
-    Ok(false)
 }
 
 /// Omdlenie przeciwnika w walce z dzikim Pokémonem: zsunięcie obrazka, tekst, doświadczenie.

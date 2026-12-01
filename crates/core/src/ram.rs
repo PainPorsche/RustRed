@@ -390,6 +390,8 @@ pub const W_NUMBER_OF_NO_RANDOM_BATTLE_STEPS_LEFT: u16 = 0xD13C;
 pub const W_PARTY_MON1_SPECIES: u16 = 0xD16B;
 /// `wPartyMon1HP` ($D16C).
 pub const W_PARTY_MON1_HP: u16 = 0xD16C;
+/// `wPartyMon1Status` ($D16F; ETAP R11).
+pub const W_PARTY_MON1_STATUS: u16 = 0xD16F;
 /// `wPartyMon1Level` ($D18C).
 pub const W_PARTY_MON1_LEVEL: u16 = 0xD18C;
 /// `wPartyMonOT` ($D273).
@@ -846,6 +848,7 @@ pub const LABELS: &[(&str, u16)] = &[
     ),
     ("wPartyMon1Species", W_PARTY_MON1_SPECIES),
     ("wPartyMon1HP", W_PARTY_MON1_HP),
+    ("wPartyMon1Status", W_PARTY_MON1_STATUS),
     ("wPartyMon1Level", W_PARTY_MON1_LEVEL),
     ("wPartyMonOT", W_PARTY_MON_OT),
     ("wPartyMonNicks", W_PARTY_MON_NICKS),

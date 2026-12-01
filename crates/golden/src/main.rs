@@ -693,9 +693,14 @@ fn build_plan(
     Ok(plan)
 }
 
-/// ETAP R9b1: dopisuje do trace'u etykietę (także lokalną) i rejestr HL kodu, który VBlank przerwał poza
-/// `DelayFrame` (`# pc K: Etykieta $HL`) — wyrocznia miejsc `work_vblank_at` w porcie.
-fn add_vblank_labels(trace: &mut TraceFile, symbols: &HashMap<String, SymAddress>, pcs: &[(u8, u16, u16)]) {
+/// ETAP R9b1: dopisuje do trace'u etykietę (także lokalną) i rejestry HL, BC i DE oraz przesunięcie PC od etykiety (BC,
+/// DE i `+N` od ETAPU R11) kodu, który VBlank przerwał poza `DelayFrame` (`# pc K: Etykieta $HL $BC $DE +N`) —
+/// wyrocznia miejsc `work_vblank_at` w porcie.
+fn add_vblank_labels(
+    trace: &mut TraceFile,
+    symbols: &HashMap<String, SymAddress>,
+    pcs: &[(u8, u16, u16, u16, u16)],
+) {
     let mut labels: Vec<(u8, u16, &str)> = symbols
         .iter()
         .filter(|(_, a)| a.address < 0x8000)
@@ -711,7 +716,7 @@ fn add_vblank_labels(trace: &mut TraceFile, symbols: &HashMap<String, SymAddress
     let mut keys: Vec<usize> = trace.sprite_interrupts.iter().map(|e| e.0).collect();
     keys.dedup();
     for key in keys {
-        let Some(&(bank, pc, hl)) = pcs.get(key) else {
+        let Some(&(bank, pc, hl, bc, de)) = pcs.get(key) else {
             continue;
         };
         if pc >= 0x8000 {
@@ -719,10 +724,11 @@ fn add_vblank_labels(trace: &mut TraceFile, symbols: &HashMap<String, SymAddress
         }
         let bank = if pc < 0x4000 { 0 } else { bank };
         let at = labels.partition_point(|&(b, a, _)| (b, a) <= (bank, pc));
-        if let Some(&(b, _, name)) = at.checked_sub(1).and_then(|i| labels.get(i))
+        if let Some(&(b, start, name)) = at.checked_sub(1).and_then(|i| labels.get(i))
             && b == bank
         {
             trace.vblank_labels.push((key, name.to_owned(), hl));
+            trace.vblank_regs.push((key, bc, de, pc.wrapping_sub(start)));
         }
     }
 }
@@ -788,7 +794,7 @@ fn run() -> Result<String, String> {
     if let Some(path) = &args.pc {
         let mut text =
             String::from("# klatka,bank,pc — adres powrotu przerwanego kodu na wejściu do VBlank\n");
-        for (frame, (bank, pc, _)) in pcs.iter().enumerate() {
+        for (frame, (bank, pc, _, _, _)) in pcs.iter().enumerate() {
             let _ = writeln!(text, "{frame},{bank:02X},{pc:04X}");
         }
         write_atomic(path, &text)?;

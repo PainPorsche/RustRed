@@ -40,14 +40,14 @@ pub fn draw_hp_bar(gb: &mut Gb, hl: u16, d: u8, e: u8, c: u8) {
     fill_hp_bar(gb, at, e);
 }
 
-/// [`draw_hp_bar`] z możliwym VBlank w pętli `.fill` przed kafelkiem pod HL (wyrocznia `# pc`, ETAP R9b1; w grze
-/// bez VBlank).
+/// [`draw_hp_bar`] z możliwym VBlank w pętli `.fill` / `.partial` przed kafelkiem pod HL (wyrocznia `# pc`, ETAP R9b1,
+/// `.partial` — ETAP R11; w grze bez VBlank).
 pub async fn draw_hp_bar_split(gb: &mut Gb, hl: u16, d: u8, e: u8, c: u8) {
     let Some((mut at, mut e)) = draw_hp_bar_base(gb, hl, d, e, c) else {
         return;
     };
     loop {
-        crate::home::update_sprites::work_vblank_at_hl(gb, "DrawHPBar.fill", at, false).await;
+        crate::home::update_sprites::work_vblank_at_hl(gb, "DrawHPBar", at, false).await;
         if e < 8 {
             poke(gb, at, 0x63_u8.wrapping_add(e));
             return;

@@ -108,6 +108,13 @@ fn run_port(data: GameData, script: &Script, golden: &TraceFile) -> Vec<Vec<Opti
     gb.view_interrupts = Some(golden.view_interrupts.clone());
     gb.stat_interrupts = Some(golden.stat_interrupts.clone());
     gb.joypad_interrupts = Some(golden.joypad_interrupts.clone());
+    gb.vblank_regs = Some(
+        golden
+            .vblank_regs
+            .iter()
+            .map(|&(k, bc, de, offset)| (k, (bc, de, offset)))
+            .collect(),
+    );
     gb.vblank_labels = Some(
         golden
             .vblank_labels
@@ -495,6 +502,34 @@ fn dzika_walka_przegrana_klatka_w_klatke() {
     check(
         include_str!("golden/dziki_porazka.wej"),
         include_str!("golden/dziki_porazka.csv"),
+    );
+}
+
+/// Statusy w dzikiej walce (ETAP R11): oparzenie gracza, dezorientacja z raną w siebie, Leech Seed, Toxic,
+/// omdlenie przeciwnika od Leech Seed.
+#[test]
+fn dzika_walka_statusy_klatka_w_klatke() {
+    check(
+        include_str!("golden/dziki_statusy.wej"),
+        include_str!("golden/dziki_statusy.csv"),
+    );
+}
+
+/// Sen w dzikiej walce (ETAP R11): starter śpi i się budzi, SPORE usypia przeciwnika, „already asleep!”.
+#[test]
+fn dzika_walka_sen_klatka_w_klatke() {
+    check(
+        include_str!("golden/dziki_sen.wej"),
+        include_str!("golden/dziki_sen.csv"),
+    );
+}
+
+/// Paraliż w dzikiej walce (ETAP R11): pełny paraliż obu stron, THUNDER WAVE, „It didn't affect”.
+#[test]
+fn dzika_walka_paraliz_klatka_w_klatke() {
+    check(
+        include_str!("golden/dziki_paraliz.wej"),
+        include_str!("golden/dziki_paraliz.csv"),
     );
 }
 

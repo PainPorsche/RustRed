@@ -553,15 +553,44 @@ fn read_li_strings(text: &str, file: &str) -> AsmResult<Vec<String>> {
     Ok(out)
 }
 
-/// `TypeNames`: tabela `dw .Etykieta` (indeks = numer typu) i linie `.Etykieta: db "NAZWA@"`.
-fn read_type_names(text: &str, file: &str) -> AsmResult<Vec<String>> {
+/// `TypeNames`: tabela `dw .Etykieta` (indeks = numer typu; blok `REPT n … ENDR` powtarzany `n` razy, `n` liczone
+/// stałymi z `consts`) i linie `.Etykieta: db "NAZWA@"`.
+///
+/// # Errors
+/// Brak etykiety nazwy, więcej niż 64 typy, zła liczba powtórzeń albo zagnieżdżony / niezamknięty `REPT`.
+fn read_type_names(text: &str, file: &str, consts: &Constants) -> AsmResult<Vec<String>> {
     let mut labels = Vec::new();
     let mut names = std::collections::HashMap::new();
+    // ETAP R11: `REPT UNUSED_TYPES_END - UNUSED_TYPES` — wcześniej wpis liczony raz (typy od FIRE z przesunięciem).
+    let mut repeat: Option<(usize, Vec<String>)> = None;
     for raw in text.lines() {
         let line = strip_comment(raw).trim();
         let (word, args) = keyword(line);
-        if word == "dw" {
-            labels.push(args.trim().to_owned());
+        if word.eq_ignore_ascii_case("REPT") {
+            if repeat.is_some() {
+                return Err(invalid(file, "zagnieżdżony REPT"));
+            }
+            let count = usize::try_from(consts.eval(args.trim())?)
+                .ok()
+                .filter(|&n| n <= 64)
+                .ok_or_else(|| invalid(file, "zła liczba powtórzeń"))?;
+            repeat = Some((count, Vec::new()));
+        } else if word.eq_ignore_ascii_case("ENDR") {
+            let Some((count, body)) = repeat.take() else {
+                return Err(invalid(file, "ENDR bez REPT"));
+            };
+            for _ in 0..count {
+                labels.extend(body.iter().cloned());
+                if labels.len() > 64 {
+                    return Err(invalid(file, "za dużo typów"));
+                }
+            }
+        } else if word == "dw" {
+            match repeat.as_mut() {
+                Some((_, body)) if body.len() < 64 => body.push(args.trim().to_owned()),
+                Some(_) => return Err(invalid(file, "za długi REPT")),
+                None => labels.push(args.trim().to_owned()),
+            }
         } else if let Some(label) = word.strip_suffix(':') {
             let (db, value) = keyword(args.trim());
             if db == "db" {
@@ -574,6 +603,9 @@ fn read_type_names(text: &str, file: &str) -> AsmResult<Vec<String>> {
         if labels.len() > 64 {
             return Err(invalid(file, "za dużo typów"));
         }
+    }
+    if repeat.is_some() {
+        return Err(invalid(file, "REPT bez ENDR"));
     }
     labels
         .iter()
@@ -596,7 +628,7 @@ pub fn load_turn_data(dir: &PokeredDir, consts: &Constants, data: &mut BattleDat
     let names_file = "data/moves/names.asm";
     data.move_names = read_li_strings(&asm(dir, names_file)?, names_file)?;
     let types_file = "data/types/names.asm";
-    data.type_names = read_type_names(&asm(dir, types_file)?, types_file)?;
+    data.type_names = read_type_names(&asm(dir, types_file)?, types_file, consts)?;
     let tm_file = "data/types/type_matchups.asm";
     data.type_effects = read_terminated(&asm(dir, tm_file)?, "TypeEffects", consts)
         .and_then(|b| rows::<3>(&b, "TypeEffects"))
@@ -670,6 +702,20 @@ mod tests {
         assert_eq!(map.grass[16..], [4, 0x24, 5, 0x24]);
         assert_eq!(map.water_rate, 0);
         assert_eq!(map.water, [0; 20]);
+    }
+
+    #[test]
+    fn nazwy_typow_z_rept() {
+        let mut c = consts();
+        c.read("DEF UNUSED_TYPES EQU $02\nDEF UNUSED_TYPES_END EQU $05\n")
+            .unwrap();
+        let text = "TypeNames:\n\tdw .Normal\n\tdw .Bird\nREPT UNUSED_TYPES_END - UNUSED_TYPES\n\tdw .Normal\nENDR\n\t\
+                    dw .Fire\n.Normal: db \"NORMAL@\"\n.Bird: db \"BIRD@\"\n.Fire: db \"FIRE@\"\n";
+        let names = read_type_names(text, "x", &c).unwrap();
+        assert_eq!(names, ["NORMAL", "BIRD", "NORMAL", "NORMAL", "NORMAL", "FIRE"]);
+        assert!(read_type_names("REPT 2\n\tdw .A\n", "x", &c).is_err());
+        assert!(read_type_names("ENDR\n", "x", &c).is_err());
+        assert!(read_type_names("REPT 999\n\tdw .A\nENDR\n", "x", &c).is_err());
     }
 
     #[test]
