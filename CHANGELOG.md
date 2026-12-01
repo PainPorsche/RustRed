@@ -6,6 +6,10 @@
 
 ### [Unreleased]
 
+### [0.4.2] - 2026-12-01
+
+Wydanie bezpieczeństwa łańcucha dostaw; gra działa tak samo jak w v0.4.0.
+
 #### Bezpieczeństwo
 - Wydania zawierają SBOM (CycloneDX) programów `rustred` i `rustred-headless`, objęty sumami i atestacją pochodzenia.
 - `main` przyjmuje tylko commity z zielonym CI (wymagane kontrole w rulesecie); zmiany przechodzą CI na gałęzi
@@ -211,6 +215,10 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 ## Wersja ENG
 
 ### [Unreleased]
+
+### [0.4.2] - 2026-12-01
+
+A supply-chain security release; the game works exactly as in v0.4.0.
 
 #### Security
 - Releases include an SBOM (CycloneDX) for `rustred` and `rustred-headless`, covered by the checksums and the provenance
