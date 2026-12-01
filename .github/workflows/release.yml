@@ -19,7 +19,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-latest
+          # Intel zamiast przeciążonej puli arm64 (`macos-latest`); paczka nadal uniwersalna (x86_64 + arm64, lipo).
+          - os: macos-15-intel
             name: macos-universal
           - os: ubuntu-latest
             name: linux-x86_64

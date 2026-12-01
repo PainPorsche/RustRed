@@ -27,6 +27,10 @@
   i powrót na mapę — klatka w klatkę z emulatorem (golden trace 2977 klatek). Statusy, pozostałe efekty ruchów, nauka
   ruchu i ewolucja — kolejne kroki (R11–R13). Opis: [docs/etapy/ETAP-R9b1.md](docs/etapy/ETAP-R9b1.md).
 
+#### Zmieniono
+- CI i budowanie paczki macOS na runnerze Intel (`macos-15-intel`) — pula arm64 GitHuba (`macos-latest`) nie
+  przydzielała maszyn; paczka macOS nadal uniwersalna (x86_64 + arm64).
+
 #### Bezpieczeństwo
 - `sha2` 0.11.2 (wersja wycofana z crates.io) zastąpione przez 0.11.3 — sprawdzanie sum SHA-256 przy „Pobierz dane
   gry”.
@@ -209,6 +213,10 @@
   and screen shaking with animations off, the enemy fainting, experience with level-ups and the return to the map —
   frame for frame with the emulator (2977-frame golden trace). Status conditions, other move effects, learning moves
   and evolution come next (R11–R13). Details: [docs/etapy/ETAP-R9b1.md](docs/etapy/ETAP-R9b1.md).
+
+#### Changed
+- CI and the macOS package build run on an Intel runner (`macos-15-intel`) — GitHub's arm64 pool (`macos-latest`)
+  was not assigning machines; the macOS package is still universal (x86_64 + arm64).
 
 #### Security
 - `sha2` 0.11.2 (a version yanked from crates.io) replaced with 0.11.3 — SHA-256 checks in “Download game data”.

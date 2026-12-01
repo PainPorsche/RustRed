@@ -101,7 +101,7 @@ Pełna lista z uzasadnieniami: [DECYZJE.md](DECYZJE.md) (D1–D51) i [DECYZJE-ME
 | `crates/launcher/` (`rustred`) | `main.rs` (okno), `okno.rs` (UI), `motyw.rs` (paleta, wymiary, fonty), `rysunek.rs` (cienie, gradienty, fale, logo, ikony), `kontrolki.rs`, `gra.rs` (wątek gry, LOKACJE, teleport, stan mapy), `teksty.rs` (PL/EN), `zrzuty.rs` (dev) |
 | `docs/DECYZJE.md`, `DECYZJE-MENU.md`, `asm-do-rust.md`, `etapy/ETAP-*.md`, `bezpieczenstwo/model-zagrozen.md` | decyzje, mapa asm→Rust, raporty etapów, model zagrożeń |
 | `docs/DESIGN_SPEC.md`, `docs/design/` | specyfikacja wyglądu, zrzuty wzorców |
-| `.github/workflows/*.yml`, `deny.toml`, `rust-toolchain.toml`, `clippy.toml`, `rustfmt.toml` | CI (przygotowane, nieuruchomione), łańcuch dostaw, linty |
+| `.github/workflows/*.yml`, `deny.toml`, `rust-toolchain.toml`, `clippy.toml`, `rustfmt.toml` | CI (testy na Linuksie, Windowsie i macOS Intel `macos-15-intel`, CodeQL, Scorecard), wydania (paczki, SHA256SUMS, atestacja), łańcuch dostaw, linty |
 
 ## Wzorce stylu (pliki do naśladowania)
 
@@ -178,8 +178,11 @@ Pełna lista z uzasadnieniami: [DECYZJE.md](DECYZJE.md) (D1–D51) i [DECYZJE-ME
 - egui nie odróżnia prawego Shift — SELECT to każdy Shift.
 - LOKACJE: 220 pozycji wobec 221 w PyRed — różnica niesprawdzona; teleport nie przetestowany na wszystkich mapach.
 - Launcher sprawdzony automatycznie (start 5–6 s, test wątku gry) i zrzutami okna.
-- CI nieuruchomione; budowanie na Linuksie/Windowsie niesprawdzone (okno na Linuksie wymaga bibliotek X11/Wayland/OpenGL);
+- CI działa od v0.1.0 (Linux, Windows, macOS); od 2026-12-01 macOS na runnerze Intel `macos-15-intel`, bo pula arm64
+  (`macos-latest`) trzy razy nie przydzieliła maszyny. Okna na Linuksie/Windowsie nikt nie uruchamiał ręcznie;
   w CI golden trace'y pomijają się bez kopii pokered.
+- `release.yml`: job `build` ma `contents: write` przez cały czas budowania (potrzebne tylko do `gh release upload`) —
+  do rozdzielenia na build bez zapisu + osobny upload (przegląd 2026-12-01, niska waga).
 - `$FF8B`: zapisy numeru banku ROM (`hROMBankTemp`) nie są modelowane (D37).
 - Zależność narzędzia golden `boytacean`: `chrono` bez opiekuna (wyjątek w `deny.toml`), build script, `unsafe` (D29).
 - Opcja #25 nazywa się „Jakość PAIN / BEST” (właściciel 2026-11-27: OG → PAIN).
