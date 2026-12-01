@@ -71,7 +71,7 @@ pub fn far_text(gb: &Gb, parts: &[&str]) -> Src {
 ///
 /// # Uproszczenia
 /// Miejsca przerwań z czasu pętli, nie z licznika cykli (D53); błąd z `BIT_ALWAYS_ON_BIKE` z poprzedniego zapisu
-/// nie występuje (zapis — R15).
+/// nie występuje (zapis — R18).
 pub async fn prepare_oak_speech(gb: &mut Gb) {
     let (delay_flags, options, flags6) = (
         gb.wram.letter_printing_delay_flags,

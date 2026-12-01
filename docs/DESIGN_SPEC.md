@@ -413,14 +413,14 @@ Wszystkie rysowane wektorowo (`rysuj_ikone`, grubość linii `max(1.4, rozmiar /
 
 | Ikona | Źródło | Użycie w SF/PY | Użycie w RustRed |
 |---|---|---|---|
-| `folder` | SF:379, PY:212 | Otwórz plik / Wczytaj grę | Wczytaj grę (R15) |
-| `zapis` | SF:385, PY:218 | Zapisz wyniki / Zapisz grę | Zapisz grę (R15) |
+| `folder` | SF:379, PY:212 | Otwórz plik / Wczytaj grę | Wczytaj grę (R18) |
+| `zapis` | SF:385, PY:218 | Zapisz wyniki / Zapisz grę | Zapisz grę (R18) |
 | `kopiuj` | SF:390 | Kopiuj wyniki | — |
 | `info` | SF:395, PY:191 | O programie | O projekcie |
 | `lupa` | SF:400 | nagłówek karty parametrów | wyszukiwarka LOKACJI |
 | `dokument` | SF:404 | karta informacji | — |
 | `dysk` | SF:410 | wiersz Rozmiar | — |
-| `lista` | SF:413, PY:223 | wiersz łańcuchów / Walkthrough, „Mapy w pokered” | Walkthrough (R16), wiersz Mapy |
+| `lista` | SF:413, PY:223 | wiersz łańcuchów / Walkthrough, „Mapy w pokered” | Walkthrough (R19), wiersz Mapy |
 | `lejek` | SF:417 | wiersz Wyświetlane | — |
 | `szuflada` | SF:421 | pusty stan | pusta konsola / brak lokacji |
 | `zaznaczenie` | SF:426, PY:235 | ✓ | ✓ |
@@ -445,7 +445,7 @@ Według PY `app.py` (ten sam styl przeniesiony na launcher gry) i `DECYZJE-MENU.
 |---|---|---|
 | Panel boczny 300 px z falami, logo, nazwa „RustRed”, wersja `v0.x` | panel boczny | wersja z `CARGO_PKG_VERSION`; logo §12 P3 |
 | Karta informacji (plik) | **stan gry** jak PY `app.py:366–405`: tytuł = nazwa mapy, podtytuł = etykieta mapy (`kod_maly`); wiersze Status (`graj`), Pozycja (`pinezka`), wLastMap (`mapa`), Mapy w pokered (`lista`) | wymaga odczytu mapy/pozycji z wątku gry (dziś `gra::Wspolne` ich nie udostępnia) — tylko odczyt, bez zmiany logiki |
-| Pozycje menu | #1 „Odpal grę” (aktywna, `graj`), #5 „Zatrzymaj grę” (`stop`) | Zapisz/Wczytaj/Walkthrough dopiero, gdy będą działać (R15/R16) — bez pustych zaślepek |
+| Pozycje menu | #1 „Odpal grę” (aktywna, `graj`), #5 „Zatrzymaj grę” (`stop`) | Zapisz/Wczytaj/Walkthrough dopiero, gdy będą działać (R18/R19) — bez pustych zaślepek |
 | Pozycja dolna | „O projekcie” (`info`) + „Ustawienia” (MP) + „Zakończ” | §12 P6 |
 | PL/EN + księżyc w prawym górnym rogu | przełącznik języka i motywu | z Ustawień znikają radio „Język” i pole „Tryb ciemny” (zostają w pasku) |
 | Tytuł + podtytuł | PY: „Testowanie **Gry**” / „Testing” — tekst do ustalenia | §12 P7 |

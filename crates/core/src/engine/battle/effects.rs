@@ -1,4 +1,4 @@
-//! `engine/battle/effects.asm` — efekty ruchów (ETAP R9b1: zmiany statystyk; pozostałe w R10).
+//! `engine/battle/effects.asm` — efekty ruchów (ETAP R9b1: zmiany statystyk; pozostałe w R12).
 
 use crate::engine::battle::animations::move_animation;
 use crate::engine::battle::consts::{
@@ -64,7 +64,7 @@ async fn print_far(gb: &mut Gb, labels: &[&str]) -> GameResult {
 /// `engine/battle/effects.asm` → `JumpMoveEffect`, `_JumpMoveEffect`; `data/moves/effects_pointers.asm`.
 ///
 /// # Uproszczenia
-/// ETAP R9b1: zmiany statystyk (`StatModifierUpEffect`, `StatModifierDownEffect`); pozostałe efekty — R10
+/// ETAP R9b1: zmiany statystyk (`StatModifierUpEffect`, `StatModifierDownEffect`); pozostałe efekty — R12
 /// (zapis w konsoli).
 ///
 /// # Errors
@@ -83,7 +83,7 @@ pub async fn jump_move_effect(gb: &mut Gb) -> GameResult {
         return stat_modifier_down_effect(gb).await;
     }
     gb.port
-        .log(&format!("[R10] efekt ruchu {effect:#04X} — kolejny etap"));
+        .log(&format!("[R12] efekt ruchu {effect:#04X} — kolejny etap"));
     Ok(())
 }
 
@@ -184,7 +184,7 @@ fn penalties_for_other_side(gb: &mut Gb) {
 /// `RestoreOriginalStatModifier`, `PrintNothingHappenedText`, `MonsStatsRoseText`.
 ///
 /// # Uproszczenia
-/// Minimize z Substitute (`HideSubstituteShowMonAnim`) — R10.
+/// Minimize z Substitute (`HideSubstituteShowMonAnim`) — R12.
 ///
 /// # Errors
 /// Soft reset w tekstach.
@@ -231,7 +231,7 @@ async fn stat_modifier_up_effect(gb: &mut Gb) -> GameResult {
         W_PLAYER_MOVE_NUM
     });
     if id == MINIMIZE {
-        gb.port.log("[R10] Minimize — kolejny etap");
+        gb.port.log("[R12] Minimize — kolejny etap");
     }
     play_current_move_animation(gb, false).await;
     if !enemy {

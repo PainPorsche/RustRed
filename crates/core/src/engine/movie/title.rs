@@ -119,7 +119,7 @@ pub async fn prepare_title_screen(gb: &mut Gb) -> GameResult {
 ///
 /// # Uproszczenia
 /// Dźwięki i muzyka pominięte; czekanie na koniec dźwięku (`WaitForSoundToFinish`) i krzyku — z golden trace'ów
-/// (D49). UP+SELECT+B (`DoClearSaveDialogue`, kasowanie zapisu) — ETAP R15, tu menu główne jak zwykle.
+/// (D49). UP+SELECT+B (`DoClearSaveDialogue`, kasowanie zapisu) — ETAP R18, tu menu główne jak zwykle.
 ///
 /// # Errors
 /// [`crate::exec::Interrupt::SoftReset`].
@@ -233,7 +233,7 @@ pub async fn display_title_screen(gb: &mut Gb) -> GameResult {
     title_screen_copy_tile_map_to_vram(gb, 0x9C).await;
     delay3(gb).await;
     load_gb_pal(gb);
-    // UP+SELECT+B → DoClearSaveDialogue (R15); `_DEBUG` + SELECT → DebugMenu (tylko wersja debug).
+    // UP+SELECT+B → DoClearSaveDialogue (R18); `_DEBUG` + SELECT → DebugMenu (tylko wersja debug).
     Ok(())
 }
 

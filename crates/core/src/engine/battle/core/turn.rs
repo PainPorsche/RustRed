@@ -211,7 +211,7 @@ fn move_order(gb: &mut Gb, player_move: u8, enemy_move: u8) -> bool {
 /// `CheckNumAttacksLeft`.
 ///
 /// # Uproszczenia
-/// Omdlenie Pokémona gracza i porażka, walka przez kabel, AI trenera — R10/R13 (zapis w konsoli, koniec walki).
+/// Omdlenie Pokémona gracza i porażka, walka przez kabel, AI trenera — R10/R16 (zapis w konsoli, koniec walki).
 ///
 /// # Errors
 /// Soft reset w tekstach i menu.
@@ -286,7 +286,7 @@ pub async fn main_in_battle_loop(gb: &mut Gb) -> GameResult {
                 return Ok(());
             }
             if !handle_poison_burn_leech_seed(gb).await? {
-                gb.port.log("[R10] omdlenie od trucizny/oparzenia — kolejny etap");
+                gb.port.log("[R11] omdlenie od trucizny/oparzenia — kolejny etap");
                 return Ok(());
             }
             draw_huds_and_hp_bars_at(gb, HudVblank::None).await;
@@ -330,7 +330,7 @@ pub async fn main_in_battle_loop(gb: &mut Gb) -> GameResult {
                 return Ok(());
             }
             if !handle_poison_burn_leech_seed(gb).await? {
-                gb.port.log("[R10] omdlenie od trucizny/oparzenia — kolejny etap");
+                gb.port.log("[R11] omdlenie od trucizny/oparzenia — kolejny etap");
                 return Ok(());
             }
         }
@@ -359,7 +359,7 @@ fn check_num_attacks_left(gb: &mut Gb) {
 /// `SelectMenuItem_CursorDown`, `AnyMoveToSelect`; `engine/battle/misc.asm` → `FormatMovesString`.
 ///
 /// # Uproszczenia
-/// Menu MIMIC i przypominania ruchów oraz zamiana ruchów (SELECT) — R10 (zapis w konsoli).
+/// Menu MIMIC i przypominania ruchów oraz zamiana ruchów (SELECT) — R12 (zapis w konsoli).
 ///
 /// # Errors
 /// Soft reset w menu i tekstach.
@@ -411,7 +411,7 @@ async fn move_selection_menu(gb: &mut Gb) -> GameResult<bool> {
                 continue;
             }
             if keys & PAD_SELECT != 0 {
-                gb.port.log("[R10] zamiana ruchów w walce — kolejny etap");
+                gb.port.log("[R12] zamiana ruchów w walce — kolejny etap");
                 continue;
             }
             break keys;
@@ -668,7 +668,7 @@ pub fn get_current_move(gb: &mut Gb) {
 /// `.moveChosen`).
 ///
 /// # Uproszczenia
-/// AI trenera (`AIEnemyTrainerChooseMoves`) — R13; walka przez kabel — nie ma.
+/// AI trenera (`AIEnemyTrainerChooseMoves`) — R16; walka przez kabel — nie ma.
 fn select_enemy_move(gb: &mut Gb) {
     if gb.r8(W_ENEMY_BATTLE_STATUS2) & (1 << NEEDS_TO_RECHARGE | 1 << USING_RAGE) != 0
         || gb.r8(W_ENEMY_BATTLE_STATUS1) & (1 << CHARGING_UP | 1 << THRASHING_ABOUT) != 0
@@ -686,7 +686,7 @@ fn select_enemy_move(gb: &mut Gb) {
         return;
     }
     if gb.r8(W_IS_IN_BATTLE) != 1 {
-        gb.port.log("[R13] AI trenera — kolejny etap");
+        gb.port.log("[R16] AI trenera — kolejny etap");
     }
     loop {
         let r = battle_random(gb);
@@ -718,7 +718,7 @@ fn select_enemy_move(gb: &mut Gb) {
 ///
 /// # Uproszczenia
 /// Statusy przed ruchem, nieposłuszeństwo, Mirror Move, Metronome, Substitute, Rage, ataki wielokrotne i efekty
-/// ruchów poza zmianą statystyk — R10 (zapis w konsoli).
+/// ruchów poza zmianą statystyk — R12 (zapis w konsoli).
 ///
 /// # Errors
 /// Soft reset w tekstach.
@@ -739,7 +739,7 @@ async fn execute_player_move(gb: &mut Gb) -> GameResult<bool> {
     }
     get_current_move(gb);
     if bit(gb, W_PLAYER_BATTLE_STATUS1, CHARGING_UP) {
-        gb.port.log("[R10] ruch dwuturowy — kolejny etap");
+        gb.port.log("[R12] ruch dwuturowy — kolejny etap");
         return Ok(execute_move_done(gb));
     }
     check_for_disobedience(gb);
@@ -786,7 +786,7 @@ async fn execute_enemy_move(gb: &mut Gb) -> GameResult<bool> {
         return Ok(execute_move_done(gb));
     }
     if bit(gb, W_ENEMY_BATTLE_STATUS1, CHARGING_UP) {
-        gb.port.log("[R10] ruch dwuturowy przeciwnika — kolejny etap");
+        gb.port.log("[R12] ruch dwuturowy przeciwnika — kolejny etap");
         return Ok(execute_move_done(gb));
     }
     get_current_move(gb);
@@ -902,7 +902,7 @@ async fn execute_move_tail(gb: &mut Gb, enemy: bool) -> GameResult<bool> {
     }
     // MirrorMoveCheck
     if effect == MIRROR_MOVE_EFFECT || effect == METRONOME_EFFECT {
-        gb.port.log("[R10] Mirror Move / Metronome — kolejny etap");
+        gb.port.log("[R12] Mirror Move / Metronome — kolejny etap");
         return Ok(execute_move_done(gb));
     }
     if in_list(&lists.residual2, effect) {
@@ -936,7 +936,7 @@ async fn execute_move_tail(gb: &mut Gb, enemy: bool) -> GameResult<bool> {
         },
         USING_RAGE,
     ) {
-        gb.port.log("[R10] Rage — kolejny etap");
+        gb.port.log("[R12] Rage — kolejny etap");
     }
     let status1 = if enemy {
         W_ENEMY_BATTLE_STATUS1
@@ -944,7 +944,7 @@ async fn execute_move_tail(gb: &mut Gb, enemy: bool) -> GameResult<bool> {
         W_PLAYER_BATTLE_STATUS1
     };
     if bit(gb, status1, ATTACKING_MULTIPLE_TIMES) {
-        gb.port.log("[R10] atak wielokrotny — kolejny etap");
+        gb.port.log("[R12] atak wielokrotny — kolejny etap");
         set_bit(gb, status1, ATTACKING_MULTIPLE_TIMES, false);
     }
     if effect != 0 && !in_list(&lists.special, effect) {
@@ -960,7 +960,7 @@ async fn execute_move_tail(gb: &mut Gb, enemy: bool) -> GameResult<bool> {
 /// `engine/battle/core.asm` → `CheckPlayerStatusConditions`, `CheckEnemyStatusConditions`.
 ///
 /// # Uproszczenia
-/// Statusy powstają z efektów ruchów (R10); tu tylko wykrycie i zapis w konsoli.
+/// Statusy powstają z efektów ruchów (R11); tu tylko wykrycie i zapis w konsoli.
 fn check_status_conditions(gb: &mut Gb) -> bool {
     let enemy = enemy_turn(gb);
     let (status, s1, s2, disabled) = if enemy {
@@ -997,12 +997,12 @@ fn check_status_conditions(gb: &mut Gb) -> bool {
         | gb.r8(s2) & (1 << NEEDS_TO_RECHARGE | 1 << USING_RAGE)
         | gb.r8(disabled);
     if flags != 0 || other_trapping {
-        gb.port.log("[R10] status przed ruchem — kolejny etap");
+        gb.port.log("[R11] status przed ruchem — kolejny etap");
     }
     true
 }
 
-/// `CheckForDisobedience`: Pokémon z innym OT (wymieniony) może nie słuchać — R10 (zapis w konsoli).
+/// `CheckForDisobedience`: Pokémon z innym OT (wymieniony) może nie słuchać — R12 (zapis w konsoli).
 fn check_for_disobedience(gb: &mut Gb) {
     gb.w8(W_MON_IS_DISOBEDIENT, 0);
     if gb.wram.link_state == LINK_STATE_BATTLING {
@@ -1011,7 +1011,7 @@ fn check_for_disobedience(gb: &mut Gb) {
     let ot = W_PARTY_MON1_OTID.wrapping_add(u16::from(gb.r8(W_PLAYER_MON_NUMBER)) * 44);
     if gb.r16be(ot) != gb.r16be(W_PLAYER_ID) {
         gb.port
-            .log("[R10] nieposłuszeństwo wymienionego Pokémona — kolejny etap");
+            .log("[R12] nieposłuszeństwo wymienionego Pokémona — kolejny etap");
     }
 }
 
@@ -1279,7 +1279,7 @@ fn get_enemy_mon_stat(gb: &mut Gb, stat: u8) -> u16 {
 /// Explosion dzieli obronę przez 2 (najmniej 1).
 ///
 /// # Uproszczenia
-/// OHKO (`JumpToOHKOMoveEffect`) i ruchy wielokrotne bez mocy — R10.
+/// OHKO (`JumpToOHKOMoveEffect`) i ruchy wielokrotne bez mocy — R12.
 fn calculate_damage(gb: &mut Gb, power: u8, attack: u8, defense: u16, level: u8) -> bool {
     let effect = move_effect(gb);
     let mut c = u32::from(defense & 0xFF);
@@ -1290,7 +1290,7 @@ fn calculate_damage(gb: &mut Gb, power: u8, attack: u8, defense: u16, level: u8)
         }
     }
     if effect == OHKO_EFFECT {
-        gb.port.log("[R10] OHKO — kolejny etap");
+        gb.port.log("[R12] OHKO — kolejny etap");
         return false;
     }
     if effect != TWO_TO_FIVE_ATTACKS_EFFECT && effect != EFFECT_1E && power == 0 {
@@ -1481,7 +1481,7 @@ fn calc_hit_chance(gb: &mut Gb) {
 /// `ApplyDamageToPlayerPokemon`, `ApplyAttackTo*PokemonDone`.
 ///
 /// # Uproszczenia
-/// Substitute (`AttackSubstitute`) — R10.
+/// Substitute (`AttackSubstitute`) — R12.
 async fn apply_attack(gb: &mut Gb) {
     let enemy = enemy_turn(gb);
     let data = move_data(gb);
@@ -1533,7 +1533,7 @@ async fn apply_attack(gb: &mut Gb) {
         HAS_SUBSTITUTE_UP,
     );
     if substitute {
-        gb.port.log("[R10] Substitute — kolejny etap");
+        gb.port.log("[R12] Substitute — kolejny etap");
         return;
     }
     let old = gb.r16be(target_hp);
@@ -1593,7 +1593,7 @@ async fn display_effectiveness(gb: &mut Gb) -> GameResult {
     print_far(gb, &[text]).await
 }
 
-/// `PrintMoveFailureText`: „X's attack missed!” / „It doesn't affect…” / „Unaffected”; Jump Kick — R10.
+/// `PrintMoveFailureText`: „X's attack missed!” / „It doesn't affect…” / „Unaffected”; Jump Kick — R12.
 async fn print_move_failure_text(gb: &mut Gb) -> GameResult {
     let text = if gb.r8(W_DAMAGE_MULTIPLIERS).trailing_zeros() >= 7 {
         "_DoesntAffectMonText"
@@ -1605,7 +1605,7 @@ async fn print_move_failure_text(gb: &mut Gb) -> GameResult {
     print_far(gb, &[text]).await?;
     gb.w8(W_CRITICAL_HIT_OR_OHKO, 0);
     if move_effect(gb) == crate::engine::battle::consts::JUMP_KICK_EFFECT {
-        gb.port.log("[R10] Jump Kick — kolejny etap");
+        gb.port.log("[R12] Jump Kick — kolejny etap");
     }
     Ok(())
 }
@@ -1613,7 +1613,7 @@ async fn print_move_failure_text(gb: &mut Gb) -> GameResult {
 /// `HandlePoisonBurnLeechSeed`; `false` = Pokémon strony `hWhoseTurn` omdlał.
 ///
 /// # Uproszczenia
-/// Trucizna, oparzenie i Leech Seed — R10 (zapis w konsoli).
+/// Trucizna, oparzenie i Leech Seed — R11 (zapis w konsoli).
 async fn handle_poison_burn_leech_seed(gb: &mut Gb) -> GameResult<bool> {
     let enemy = enemy_turn(gb);
     let (hp, status, status2) = if enemy {
@@ -1622,7 +1622,7 @@ async fn handle_poison_burn_leech_seed(gb: &mut Gb) -> GameResult<bool> {
         (W_BATTLE_MON_HP, W_BATTLE_MON_STATUS, W_PLAYER_BATTLE_STATUS2)
     };
     if gb.r8(status) & (1 << BRN | 1 << PSN) != 0 || bit(gb, status2, SEEDED) {
-        gb.port.log("[R10] trucizna/oparzenie/Leech Seed — kolejny etap");
+        gb.port.log("[R11] trucizna/oparzenie/Leech Seed — kolejny etap");
     }
     if gb.r16be(hp) != 0 {
         return Ok(true);
@@ -1640,7 +1640,7 @@ async fn handle_poison_burn_leech_seed(gb: &mut Gb) -> GameResult<bool> {
 /// `PlayBattleVictoryMusic`.
 ///
 /// # Uproszczenia
-/// Walka z trenerem (następny Pokémon, nagroda), EXP. ALL, oba Pokémony omdlałe — R10/R13.
+/// Walka z trenerem (następny Pokémon, nagroda), EXP. ALL, oba Pokémony omdlałe — R10/R16.
 ///
 /// # Errors
 /// Soft reset w tekstach.
@@ -1652,7 +1652,7 @@ async fn handle_enemy_mon_fainted(gb: &mut Gb) -> GameResult {
     // FaintEnemyPokemon
     read_player_mon_cur_hp_and_status(gb);
     if gb.r8(W_IS_IN_BATTLE) != 1 {
-        gb.port.log("[R13] omdlenie Pokémona trenera — kolejny etap");
+        gb.port.log("[R16] omdlenie Pokémona trenera — kolejny etap");
     }
     set_bit(gb, W_PLAYER_BATTLE_STATUS1, ATTACKING_MULTIPLE_TIMES, false);
     gb.w8(crate::ram::W_PLAYER_BIDE_ACCUMULATED_DAMAGE, 0);
