@@ -6,6 +6,13 @@
 
 ### [Unreleased]
 
+#### Bezpieczeństwo
+- Wydania zawierają SBOM (CycloneDX) programów `rustred` i `rustred-headless`, objęty sumami i atestacją pochodzenia.
+- `main` przyjmuje tylko commity z zielonym CI (wymagane kontrole w rulesecie); zmiany przechodzą CI na gałęzi
+  `zmiany/…` przed przesunięciem `main`.
+- Cotygodniowy audyt zależności (`cargo-deny`, `cargo-audit`) także bez nowych commitów.
+- Model zagrożeń uzupełniony o tabelę STRIDE.
+
 ### [0.4.1] - 2026-12-01
 
 Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
@@ -204,6 +211,14 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 ## Wersja ENG
 
 ### [Unreleased]
+
+#### Security
+- Releases include an SBOM (CycloneDX) for `rustred` and `rustred-headless`, covered by the checksums and the provenance
+  attestation.
+- `main` only accepts commits with green CI (required checks in the ruleset); changes pass CI on a `zmiany/…` branch
+  before `main` is moved.
+- A weekly dependency audit (`cargo-deny`, `cargo-audit`) also when there are no new commits.
+- The threat model now has a STRIDE table.
 
 ### [0.4.1] - 2026-12-01
 

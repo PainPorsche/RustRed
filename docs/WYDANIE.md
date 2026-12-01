@@ -18,7 +18,7 @@ kolejnych wydaniach (nie przy pierwszej publikacji).
    raport w formacie z zasad (tabela znalezisk z kolumną „jak potwierdzono”).
 2. Wersja: `Cargo.toml` (workspace) i zależności wewnętrzne w `crates/*/Cargo.toml`, `Cargo.lock`; CHANGELOG
    `[X.Y.Z] - data` (PL i ENG), README (stan), dokumentacja.
-3. Kontrole lokalne łączone `&&`: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`
+3. Kontrole lokalne łączone `&&` (gitleaks dodatkowo w lokalnym hooku `pre-commit`): `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`
    (też `--all-features`), `cargo test --workspace` (z `POKERED_DIR` i na czystym klonie pokered),
    `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps`, `cargo deny check`, `cargo audit`,
    `gitleaks protect --staged`.
@@ -31,12 +31,16 @@ kolejnych wydaniach (nie przy pierwszej publikacji).
 Jedno „wyślij” obejmuje: commity → push → CI → próbę na sucho → `gh release create` → sprawdzenie wydania.
 „czekaj” przerywa w każdej chwili.
 
-1. Push na `main`; sprawdzenie autora, committera, contributors i braku trailerów przez `gh api`.
-2. CI pilnowane do końca. Czerwony job: diagnoza z logu, poprawka, nowy commit. Job anulowany z braku maszyny:
-   zmiana runnera zamiast ponawiania w ciemno.
-3. Próba na sucho: `gh workflow run release.yml --ref main` (budowanie, testy, archiwa i sumy bez publikacji)
-   — musi być zielona.
-4. `gh release create vX.Y.Z --target main --title "RustRed vX.Y.Z" --notes-file …` (tag tworzy GitHub).
-5. Po workflow Release: 3 paczki + `SHA256SUMS` + `rustred-X.Y.Z.sigstore.json`; `sha256sum -c SHA256SUMS`,
+1. Push na gałąź `git push origin HEAD:zmiany/<opis>` (np. `zmiany/v0.5.0`). `main` przyjmuje tylko commity
+   z zielonym CI (D72), więc bezpośredni push nowego commita zostanie odrzucony.
+2. CI na gałęzi pilnowane do końca. Czerwony job: diagnoza z logu, poprawka, nowy commit. Job anulowany z braku
+   maszyny: zmiana runnera zamiast ponawiania w ciemno.
+3. Próba na sucho na tej gałęzi: `gh workflow run release.yml --ref zmiany/<opis>` (budowanie, testy, archiwa,
+   SBOM i sumy bez publikacji) — musi być zielona.
+4. Fast-forward `main` tym samym commitem: `git push origin HEAD:main`; usunięcie gałęzi
+   `git push origin --delete zmiany/<opis>`; sprawdzenie autora, committera, contributors i braku trailerów
+   przez `gh api`.
+5. `gh release create vX.Y.Z --target main --title "RustRed vX.Y.Z" --notes-file …` (tag tworzy GitHub).
+6. Po workflow Release: 3 paczki + 2 SBOM (`*.cdx.json`) + `SHA256SUMS` + `rustred-X.Y.Z.sigstore.json`; `sha256sum -c SHA256SUMS`,
    `gh attestation verify`, w paczkach brak `rustred-golden`.
-6. Raport: co opublikowano (link, commity, pliki), tabela kontroli z kolumną „gdzie sprawdzono”.
+7. Raport: co opublikowano (link, commity, pliki), tabela kontroli z kolumną „gdzie sprawdzono”.

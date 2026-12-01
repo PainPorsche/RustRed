@@ -2,7 +2,8 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    # zmiany/**: gałąź robocza przed wydaniem — zielone CI na tym samym commicie pozwala przesunąć main (D72).
+    branches: [main, "zmiany/**"]
   pull_request:
 
 permissions:

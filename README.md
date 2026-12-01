@@ -189,7 +189,7 @@ Program nie używa `unsafe` (`#![forbid(unsafe_code)]` w każdym crate), nie uru
 - **Rust API Guidelines / rustdoc**: każda funkcja, struktura i pole opisane (`missing_docs` i `missing_docs_in_private_items` jako błąd), `cargo doc` bez ostrzeżeń w CI.
 - **OWASP Secure Coding Practices / CWE Top 25**: walidacja wejścia i ograniczenie zasobów (tabela wyżej); clippy zabrania `unwrap`, `expect` i `panic` poza testami.
 - **OpenSSF Scorecard**: akcje przypięte do SHA, minimalne uprawnienia workflowów, Dependabot (cargo i GitHub Actions), gitleaks, CodeQL (Rust i workflowy).
-- **NIST SSDF (SP 800-218) / SLSA**: `Cargo.lock` w repozytorium, Rust przypięty w `rust-toolchain.toml`, `cargo-deny` (licencje, advisories, tylko crates.io) i `cargo-audit`; wydania budowane z taga w GitHub Actions z `SHA256SUMS` i atestacją pochodzenia.
+- **NIST SSDF (SP 800-218) / SLSA**: `Cargo.lock` w repozytorium, Rust przypięty w `rust-toolchain.toml`, `cargo-deny` (licencje, advisories, tylko crates.io) i `cargo-audit` (także co tydzień); `main` przyjmuje tylko commity z zielonym CI; wydania budowane z taga w GitHub Actions z `SHA256SUMS`, atestacją pochodzenia i SBOM (CycloneDX).
 - **Testy**: `cargo test` na Linuksie, macOS i Windows; testy `proptest` dla parserów, testy regresji bezpieczeństwa, od ETAPU R3 golden trace'y — porównanie z emulatorem klatka po klatce.
 
 Model zagrożeń: [docs/bezpieczenstwo/model-zagrozen.md](docs/bezpieczenstwo/model-zagrozen.md). Zgłaszanie podatności:
@@ -396,7 +396,7 @@ The program uses no `unsafe` (`#![forbid(unsafe_code)]` in every crate) and runs
 - **Rust API Guidelines / rustdoc**: every function, struct and field documented (`missing_docs` and `missing_docs_in_private_items` are errors), warning-free `cargo doc` in CI.
 - **OWASP Secure Coding Practices / CWE Top 25**: input validation and resource limits (table above); clippy forbids `unwrap`, `expect` and `panic` outside tests.
 - **OpenSSF Scorecard**: actions pinned to SHAs, minimal workflow permissions, Dependabot (cargo and GitHub Actions), gitleaks, CodeQL (Rust and workflows).
-- **NIST SSDF (SP 800-218) / SLSA**: committed `Cargo.lock`, Rust pinned in `rust-toolchain.toml`, `cargo-deny` (licenses, advisories, crates.io only) and `cargo-audit`; releases built from a tag in GitHub Actions with `SHA256SUMS` and a provenance attestation.
+- **NIST SSDF (SP 800-218) / SLSA**: committed `Cargo.lock`, Rust pinned in `rust-toolchain.toml`, `cargo-deny` (licenses, advisories, crates.io only) and `cargo-audit` (also weekly); `main` only accepts commits with green CI; releases built from a tag in GitHub Actions with `SHA256SUMS`, a provenance attestation and an SBOM (CycloneDX).
 - **Tests**: `cargo test` on Linux, macOS and Windows; `proptest` tests for the parsers, security regression tests, and from stage R3 golden traces — a frame-by-frame comparison with an emulator.
 
 Threat model (Polish): [docs/bezpieczenstwo/model-zagrozen.md](docs/bezpieczenstwo/model-zagrozen.md). Reporting a

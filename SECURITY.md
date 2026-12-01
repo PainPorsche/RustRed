@@ -39,9 +39,12 @@ RustRed to aplikacja desktopowa: port Pokémon Red z dekompilacji pret/pokered. 
 
 - CI: `rustfmt`, `clippy` (`-D warnings`, m.in. zakaz `unwrap`/`expect`/`panic` poza testami), testy na Linuksie, macOS
   i Windows, `cargo doc` bez ostrzeżeń, `cargo-deny`, `cargo-audit`, gitleaks, CodeQL (Rust i workflowy), OpenSSF Scorecard.
-- `Cargo.lock` w repozytorium, Rust przypięty w `rust-toolchain.toml`, akcje GitHuba przypięte do SHA, Dependabot.
+- `Cargo.lock` w repozytorium, Rust przypięty w `rust-toolchain.toml`, akcje GitHuba przypięte do SHA, Dependabot;
+  `cargo-deny` i `cargo-audit` także co tydzień (workflow „Audyt zależności”).
+- Gałąź `main` przyjmuje tylko commity z zielonym CI (ruleset „Ochrona main”: wymagane kontrole, bez force-push
+  i usuwania).
 - Wydania (workflow przygotowany): budowane z taga bez prawa zapisu (publikacja w osobnym jobie), `SHA256SUMS`,
-  atestacja pochodzenia (SLSA), próba na sucho przed każdym wydaniem; macOS: podpis ad hoc
+  atestacja pochodzenia (SLSA), SBOM w formacie CycloneDX, próba na sucho przed każdym wydaniem; macOS: podpis ad hoc
   z Hardened Runtime, bez notaryzacji.
 
 ### Znane ryzyka szczątkowe

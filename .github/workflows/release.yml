@@ -2,7 +2,7 @@ name: Release
 
 # Pliki wydania budowane z otagowanego kodu po opublikowaniu wydania na GitHubie.
 # Ręczne uruchomienie (workflow_dispatch) to próba na sucho przed wydaniem: te same testy, budowanie i archiwa,
-# bez publikacji (D71, docs/WYDANIE.md). Budowanie nie ma prawa zapisu; publikuje osobny job.
+# bez publikacji (D71, docs/WYDANIE.md). Budowanie i SBOM nie mają prawa zapisu; publikuje osobny job (D72).
 
 on:
   release:
@@ -96,9 +96,37 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # Próba na sucho: sumy kontrolne i lista plików, bez publikacji.
+  # SBOM (CycloneDX) dla programów w paczkach: rustred (launcher) i rustred-headless (D72).
+  sbom:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Instalacja cargo-cyclonedx (przypięta wersja, --locked)
+        run: cargo install --locked cargo-cyclonedx@0.5.10
+      - name: SBOM
+        run: |
+          wersja=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
+          cargo cyclonedx --format json --spec-version 1.5 --target all --override-filename sbom
+          mkdir -p dist
+          for c in launcher headless; do
+            f=$(ls crates/$c/sbom*.json | head -n 1)
+            cp "$f" "dist/rustred-$wersja-sbom-$c.cdx.json"
+          done
+          ls -l dist
+      - name: Przekazanie SBOM do publikacji
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: paczka-sbom
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 7
+
+  # Próba na sucho: sumy kontrolne, lista plików i poprawność SBOM, bez publikacji.
   proba:
-    needs: build
+    needs: [build, sbom]
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -115,10 +143,14 @@ jobs:
           sha256sum rustred-* | tee SHA256SUMS
           for f in rustred-*.tar.gz; do tar -tzf "$f"; done
           for f in rustred-*.zip; do unzip -l "$f"; done
-          test "$(ls rustred-* | wc -l)" -eq 3
+          test "$(ls rustred-*.tar.gz rustred-*.zip | wc -l)" -eq 3
+          test "$(ls rustred-*.cdx.json | wc -l)" -eq 2
+          for f in rustred-*.cdx.json; do
+            python3 -I -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["bomFormat"] == "CycloneDX"; print(sys.argv[1], d["specVersion"], len(d.get("components", [])), "składników")' "$f"
+          done
 
   publish:
-    needs: build
+    needs: [build, sbom]
     if: github.event_name == 'release'
     runs-on: ubuntu-latest
     timeout-minutes: 15

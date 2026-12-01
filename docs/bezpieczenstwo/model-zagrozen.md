@@ -1,6 +1,6 @@
 # Model zagrożeń RustRed
 
-Stan: v0.4.1 (2026-12-01; budowanie wydań bez prawa zapisu od v0.4.1; pobieranie danych gry od v0.3.0, D61; pierwsza wersja w ETAPIE R1). Krok 1 z zasad przeglądu bezpieczeństwa właściciela projektu, zastosowany **projektowo**:
+Stan: v0.4.1 + D72 (2026-12-01; STRIDE, SBOM, wymagane CI przed `main`, cotygodniowy audyt; budowanie wydań bez prawa zapisu od v0.4.1; pobieranie danych gry od v0.3.0, D61; pierwsza wersja w ETAPIE R1). Krok 1 z zasad przeglądu bezpieczeństwa właściciela projektu, zastosowany **projektowo**:
 to nowy kod, więc wymagania poniżej obowiązują od pierwszego commita.
 
 ## Rozpoznanie
@@ -45,9 +45,23 @@ to nowy kod, więc wymagania poniżej obowiązują od pierwszego commita.
 |---|---|---|
 | autor złośliwego forka pokered | zawiesić lub wysypać program przy wczytywaniu danych | własne parsery bez `eval`, `checked_*`, limity, `Result` zamiast paniki, testy `proptest` |
 | autor złośliwego `.sav` | wysypać program, pokazać fałszywe dane, wstrzyknąć znaki sterujące do konsoli | rozmiar dokładnie 32 KiB, suma `CalcCheckSum`, zakresy pól, czyszczenie znaków sterujących (CWE-150) |
-| przejęta zależność / akcja | wykonać kod przy budowaniu lub w binarce | minimum zależności, `Cargo.lock`, `cargo-deny` (licencje, advisories, tylko crates.io), `cargo-audit`, akcje przypięte do SHA, Dependabot |
+| przejęta zależność / akcja | wykonać kod przy budowaniu lub w binarce | minimum zależności, `Cargo.lock`, `cargo-deny` (licencje, advisories, tylko crates.io), `cargo-audit` (przy pushu i co tydzień), akcje przypięte do SHA, Dependabot, SBOM w każdym wydaniu |
 | podrobiona binarka | podszyć się pod wydanie | `SHA256SUMS`, atestacja pochodzenia (SLSA), podpis ad hoc z Hardened Runtime na macOS |
 | inny proces na tym samym koncie | i tak ma dostęp do plików użytkownika — nie jest realnym wektorem | mimo to walidacja własnych plików, zapis atomowy `0600` |
+
+## STRIDE (D72)
+
+Te same granice zaufania ułożone według STRIDE. RustRed nie ma kont, serwera ani danych innych osób, więc część
+kategorii jest wąska.
+
+| Kategoria | Zagrożenie w RustRed | Obrona | Stan |
+|---|---|---|---|
+| **S** — fałszowanie tożsamości | podrobione wydanie albo podszyty serwer danych gry | atestacja pochodzenia (SLSA, Sigstore), `SHA256SUMS`, SBOM w wydaniu; HTTPS z `webpki-roots` do jednej domeny, bez przekierowań | ✅; brak Developer ID / Authenticode i podpisanych commitów (ryzyko szczątkowe) |
+| **T** — manipulacja | podmienione archiwum pokered, złośliwy fork, zmieniony `.sav` lub JSON, przejęta zależność lub akcja | wbudowana lista SHA-256 każdego pliku, parsery z limitami i `Result`, suma `CalcCheckSum`, `Cargo.lock`, `cargo-deny`, akcje przypięte do SHA, wymagane zielone CI przed `main` | ✅ |
+| **R** — wyparcie się | — (brak kont i działań innych osób); po stronie projektu: kto wydał paczkę | historia gita, atestacja wiąże paczkę z commitem i workflowem | ✅ |
+| **I** — ujawnienie informacji | ścieżki z nazwą użytkownika lub prywatne dane w repo, logach, zrzutach | gitleaks (CI, hook `pre-commit`, push protection), brak telemetrii, jedyne połączenie nie wysyła danych użytkownika, obrazy bez metadanych | ✅ |
+| **D** — odmowa usługi | ogromne lub specjalne pliki, wyrażenia bez końca, zawieszenie na sieci | limity rozmiarów i liczby wpisów, tylko zwykłe pliki, `checked_*`, limity czasu sieci, `proptest`; `timeout-minutes` w CI | ✅ |
+| **E** — podniesienie uprawnień | wykonanie kodu z danych, ścieżka poza katalog | `forbid(unsafe_code)`, brak powłoki i procesów potomnych, `canonicalize` + sprawdzenie prefiksu, brak `sudo`; CI z minimalnymi uprawnieniami (zapis tylko w jobie publikacji) | ✅ |
 
 ## Wymagania (obowiązują w całym kodzie)
 

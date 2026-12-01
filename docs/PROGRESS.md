@@ -1,6 +1,6 @@
 # RustRed — postęp i zasady pracy (przekazanie do nowej sesji)
 
-Stan na 2026-12-01 (po R10, wydanie v0.4.0 z R9 i R10; v0.4.1 — proces wydań D71). Plan kroków ze statusami:
+Stan na 2026-12-01 (po R10, wydanie v0.4.0 z R9 i R10; v0.4.1 — proces wydań D71; D72 — SBOM, wymagane CI przed `main`, audyt co tydzień, STRIDE). Plan kroków ze statusami:
 [PLAN.md](PLAN.md). Sprawdzone: `cargo test --workspace` z `POKERED_DIR` → 204 testy, 0 nieudanych; clippy, rustdoc, fmt, `cargo deny`, `cargo audit`,
 gitleaks bez uwag (`sha2` 0.11.2, wycofane z crates.io, zastąpione przez 0.11.3).
 
@@ -130,6 +130,8 @@ Pełna lista z uzasadnieniami: [DECYZJE.md](DECYZJE.md) (D1–D51) i [DECYZJE-ME
 - **Wydania (D71, [WYDANIE.md](WYDANIE.md))**: raport po etapie kończy się rekomendacją wydania; przed wydaniem
   właściciel podaje zasady bezpieczeństwa i publikacji; „wyślij” = całe wydanie po jednym podglądzie; w trakcie
   wydania żadnego nowego etapu; CI pilnowane po każdym pushu. Numeracja kroków tylko R(n).
+- **Push przez gałąź (D72)**: `main` przyjmuje tylko commity z zielonym CI — push na `zmiany/<opis>`, CI, potem
+  `git push origin HEAD:main` (fast-forward tym samym commitem).
 - **Nigdy nie commitować**: `pokered/`, ROM-ów (`*.gb`, `*.gbc`), `*.sav`, wyciągniętej grafiki/dźwięków, zrzutów
   ekranu gry, plików użytkownika. Binarka bez danych Nintendo.
 - Testy i narzędzia nie piszą do katalogu danych użytkownika, `~/.pyred/` ani starego projektu; testy używają `tempfile`.
