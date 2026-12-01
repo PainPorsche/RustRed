@@ -8,7 +8,7 @@ Stan na 2026-12-01 (po R11; ostatnie wydanie v0.4.2 — R9, R10, procesy D71 i D
 
 **ETAP R11 (statusy) jest UKOŃCZONY**: kod `b101778`, raport [etapy/ETAP-R11.md](etapy/ETAP-R11.md); 210 testów,
 22 golden (nowe `dziki_statusy` 7741, `dziki_sen` 5137, `dziki_paraliz` 5385 klatek); D73 (wyrocznia `# pc` z BC, DE
-i `+N`, trucizna poza walką → R12). Następny krok: **R12 — pozostałe efekty ruchów** (czeka na „dalej”).
+i `+N`, trucizna poza walką → R12). Następny krok: **R12 — efekty jednoturowe i trucizna poza walką** (D74; czeka na „dalej”).
 
 **ETAP R10 (omdlenie Pokémona gracza i porażka) jest UKOŃCZONY**: kod `3ded648`, raport
 [etapy/ETAP-R10.md](etapy/ETAP-R10.md); 204 testy, 19 golden (nowy `dziki_porazka`, 3577 klatek); D69 (podział
@@ -38,30 +38,30 @@ Windows/Linux.
 | # | Decyzja | Stan w kodzie | Krok |
 |---|---|---|---|
 | 1 | jeden „Odpal grę”, tylko w panelu bocznym | ✅ pozycja menu, bez skrótu; start od ekranu copyright (R7a) | — |
-| 2, 3 | Zapisz / Wczytaj jako prawdziwy `.sav` | ❌ brak | R18 |
-| 4 | Walkthrough (okno niemodalne) | ❌ brak | R19 |
+| 2, 3 | Zapisz / Wczytaj jako prawdziwy `.sav` | ❌ brak | R19 |
+| 4 | Walkthrough (okno niemodalne) | ❌ brak | R20 |
 | 5 | jeden „Zatrzymaj grę” w panelu | ✅ | — |
 | 6 | „Pauza” / „Graj dalej” | ✅ etykietka pod ekranem | — |
 | 7, 8, 14, 15, 22, 26 | Usuń (Klatka, Wznów/`stan.json`, startery, Ulecz, miasta w menu, PŁYNNE 60) | ✅ nie ma ich; nic nie jest zapisywane po krokach | — |
 | 9 | prędkość ukryta w Ustawieniach, trzymana spacja = 4× | ✅ `Wspolne::predkosc`, `Wspolne::porsche` | — |
-| 10 | osobne okno z tą samą grą | ❌ brak | R19 |
-| 11, 17, 20 | kolejka „Następne kroki gry” + „Następna interakcja” | ❌ brak (wymaga intra i fabuły) | R19 |
+| 10 | osobne okno z tą samą grą | ❌ brak | R20 |
+| 11, 17, 20 | kolejka „Następne kroki gry” + „Następna interakcja” | ❌ brak (wymaga intra i fabuły) | R20 |
 | 12 | powiększenie domyślnie 3×, zmiana w Ustawieniach | ✅ | — |
-| 13 | nakładka debugowania F1 | ❌ brak | R19 |
-| 16 | Dzika walka przez `TryDoWildEncounter` | ✅ etykietka pod ekranem (`tools::force_wild_encounter`; tura do zwycięstwa — R9; statusy — R11; efekty — R12) | — |
-| 17+ | „Następny przeciwnik” (trenerzy w lokacji) | ❌ brak | R16 |
+| 13 | nakładka debugowania F1 | ❌ brak | R20 |
+| 16 | Dzika walka przez `TryDoWildEncounter` | ✅ etykietka pod ekranem (`tools::force_wild_encounter`; tura do zwycięstwa — R9; statusy — R11; efekty — R12–R13) | — |
+| 17+ | „Następny przeciwnik” (trenerzy w lokacji) | ❌ brak | R17 |
 | 18 | Następny dziki — trawy bieżącej mapy w kółko | ✅ etykietka pod ekranem (`tools::next_grass`) | — |
-| 19, E1–E9 | edytor save'ów | ❌ brak | R19 |
-| 21 | LOKACJE z wyszukiwarką i teleportem | ✅ (220 pozycji, PyRed 221 — niesprawdzone) | R19 (sprawdzenie) |
+| 19, E1–E9 | edytor save'ów | ❌ brak | R20 |
+| 21 | LOKACJE z wyszukiwarką i teleportem | ✅ (220 pozycji, PyRed 221 — niesprawdzone) | R20 (sprawdzenie) |
 | 23 | konsola + Wyczyść, limit linii, czyszczenie znaków sterujących | ✅ limit 500, CWE-150 | — |
 | 24 | Szybki tekst (sam wył., włączany przez PORSCHE) | ✅ Ustawienia → Szybki tekst (`HostPort::set_porsche`) | — |
-| 25 | Jakość PAIN / BEST (dawniej OG / BEST) | ❌ brak | R19 |
-| 27, 28, 29 | Szybkie walki, animacje 4×, A pomija — część PORSCHE | ❌ brak (wymaga tury i animacji) | R14 |
+| 25 | Jakość PAIN / BEST (dawniej OG / BEST) | ❌ brak | R20 |
+| 27, 28, 29 | Szybkie walki, animacje 4×, A pomija — część PORSCHE | ❌ brak (wymaga tury i animacji) | R15 |
 | 30 | Wersja Red / Blue (D62, zadanie dodatkowe) | ❌ brak (dziś tylko Red) | RB (przy R9) |
 | — | **przełącznik PAIN \| PORSCHE** (domyślnie PORSCHE) | ✅ okno główne pod opisem (D44); kolejne przyspieszacze w R9 | — |
 | — | zatrzask klawiszy: stuknięcie krótsze niż klatka = jedna klatka | ✅ `HostPort::tapped` | — |
 | — | tryb ciemny, PL/EN, O projekcie, Zakończ | ✅ (etap W) | — |
-| — | zapamiętywanie ustawień | ❌ brak (wszystko do zamknięcia okna) | R18 |
+| — | zapamiętywanie ustawień | ❌ brak (wszystko do zamknięcia okna) | R19 |
 
 Repozytorium: `github.com/PainPorsche/RustRed` (publiczne od 2026-11-28, wydania v0.1.0–v0.4.2, D52; proces wydań — D71; pobieranie danych gry — D61).
 
@@ -168,13 +168,13 @@ Pełna lista z uzasadnieniami: [DECYZJE.md](DECYZJE.md) (D1–D51) i [DECYZJE-ME
   przybliżenie (pełna klatka po `CloseTextDisplay`, heurystyka D32) — może się mylić o klatkę przy wielu NPC.
 - R8b: VBlanki w `AddPartyMon` (`CalcStat`), w `_Joypad` po nim i zerowanie `wSpriteFlipped` w dekompresji z emulatora
   (D60); w grze przybliżenie z trace'u `starter`. Czas dekompresji odbitego obrazka zmierzony tylko dla CHARMANDERA,
-  dźwięk `get_key_item` 121 klatek. Walka z rywalem (krok 11) — R16.
+  dźwięk `get_key_item` 121 klatek. Walka z rywalem (krok 11) — R17.
 - R9a: VBlanki w długiej pracy walki (`work_vblank`, D64) w testach z trace'u, w grze w stałych miejscach — mogą się
   mylić o klatkę dla innych gatunków i sytuacji; czasy obrazków i krzyków w walce dla 151 gatunków z pomiaru (R9m,
-  D66; zmierzone w dzikiej walce — walki z trenerami ±1 do sprawdzenia w R16); `SFX_RUN`
+  D66; zmierzone w dzikiej walce — walki z trenerami ±1 do sprawdzenia w R17); `SFX_RUN`
   i `SFX_BALL_POOF` bez zmierzonej długości. Sprawdzone tylko przejście „podwójne koło”; w trace'ie walki 18 klatek
   z kopią ekranu przerwaną przez VBlank (tolerancja z R8a). FIGHT prowadzi turę do zwycięstwa (R9b1); PkMn i ITEM
-  zapisują `[R15]` i wracają do menu; porażka działa (R10), wybór następnego Pokémona — R15 (D70), statusy — R11,
+  zapisują `[R16]` i wracają do menu; porażka działa (R10), wybór następnego Pokémona — R16 (D70), statusy — R11,
   efekty i ucieczka nieudana — R12.
 - R10: `StopMusic` zmierzone tylko dla `$08` (72 klatki); alarm niskiego HP w VBlank tylko w walce (D70); omdlenie
   obu Pokémonów naraz i `wLastBlackoutMap` ≠ Pallet Town bez trace'u.
@@ -183,8 +183,8 @@ Pełna lista z uzasadnieniami: [DECYZJE.md](DECYZJE.md) (D1–D51) i [DECYZJE-ME
   numerach gra może być o klatkę szybsza niż Game Boy. Bez trace'u: zamrożenie (tylko efekt uboczny 10%/30%),
   oparzenie i paraliż jako efekty uboczne, rozmrażanie ogniem, trucizna gracza w walce, omdlenie gracza od statusu,
   Hyper Beam, Disable, wzdrygnięcie. Trucizna poza walką — R12 (D73): zatruty Pokémon nie traci HP na mapie.
-- Nieprzeniesione: skrypty map poza pokojem Reda, Pallet Town i laboratorium (R17: paczka, Pokédex, mama), efekty
-  ruchów (R12), trenerzy (R16, w tym walka z rywalem w laboratorium), dźwięk, rower, Surf, lot, czas pracy przy wyłączonym LCD.
+- Nieprzeniesione: skrypty map poza pokojem Reda, Pallet Town i laboratorium (R18: paczka, Pokédex, mama), efekty
+  ruchów (R12–R13), trenerzy (R17, w tym walka z rywalem w laboratorium), dźwięk, rower, Surf, lot, czas pracy przy wyłączonym LCD.
 - Tylko wersja Red: `_RED` na stałe w parserze; wybór Red/Blue — zadanie dodatkowe RB (D62, z R9).
 - Tryb PAIN/PORSCHE, zapis/odczyt `.sav`, Walkthrough, nakładka F1, kolejka kroków, edytor save'ów, osobne okno —
   jeszcze nie ma (kroki 9, 11, 12).

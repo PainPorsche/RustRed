@@ -201,7 +201,7 @@ pub(super) async fn check_status_conditions(gb: &mut Gb) -> GameResult<bool> {
         || bit(gb, side.status2, USING_RAGE)
     {
         gb.port
-            .log("[R12] Bide / Thrash / Wrap / Rage przed ruchem — kolejny etap");
+            .log("[R13] Bide / Thrash / Wrap / Rage przed ruchem — kolejny etap");
     }
     Ok(true)
 }

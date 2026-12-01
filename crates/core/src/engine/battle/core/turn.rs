@@ -211,7 +211,7 @@ fn move_order(gb: &mut Gb, player_move: u8, enemy_move: u8) -> bool {
 /// `CheckNumAttacksLeft`.
 ///
 /// # Uproszczenia
-/// Walka przez kabel, AI trenera — R16 (zapis w konsoli).
+/// Walka przez kabel, AI trenera — R17 (zapis w konsoli).
 ///
 /// # Errors
 /// Soft reset w tekstach i menu.
@@ -756,7 +756,7 @@ pub async fn get_current_move(gb: &mut Gb) {
 /// `.moveChosen`).
 ///
 /// # Uproszczenia
-/// AI trenera (`AIEnemyTrainerChooseMoves`) — R16; walka przez kabel — nie ma.
+/// AI trenera (`AIEnemyTrainerChooseMoves`) — R17; walka przez kabel — nie ma.
 fn select_enemy_move(gb: &mut Gb) {
     if gb.r8(W_ENEMY_BATTLE_STATUS2) & (1 << NEEDS_TO_RECHARGE | 1 << USING_RAGE) != 0
         || gb.r8(W_ENEMY_BATTLE_STATUS1) & (1 << CHARGING_UP | 1 << THRASHING_ABOUT) != 0
@@ -774,7 +774,7 @@ fn select_enemy_move(gb: &mut Gb) {
         return;
     }
     if gb.r8(W_IS_IN_BATTLE) != 1 {
-        gb.port.log("[R16] AI trenera — kolejny etap");
+        gb.port.log("[R17] AI trenera — kolejny etap");
     }
     loop {
         let r = battle_random(gb);
@@ -827,7 +827,7 @@ async fn execute_player_move(gb: &mut Gb) -> GameResult<bool> {
     }
     get_current_move(gb).await;
     if bit(gb, W_PLAYER_BATTLE_STATUS1, CHARGING_UP) {
-        gb.port.log("[R12] ruch dwuturowy — kolejny etap");
+        gb.port.log("[R13] ruch dwuturowy — kolejny etap");
         return Ok(execute_move_done(gb));
     }
     check_for_disobedience(gb);
@@ -874,7 +874,7 @@ async fn execute_enemy_move(gb: &mut Gb) -> GameResult<bool> {
         return Ok(execute_move_done(gb));
     }
     if bit(gb, W_ENEMY_BATTLE_STATUS1, CHARGING_UP) {
-        gb.port.log("[R12] ruch dwuturowy przeciwnika — kolejny etap");
+        gb.port.log("[R13] ruch dwuturowy przeciwnika — kolejny etap");
         return Ok(execute_move_done(gb));
     }
     get_current_move(gb).await;
@@ -1001,7 +1001,7 @@ async fn execute_move_tail(gb: &mut Gb, enemy: bool) -> GameResult<bool> {
     }
     // MirrorMoveCheck
     if effect == MIRROR_MOVE_EFFECT || effect == METRONOME_EFFECT {
-        gb.port.log("[R12] Mirror Move / Metronome — kolejny etap");
+        gb.port.log("[R13] Mirror Move / Metronome — kolejny etap");
         return Ok(execute_move_done(gb));
     }
     if in_list(&lists.residual2, effect) {
@@ -1035,7 +1035,7 @@ async fn execute_move_tail(gb: &mut Gb, enemy: bool) -> GameResult<bool> {
         },
         USING_RAGE,
     ) {
-        gb.port.log("[R12] Rage — kolejny etap");
+        gb.port.log("[R13] Rage — kolejny etap");
     }
     let status1 = if enemy {
         W_ENEMY_BATTLE_STATUS1
@@ -1043,7 +1043,7 @@ async fn execute_move_tail(gb: &mut Gb, enemy: bool) -> GameResult<bool> {
         W_PLAYER_BATTLE_STATUS1
     };
     if bit(gb, status1, ATTACKING_MULTIPLE_TIMES) {
-        gb.port.log("[R12] atak wielokrotny — kolejny etap");
+        gb.port.log("[R13] atak wielokrotny — kolejny etap");
         set_bit(gb, status1, ATTACKING_MULTIPLE_TIMES, false);
     }
     if effect != 0 && !in_list(&lists.special, effect) {
@@ -1061,7 +1061,7 @@ fn check_for_disobedience(gb: &mut Gb) {
     let ot = W_PARTY_MON1_OTID.wrapping_add(u16::from(gb.r8(W_PLAYER_MON_NUMBER)) * 44);
     if gb.r16be(ot) != gb.r16be(W_PLAYER_ID) {
         gb.port
-            .log("[R12] nieposłuszeństwo wymienionego Pokémona — kolejny etap");
+            .log("[R13] nieposłuszeństwo wymienionego Pokémona — kolejny etap");
     }
 }
 
@@ -1712,7 +1712,7 @@ async fn print_move_failure_text(gb: &mut Gb) -> GameResult {
 /// `PlayBattleVictoryMusic`.
 ///
 /// # Uproszczenia
-/// Walka z trenerem (następny Pokémon, nagroda), EXP. ALL — R16.
+/// Walka z trenerem (następny Pokémon, nagroda), EXP. ALL — R17.
 ///
 /// # Errors
 /// Soft reset w tekstach.
@@ -1747,7 +1747,7 @@ async fn faint_enemy_pokemon(gb: &mut Gb) -> GameResult {
     };
     read_player_mon_cur_hp_and_status(gb);
     if gb.r8(W_IS_IN_BATTLE) != 1 {
-        gb.port.log("[R16] omdlenie Pokémona trenera — kolejny etap");
+        gb.port.log("[R17] omdlenie Pokémona trenera — kolejny etap");
     }
     set_bit(gb, W_PLAYER_BATTLE_STATUS1, ATTACKING_MULTIPLE_TIMES, false);
     gb.w8(crate::ram::W_PLAYER_BIDE_ACCUMULATED_DAMAGE, 0);
@@ -1788,8 +1788,8 @@ async fn faint_enemy_pokemon(gb: &mut Gb) -> GameResult {
 ///
 /// # Uproszczenia
 /// Wybór następnego Pokémona (`DoUseNextMonDialogue`: „Use next #MON?”, YES/NO, ucieczka; `ChooseNextMon`: menu
-/// drużyny) — R15 razem z menu drużyny (zapis w konsoli, koniec walki); w grze nie da się jeszcze mieć dwóch
-/// Pokémonów (łapanie — R15). Walka z trenerem — R16.
+/// drużyny) — R16 razem z menu drużyny (zapis w konsoli, koniec walki); w grze nie da się jeszcze mieć dwóch
+/// Pokémonów (łapanie — R16). Walka z trenerem — R17.
 ///
 /// # Errors
 /// Soft reset w tekstach.
@@ -1805,11 +1805,11 @@ pub(crate) async fn handle_player_mon_fainted(gb: &mut Gb) -> GameResult {
             return Ok(());
         }
         gb.port
-            .log("[R16] zwycięstwo z trenerem po omdleniu obu Pokémonów — kolejny etap");
+            .log("[R17] zwycięstwo z trenerem po omdleniu obu Pokémonów — kolejny etap");
         return Ok(());
     }
     gb.port
-        .log("[R15] wybór następnego Pokémona (Use next #MON?, menu drużyny) — kolejny etap");
+        .log("[R16] wybór następnego Pokémona (Use next #MON?, menu drużyny) — kolejny etap");
     Ok(())
 }
 
@@ -1864,15 +1864,15 @@ async fn remove_fainted_player_mon(gb: &mut Gb) -> GameResult {
 /// `SET_PAL_BATTLE_BLACK`, `res BIT_ALWAYS_ON_BIKE`, `ClearScreen`).
 ///
 /// # Uproszczenia
-/// Pierwsza walka z rywalem (`OPP_RIVAL1`: tekst rywala, bez porażki w laboratorium) — R16; walka przez kabel nie
-/// istnieje. Paleta SGB — R19 (na DMG bez zmian).
+/// Pierwsza walka z rywalem (`OPP_RIVAL1`: tekst rywala, bez porażki w laboratorium) — R17; walka przez kabel nie
+/// istnieje. Paleta SGB — R20 (na DMG bez zmian).
 ///
 /// # Errors
 /// Soft reset w tekście.
 pub(crate) async fn handle_player_black_out(gb: &mut Gb) -> GameResult {
     if gb.r8(crate::ram::W_CUR_OPPONENT) == crate::engine::battle::consts::OPP_RIVAL1 {
         gb.port
-            .log("[R16] przegrana pierwsza walka z rywalem — kolejny etap");
+            .log("[R17] przegrana pierwsza walka z rywalem — kolejny etap");
     }
     crate::home::palettes::run_palette_command(gb);
     print_far(gb, &["_PlayerBlackedOutText2"]).await?;

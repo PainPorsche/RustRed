@@ -95,14 +95,15 @@ porównującymi pamięć z emulatorem klatka po klatce.
 | R9 | Dzikie walki: spotkanie w trawie, przejście, menu walki, ucieczka i tura do zwycięstwa (obrażenia Gen 1, krytyk, celność, typy, zmiany statystyk, doświadczenie); w launcherze Dzika walka i Następny dziki | ✅ 2026-12-01 (v0.4.0) |
 | R10 | Omdlenie Pokémona gracza i porażka: „blacked out”, połowa pieniędzy, leczenie, powrót do Pokémon Center albo Pallet Town | ✅ 2026-12-01 (v0.4.0) |
 | R11 | Statusy: sen, trucizna, paraliż, oparzenie, zamrożenie, dezorientacja, Leech Seed | ✅ 2026-12-01 |
-| R12 | Pozostałe efekty ruchów (Wrap, Substitute, Metronome, OHKO i inne), trucizna poza walką | planowany |
-| R13 | Nauka ruchu przy awansie i ewolucja | planowany |
-| R14 | Animacje ataków i przyspieszacze PORSCHE (szybkie walki, animacje 4×, A pomija) | planowany |
-| R15 | Drużyna, torba i łapanie w walce | planowany |
-| R16 | Trenerzy i rywal (`CheckTrainerSight`); w launcherze „Następny przeciwnik” | planowany |
-| R17 | Paczka z Viridian, Pokédex, leczenie u mamy | planowany |
-| R18 | Prawdziwe pliki `.sav`: Zapisz, Wczytaj, CONTINUE (walidacja); zapamiętywanie ustawień launchera | planowany |
-| R19 | Pełny launcher: kolejka kroków gry, Walkthrough, nakładka F1, edytor save'ów, osobne okno, jakość PAIN / BEST | planowany |
+| R12 | Efekty jednoturowe (Substitute, Reflect, Haze, leczenie, OHKO i inne) i trucizna poza walką | planowany |
+| R13 | Ruchy wieloturowe i kopiujące (Wrap, Thrash, Bide, Fly, Metronome, Mirror Move, Transform) | planowany |
+| R14 | Nauka ruchu przy awansie i ewolucja | planowany |
+| R15 | Animacje ataków i przyspieszacze PORSCHE (szybkie walki, animacje 4×, A pomija) | planowany |
+| R16 | Drużyna, torba i łapanie w walce | planowany |
+| R17 | Trenerzy i rywal (`CheckTrainerSight`); w launcherze „Następny przeciwnik” | planowany |
+| R18 | Paczka z Viridian, Pokédex, leczenie u mamy | planowany |
+| R19 | Prawdziwe pliki `.sav`: Zapisz, Wczytaj, CONTINUE (walidacja); zapamiętywanie ustawień launchera | planowany |
+| R20 | Pełny launcher: kolejka kroków gry, Walkthrough, nakładka F1, edytor save'ów, osobne okno, jakość PAIN / BEST | planowany |
 | RB | Wybór wersji Red / Blue (zadanie dodatkowe) | planowany |
 
 ### Instalacja
@@ -300,14 +301,15 @@ compare memory with an emulator frame by frame.
 | R9 | Wild battles: grass encounter, transition, battle menu, running away and a turn to victory (Gen 1 damage, critical hits, accuracy, types, stat changes, experience); Wild battle and Next wild in the launcher | ✅ 2026-12-01 (v0.4.0) |
 | R10 | The player's Pokémon fainting and losing: “blacked out”, half the money, healing, back to the Pokémon Center or Pallet Town | ✅ 2026-12-01 (v0.4.0) |
 | R11 | Status conditions: sleep, poison, paralysis, burn, freeze, confusion, Leech Seed | ✅ 2026-12-01 |
-| R12 | Other move effects (Wrap, Substitute, Metronome, OHKO and more), poison outside battle | planned |
-| R13 | Learning moves on level-up and evolution | planned |
-| R14 | Attack animations and PORSCHE speed-ups (quick battles, 4× animations, A skips) | planned |
-| R15 | Party, bag and catching in battle | planned |
-| R16 | Trainers and the rival (`CheckTrainerSight`); “Next opponent” in the launcher | planned |
-| R17 | The Viridian parcel, Pokédex, healing at mom's | planned |
-| R18 | Real `.sav` files: Save, Load, CONTINUE (validated); remembered launcher settings | planned |
-| R19 | Full launcher: game-steps queue, Walkthrough, F1 overlay, save editor, separate window, PAIN / BEST quality | planned |
+| R12 | Single-turn move effects (Substitute, Reflect, Haze, healing, OHKO and more) and poison outside battle | planned |
+| R13 | Multi-turn and copying moves (Wrap, Thrash, Bide, Fly, Metronome, Mirror Move, Transform) | planned |
+| R14 | Learning moves on level-up and evolution | planned |
+| R15 | Attack animations and PORSCHE speed-ups (quick battles, 4× animations, A skips) | planned |
+| R16 | Party, bag and catching in battle | planned |
+| R17 | Trainers and the rival (`CheckTrainerSight`); “Next opponent” in the launcher | planned |
+| R18 | The Viridian parcel, Pokédex, healing at mom's | planned |
+| R19 | Real `.sav` files: Save, Load, CONTINUE (validated); remembered launcher settings | planned |
+| R20 | Full launcher: game-steps queue, Walkthrough, F1 overlay, save editor, separate window, PAIN / BEST quality | planned |
 | RB | Choosing the Red / Blue version (additional task) | planned |
 
 ### Installation

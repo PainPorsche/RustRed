@@ -95,7 +95,7 @@ fn copy_move_data(gb: &mut Gb, id: u8) -> u8 {
 /// `.skipMenuItemIDCheck`, `.nextMove`), `AddBonusPP` (⌊PP / 5⌋, najwyżej 7, za każde PP Up).
 ///
 /// # Uproszczenia
-/// Jak w [`heal_party`]: `Divide` bez zapisu w HRAM. Ścieżka użycia PP Up (`wUsingPPUp` = 1) przyjdzie z torbą (R15).
+/// Jak w [`heal_party`]: `Divide` bez zapisu w HRAM. Ścieżka użycia PP Up (`wUsingPPUp` = 1) przyjdzie z torbą (R16).
 fn restore_bonus_pp(gb: &mut Gb) {
     let which = u16::from(gb.r8(W_WHICH_POKEMON));
     let moves = W_PARTY_MON1_HP

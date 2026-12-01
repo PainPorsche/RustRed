@@ -1,6 +1,6 @@
 # Golden trace: jak pallet_oak.wej, potem Poké Ball z Charmanderem (strona Pokédexu, YES), CHARMANDER bez
 # przezwiska (NO), rywal bierze swojego startera, gracz schodzi do wYCoord = 6 — rywal wyzywa i podchodzi; koniec tuż
-# przed walką (R16, D59). Nagranie: rustred-golden nagraj --skrypt crates/core/tests/golden/starter.wej --out crates/core/tests/golden/starter.csv
+# przed walką (R17, D59). Nagranie: rustred-golden nagraj --skrypt crates/core/tests/golden/starter.wej --out crates/core/tests/golden/starter.csv
 start wlaczenie
 - 330
 A 2, - 45

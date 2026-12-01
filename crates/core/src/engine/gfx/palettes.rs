@@ -18,7 +18,7 @@ const CHECK_SGB_FRAMES_POLLING_ON: u8 = 8;
 /// Port odtwarza DMG: `CheckSGB` zwraca „nie SGB”, więc obramowanie i palety SGB nie są wysyłane.
 ///
 /// # Uproszczenia
-/// Gałąź SGB (`PrepareSuperNintendoVRAMTransfer`, `CopyGfxToSuperNintendoVRAM`) — opcja #25 w R19.
+/// Gałąź SGB (`PrepareSuperNintendoVRAMTransfer`, `CopyGfxToSuperNintendoVRAM`) — opcja #25 w R20.
 pub async fn load_sgb(gb: &mut Gb) {
     gb.wram.on_sgb = 0;
     check_sgb(gb).await;

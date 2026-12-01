@@ -135,7 +135,7 @@ fn write_le(gb: &mut Gb, address: u16, value: u16) {
 /// o jednym pikselu paska przy zerowej długości.
 ///
 /// # Uproszczenia
-/// Pasek w menu drużyny (`BIT_PARTY_MENU_HP_BAR`) — R19.
+/// Pasek w menu drużyny (`BIT_PARTY_MENU_HP_BAR`) — R20.
 pub async fn update_hp_bar2(gb: &mut Gb, hl: u16) {
     use crate::ram::{
         W_HP_BAR_DELTA, W_HP_BAR_HP_DIFFERENCE, W_HP_BAR_MAX_HP, W_HP_BAR_NEW_HP, W_HP_BAR_OLD_HP,
