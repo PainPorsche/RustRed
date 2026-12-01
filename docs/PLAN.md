@@ -8,6 +8,9 @@ Etapy przygotowawcze (przed krokami 1–12):
   szkic planu z pomiarami, inwentarzem, uproszczeniami i modelem zagrożeń (sekcje 0–9 niżej).
 - [x] **R0b — Przegląd przycisków launchera**: pytania o każdy przycisk; decyzje w [DECYZJE-MENU.md](DECYZJE-MENU.md).
 
+Numeracja (D71): kroki R1, R2, … R(n) — liczby całkowite, bez liter i podnumerów; podział kroku = kolejny numer
+i przesunięcie dalszych o jeden. Dawne R7a–R9b1 zostają w historii. Wydania: [WYDANIE.md](WYDANIE.md).
+
 [NIEPEWNE] Numeracja „12 kroków”: kroki 1–3 pochodzą z promptu właściciela (R1–R3), kroki 4–12 to moja propozycja
 kolejności z raportu po R3 (R4–R12); właściciel nie zatwierdził jej formalnie, ale polecił „zacznij etap R4”.
 

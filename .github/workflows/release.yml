@@ -1,11 +1,13 @@
 name: Release
 
 # Pliki wydania budowane z otagowanego kodu po opublikowaniu wydania na GitHubie.
-# Przygotowane w ETAPIE R1; uruchamiane przy każdym wydaniu od v0.1.0.
+# Ręczne uruchomienie (workflow_dispatch) to próba na sucho przed wydaniem: te same testy, budowanie i archiwa,
+# bez publikacji (D71, docs/WYDANIE.md). Budowanie nie ma prawa zapisu; publikuje osobny job.
 
 on:
   release:
     types: [published]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -27,8 +29,7 @@ jobs:
           - os: windows-latest
             name: windows-x86_64
     runs-on: ${{ matrix.os }}
-    permissions:
-      contents: write
+    timeout-minutes: 60
     defaults:
       run:
         shell: bash
@@ -36,10 +37,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - name: Sprawdzenie zgodności wersji z tagiem
+      - name: Wersja i zgodność z tagiem
+        id: wersja
         run: |
           wersja=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
-          test "v$wersja" = "$GITHUB_REF_NAME" || { echo "Cargo.toml: $wersja, tag: $GITHUB_REF_NAME"; exit 1; }
+          echo "wersja=$wersja" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_EVENT_NAME" = "release" ]; then
+            test "v$wersja" = "$GITHUB_REF_NAME" || { echo "Cargo.toml: $wersja, tag: $GITHUB_REF_NAME"; exit 1; }
+          fi
       - name: Testy
         run: cargo test --workspace --locked
       - name: Budowanie (macOS, x86_64 + arm64)
@@ -73,8 +78,9 @@ jobs:
       - name: Archiwum
         env:
           PLATFORMA: ${{ matrix.name }}
+          WERSJA: ${{ steps.wersja.outputs.wersja }}
         run: |
-          nazwa="rustred-${GITHUB_REF_NAME#v}-$PLATFORMA"
+          nazwa="rustred-$WERSJA-$PLATFORMA"
           mkdir -p "dist/$nazwa"
           cp out/* README.md LICENSE CHANGELOG.md SECURITY.md "dist/$nazwa/"
           # Skrypt pobierający dane gry: po rozpakowaniu `scripts/pobierz-pokered.sh` tworzy pokered/ obok programu.
@@ -82,35 +88,61 @@ jobs:
           cd dist
           if [ "$RUNNER_OS" = "Windows" ]; then 7z a -tzip "$nazwa.zip" "$nazwa" > /dev/null; else tar -czf "$nazwa.tar.gz" "$nazwa"; fi
           rm -rf "$nazwa"
-      - name: Dołączenie pliku do wydania
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY"
+      - name: Przekazanie archiwum do publikacji
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: paczka-${{ matrix.name }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 7
 
-  checksums:
+  # Próba na sucho: sumy kontrolne i lista plików, bez publikacji.
+  proba:
     needs: build
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: paczka-*
+          path: dist
+          merge-multiple: true
+      - name: Sumy kontrolne i zawartość archiwów
+        run: |
+          cd dist
+          ls -l
+          sha256sum rustred-* | tee SHA256SUMS
+          for f in rustred-*.tar.gz; do tar -tzf "$f"; done
+          for f in rustred-*.zip; do unzip -l "$f"; done
+          test "$(ls rustred-* | wc -l)" -eq 3
+
+  publish:
+    needs: build
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: write
       id-token: write
       attestations: write
     steps:
-      - name: Pobranie plików wydania
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          mkdir dist && cd dist
-          gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --pattern 'rustred-*'
-          sha256sum rustred-* > SHA256SUMS && cat SHA256SUMS
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: paczka-*
+          path: dist
+          merge-multiple: true
+      - name: Sumy kontrolne
+        run: cd dist && sha256sum rustred-* > SHA256SUMS && cat SHA256SUMS
       - name: Atestacja pochodzenia (SLSA)
         id: atestacja
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
         with:
           subject-path: "dist/rustred-*"
-      - name: Dołączenie sum i atestacji do wydania
+      - name: Dołączenie paczek, sum i atestacji do wydania
         env:
           GH_TOKEN: ${{ github.token }}
           PAKIET_ATESTACJI: ${{ steps.atestacja.outputs.bundle-path }}
         run: |
           cp "$PAKIET_ATESTACJI" "dist/rustred-${GITHUB_REF_NAME#v}.sigstore.json"
-          gh release upload "$GITHUB_REF_NAME" dist/SHA256SUMS "dist/rustred-${GITHUB_REF_NAME#v}.sigstore.json" --repo "$GITHUB_REPOSITORY"
+          gh release upload "$GITHUB_REF_NAME" dist/rustred-* dist/SHA256SUMS --repo "$GITHUB_REPOSITORY"

@@ -1,6 +1,6 @@
 # RustRed — postęp i zasady pracy (przekazanie do nowej sesji)
 
-Stan na 2026-12-01 (po R10, wydanie v0.4.0 z R9 i R10). Plan kroków ze statusami:
+Stan na 2026-12-01 (po R10, wydanie v0.4.0 z R9 i R10; v0.4.1 — proces wydań D71). Plan kroków ze statusami:
 [PLAN.md](PLAN.md). Sprawdzone: `cargo test --workspace` z `POKERED_DIR` → 204 testy, 0 nieudanych; clippy, rustdoc, fmt, `cargo deny`, `cargo audit`,
 gitleaks bez uwag (`sha2` 0.11.2, wycofane z crates.io, zastąpione przez 0.11.3).
 
@@ -59,7 +59,7 @@ Windows/Linux.
 | — | tryb ciemny, PL/EN, O projekcie, Zakończ | ✅ (etap W) | — |
 | — | zapamiętywanie ustawień | ❌ brak (wszystko do zamknięcia okna) | R18 |
 
-Repozytorium: `github.com/PainPorsche/RustRed` (publiczne od 2026-11-28, wydania v0.1.0–v0.4.0, D52; pobieranie danych gry — D61).
+Repozytorium: `github.com/PainPorsche/RustRed` (publiczne od 2026-11-28, wydania v0.1.0–v0.4.1, D52; proces wydań — D71; pobieranie danych gry — D61).
 
 ## Decyzje techniczne i architektoniczne (nie zmieniać)
 
@@ -127,6 +127,9 @@ Pełna lista z uzasadnieniami: [DECYZJE.md](DECYZJE.md) (D1–D51) i [DECYZJE-ME
 - Język: czat, commity, komentarze, docs po polsku; README i CHANGELOG dwujęzycznie (PL, potem ENG).
 - **Commity lokalnie** po każdym zamkniętym kroku (gdy fmt, clippy, testy, doc przechodzą): `ETAP Rn: …` + osobny
   `ETAP Rn — dokumentacja`. **Bez push, repo na GitHubie, tagów i wydań bez wyraźnej zgody.**
+- **Wydania (D71, [WYDANIE.md](WYDANIE.md))**: raport po etapie kończy się rekomendacją wydania; przed wydaniem
+  właściciel podaje zasady bezpieczeństwa i publikacji; „wyślij” = całe wydanie po jednym podglądzie; w trakcie
+  wydania żadnego nowego etapu; CI pilnowane po każdym pushu. Numeracja kroków tylko R(n).
 - **Nigdy nie commitować**: `pokered/`, ROM-ów (`*.gb`, `*.gbc`), `*.sav`, wyciągniętej grafiki/dźwięków, zrzutów
   ekranu gry, plików użytkownika. Binarka bez danych Nintendo.
 - Testy i narzędzia nie piszą do katalogu danych użytkownika, `~/.pyred/` ani starego projektu; testy używają `tempfile`.
@@ -181,8 +184,8 @@ Pełna lista z uzasadnieniami: [DECYZJE.md](DECYZJE.md) (D1–D51) i [DECYZJE-ME
 - CI działa od v0.1.0 (Linux, Windows, macOS); od 2026-12-01 macOS na runnerze Intel `macos-15-intel`, bo pula arm64
   (`macos-latest`) trzy razy nie przydzieliła maszyny. Okna na Linuksie/Windowsie nikt nie uruchamiał ręcznie;
   w CI golden trace'y pomijają się bez kopii pokered.
-- `release.yml`: job `build` ma `contents: write` przez cały czas budowania (potrzebne tylko do `gh release upload`) —
-  do rozdzielenia na build bez zapisu + osobny upload (przegląd 2026-12-01, niska waga).
+- `release.yml` (od v0.4.1, D71): `build` bez prawa zapisu, publikacja w osobnym jobie; próba na sucho przez
+  `workflow_dispatch` przed każdym wydaniem.
 - `$FF8B`: zapisy numeru banku ROM (`hROMBankTemp`) nie są modelowane (D37).
 - Zależność narzędzia golden `boytacean`: `chrono` bez opiekuna (wyjątek w `deny.toml`), build script, `unsafe` (D29).
 - Opcja #25 nazywa się „Jakość PAIN / BEST” (właściciel 2026-11-27: OG → PAIN).
