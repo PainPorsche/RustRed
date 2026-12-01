@@ -6,7 +6,7 @@
 
 ### Wspierane wersje
 
-Projekt jest w budowie (ETAP R7a, brak wydań). Po pierwszym wydaniu poprawki bezpieczeństwa trafiają tylko do najnowszego.
+Projekt jest w budowie. Poprawki bezpieczeństwa trafiają tylko do najnowszego wydania.
 
 ### Zgłaszanie podatności
 
@@ -56,7 +56,7 @@ RustRed to aplikacja desktopowa: port Pokémon Red z dekompilacji pret/pokered. 
 
 ### Supported versions
 
-The project is under construction (stage R7a, no releases). After the first release only the latest one gets security fixes.
+The project is under construction. Security fixes go only into the latest release.
 
 ### Reporting a vulnerability
 

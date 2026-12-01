@@ -6,6 +6,8 @@
 
 ### [Unreleased]
 
+### [0.5.0] - 2026-12-01
+
 #### Dodano
 - ETAP R11: statusy w walce — sen (z licznikiem tur, „fast asleep”, przebudzenie), zamrożenie, paraliż (pełny
   paraliż 25%, szybkość / 4), oparzenie i trucizna (1/16 HP po ruchu, Toxic z rosnącym licznikiem, atak / 2 przy
@@ -18,6 +20,10 @@
 #### Poprawiono
 - Nazwy typów od FIRE w ramce TYPE menu ruchów (parser `TypeNames` nie rozwijał `REPT`).
 - `GetCurrentMove` zapisuje `wNameListIndex` jak w oryginale; animacja `STATUS_AFFECTED_ANIM` ma właściwy numer.
+
+#### Zmieniono
+- Plan: dawny krok R12 podzielony na R12 (efekty jednoturowe i trucizna poza walką) i R13 (ruchy wieloturowe
+  i kopiujące); dalsze kroki R14–R20 (D74).
 
 ### [0.4.2] - 2026-12-01
 
@@ -229,6 +235,8 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 
 ### [Unreleased]
 
+### [0.5.0] - 2026-12-01
+
 #### Added
 - Stage R11: status conditions in battle — sleep (turn counter, “fast asleep”, waking up), freeze, paralysis (25%
   full paralysis, speed / 4), burn and poison (1/16 HP after a move, Toxic with a growing counter, attack / 2 when
@@ -241,6 +249,10 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 #### Fixed
 - Type names from FIRE onwards in the TYPE box of the move menu (the `TypeNames` parser did not expand `REPT`).
 - `GetCurrentMove` writes `wNameListIndex` as in the original; `STATUS_AFFECTED_ANIM` has the right number.
+
+#### Changed
+- Plan: the former step R12 is split into R12 (single-turn move effects and poison outside battle) and R13
+  (multi-turn and copying moves); later steps are R14–R20 (D74).
 
 ### [0.4.2] - 2026-12-01
 
