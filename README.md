@@ -13,12 +13,13 @@ RustRed zastępuje projekt PyRed [Hardware] (Python), który służy tylko jako 
 
 ![RustRed — okno w trybie jasnym (PL)](assets/zrzut_pl.png)
 
-> **Stan: ETAP R10 — dzikie walki i porażka (v0.4.2).** „Odpal grę” włącza konsolę: ekran copyright, logo Game Freak, walka
+> **Stan: ETAP R11 — dzikie walki ze statusami (po v0.4.2).** „Odpal grę” włącza konsolę: ekran copyright, logo Game Freak, walka
 > Nidorino z Gengarem, ekran tytułowy i menu główne, a po NEW GAME — przemowa profesora Oaka, imiona, pokój Reda, Oak
 > prowadzący do laboratorium i wybór startera. Można chodzić po całym świecie (schody, drzwi, przejścia map, LOKACJE),
 > czytać tabliczki, rozmawiać z NPC, otwierać menu START i OPTION, a w trawie walczyć z dzikimi Pokémonami: uciec albo
 > atakować do zwycięstwa (obrażenia, doświadczenie, awans) — dokładnie jak na Game Boyu, co potwierdza porównanie
-> z emulatorem klatka po klatce. Przegrana kończy się jak w oryginale (R10); statusy, łapanie i trenerzy to
+> z emulatorem klatka po klatce. Działają statusy (sen, trucizna, oparzenie, zamrożenie, paraliż, dezorientacja,
+> Leech Seed — R11), a przegrana kończy się jak w oryginale (R10); pozostałe efekty ruchów, łapanie i trenerzy to
 > kolejne etapy. Plan:
 > [docs/PLAN.md](docs/PLAN.md).
 
@@ -93,8 +94,8 @@ porównującymi pamięć z emulatorem klatka po klatce.
 | R8b | Wybór startera: strona Pokédexu, YES/NO, przezwisko, drużyna, rywal wyzywa | ✅ 2026-11-29 (v0.2.0) |
 | R9 | Dzikie walki: spotkanie w trawie, przejście, menu walki, ucieczka i tura do zwycięstwa (obrażenia Gen 1, krytyk, celność, typy, zmiany statystyk, doświadczenie); w launcherze Dzika walka i Następny dziki | ✅ 2026-12-01 (v0.4.0) |
 | R10 | Omdlenie Pokémona gracza i porażka: „blacked out”, połowa pieniędzy, leczenie, powrót do Pokémon Center albo Pallet Town | ✅ 2026-12-01 (v0.4.0) |
-| R11 | Statusy: sen, trucizna, paraliż, oparzenie, zamrożenie, dezorientacja | planowany |
-| R12 | Pozostałe efekty ruchów (Wrap, Substitute, Metronome, OHKO i inne) | planowany |
+| R11 | Statusy: sen, trucizna, paraliż, oparzenie, zamrożenie, dezorientacja, Leech Seed | ✅ 2026-12-01 |
+| R12 | Pozostałe efekty ruchów (Wrap, Substitute, Metronome, OHKO i inne), trucizna poza walką | planowany |
 | R13 | Nauka ruchu przy awansie i ewolucja | planowany |
 | R14 | Animacje ataków i przyspieszacze PORSCHE (szybkie walki, animacje 4×, A pomija) | planowany |
 | R15 | Drużyna, torba i łapanie w walce | planowany |
@@ -218,13 +219,14 @@ RustRed replaces the PyRed [Hardware] project (Python), which serves only as an 
 
 ![RustRed — window in dark mode (EN)](assets/zrzut_en.png)
 
-> **Status: stage R10 — wild battles and losing (v0.4.2).** “Run game” powers on the console: copyright screen, Game Freak logo,
+> **Status: stage R11 — wild battles with status conditions (after v0.4.2).** “Run game” powers on the console: copyright screen, Game Freak logo,
 > Nidorino vs Gengar fight, title screen and main menu, and after NEW GAME — Professor Oak's speech, names, Red's room,
 > Oak leading you to the lab and choosing a starter. You can walk around the whole world (stairs, doors, map
 > transitions, LOCATIONS), read signs, talk to NPCs, open the START menu and OPTION, and fight wild Pokémon in the
 > grass: run away or attack until you win (damage, experience, level-ups) — exactly like on a Game Boy, confirmed by a
-> frame-by-frame comparison with an emulator. Losing ends as in the original (R10); status conditions, catching and
-> trainers are the next stages.
+> frame-by-frame comparison with an emulator. Status conditions work (sleep, poison, burn, freeze, paralysis,
+> confusion, Leech Seed — R11) and losing ends as in the original (R10); other move effects, catching and trainers
+> are the next stages.
 > Plan (Polish): [docs/PLAN.md](docs/PLAN.md).
 
 ### Features
@@ -297,8 +299,8 @@ compare memory with an emulator frame by frame.
 | R8b | Choosing a starter: Pokédex page, YES/NO, nickname, party, the rival's challenge | ✅ 2026-11-29 (v0.2.0) |
 | R9 | Wild battles: grass encounter, transition, battle menu, running away and a turn to victory (Gen 1 damage, critical hits, accuracy, types, stat changes, experience); Wild battle and Next wild in the launcher | ✅ 2026-12-01 (v0.4.0) |
 | R10 | The player's Pokémon fainting and losing: “blacked out”, half the money, healing, back to the Pokémon Center or Pallet Town | ✅ 2026-12-01 (v0.4.0) |
-| R11 | Status conditions: sleep, poison, paralysis, burn, freeze, confusion | planned |
-| R12 | Other move effects (Wrap, Substitute, Metronome, OHKO and more) | planned |
+| R11 | Status conditions: sleep, poison, paralysis, burn, freeze, confusion, Leech Seed | ✅ 2026-12-01 |
+| R12 | Other move effects (Wrap, Substitute, Metronome, OHKO and more), poison outside battle | planned |
 | R13 | Learning moves on level-up and evolution | planned |
 | R14 | Attack animations and PORSCHE speed-ups (quick battles, 4× animations, A skips) | planned |
 | R15 | Party, bag and catching in battle | planned |

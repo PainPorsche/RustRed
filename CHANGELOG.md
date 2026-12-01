@@ -6,6 +6,19 @@
 
 ### [Unreleased]
 
+#### Dodano
+- ETAP R11: statusy w walce — sen (z licznikiem tur, „fast asleep”, przebudzenie), zamrożenie, paraliż (pełny
+  paraliż 25%, szybkość / 4), oparzenie i trucizna (1/16 HP po ruchu, Toxic z rosnącym licznikiem, atak / 2 przy
+  oparzeniu), dezorientacja (2–5 tur, rana w siebie), Leech Seed, wzdrygnięcie, ładowanie po Hyper Beam i blokada
+  ruchu; ruchy i efekty uboczne nakładające statusy (SPORE, THUNDER WAVE, TOXIC, CONFUSE RAY, LEECH SEED, efekty
+  uboczne oparzenia, zamrożenia, paraliżu, trucizny i dezorientacji, rozmrażanie ogniem); omdlenie od statusu.
+  Klatka w klatkę z emulatorem: trzy nowe golden trace'y (7741, 5137 i 5385 klatek). Opis:
+  [docs/etapy/ETAP-R11.md](docs/etapy/ETAP-R11.md).
+
+#### Poprawiono
+- Nazwy typów od FIRE w ramce TYPE menu ruchów (parser `TypeNames` nie rozwijał `REPT`).
+- `GetCurrentMove` zapisuje `wNameListIndex` jak w oryginale; animacja `STATUS_AFFECTED_ANIM` ma właściwy numer.
+
 ### [0.4.2] - 2026-12-01
 
 Wydanie bezpieczeństwa łańcucha dostaw; gra działa tak samo jak w v0.4.0.
@@ -215,6 +228,19 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 ## Wersja ENG
 
 ### [Unreleased]
+
+#### Added
+- Stage R11: status conditions in battle — sleep (turn counter, “fast asleep”, waking up), freeze, paralysis (25%
+  full paralysis, speed / 4), burn and poison (1/16 HP after a move, Toxic with a growing counter, attack / 2 when
+  burned), confusion (2–5 turns, hurting itself), Leech Seed, flinching, recharging after Hyper Beam and disabled
+  moves; moves and side effects that inflict them (SPORE, THUNDER WAVE, TOXIC, CONFUSE RAY, LEECH SEED, burn, freeze,
+  paralysis, poison and confusion side effects, thawing with fire moves); fainting from a status. Frame-by-frame with
+  an emulator: three new golden traces (7741, 5137 and 5385 frames). Details (Polish):
+  [docs/etapy/ETAP-R11.md](docs/etapy/ETAP-R11.md).
+
+#### Fixed
+- Type names from FIRE onwards in the TYPE box of the move menu (the `TypeNames` parser did not expand `REPT`).
+- `GetCurrentMove` writes `wNameListIndex` as in the original; `STATUS_AFFECTED_ANIM` has the right number.
 
 ### [0.4.2] - 2026-12-01
 

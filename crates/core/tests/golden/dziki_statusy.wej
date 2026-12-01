@@ -1,6 +1,6 @@
 # Golden trace: statusy w dzikiej walce na Route 1 (ETAP R11) — jak dziki_porazka.wej do Route 1; przed walką `poke`:
 # starter oparzony (BRN), 48/48 HP, ruchy CONFUSE RAY, LEECH SEED, TOXIC, SCRATCH. Przebieg: 4× CONFUSE RAY
-# (dezorientacja, „But it failed!”, rana w siebie, koniec dezorientacji), LEECH SEED (obsianie, wysysanie), TOXIC
+# (dezorientacja, „But, it failed!”, rana w siebie, koniec dezorientacji), LEECH SEED (obsianie, wysysanie), TOXIC
 # (ciężkie zatrucie), oparzenie co turę, RATTATA mdleje od Leech Seed.
 # Nagranie: rustred-golden nagraj --skrypt crates/core/tests/golden/dziki_statusy.wej --out crates/core/tests/golden/dziki_statusy.csv
 - 330

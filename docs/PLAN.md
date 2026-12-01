@@ -87,10 +87,13 @@ kolejności z raportu po R3 (R4–R12); właściciel nie zatwierdził jej formal
     `wLastBlackoutMap`), alarm niskiego HP; wybór następnego Pokémona (`DoUseNextMonDialogue`, `ChooseNextMon`)
     przeniesiony do R15 z menu drużyny (D70). — commit `3ded648` + dokumentacja, raport
     [etapy/ETAP-R10.md](etapy/ETAP-R10.md).
-11. [ ] **R11 — Statusy** (D69; do D69 część R10). Sen, trucizna, paraliż, oparzenie, zamrożenie, dezorientacja:
+11. [x] **R11 — Statusy** (D69; do D69 część R10). Sen, trucizna, paraliż, oparzenie, zamrożenie, dezorientacja:
     `CheckPlayerStatusConditions`/`CheckEnemyStatusConditions`, efekty nakładające statusy, obrażenia od trucizny,
-    oparzenia i Leech Seed (`HandlePoisonBurnLeechSeed`), omdlenie od nich; trace ze statusami.
-12. [ ] **R12 — Pozostałe efekty ruchów** (D69; do D69 część R10). Reszta `effects.asm` i `move_effects/`: Wrap,
+    oparzenia i Leech Seed (`HandlePoisonBurnLeechSeed`), omdlenie od nich; trace ze statusami. Trucizna poza walką
+    przeniesiona do R12 (D73). — commit `b101778` + dokumentacja, raport [etapy/ETAP-R11.md](etapy/ETAP-R11.md).
+12. [ ] **R12 — Pozostałe efekty ruchów** (D69; do D69 część R10). Trucizna poza walką
+    (`ApplyOutOfBattlePoisonDamage`: co 4 kroki, mignięcie palety, `SFX_POISONED`, omdlenie i porażka na mapie; D73).
+    Reszta `effects.asm` i `move_effects/`: Wrap,
     Thrash, Bide, Rage, ruchy dwuturowe, Mirror Move, Metronome, Substitute, Minimize, ataki wielokrotne, OHKO,
     Jump Kick, Pay Day, Haze, Transform, Conversion, odrzut, wysysanie HP, leczenie, Reflect/Light Screen, Mist,
     Focus Energy; nieposłuszeństwo, MIMIC i zamiana ruchów w walce; długości dźwięków trafienia (`SFX_DAMAGE`,
