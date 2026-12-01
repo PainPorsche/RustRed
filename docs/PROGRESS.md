@@ -1,6 +1,6 @@
 # RustRed — postęp i zasady pracy (przekazanie do nowej sesji)
 
-Stan na 2026-12-01 (po R10; wydanie v0.4.0 czeka na runner macOS w CI). Plan kroków ze statusami:
+Stan na 2026-12-01 (po R10, wydanie v0.4.0 z R9 i R10). Plan kroków ze statusami:
 [PLAN.md](PLAN.md). Sprawdzone: `cargo test --workspace` z `POKERED_DIR` → 204 testy, 0 nieudanych; clippy, rustdoc, fmt, `cargo deny`, `cargo audit`,
 gitleaks bez uwag (`sha2` 0.11.2, wycofane z crates.io, zastąpione przez 0.11.3).
 

@@ -6,19 +6,17 @@
 
 ### [Unreleased]
 
+### [0.4.0] - 2026-12-01
+
 #### Dodano
 - ETAP R10: przegrana walka — omdlenie Pokémona gracza (obrazek zsuwa się, krzyk, „fainted!”), „is out of useable
   POKéMON! … blacked out!”, ściemnienie, połowa pieniędzy, leczenie drużyny i powrót do Pallet Town albo ostatniego
   Pokémon Center; alarm niskiego HP; klatka w klatkę z emulatorem (golden trace 3577 klatek). Opis:
   [docs/etapy/ETAP-R10.md](docs/etapy/ETAP-R10.md).
-
-### [0.4.0] - 2026-12-01
-
-#### Dodano
 - ETAP R9a: dzikie walki — spotkanie w trawie (częstość i sloty z pokered), przejście z błyskami, wsunięcie
   sylwetek, „Wild X appeared!”, wypuszczenie Pokémona z animacją Poké Balla, HUD z paskami HP, menu walki
   FIGHT/PkMn/ITEM/RUN, ucieczka „Got away safely!” i powrót na mapę — klatka w klatkę z emulatorem (golden trace 1503
-  klatek). Drużyna, torba i łapanie — kolejne kroki (R12).
+  klatek). Drużyna, torba i łapanie — kolejne kroki (R15).
 - W launcherze przyciski **Dzika walka** (#16: walka z losowym Pokémonem bieżącej mapy) i **Następny dziki** (#18:
   kolejne pole trawy na mapie). Opis: [docs/etapy/ETAP-R9a.md](docs/etapy/ETAP-R9a.md).
 - ETAP R9m: czasy pojawiania się obrazków i krzyków w walce dla wszystkich 151 gatunków zmierzone w emulatorze —
@@ -27,7 +25,7 @@
   trafieniem krytycznym, celnością i typami, „X used Y!”, animowany pasek HP, efekty zmiany statystyk (np. TAIL WHIP),
   mrugnięcie i potrząsanie ekranem przy wyłączonych animacjach, omdlenie przeciwnika, doświadczenie z awansem
   i powrót na mapę — klatka w klatkę z emulatorem (golden trace 2977 klatek). Statusy, pozostałe efekty ruchów, nauka
-  ruchu, ewolucja i porażka — kolejny krok. Opis: [docs/etapy/ETAP-R9b1.md](docs/etapy/ETAP-R9b1.md).
+  ruchu i ewolucja — kolejne kroki (R11–R13). Opis: [docs/etapy/ETAP-R9b1.md](docs/etapy/ETAP-R9b1.md).
 
 #### Bezpieczeństwo
 - `sha2` 0.11.2 (wersja wycofana z crates.io) zastąpione przez 0.11.3 — sprawdzanie sum SHA-256 przy „Pobierz dane
@@ -191,19 +189,17 @@
 
 ### [Unreleased]
 
+### [0.4.0] - 2026-12-01
+
 #### Added
 - Stage R10: losing a battle — the player's Pokémon fainting (the picture slides down, cry, “fainted!”), “is out of
   useable POKéMON! … blacked out!”, fade to black, half the money, healing the party and returning to Pallet Town or
   the last Pokémon Center; the low-HP alarm; frame for frame with the emulator (3577-frame golden trace). Details:
   [docs/etapy/ETAP-R10.md](docs/etapy/ETAP-R10.md).
-
-### [0.4.0] - 2026-12-01
-
-#### Added
 - Stage R9a: wild battles — grass encounters (rates and slots from pokered), flashing transition, sliding
   silhouettes, “Wild X appeared!”, sending out the Pokémon with the Poké Ball animation, HUD with HP bars, the
   FIGHT/PkMn/ITEM/RUN battle menu, “Got away safely!” and the return to the map — frame for frame with the emulator
-  (1503-frame golden trace). Party, bag and catching come next (R12).
+  (1503-frame golden trace). Party, bag and catching come next (R15).
 - Launcher buttons **Wild battle** (#16: battle a random Pokémon of the current map) and **Next wild** (#18: next
   grass tile on the map). Details: [docs/etapy/ETAP-R9a.md](docs/etapy/ETAP-R9a.md).
 - Stage R9m: battle timings of pictures and cries for all 151 species measured in the emulator — every wild
@@ -211,8 +207,8 @@
 - Stage R9b1: FIGHT works — move selection (TYPE/PP box), the wild Pokémon's move, turn order, Gen 1 damage with
   critical hits, accuracy and types, “X used Y!”, the animated HP bar, stat-changing effects (e.g. TAIL WHIP), blinking
   and screen shaking with animations off, the enemy fainting, experience with level-ups and the return to the map —
-  frame for frame with the emulator (2977-frame golden trace). Status conditions, other move effects, learning moves,
-  evolution and losing come next. Details: [docs/etapy/ETAP-R9b1.md](docs/etapy/ETAP-R9b1.md).
+  frame for frame with the emulator (2977-frame golden trace). Status conditions, other move effects, learning moves
+  and evolution come next (R11–R13). Details: [docs/etapy/ETAP-R9b1.md](docs/etapy/ETAP-R9b1.md).
 
 #### Security
 - `sha2` 0.11.2 (a version yanked from crates.io) replaced with 0.11.3 — SHA-256 checks in “Download game data”.
