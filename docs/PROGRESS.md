@@ -6,11 +6,12 @@ ostrzeżenie o wycofanym `sha2 0.11.2` (do decyzji właściciela).
 
 ## Stan
 
-**ETAP R9a (dzikie walki: spotkanie, wejście do walki, ucieczka) jest UKOŃCZONY**: kod `5f82e17` + dokumentacja,
+**ETAP R9 (dzikie walki do zwycięstwa) jest UKOŃCZONY** (nowa numeracja D68: R9 = dawne R9a + R9m + R9b1). R9a
+(spotkanie, wejście do walki, ucieczka): kod `5f82e17` + dokumentacja,
 raport [etapy/ETAP-R9a.md](etapy/ETAP-R9a.md); 199 testów, 16 golden trace'ów zgodnych. **R9m (pomiar czasów 151
 gatunków) UKOŃCZONY**: kod `08a04db`, raport [etapy/ETAP-R9m.md](etapy/ETAP-R9m.md); 200 testów. **R9b1 (tura
 walki do zwycięstwa) UKOŃCZONY**: kod `6d3d241`, raport [etapy/ETAP-R9b1.md](etapy/ETAP-R9b1.md); 202 testy,
-18 golden (nowy `dziki_wygrana`, 2977 klatek), wyrocznie VBlank D67. Następny krok: **R9b2 — statusy i efekty
+18 golden (nowy `dziki_wygrana`, 2977 klatek), wyrocznie VBlank D67. Następny krok: **R10 — statusy i efekty
 ruchów** (czeka na „dalej”). Krok 8b (R8b): kod `4cbb263`. Krok 8a (R8a): kod `ff3554f`. Krok 7b (R7b): kod `cb4b9f4`. Krok 7a (R7a): kod `d129932`. Krok 6 (R6): kod `a042d75`. Krok 5 (R5): kod `74d43dd`, przełącznik w oknie
 głównym `31ed074`. Krok 4 (R4): kod `3c96dce`, dokumentacja `c0a4e9d`.
 
@@ -30,30 +31,30 @@ Windows/Linux.
 | # | Decyzja | Stan w kodzie | Krok |
 |---|---|---|---|
 | 1 | jeden „Odpal grę”, tylko w panelu bocznym | ✅ pozycja menu, bez skrótu; start od ekranu copyright (R7a) | — |
-| 2, 3 | Zapisz / Wczytaj jako prawdziwy `.sav` | ❌ brak | R11 |
-| 4 | Walkthrough (okno niemodalne) | ❌ brak | R12 |
+| 2, 3 | Zapisz / Wczytaj jako prawdziwy `.sav` | ❌ brak | R15 |
+| 4 | Walkthrough (okno niemodalne) | ❌ brak | R16 |
 | 5 | jeden „Zatrzymaj grę” w panelu | ✅ | — |
 | 6 | „Pauza” / „Graj dalej” | ✅ etykietka pod ekranem | — |
 | 7, 8, 14, 15, 22, 26 | Usuń (Klatka, Wznów/`stan.json`, startery, Ulecz, miasta w menu, PŁYNNE 60) | ✅ nie ma ich; nic nie jest zapisywane po krokach | — |
 | 9 | prędkość ukryta w Ustawieniach, trzymana spacja = 4× | ✅ `Wspolne::predkosc`, `Wspolne::porsche` | — |
-| 10 | osobne okno z tą samą grą | ❌ brak | R12 |
-| 11, 17, 20 | kolejka „Następne kroki gry” + „Następna interakcja” | ❌ brak (wymaga intra i fabuły) | R12 |
+| 10 | osobne okno z tą samą grą | ❌ brak | R16 |
+| 11, 17, 20 | kolejka „Następne kroki gry” + „Następna interakcja” | ❌ brak (wymaga intra i fabuły) | R16 |
 | 12 | powiększenie domyślnie 3×, zmiana w Ustawieniach | ✅ | — |
-| 13 | nakładka debugowania F1 | ❌ brak | R12 |
-| 16 | Dzika walka przez `TryDoWildEncounter` | ✅ etykietka pod ekranem (`tools::force_wild_encounter`; walka do menu i ucieczki, tura — R9b) | — |
-| 17+ | „Następny przeciwnik” (trenerzy w lokacji) | ❌ brak | R10 |
+| 13 | nakładka debugowania F1 | ❌ brak | R16 |
+| 16 | Dzika walka przez `TryDoWildEncounter` | ✅ etykietka pod ekranem (`tools::force_wild_encounter`; tura do zwycięstwa — R9; statusy i efekty — R10) | — |
+| 17+ | „Następny przeciwnik” (trenerzy w lokacji) | ❌ brak | R13 |
 | 18 | Następny dziki — trawy bieżącej mapy w kółko | ✅ etykietka pod ekranem (`tools::next_grass`) | — |
-| 19, E1–E9 | edytor save'ów | ❌ brak | R12 |
-| 21 | LOKACJE z wyszukiwarką i teleportem | ✅ (220 pozycji, PyRed 221 — niesprawdzone) | R12 (sprawdzenie) |
+| 19, E1–E9 | edytor save'ów | ❌ brak | R16 |
+| 21 | LOKACJE z wyszukiwarką i teleportem | ✅ (220 pozycji, PyRed 221 — niesprawdzone) | R16 (sprawdzenie) |
 | 23 | konsola + Wyczyść, limit linii, czyszczenie znaków sterujących | ✅ limit 500, CWE-150 | — |
 | 24 | Szybki tekst (sam wył., włączany przez PORSCHE) | ✅ Ustawienia → Szybki tekst (`HostPort::set_porsche`) | — |
-| 25 | Jakość PAIN / BEST (dawniej OG / BEST) | ❌ brak | R12 |
-| 27, 28, 29 | Szybkie walki, animacje 4×, A pomija — część PORSCHE | ❌ brak (wymaga tury i animacji) | R9c |
+| 25 | Jakość PAIN / BEST (dawniej OG / BEST) | ❌ brak | R16 |
+| 27, 28, 29 | Szybkie walki, animacje 4×, A pomija — część PORSCHE | ❌ brak (wymaga tury i animacji) | R11 |
 | 30 | Wersja Red / Blue (D62, zadanie dodatkowe) | ❌ brak (dziś tylko Red) | RB (przy R9) |
 | — | **przełącznik PAIN \| PORSCHE** (domyślnie PORSCHE) | ✅ okno główne pod opisem (D44); kolejne przyspieszacze w R9 | — |
 | — | zatrzask klawiszy: stuknięcie krótsze niż klatka = jedna klatka | ✅ `HostPort::tapped` | — |
 | — | tryb ciemny, PL/EN, O projekcie, Zakończ | ✅ (etap W) | — |
-| — | zapamiętywanie ustawień | ❌ brak (wszystko do zamknięcia okna) | R11 |
+| — | zapamiętywanie ustawień | ❌ brak (wszystko do zamknięcia okna) | R15 |
 
 Repozytorium: `github.com/PainPorsche/RustRed` (publiczne od 2026-11-28, wydania v0.1.0–v0.3.0, D52; pobieranie danych gry — D61).
 
@@ -155,15 +156,15 @@ Pełna lista z uzasadnieniami: [DECYZJE.md](DECYZJE.md) (D1–D51) i [DECYZJE-ME
   przybliżenie (pełna klatka po `CloseTextDisplay`, heurystyka D32) — może się mylić o klatkę przy wielu NPC.
 - R8b: VBlanki w `AddPartyMon` (`CalcStat`), w `_Joypad` po nim i zerowanie `wSpriteFlipped` w dekompresji z emulatora
   (D60); w grze przybliżenie z trace'u `starter`. Czas dekompresji odbitego obrazka zmierzony tylko dla CHARMANDERA,
-  dźwięk `get_key_item` 121 klatek. Walka z rywalem (krok 11) — R10.
+  dźwięk `get_key_item` 121 klatek. Walka z rywalem (krok 11) — R13.
 - R9a: VBlanki w długiej pracy walki (`work_vblank`, D64) w testach z trace'u, w grze w stałych miejscach — mogą się
   mylić o klatkę dla innych gatunków i sytuacji; czasy obrazków i krzyków w walce dla 151 gatunków z pomiaru (R9m,
-  D66; zmierzone w dzikiej walce — walki z trenerami ±1 do sprawdzenia w R10); `SFX_RUN`
+  D66; zmierzone w dzikiej walce — walki z trenerami ±1 do sprawdzenia w R13); `SFX_RUN`
   i `SFX_BALL_POOF` bez zmierzonej długości. Sprawdzone tylko przejście „podwójne koło”; w trace'ie walki 18 klatek
   z kopią ekranu przerwaną przez VBlank (tolerancja z R8a). FIGHT prowadzi turę do zwycięstwa (R9b1); PkMn i ITEM
-  zapisują `[R9d]` i wracają do menu; statusy, efekty, ucieczka nieudana i porażka — R9b2.
-- Nieprzeniesione: skrypty map poza pokojem Reda, Pallet Town i laboratorium (R8c: paczka, Pokédex, mama), tura walki,
-  trenerzy (R9b–R10, w tym walka z rywalem w laboratorium), dźwięk, rower, Surf, lot, czas pracy przy wyłączonym LCD.
+  zapisują `[R12]` i wracają do menu; statusy, efekty, ucieczka nieudana i porażka — R10.
+- Nieprzeniesione: skrypty map poza pokojem Reda, Pallet Town i laboratorium (R14: paczka, Pokédex, mama), statusy
+  i efekty ruchów (R10), trenerzy (R13, w tym walka z rywalem w laboratorium), dźwięk, rower, Surf, lot, czas pracy przy wyłączonym LCD.
 - Tylko wersja Red: `_RED` na stałe w parserze; wybór Red/Blue — zadanie dodatkowe RB (D62, z R9).
 - Tryb PAIN/PORSCHE, zapis/odczyt `.sav`, Walkthrough, nakładka F1, kolejka kroków, edytor save'ów, osobne okno —
   jeszcze nie ma (kroki 9, 11, 12).

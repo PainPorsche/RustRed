@@ -89,13 +89,15 @@ porównującymi pamięć z emulatorem klatka po klatce.
 | R7b | Przemowa Oaka, wybór i wpisywanie imion, wejście do pokoju Reda | ✅ 2026-11-28 |
 | R8a | Oak zatrzymuje gracza i prowadzi do laboratorium: skrypty map, ruch skryptowy NPC, mowa w laboratorium | ✅ 2026-11-29 (v0.2.0) |
 | R8b | Wybór startera: strona Pokédexu, YES/NO, przezwisko, drużyna, rywal wyzywa | ✅ 2026-11-29 (v0.2.0) |
-| R8c | Paczka z Viridian, Pokédex, leczenie u mamy | planowany |
-| R9a | Dzikie walki: spotkanie w trawie, przejście, wejście do walki, menu walki i ucieczka; w launcherze Dzika walka i Następny dziki | ✅ 2026-11-29 |
-| R9b–R9d | Tura walki (obrażenia Gen 1, statusy, doświadczenie), animacje ataków i przyspieszacze PORSCHE, drużyna, torba i łapanie | planowany |
-| RB | Wybór wersji Red / Blue (zadanie dodatkowe, razem z R9) | planowany |
-| R10 | Trenerzy i rywal (`CheckTrainerSight`); w launcherze „Następny przeciwnik” | planowany |
-| R11 | Prawdziwe pliki `.sav`: Zapisz, Wczytaj, CONTINUE (walidacja); zapamiętywanie ustawień launchera | planowany |
-| R12 | Pełny launcher: kolejka kroków gry, Walkthrough, nakładka F1, edytor save'ów, osobne okno, jakość PAIN / BEST | planowany |
+| R9 | Dzikie walki: spotkanie w trawie, przejście, menu walki, ucieczka i tura do zwycięstwa (obrażenia Gen 1, krytyk, celność, typy, zmiany statystyk, doświadczenie); w launcherze Dzika walka i Następny dziki | ✅ 2026-12-01 |
+| R10 | Statusy i efekty ruchów, nauka ruchu, ewolucja, omdlenie Pokémona gracza i porażka | planowany |
+| R11 | Animacje ataków i przyspieszacze PORSCHE (szybkie walki, animacje 4×, A pomija) | planowany |
+| R12 | Drużyna, torba i łapanie w walce | planowany |
+| R13 | Trenerzy i rywal (`CheckTrainerSight`); w launcherze „Następny przeciwnik” | planowany |
+| R14 | Paczka z Viridian, Pokédex, leczenie u mamy | planowany |
+| R15 | Prawdziwe pliki `.sav`: Zapisz, Wczytaj, CONTINUE (walidacja); zapamiętywanie ustawień launchera | planowany |
+| R16 | Pełny launcher: kolejka kroków gry, Walkthrough, nakładka F1, edytor save'ów, osobne okno, jakość PAIN / BEST | planowany |
+| RB | Wybór wersji Red / Blue (zadanie dodatkowe) | planowany |
 
 ### Instalacja
 
@@ -286,13 +288,15 @@ compare memory with an emulator frame by frame.
 | R7b | Oak's speech, choosing and typing names, entering Red's room | ✅ 2026-11-28 |
 | R8a | Oak stops the player and leads them to the lab: map scripts, scripted NPC movement, speech in the lab | ✅ 2026-11-29 (v0.2.0) |
 | R8b | Choosing a starter: Pokédex page, YES/NO, nickname, party, the rival's challenge | ✅ 2026-11-29 (v0.2.0) |
-| R8c | The Viridian parcel, Pokédex, healing at mom's | planned |
-| R9a | Wild battles: grass encounter, transition, battle intro, battle menu and running away; Wild battle and Next wild in the launcher | ✅ 2026-11-29 |
-| R9b–R9d | Battle turns (Gen 1 damage, status, experience), attack animations and PORSCHE speed-ups, party, bag and catching | planned |
-| RB | Choosing the Red / Blue version (additional task, together with R9) | planned |
-| R10 | Trainers and the rival (`CheckTrainerSight`); “Next opponent” in the launcher | planned |
-| R11 | Real `.sav` files: Save, Load, CONTINUE (validated); remembered launcher settings | planned |
-| R12 | Full launcher: game-steps queue, Walkthrough, F1 overlay, save editor, separate window, PAIN / BEST quality | planned |
+| R9 | Wild battles: grass encounter, transition, battle menu, running away and a turn to victory (Gen 1 damage, critical hits, accuracy, types, stat changes, experience); Wild battle and Next wild in the launcher | ✅ 2026-12-01 |
+| R10 | Status conditions and move effects, learning moves, evolution, the player's Pokémon fainting and losing | planned |
+| R11 | Attack animations and PORSCHE speed-ups (quick battles, 4× animations, A skips) | planned |
+| R12 | Party, bag and catching in battle | planned |
+| R13 | Trainers and the rival (`CheckTrainerSight`); “Next opponent” in the launcher | planned |
+| R14 | The Viridian parcel, Pokédex, healing at mom's | planned |
+| R15 | Real `.sav` files: Save, Load, CONTINUE (validated); remembered launcher settings | planned |
+| R16 | Full launcher: game-steps queue, Walkthrough, F1 overlay, save editor, separate window, PAIN / BEST quality | planned |
+| RB | Choosing the Red / Blue version (additional task) | planned |
 
 ### Installation
 

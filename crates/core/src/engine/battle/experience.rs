@@ -155,7 +155,7 @@ async fn print_far(gb: &mut Gb, labels: &[&str]) -> GameResult {
 /// `home/move_mon.asm` → `CalcStats`; `engine/pokemon/status_screen.asm` → `PrintStatsBox` (`LEVEL_UP_STATS_BOX`).
 ///
 /// # Uproszczenia
-/// Nauka ruchu przy awansie (`LearnMoveFromLevelUp`) — R9b2 (zapis w konsoli); dźwięk awansu tylko jako polecenie
+/// Nauka ruchu przy awansie (`LearnMoveFromLevelUp`) — R10 (zapis w konsoli); dźwięk awansu tylko jako polecenie
 /// tekstu bez czasu. Awans nie jest pokryty golden trace'em.
 ///
 /// # Errors
@@ -264,7 +264,7 @@ async fn level_up(gb: &mut Gb, which: u8, mon: u16, level: u8) -> GameResult {
     print_stats_box(gb).await?;
     wait_for_text_scroll_button_press(gb).await?;
     load_screen_tiles_from_buffer1(gb);
-    gb.port.log("[R9b2] nauka ruchu przy awansie — kolejny etap");
+    gb.port.log("[R10] nauka ruchu przy awansie — kolejny etap");
     let flags = gb.r8(W_CAN_EVOLVE_FLAGS) | 1 << (which & 7);
     gb.w8(W_CAN_EVOLVE_FLAGS, flags);
     gb.wram.cur_enemy_level = saved_level;

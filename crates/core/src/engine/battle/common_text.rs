@@ -19,19 +19,19 @@ use crate::ram::{
 /// `engine/battle/common_text.asm` → `PrintBeginningBattleText` (`.notPokemonTower`, `.wildBattle`, `.done`).
 ///
 /// # Uproszczenia
-/// Duch w Pokémon Tower (`.pokemonTower`) i walka z trenerem — etapy R10–R12 (zapis w konsoli).
+/// Duch w Pokémon Tower (`.pokemonTower`) i walka z trenerem — etapy R13–R16 (zapis w konsoli).
 ///
 /// # Errors
 /// Soft reset w tekście.
 pub async fn print_beginning_battle_text(gb: &mut Gb) -> GameResult {
     if gb.r8(W_IS_IN_BATTLE) != 1 {
         gb.port
-            .log("[R10] tekst początku walki z trenerem — kolejny etap");
+            .log("[R13] tekst początku walki z trenerem — kolejny etap");
         return Ok(());
     }
     let map = gb.wram.cur_map;
     if (POKEMON_TOWER_3F..=POKEMON_TOWER_7F).contains(&map) {
-        gb.port.log("[R12] duch w Pokémon Tower — kolejny etap");
+        gb.port.log("[R16] duch w Pokémon Tower — kolejny etap");
     }
     let species = gb.r8(W_ENEMY_MON_SPECIES2);
     play_cry_in_battle(gb, species, false).await;

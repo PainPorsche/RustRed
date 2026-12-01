@@ -52,7 +52,7 @@ fn fixed(gb: &Gb, text: &str) -> Src {
 /// `DelayFrames(20)`, `inc b` bez zapisu, `jp StartNewGame` albo `DisplayOptionMenu` i znów pętla).
 ///
 /// # Uproszczenia
-/// Zapis (`CheckForPlayerNameInSRAM`, `TryLoadSaveFile`, CONTINUE, `DisplayContinueGameInfo`) — ETAP R11: port nie
+/// Zapis (`CheckForPlayerNameInSRAM`, `TryLoadSaveFile`, CONTINUE, `DisplayContinueGameInfo`) — ETAP R15: port nie
 /// ma SRAM, więc zawsze „brak zapisu”. Przy NEW GAME (wynik `true`) wywołujący przechodzi do [`start_new_game`].
 ///
 /// # Errors
@@ -131,7 +131,7 @@ pub async fn start_new_game(gb: &mut Gb) -> GameResult {
 /// `ResetPlayerSpriteData`, `DelayFrames(20)`, `wEnteringCableClub` → powrót, inaczej `jp EnterMap`).
 ///
 /// # Uproszczenia
-/// Klub kablowy (`wEnteringCableClub`) — R12; port zawsze wchodzi na mapę.
+/// Klub kablowy (`wEnteringCableClub`) — R16; port zawsze wchodzi na mapę.
 pub async fn special_enter_map(gb: &mut Gb) {
     gb.hram.joy_pressed = 0;
     gb.hram.joy_held = 0;

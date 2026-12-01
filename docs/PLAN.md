@@ -56,14 +56,11 @@ kolejności z raportu po R3 (R4–R12); właściciel nie zatwierdził jej formal
      `DoScriptedNPCMovement`, D45), `FindPathToPlayer`, dymek „!”, laboratorium do mowy o wyborze Pokémona. — commity
      `ff3554f` + dokumentacja, raport [etapy/ETAP-R8a.md](etapy/ETAP-R8a.md).
    - [x] **R8b — Wybór startera.** Poké Balle ze stroną Pokédexu, menu YES/NO, przezwisko (ekran `NAME_MON_SCREEN`),
-     `AddPartyMon` (statystyki, doświadczenie, ruchy), rywal bierze startera, wyzywa i podchodzi; walka czeka na R10.
+     `AddPartyMon` (statystyki, doświadczenie, ruchy), rywal bierze startera, wyzywa i podchodzi; walka czeka na R13.
      — commity `4cbb263` + dokumentacja, raport [etapy/ETAP-R8b.md](etapy/ETAP-R8b.md).
-   - [ ] **R8c — Paczka, Pokédex, mama.** Viridian Mart, Pokédex od Oaka, leczenie u mamy (po R10 — w oryginale po walce
-     z rywalem i drodze przez trawę, D65).
-9. **R9 — Dzikie walki** (podział na R9a–R9d, pełny port 1:1 — D65). `TryDoWildEncounter`, wzór obrażeń Gen 1;
-   w launcherze **#16 Dzika walka** i **#18 Następny dziki**; do przełącznika PAIN/PORSCHE dochodzą **#27 Szybkie walki**,
-   **#28 przyspieszenie animacji ataków** (domyślnie 4×; wł./wył. tylko w OPTION gry), **#29 A pomija** przejście,
-   animacje i pasek HP.
+   - Dawne **R8c** (paczka, Pokédex, mama) — teraz krok **R14** (D68).
+9. **R9 — Dzikie walki: wejście, ucieczka, tura do zwycięstwa** (dawniej R9a, R9m, R9b1; pełny port 1:1 — D65, D68).
+   `TryDoWildEncounter`, wzór obrażeń Gen 1; w launcherze **#16 Dzika walka** i **#18 Następny dziki**.
    - [x] **R9a — Spotkanie, wejście do walki, ucieczka.** `NewBattle`, `TryDoWildEncounter`, `LoadWildData`,
      8 przejść, `LoadEnemyMonData`, sylwetki, HUD i paski HP, wypuszczenie Pokémona („poof”), menu walki, RUN, koniec
      walki i powrót na mapę; #16 i #18 w launcherze. — commit `5f82e17` + dokumentacja, raport
@@ -75,26 +72,32 @@ kolejności z raportu po R3 (R4–R12); właściciel nie zatwierdził jej formal
    - [x] **R9b1 — Tura walki: atak i wynik.** `MoveSelectionMenu`, ruch dzikiego Pokémona, kolejność i priorytet,
      `CalculateDamage`, krytyk, celność, typy, teksty, `UpdateHPBar`, efekty zmiany statystyk, animacja trafienia przy
      wyłączonych animacjach, omdlenie przeciwnika, doświadczenie i awans, koniec walki; wyrocznie VBlank (D67).
-     Porażka (`HandlePlayerBlackOut`) przeniesiona do R9b2. — commit `6d3d241` + dokumentacja, raport
+     Porażka (`HandlePlayerBlackOut`) przeniesiona do R10. — commit `6d3d241` + dokumentacja, raport
      [etapy/ETAP-R9b1.md](etapy/ETAP-R9b1.md).
-   - [ ] **R9b2 — Efekty ruchów.** Całe `effects.asm` i `move_effects/` ze statusami (sen, trucizna, paraliż,
-     oparzenie, zamrożenie, dezorientacja), stopnie statystyk, nauka ruchu, ewolucja po walce.
-   - [ ] **R9c — Animacje ataków i PORSCHE.** Efekty specjalne animacji (`SpecialEffectPointers`), dźwięki ruchów jako
-     czas, animacja trafienia (`PlayApplyingAttackAnimation`); przyspieszacze #27, #28, #29.
-   - [ ] **R9d — PKMN, ITEM, łapanie.** Ekran drużyny i torba (wspólne z menu START), zmiana Pokémona, Poké Ball
-     (`ItemUseBall`, `TossBallAnimation`), przezwisko, Pokédex, mikstury; trace z Poké Ballami wpisanymi do torby.
    - [ ] **RB — Wersja Red/Blue (zadanie dodatkowe, D62).** Wybór wersji w launcherze: parser z `_RED`/`_BLUE` jako
      parametrem (dziś `_RED` na stałe w `crates/asm/src/consts.rs`, imiona w `oak_speech.rs`); różnice z 47 plików
      pokered (dzikie Pokémony 38 map, tytuł, intro, imiona z listy, Game Corner, SGB, napisy końcowe); zmiana przed
      „Odpal grę” albo od następnego wczytania mapy; golden trace'y Blue (`make blue`, odcisk ROM-u Blue). Razem z
      wczytywaniem dzikich Pokémonów (R9). Miejsce przełącznika (Ustawienia czy okno główne) — do decyzji właściciela.
-10. [ ] **R10 — Trenerzy i rywal.** `CheckTrainerSight`, walki z trenerami, w tym walka z rywalem w laboratorium
+10. [ ] **R10 — Statusy i efekty ruchów** (dawniej R9b2). Całe `effects.asm` i `move_effects/`: statusy (sen,
+    trucizna, paraliż, oparzenie, zamrożenie, dezorientacja) z `CheckPlayerStatusConditions`, Wrap, Thrash, Bide,
+    Rage, Mirror Move, Metronome, Substitute, ataki wielokrotne, OHKO, nieposłuszeństwo; nauka ruchu przy awansie,
+    ewolucja po walce; omdlenie Pokémona gracza, wybór następnego, porażka (`HandlePlayerBlackOut`, leczenie);
+    długości dźwięków trafienia; trace z awansem poziomu.
+11. [ ] **R11 — Animacje ataków i PORSCHE** (dawniej R9c). Animacje z włączonymi animacjami: efekty specjalne
+    (`SpecialEffectPointers`), dźwięki ruchów jako czas; przyspieszacze **#27 Szybkie walki**, **#28 animacje ataków
+    4×** (wł./wył. tylko w OPTION gry), **#29 A pomija** przejście, animacje i pasek HP.
+12. [ ] **R12 — PKMN, ITEM, łapanie** (dawniej R9d). Ekran drużyny i torba (wspólne z menu START), zmiana Pokémona,
+    Poké Ball (`ItemUseBall`, `TossBallAnimation`), przezwisko, Pokédex, mikstury; trace z Poké Ballami w torbie.
+13. [ ] **R13 — Trenerzy i rywal** (dawniej R10). `CheckTrainerSight`, walki z trenerami, w tym walka z rywalem w laboratorium
     (`OaksLabRivalStartBattleScript`/`OaksLabRivalEndBattleScript` — kroki 11–12 wstrzymane w R8b, D59); w launcherze **„Następny przeciwnik”** (nowy
     przycisk: teleport przed kolejnego niepokonanego trenera, tylko w bieżącej lokacji).
-11. [ ] **R11 — Prawdziwe `.sav` (Zapisz, Wczytaj, CONTINUE).** **#2 Zapisz grę** i SAVE z menu START (`SaveMainData`,
+14. [ ] **R14 — Paczka, Pokédex, mama** (dawniej R8c). Viridian Mart, Pokédex od Oaka, leczenie u mamy (w oryginale
+    po walce z rywalem i drodze przez trawę, D65).
+15. [ ] **R15 — Prawdziwe `.sav` (Zapisz, Wczytaj, CONTINUE)** (dawniej R11). **#2 Zapisz grę** i SAVE z menu START (`SaveMainData`,
     `CalcCheckSum`, zapis atomowy 0600), **#3 Wczytaj grę** i CONTINUE (walidacja sumy i zakresów); **zapamiętywanie
     ustawień launchera** (motyw, język, prędkość, powiększenie, PAIN/PORSCHE, przyspieszacze) — zapis atomowy, walidacja.
-12. [ ] **R12 — Pełny launcher.** **#11 + #17 + #20 kolejka „Następne kroki gry”** (etapy intra, potem wszystkie kroki do
+16. [ ] **R16 — Pełny launcher** (dawniej R12). **#11 + #17 + #20 kolejka „Następne kroki gry”** (etapy intra, potem wszystkie kroki do
     Hall of Fame; kliknięty krok znika do „Wykonane”, „od nowa”; teleport + flagi `EVENT_*`; kroki jeszcze nieobsługiwane
     oznaczone) i **„Następna interakcja”** (pierwszy krok kolejki); **#4 Walkthrough** (40 kroków, 12 rozdziałów,
     teleport, odhaczanie, siatka „contributions”, okno niemodalne); **#13 nakładka debugowania F1**; **#19 edytor save'ów**

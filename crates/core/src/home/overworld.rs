@@ -435,7 +435,7 @@ async fn new_battle(gb: &mut Gb) -> GameResult<bool> {
 /// `.allPokemonFainted`).
 ///
 /// # Uproszczenia
-/// Porażka (`HandleBlackOut`) — ETAP R9b (zapis w konsoli, gra wraca na mapę).
+/// Porażka (`HandleBlackOut`) — ETAP R10 (zapis w konsoli, gra wraca na mapę).
 async fn battle_occurred(gb: &mut Gb) -> Next {
     gb.wram.status_flags3 &= !(1 << BIT_TALKED_TO_TRAINER);
     gb.wram.status_flags7 &= !(1 << crate::hw::BIT_TRAINER_BATTLE);
@@ -455,7 +455,7 @@ async fn battle_occurred(gb: &mut Gb) -> Next {
                 .is_some_and(|hp| hp != [0, 0])
         });
         if !alive {
-            gb.port.log("[R9b] porażka (HandleBlackOut) — kolejny etap");
+            gb.port.log("[R10] porażka (HandleBlackOut) — kolejny etap");
         }
     }
     crate::home::delay::delay_frames(gb, 10).await;
