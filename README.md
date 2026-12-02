@@ -98,14 +98,15 @@ porównującymi pamięć z emulatorem klatka po klatce.
 | R11 | Statusy: sen, trucizna, paraliż, oparzenie, zamrożenie, dezorientacja, Leech Seed | ✅ 2026-12-01 (v0.5.0) |
 | R12 | Efekty jednoturowe (Reflect, Haze, leczenie, Pay Day, OHKO i inne) i trucizna poza walką | ✅ 2026-12-02 (v0.6.0) |
 | R13 | Ruchy wieloturowe (Wrap, Thrash, Bide, Rage, Fly, Dig, ataki wielokrotne) | ✅ 2026-12-02 (v0.7.0) |
-| R14 | Ruchy kopiujące (Mirror Move, Metronome, Transform, MIMIC), Substitute, nieposłuszeństwo | planowany |
-| R15 | Nauka ruchu przy awansie i ewolucja | planowany |
-| R16 | Animacje ataków i przyspieszacze PORSCHE (szybkie walki, animacje 4×, A pomija) | planowany |
-| R17 | Drużyna, torba i łapanie w walce | planowany |
-| R18 | Trenerzy i rywal (`CheckTrainerSight`); w launcherze „Następny przeciwnik” | planowany |
-| R19 | Paczka z Viridian, Pokédex, leczenie u mamy | planowany |
-| R20 | Prawdziwe pliki `.sav`: Zapisz, Wczytaj, CONTINUE (walidacja); zapamiętywanie ustawień launchera | planowany |
-| R21 | Pełny launcher: kolejka kroków gry, Walkthrough, nakładka F1, edytor save'ów, osobne okno, jakość PAIN / BEST | planowany |
+| R14 | Ruchy kopiujące (Mirror Move, Metronome, MIMIC) i nieposłuszeństwo | ✅ 2026-12-02 |
+| R15 | Transform i Substitute (obrazek Pokémona) | planowany |
+| R16 | Nauka ruchu przy awansie i ewolucja | planowany |
+| R17 | Animacje ataków i przyspieszacze PORSCHE (szybkie walki, animacje 4×, A pomija) | planowany |
+| R18 | Drużyna, torba i łapanie w walce | planowany |
+| R19 | Trenerzy i rywal (`CheckTrainerSight`); w launcherze „Następny przeciwnik” | planowany |
+| R20 | Paczka z Viridian, Pokédex, leczenie u mamy | planowany |
+| R21 | Prawdziwe pliki `.sav`: Zapisz, Wczytaj, CONTINUE (walidacja); zapamiętywanie ustawień launchera | planowany |
+| R22 | Pełny launcher: kolejka kroków gry, Walkthrough, nakładka F1, edytor save'ów, osobne okno, jakość PAIN / BEST | planowany |
 | RB | Wybór wersji Red / Blue (zadanie dodatkowe) | planowany |
 
 ### Instalacja
@@ -306,14 +307,15 @@ compare memory with an emulator frame by frame.
 | R11 | Status conditions: sleep, poison, paralysis, burn, freeze, confusion, Leech Seed | ✅ 2026-12-01 (v0.5.0) |
 | R12 | Single-turn move effects (Reflect, Haze, healing, Pay Day, OHKO and more) and poison outside battle | ✅ 2026-12-02 (v0.6.0) |
 | R13 | Multi-turn moves (Wrap, Thrash, Bide, Rage, Fly, Dig, multi-hit attacks) | ✅ 2026-12-02 (v0.7.0) |
-| R14 | Copying moves (Mirror Move, Metronome, Transform, MIMIC), Substitute, disobedience | planned |
-| R15 | Learning moves on level-up and evolution | planned |
-| R16 | Attack animations and PORSCHE speed-ups (quick battles, 4× animations, A skips) | planned |
-| R17 | Party, bag and catching in battle | planned |
-| R18 | Trainers and the rival (`CheckTrainerSight`); “Next opponent” in the launcher | planned |
-| R19 | The Viridian parcel, Pokédex, healing at mom's | planned |
-| R20 | Real `.sav` files: Save, Load, CONTINUE (validated); remembered launcher settings | planned |
-| R21 | Full launcher: game-steps queue, Walkthrough, F1 overlay, save editor, separate window, PAIN / BEST quality | planned |
+| R14 | Copying moves (Mirror Move, Metronome, MIMIC) and disobedience | ✅ 2026-12-02 |
+| R15 | Transform and Substitute (Pokémon picture) | planned |
+| R16 | Learning moves on level-up and evolution | planned |
+| R17 | Attack animations and PORSCHE speed-ups (quick battles, 4× animations, A skips) | planned |
+| R18 | Party, bag and catching in battle | planned |
+| R19 | Trainers and the rival (`CheckTrainerSight`); “Next opponent” in the launcher | planned |
+| R20 | The Viridian parcel, Pokédex, healing at mom's | planned |
+| R21 | Real `.sav` files: Save, Load, CONTINUE (validated); remembered launcher settings | planned |
+| R22 | Full launcher: game-steps queue, Walkthrough, F1 overlay, save editor, separate window, PAIN / BEST quality | planned |
 | RB | Choosing the Red / Blue version (additional task) | planned |
 
 ### Installation

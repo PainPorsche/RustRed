@@ -6,6 +6,16 @@
 
 ### [Unreleased]
 
+#### Dodano
+- ETAP R14: ruchy kopiujące i nieposłuszeństwo — Mirror Move (kopia ostatniego ruchu celu, „The MIRROR MOVE
+  failed!”), Metronome (losowy ruch bez Metronome i Struggle), MIMIC (menu ruchów przeciwnika „WHICH TECHNIQUE?”,
+  „learned …!”), nieposłuszeństwo Pokémona z innym OT ponad limit odznak („ignored orders!”, „won't obey!” z raną
+  w siebie, „turned away!”, „is loafing around.”, „began to nap!”, inny ruch z „instead,”). Klatka w klatkę: dwa nowe
+  golden trace'y. Opis: [docs/etapy/ETAP-R14.md](docs/etapy/ETAP-R14.md).
+
+#### Zmieniono
+- Plan (D78): Transform i Substitute przeniesione do R15, dalsze kroki o jeden numer wyżej (R16–R22).
+
 ### [0.7.0] - 2026-12-02
 
 #### Dodano
@@ -266,6 +276,16 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 ## Wersja ENG
 
 ### [Unreleased]
+
+#### Added
+- STAGE R14: copying moves and disobedience — Mirror Move (copies the target's last move, “The MIRROR MOVE
+  failed!”), Metronome (random move except Metronome and Struggle), MIMIC (the opponent's move menu “WHICH
+  TECHNIQUE?”, “learned …!”), disobedience of a Pokémon with another OT above the badge level cap (“ignored orders!”,
+  “won't obey!” with self-damage, “turned away!”, “is loafing around.”, “began to nap!”, another move with
+  “instead,”). Frame-perfect: two new golden traces. Details: [docs/etapy/ETAP-R14.md](docs/etapy/ETAP-R14.md).
+
+#### Changed
+- Plan (D78): Transform and Substitute moved to R15, later steps shifted by one (R16–R22).
 
 ### [0.7.0] - 2026-12-02
 

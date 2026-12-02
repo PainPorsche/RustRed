@@ -102,26 +102,30 @@ kolejności z raportu po R3 (R4–R12); właściciel nie zatwierdził jej formal
     Bide, Rage, ruchy dwuturowe (Fly, Dig, Solar Beam, Skull Bash, Sky Attack, Razor Wind), ataki wielokrotne
     (Double Kick, Twineedle, 2–5 trafień); gałęzie `CheckPlayerStatusConditions` skaczące do innych miejsc tury.
     — commit `cd62f50` + dokumentacja, raport [etapy/ETAP-R13.md](etapy/ETAP-R13.md).
-14. [ ] **R14 — Ruchy kopiujące i Substitute** (D76; do D76 część R13). Mirror Move, Metronome, Transform, MIMIC,
-    nieposłuszeństwo (`CheckForDisobedience`), Substitute z animacjami obrazka (`AttackSubstitute`,
-    `HideSubstituteShowMonAnim`, `ReshowSubstituteAnim`, D75).
-15. [ ] **R15 — Nauka ruchu i ewolucja** (D69; do D69 część R10). `LearnMoveFromLevelUp` (z zapomnieniem ruchu),
+14. [x] **R14 — Ruchy kopiujące i nieposłuszeństwo** (D76, D78; do D76 część R13). Mirror Move, Metronome
+    (powrót do `Check…NeedsToChargeUp`), MIMIC (menu ruchów przeciwnika), nieposłuszeństwo (`CheckForDisobedience`).
+    — commit `df893e1` + dokumentacja, raport [etapy/ETAP-R14.md](etapy/ETAP-R14.md).
+15. [ ] **R15 — Transform i Substitute** (D78; do D78 część R14). `TransformEffect` (kopia gatunku, typów, statystyk,
+    ruchów z PP 5, `AnimationTransformMon`/`ChangeMonPic`), Substitute (`SubstituteEffect`, `AnimationSubstitute`
+    z `MonsterSprite`, `AttackSubstitute`, `HideSubstituteShowMonAnim`, `ReshowSubstituteAnim`, Minimize przy
+    Substitute, D75).
+16. [ ] **R16 — Nauka ruchu i ewolucja** (D69; do D69 część R10). `LearnMoveFromLevelUp` (z zapomnieniem ruchu),
     `EvolutionAfterBattle`/`EvolveMon` (animacja ewolucji, przerwanie B); trace z awansem poziomu.
-16. [ ] **R16 — Animacje ataków i PORSCHE** (D68: R11; dawniej R9c). Animacje z włączonymi animacjami: efekty specjalne
+17. [ ] **R17 — Animacje ataków i PORSCHE** (D68: R11; dawniej R9c). Animacje z włączonymi animacjami: efekty specjalne
     (`SpecialEffectPointers`), dźwięki ruchów jako czas; przyspieszacze **#27 Szybkie walki**, **#28 animacje ataków
     4×** (wł./wył. tylko w OPTION gry), **#29 A pomija** przejście, animacje i pasek HP.
-17. [ ] **R17 — PKMN, ITEM, łapanie** (D68: R12; dawniej R9d). Ekran drużyny i torba (wspólne z menu START), zmiana Pokémona,
+18. [ ] **R18 — PKMN, ITEM, łapanie** (D68: R12; dawniej R9d). Ekran drużyny i torba (wspólne z menu START), zmiana Pokémona,
     Poké Ball (`ItemUseBall`, `TossBallAnimation`), przezwisko, Pokédex, mikstury; trace z Poké Ballami w torbie;
     wybór następnego Pokémona po omdleniu (`DoUseNextMonDialogue`, `ChooseNextMon`, D70).
-18. [ ] **R18 — Trenerzy i rywal** (D68: R13; dawniej R10). `CheckTrainerSight`, walki z trenerami, w tym walka z rywalem w laboratorium
+19. [ ] **R19 — Trenerzy i rywal** (D68: R13; dawniej R10). `CheckTrainerSight`, walki z trenerami, w tym walka z rywalem w laboratorium
     (`OaksLabRivalStartBattleScript`/`OaksLabRivalEndBattleScript` — kroki 11–12 wstrzymane w R8b, D59); w launcherze **„Następny przeciwnik”** (nowy
     przycisk: teleport przed kolejnego niepokonanego trenera, tylko w bieżącej lokacji).
-19. [ ] **R19 — Paczka, Pokédex, mama** (D68: R14; dawniej R8c). Viridian Mart, Pokédex od Oaka, leczenie u mamy (w oryginale
+20. [ ] **R20 — Paczka, Pokédex, mama** (D68: R14; dawniej R8c). Viridian Mart, Pokédex od Oaka, leczenie u mamy (w oryginale
     po walce z rywalem i drodze przez trawę, D65).
-20. [ ] **R20 — Prawdziwe `.sav` (Zapisz, Wczytaj, CONTINUE)** (D68: R15; dawniej R11). **#2 Zapisz grę** i SAVE z menu START (`SaveMainData`,
+21. [ ] **R21 — Prawdziwe `.sav` (Zapisz, Wczytaj, CONTINUE)** (D68: R15; dawniej R11). **#2 Zapisz grę** i SAVE z menu START (`SaveMainData`,
     `CalcCheckSum`, zapis atomowy 0600), **#3 Wczytaj grę** i CONTINUE (walidacja sumy i zakresów); **zapamiętywanie
     ustawień launchera** (motyw, język, prędkość, powiększenie, PAIN/PORSCHE, przyspieszacze) — zapis atomowy, walidacja.
-21. [ ] **R21 — Pełny launcher** (D68: R16; dawniej R12). **#11 + #17 + #20 kolejka „Następne kroki gry”** (etapy intra, potem wszystkie kroki do
+22. [ ] **R22 — Pełny launcher** (D68: R16; dawniej R12). **#11 + #17 + #20 kolejka „Następne kroki gry”** (etapy intra, potem wszystkie kroki do
     Hall of Fame; kliknięty krok znika do „Wykonane”, „od nowa”; teleport + flagi `EVENT_*`; kroki jeszcze nieobsługiwane
     oznaczone) i **„Następna interakcja”** (pierwszy krok kolejki); **#4 Walkthrough** (40 kroków, 12 rozdziałów,
     teleport, odhaczanie, siatka „contributions”, okno niemodalne); **#13 nakładka debugowania F1**; **#19 edytor save'ów**
