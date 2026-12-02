@@ -91,8 +91,8 @@ pub async fn play_move_animation(gb: &mut Gb, a: u8) {
 /// `ShareMoveAnimations`.
 ///
 /// # Uproszczenia
-/// Rzut Poké Ballem (`TossBallAnimation`) — ETAP R16; animacja trafienia (`PlayApplyingAttackAnimation`) i Super
-/// Game Boy — ETAP R12/R15 (zapis w konsoli).
+/// Rzut Poké Ballem (`TossBallAnimation`) — ETAP R17; animacja trafienia (`PlayApplyingAttackAnimation`) i Super
+/// Game Boy — ETAP R12/R16 (zapis w konsoli).
 pub async fn move_animation(gb: &mut Gb) {
     wait_for_sound_to_finish(gb).await;
     // SetAnimationPalette (DMG)
@@ -102,7 +102,7 @@ pub async fn move_animation(gb: &mut Gb) {
     let id = gb.r8(W_ANIMATION_ID);
     if id != 0 {
         if id == TOSS_ANIM {
-            gb.port.log("[R16] rzut Poké Ballem — kolejny etap");
+            gb.port.log("[R17] rzut Poké Ballem — kolejny etap");
         } else {
             if gb.wram.options & (1 << BIT_BATTLE_ANIMATION) != 0 {
                 delay_frames(gb, 30).await;
@@ -279,10 +279,10 @@ async fn animation_show_mon_pic(gb: &mut Gb) {
 /// `engine/battle/animations.asm` → `ShareMoveAnimations`.
 ///
 /// # Uproszczenia
-/// Zapis w konsoli zamiast podmiany (ruchy — ETAP R15).
+/// Zapis w konsoli zamiast podmiany (ruchy — ETAP R16).
 fn share_move_animations(gb: &mut Gb) {
     if gb.r8(H_WHOSE_TURN) != 0 && matches!(gb.r8(W_ANIMATION_ID), 0x85 | 0x9C) {
-        gb.port.log("[R15] AMNESIA/REST przeciwnika — kolejny etap");
+        gb.port.log("[R16] AMNESIA/REST przeciwnika — kolejny etap");
     }
 }
 
@@ -294,7 +294,7 @@ fn share_move_animations(gb: &mut Gb) {
 /// `vSprites` $31).
 ///
 /// # Uproszczenia
-/// Efekty specjalne (`SpecialEffectPointers`) i dźwięki ruchów (`GetMoveSound`) — ETAP R15 (zapis w konsoli).
+/// Efekty specjalne (`SpecialEffectPointers`) i dźwięki ruchów (`GetMoveSound`) — ETAP R16 (zapis w konsoli).
 async fn play_animation(gb: &mut Gb) {
     gb.w8(W_SUB_ANIM_TRANSFORM, 0);
     let id = gb.r8(W_ANIMATION_ID);
@@ -310,7 +310,7 @@ async fn play_animation(gb: &mut Gb) {
     while let Some(&first) = commands.get(i) {
         if first >= FIRST_SE_ID {
             gb.port.log(&format!(
-                "[R15] efekt specjalny animacji ${first:02X} — kolejny etap"
+                "[R16] efekt specjalny animacji ${first:02X} — kolejny etap"
             ));
             i += 2;
             continue;
@@ -379,10 +379,10 @@ fn load_subanimation(gb: &mut Gb, sub: u8) -> Vec<[u8; 3]> {
 /// `wFBMode`, `DoSpecialEffectByAnimationId`).
 ///
 /// # Uproszczenia
-/// Dźwięk podanimacji (`GetMoveSound`) — ETAP R15.
+/// Dźwięk podanimacji (`GetMoveSound`) — ETAP R16.
 async fn play_subanimation(gb: &mut Gb, entries: &[[u8; 3]]) {
     if gb.r8(W_ANIM_SOUND_ID) != 0xFF {
-        gb.port.log("[R15] dźwięk podanimacji — kolejny etap");
+        gb.port.log("[R16] dźwięk podanimacji — kolejny etap");
     }
     let mut dest = SHADOW_OAM;
     for &[block, base, mode] in entries {
@@ -500,7 +500,7 @@ async fn draw_frame_block(gb: &mut Gb, block: u8, dest: u16) -> u16 {
 /// `SFX_BALL_POOF` przy `wSubAnimCounter` = 5).
 ///
 /// # Uproszczenia
-/// Pozostałe efekty (błyski, Growl, Rock Slide, Poké Balle) — ETAP R15/R16 (zapis w konsoli).
+/// Pozostałe efekty (błyski, Growl, Rock Slide, Poké Balle) — ETAP R16/R17 (zapis w konsoli).
 fn do_special_effect_by_animation_id(gb: &mut Gb) {
     let id = gb.r8(W_ANIMATION_ID);
     let Some((_, routine)) = gb
@@ -520,7 +520,7 @@ fn do_special_effect_by_animation_id(gb: &mut Gb) {
         }
         return;
     }
-    gb.port.log(&format!("[R15] {routine} — kolejny etap"));
+    gb.port.log(&format!("[R16] {routine} — kolejny etap"));
 }
 
 /// Wpisuje do `wTileMap` od `hl` pomniejszony obrazek (5×5 przy `wDownscaledMonSize` = 0, inaczej 3×3) z tilemapy

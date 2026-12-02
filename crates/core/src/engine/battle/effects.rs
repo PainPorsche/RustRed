@@ -1,5 +1,5 @@
 //! `engine/battle/effects.asm` — efekty ruchów (ETAP R9b1: zmiany statystyk; ETAP R11: sen, trucizna, oparzenie,
-//! zamrożenie, paraliż, dezorientacja; ETAP R12: efekty jednoturowe; wieloturowe i kopiujące — R13).
+//! zamrożenie, paraliż, dezorientacja; ETAP R12: efekty jednoturowe; wieloturowe — R13, kopiujące i Substitute — R14).
 
 use crate::engine::battle::animations::move_animation;
 use crate::engine::battle::consts::{
@@ -8,11 +8,11 @@ use crate::engine::battle::consts::{
     CONVERSION_EFFECT, DISABLE_EFFECT, DRAIN_HP_EFFECT, DREAM_EATER_EFFECT, EFFECT_01, ENEMY_HUD_SHAKE_ANIM,
     EVASION_DOWN1_EFFECT, EVASION_DOWN2_EFFECT, EVASION_UP1_EFFECT, EVASION_UP2_EFFECT, EXPLODE_EFFECT, FIRE,
     FLINCH_SIDE_EFFECT1, FLINCH_SIDE_EFFECT2, FOCUS_ENERGY_EFFECT, FREEZE_SIDE_EFFECT1, FREEZE_SIDE_EFFECT2,
-    HAZE_EFFECT, HEAL_EFFECT, HYPER_BEAM_EFFECT, LEECH_SEED_EFFECT, LIGHT_SCREEN_EFFECT, MINIMIZE,
-    MIST_EFFECT, OHKO_EFFECT, PARALYZE_EFFECT, PARALYZE_SIDE_EFFECT1, PARALYZE_SIDE_EFFECT2, PAY_DAY_EFFECT,
-    POISON, POISON_EFFECT, POISON_SIDE_EFFECT1, POISON_SIDE_EFFECT2, RECOIL_EFFECT, REFLECT_EFFECT,
-    SHAKE_SCREEN_ANIM, SLEEP_EFFECT, SPECIAL_DOWN_SIDE_EFFECT, SPLASH_EFFECT, SUBSTITUTE_EFFECT,
-    SWITCH_AND_TELEPORT_EFFECT, TOXIC,
+    HAZE_EFFECT, HEAL_EFFECT, HYPER_BEAM_EFFECT, LEECH_SEED_EFFECT, LIGHT_SCREEN_EFFECT, MIMIC_EFFECT,
+    MINIMIZE, MIST_EFFECT, OHKO_EFFECT, PARALYZE_EFFECT, PARALYZE_SIDE_EFFECT1, PARALYZE_SIDE_EFFECT2,
+    PAY_DAY_EFFECT, POISON, POISON_EFFECT, POISON_SIDE_EFFECT1, POISON_SIDE_EFFECT2, RECOIL_EFFECT,
+    REFLECT_EFFECT, SHAKE_SCREEN_ANIM, SLEEP_EFFECT, SPECIAL_DOWN_SIDE_EFFECT, SPLASH_EFFECT,
+    SUBSTITUTE_EFFECT, SWITCH_AND_TELEPORT_EFFECT, TOXIC, TRANSFORM_EFFECT,
 };
 use crate::engine::battle::core::{
     apply_badge_stat_boosts, apply_burn_and_paralysis_penalties, battle_random, halve_attack_due_to_burn,
@@ -129,7 +129,7 @@ pub(crate) async fn print_far(gb: &mut Gb, labels: &[&str]) -> GameResult {
 /// `engine/battle/effects.asm` → `JumpMoveEffect`, `_JumpMoveEffect`; `data/moves/effects_pointers.asm`.
 ///
 /// # Uproszczenia
-/// Ruchy wieloturowe i kopiujące, Transform, MIMIC i Substitute — R13 (zapis w konsoli).
+/// Ruchy wieloturowe — R13, Transform, MIMIC i Substitute — R14 (zapis w konsoli).
 ///
 /// # Errors
 /// Soft reset w tekstach.
@@ -190,12 +190,17 @@ pub async fn jump_move_effect(gb: &mut Gb) -> GameResult {
         SPLASH_EFFECT => splash_effect(gb).await,
         DISABLE_EFFECT => disable_effect(gb).await,
         SUBSTITUTE_EFFECT => {
-            gb.port.log("[R13] Substitute — kolejny etap");
+            gb.port.log("[R14] Substitute — kolejny etap");
             Ok(())
         }
         _ => {
+            let step = if effect == TRANSFORM_EFFECT || effect == MIMIC_EFFECT {
+                "R14"
+            } else {
+                "R13"
+            };
             gb.port
-                .log(&format!("[R13] efekt ruchu {effect:#04X} — kolejny etap"));
+                .log(&format!("[{step}] efekt ruchu {effect:#04X} — kolejny etap"));
             Ok(())
         }
     }
@@ -298,7 +303,7 @@ fn penalties_for_other_side(gb: &mut Gb) {
 /// `RestoreOriginalStatModifier`, `PrintNothingHappenedText`, `MonsStatsRoseText`.
 ///
 /// # Uproszczenia
-/// Minimize z Substitute (`HideSubstituteShowMonAnim`, `ReshowSubstituteAnim`) — R13 (zapis w konsoli).
+/// Minimize z Substitute (`HideSubstituteShowMonAnim`, `ReshowSubstituteAnim`) — R14 (zapis w konsoli).
 ///
 /// # Errors
 /// Soft reset w tekstach.
@@ -353,7 +358,7 @@ async fn stat_modifier_up_effect(gb: &mut Gb) -> GameResult {
             != 0;
     if substitute {
         gb.port
-            .log("[R13] Minimize z Substitute (HideSubstituteShowMonAnim) — kolejny etap");
+            .log("[R14] Minimize z Substitute (HideSubstituteShowMonAnim) — kolejny etap");
     }
     play_current_move_animation(gb, false).await;
     if id == MINIMIZE {
@@ -367,7 +372,7 @@ async fn stat_modifier_up_effect(gb: &mut Gb) -> GameResult {
         );
         if substitute {
             gb.port
-                .log("[R13] Minimize z Substitute (ReshowSubstituteAnim) — kolejny etap");
+                .log("[R14] Minimize z Substitute (ReshowSubstituteAnim) — kolejny etap");
         }
     }
     if !enemy {

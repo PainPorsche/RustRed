@@ -18,7 +18,8 @@
   siedem nowych golden trace'ów. Opis: [docs/etapy/ETAP-R12.md](docs/etapy/ETAP-R12.md).
 
 #### Zmieniono
-- Substitute przeniesiony do kroku R13 razem z Transform (D75).
+- Substitute przeniesiony do kroku R14 razem z Transform; dawny R13 podzielony na R13 (ruchy wieloturowe) i R14
+  (ruchy kopiujące, Substitute, nieposłuszeństwo), dalsze kroki R15–R21 (D75, D76).
 
 ### [0.5.0] - 2026-12-01
 
@@ -261,7 +262,8 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
   golden traces. Details (Polish): [docs/etapy/ETAP-R12.md](docs/etapy/ETAP-R12.md).
 
 #### Changed
-- Substitute moved to step R13 together with Transform (D75).
+- Substitute moved to step R14 together with Transform; former R13 split into R13 (multi-turn moves) and R14
+  (copying moves, Substitute, disobedience), further steps R15–R21 (D75, D76).
 
 ### [0.5.0] - 2026-12-01
 

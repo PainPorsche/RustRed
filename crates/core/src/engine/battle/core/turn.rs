@@ -211,7 +211,7 @@ fn move_order(gb: &mut Gb, player_move: u8, enemy_move: u8) -> bool {
 /// `CheckNumAttacksLeft`.
 ///
 /// # Uproszczenia
-/// Walka przez kabel, AI trenera — R17 (zapis w konsoli).
+/// Walka przez kabel, AI trenera — R18 (zapis w konsoli).
 ///
 /// # Errors
 /// Soft reset w tekstach i menu.
@@ -354,7 +354,7 @@ fn check_num_attacks_left(gb: &mut Gb) {
 /// `SelectMenuItem_CursorDown`, `AnyMoveToSelect`; `engine/battle/misc.asm` → `FormatMovesString`.
 ///
 /// # Uproszczenia
-/// Menu MIMIC i przypominania ruchów — R13.
+/// Menu MIMIC i przypominania ruchów — R14.
 ///
 /// # Errors
 /// Soft reset w menu i tekstach.
@@ -846,7 +846,7 @@ pub async fn get_current_move(gb: &mut Gb) {
 /// `.moveChosen`).
 ///
 /// # Uproszczenia
-/// AI trenera (`AIEnemyTrainerChooseMoves`) — R17; walka przez kabel — nie ma.
+/// AI trenera (`AIEnemyTrainerChooseMoves`) — R18; walka przez kabel — nie ma.
 fn select_enemy_move(gb: &mut Gb) {
     if gb.r8(W_ENEMY_BATTLE_STATUS2) & (1 << NEEDS_TO_RECHARGE | 1 << USING_RAGE) != 0
         || gb.r8(W_ENEMY_BATTLE_STATUS1) & (1 << CHARGING_UP | 1 << THRASHING_ABOUT) != 0
@@ -864,7 +864,7 @@ fn select_enemy_move(gb: &mut Gb) {
         return;
     }
     if gb.r8(W_IS_IN_BATTLE) != 1 {
-        gb.port.log("[R17] AI trenera — kolejny etap");
+        gb.port.log("[R18] AI trenera — kolejny etap");
     }
     loop {
         let r = battle_random(gb);
@@ -895,8 +895,8 @@ fn select_enemy_move(gb: &mut Gb) {
 /// `PlayerCheckIfFlyOrChargeEffect`, `MirrorMoveCheck`, `ExecutePlayerMoveDone`; `engine/battle/decrement_pp.asm`.
 ///
 /// # Uproszczenia
-/// Nieposłuszeństwo, Mirror Move, Metronome, ruchy dwuturowe, Substitute, Transform, MIMIC, Rage, Bide, Thrash
-/// i ataki wielokrotne — R13 (zapis w konsoli).
+/// Ruchy dwuturowe, Rage, Bide, Thrash i ataki wielokrotne — R13; nieposłuszeństwo, Mirror Move, Metronome,
+/// Substitute, Transform i MIMIC — R14 (zapis w konsoli).
 ///
 /// # Errors
 /// Soft reset w tekstach.
@@ -1089,7 +1089,7 @@ async fn execute_move_tail(gb: &mut Gb, enemy: bool) -> GameResult<bool> {
             W_PLAYER_BATTLE_STATUS2
         };
         if bit(gb, own_status2, HAS_SUBSTITUTE_UP) {
-            gb.port.log("[R13] HideSubstituteShowMonAnim — kolejny etap");
+            gb.port.log("[R14] HideSubstituteShowMonAnim — kolejny etap");
         }
         gb.w8(W_ANIMATION_TYPE, animation);
         let id = gb.r8(move_data(gb));
@@ -1101,12 +1101,12 @@ async fn execute_move_tail(gb: &mut Gb, enemy: bool) -> GameResult<bool> {
             draw_player_hud_and_hp_bar(gb).await;
         }
         if bit(gb, own_status2, HAS_SUBSTITUTE_UP) {
-            gb.port.log("[R13] ReshowSubstituteAnim — kolejny etap");
+            gb.port.log("[R14] ReshowSubstituteAnim — kolejny etap");
         }
     }
     // MirrorMoveCheck
     if effect == MIRROR_MOVE_EFFECT || effect == METRONOME_EFFECT {
-        gb.port.log("[R13] Mirror Move / Metronome — kolejny etap");
+        gb.port.log("[R14] Mirror Move / Metronome — kolejny etap");
         return Ok(execute_move_done(gb));
     }
     if in_list(&lists.residual2, effect) {
@@ -1157,7 +1157,7 @@ async fn execute_move_tail(gb: &mut Gb, enemy: bool) -> GameResult<bool> {
     Ok(execute_move_done(gb))
 }
 
-/// `CheckForDisobedience`: Pokémon z innym OT (wymieniony) może nie słuchać — R13 (zapis w konsoli).
+/// `CheckForDisobedience`: Pokémon z innym OT (wymieniony) może nie słuchać — R14 (zapis w konsoli).
 fn check_for_disobedience(gb: &mut Gb) {
     gb.w8(W_MON_IS_DISOBEDIENT, 0);
     if gb.wram.link_state == LINK_STATE_BATTLING {
@@ -1166,7 +1166,7 @@ fn check_for_disobedience(gb: &mut Gb) {
     let ot = W_PARTY_MON1_OTID.wrapping_add(u16::from(gb.r8(W_PLAYER_MON_NUMBER)) * 44);
     if gb.r16be(ot) != gb.r16be(W_PLAYER_ID) {
         gb.port
-            .log("[R13] nieposłuszeństwo wymienionego Pokémona — kolejny etap");
+            .log("[R14] nieposłuszeństwo wymienionego Pokémona — kolejny etap");
     }
 }
 
@@ -1676,7 +1676,7 @@ fn calc_hit_chance(gb: &mut Gb) {
 /// `ApplyDamageToPlayerPokemon`, `ApplyAttackTo*PokemonDone`.
 ///
 /// # Uproszczenia
-/// Substitute (`AttackSubstitute`) — R13.
+/// Substitute (`AttackSubstitute`) — R14.
 async fn apply_attack(gb: &mut Gb) {
     let enemy = enemy_turn(gb);
     let data = move_data(gb);
@@ -1723,7 +1723,7 @@ async fn apply_attack(gb: &mut Gb) {
 /// `ApplyAttackToEnemyPokemonDone`, `ApplyAttackToPlayerPokemonDone`.
 ///
 /// # Uproszczenia
-/// Substitute (`AttackSubstitute`) — R13 (zapis w konsoli).
+/// Substitute (`AttackSubstitute`) — R14 (zapis w konsoli).
 pub(super) async fn apply_damage_to_pokemon(gb: &mut Gb, to_player: bool) {
     let (target_hp, target_max) = if to_player {
         (W_BATTLE_MON_HP, W_BATTLE_MON_MAX_HP)
@@ -1745,7 +1745,7 @@ pub(super) async fn apply_damage_to_pokemon(gb: &mut Gb, to_player: bool) {
         HAS_SUBSTITUTE_UP,
     );
     if substitute {
-        gb.port.log("[R13] AttackSubstitute — kolejny etap");
+        gb.port.log("[R14] AttackSubstitute — kolejny etap");
         return;
     }
     let old = gb.r16be(target_hp);
@@ -1866,7 +1866,7 @@ async fn print_move_failure_text(gb: &mut Gb) -> GameResult {
 /// `PlayBattleVictoryMusic`.
 ///
 /// # Uproszczenia
-/// Walka z trenerem (następny Pokémon, nagroda), EXP. ALL — R17.
+/// Walka z trenerem (następny Pokémon, nagroda), EXP. ALL — R18.
 ///
 /// # Errors
 /// Soft reset w tekstach.
@@ -1901,7 +1901,7 @@ async fn faint_enemy_pokemon(gb: &mut Gb) -> GameResult {
     };
     read_player_mon_cur_hp_and_status(gb);
     if gb.r8(W_IS_IN_BATTLE) != 1 {
-        gb.port.log("[R17] omdlenie Pokémona trenera — kolejny etap");
+        gb.port.log("[R18] omdlenie Pokémona trenera — kolejny etap");
     }
     set_bit(gb, W_PLAYER_BATTLE_STATUS1, ATTACKING_MULTIPLE_TIMES, false);
     gb.w8(crate::ram::W_PLAYER_BIDE_ACCUMULATED_DAMAGE, 0);
@@ -1944,8 +1944,8 @@ async fn faint_enemy_pokemon(gb: &mut Gb) -> GameResult {
 ///
 /// # Uproszczenia
 /// Wybór następnego Pokémona (`DoUseNextMonDialogue`: „Use next #MON?”, YES/NO, ucieczka; `ChooseNextMon`: menu
-/// drużyny) — R16 razem z menu drużyny (zapis w konsoli, koniec walki); w grze nie da się jeszcze mieć dwóch
-/// Pokémonów (łapanie — R16). Walka z trenerem — R17.
+/// drużyny) — R17 razem z menu drużyny (zapis w konsoli, koniec walki); w grze nie da się jeszcze mieć dwóch
+/// Pokémonów (łapanie — R17). Walka z trenerem — R18.
 ///
 /// # Errors
 /// Soft reset w tekstach.
@@ -1961,11 +1961,11 @@ pub(crate) async fn handle_player_mon_fainted(gb: &mut Gb) -> GameResult {
             return Ok(());
         }
         gb.port
-            .log("[R17] zwycięstwo z trenerem po omdleniu obu Pokémonów — kolejny etap");
+            .log("[R18] zwycięstwo z trenerem po omdleniu obu Pokémonów — kolejny etap");
         return Ok(());
     }
     gb.port
-        .log("[R16] wybór następnego Pokémona (Use next #MON?, menu drużyny) — kolejny etap");
+        .log("[R17] wybór następnego Pokémona (Use next #MON?, menu drużyny) — kolejny etap");
     Ok(())
 }
 
@@ -2020,15 +2020,15 @@ async fn remove_fainted_player_mon(gb: &mut Gb) -> GameResult {
 /// `SET_PAL_BATTLE_BLACK`, `res BIT_ALWAYS_ON_BIKE`, `ClearScreen`).
 ///
 /// # Uproszczenia
-/// Pierwsza walka z rywalem (`OPP_RIVAL1`: tekst rywala, bez porażki w laboratorium) — R17; walka przez kabel nie
-/// istnieje. Paleta SGB — R20 (na DMG bez zmian).
+/// Pierwsza walka z rywalem (`OPP_RIVAL1`: tekst rywala, bez porażki w laboratorium) — R18; walka przez kabel nie
+/// istnieje. Paleta SGB — R21 (na DMG bez zmian).
 ///
 /// # Errors
 /// Soft reset w tekście.
 pub(crate) async fn handle_player_black_out(gb: &mut Gb) -> GameResult {
     if gb.r8(crate::ram::W_CUR_OPPONENT) == crate::engine::battle::consts::OPP_RIVAL1 {
         gb.port
-            .log("[R17] przegrana pierwsza walka z rywalem — kolejny etap");
+            .log("[R18] przegrana pierwsza walka z rywalem — kolejny etap");
     }
     crate::home::palettes::run_palette_command(gb);
     print_far(gb, &["_PlayerBlackedOutText2"]).await?;

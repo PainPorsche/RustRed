@@ -26,7 +26,7 @@ const W_CAN_EVOLVE_FLAGS: u16 = 0xCCD3;
 /// `engine/pokemon/evos_moves.asm` → `EvolutionAfterBattle` (`Evolution_PartyMonLoop`, `.done`).
 ///
 /// # Uproszczenia
-/// Sama ewolucja (`.evoEntryLoop`, `EvolveMon`) — ETAP R14 (zapis w konsoli).
+/// Sama ewolucja (`.evoEntryLoop`, `EvolveMon`) — ETAP R15 (zapis w konsoli).
 fn evolution_after_battle(gb: &mut Gb) {
     gb.w8(W_EVOLUTION_OCCURRED, 0);
     let mut which: u8 = 0;
@@ -37,7 +37,7 @@ fn evolution_after_battle(gb: &mut Gb) {
         }
         gb.wram.naming_screen_name_length = species; // wEvoOldSpecies
         if gb.r8(W_CAN_EVOLVE_FLAGS) & (1 << which) != 0 {
-            gb.port.log("[R14] ewolucja po walce — kolejny etap");
+            gb.port.log("[R15] ewolucja po walce — kolejny etap");
         }
         which += 1;
     }
@@ -50,7 +50,7 @@ fn evolution_after_battle(gb: &mut Gb) {
 /// `engine/battle/end_of_battle.asm` → `EndOfBattle` (`.notLinkBattle`, `.resetVariables`).
 ///
 /// # Uproszczenia
-/// Walka przez kabel; sama ewolucja — R14 (zapis w konsoli). Pętla `EvolutionAfterBattle` po drużynie działa jak
+/// Walka przez kabel; sama ewolucja — R15 (zapis w konsoli). Pętla `EvolutionAfterBattle` po drużynie działa jak
 /// w oryginale (ETAP R9b1); pieniądze z Pay Day (`AddBCDPredef`, `PickUpPayDayMoneyText`) — ETAP R12.
 ///
 /// # Errors
