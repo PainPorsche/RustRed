@@ -600,6 +600,35 @@ fn dzika_walka_jump_kick_klatka_w_klatke() {
     );
 }
 
+/// Thrash z dezorientacją, Bide i Wrap w dzikiej walce (ETAP R13).
+#[test]
+fn dzika_walka_wiazanie_klatka_w_klatke() {
+    check(
+        include_str!("golden/dziki_wiazanie.wej"),
+        include_str!("golden/dziki_wiazanie.csv"),
+    );
+}
+
+/// Ruchy dwuturowe w dzikiej walce (ETAP R13): Fly i Dig (nietykalność — chybienia przeciwnika), Skull Bash, Solar
+/// Beam; teksty ładowania i ruch w drugiej turze bez menu.
+#[test]
+fn dzika_walka_dwuturowe_klatka_w_klatke() {
+    check(
+        include_str!("golden/dziki_dwuturowe.wej"),
+        include_str!("golden/dziki_dwuturowe.csv"),
+    );
+}
+
+/// Ataki wielokrotne i Rage w dzikiej walce (ETAP R13): Twineedle, Fury Attack (2 i 5 trafień, chybienie),
+/// „Hit the enemy X times!”, Rage z „RAGE is building!” i wzrostem ataku do zwycięstwa.
+#[test]
+fn dzika_walka_wielokrotne_klatka_w_klatke() {
+    check(
+        include_str!("golden/dziki_wielokrotne.wej"),
+        include_str!("golden/dziki_wielokrotne.csv"),
+    );
+}
+
 /// Narzędzia launchera #16 i #18 (ETAP R9a): ze stanu trace'u `dziki_ucieczka` (Route 1, CHARMANDER) prośba
 /// „Następny dziki” stawia gracza na trawie, a „Dzika walka” zaczyna walkę bez trace'u (losowość z modelu `rDIV`).
 #[test]

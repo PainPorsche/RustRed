@@ -110,6 +110,26 @@ pub fn place_enemy_hud_tiles(gb: &mut Gb) {
     place_hud_tiles(gb, tiles, coord(1, 2), 1);
 }
 
+/// [`place_enemy_hud_tiles`] z możliwym VBlank w pętli `PlaceHUDTiles.loop` po kafelku $76 (wyrocznia `# pc`
+/// z HL = zapisany kafelek; w grze bez; ETAP R13).
+pub async fn place_enemy_hud_tiles_split(gb: &mut Gb) {
+    let tiles = gb.data.battle.enemy_hud_tiles;
+    let hl = coord(1, 2);
+    for (i, tile) in (0..).zip(tiles) {
+        gb.w8(W_HUD_GRAPHICS_TILES.wrapping_add(i), tile);
+    }
+    poke(gb, hl, 0x73);
+    let mut at = hl.wrapping_add(20);
+    poke(gb, at, tiles[1]);
+    for _ in 0..8 {
+        at = at.wrapping_add(1);
+        poke(gb, at, 0x76);
+        crate::home::update_sprites::work_vblank_at_hl(gb, "PlaceHUDTiles.loop", at, false).await;
+    }
+    at = at.wrapping_add(1);
+    poke(gb, at, tiles[2]);
+}
+
 /// `PlaceHUDTiles`: $73 nad rogiem, róg, 8 × $76 i trójkąt (`wHUDGraphicsTiles`).
 fn place_hud_tiles(gb: &mut Gb, tiles: [u8; 3], hl: u16, de: u16) {
     for (i, tile) in (0..).zip(tiles) {

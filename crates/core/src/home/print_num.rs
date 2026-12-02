@@ -54,13 +54,17 @@ pub fn print_number(gb: &mut Gb, hl: u16, value: u32, digits: u8, flags: u8) -> 
 }
 
 /// [`print_number`] z możliwym `VBlank` w środku (ETAP R12): w testach, gdy wyrocznia `# pc` wskazuje
-/// `PrintNumber…` z HL w polu liczby (cyfry przed HL już zapisane); w grze bez `VBlank`.
+/// `PrintNumber…` z HL w polu liczby (cyfry przed HL już zapisane) i `hWhoseTurn` zgodnym z trace'em (ETAP R13);
+/// w grze bez `VBlank`.
 pub async fn print_number_oracle(gb: &mut Gb, hl: u16, value: u32, digits: u8, flags: u8) -> u16 {
     let width = u16::from(digits & 0x0F);
     let split = crate::home::update_sprites::oracle(gb).and_then(|(label, at, _)| {
         let name_ok = label == "PrintNumber" || label.starts_with("PrintNumber.");
         (name_ok && at >= hl && at < hl.wrapping_add(width)).then_some(at)
     });
+    // ETAP R13: HUD (`DrawHP`) i pasek HP (`UpdateHPBar_PrintHPNumber`) drukują w tym samym miejscu — rozstrzyga
+    // `hWhoseTurn` z trace'u w chwili VBlank (rana w siebie: HUD z odwróconą turą).
+    let split = split.filter(|_| crate::home::update_sprites::whose_turn_matches(gb));
     let Some(at) = split else {
         return print_number(gb, hl, value, digits, flags);
     };

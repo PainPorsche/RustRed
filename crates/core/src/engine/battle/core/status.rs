@@ -1,18 +1,19 @@
 //! `engine/battle/core.asm` — statusy w turze (ETAP R11): sprawdzenie statusów przed ruchem
 //! (`CheckPlayerStatusConditions`, `CheckEnemyStatusConditions`), obrażenia od dezorientacji
-//! (`HandleSelfConfusionDamage`) oraz trucizna, oparzenie i Leech Seed po ruchu (`HandlePoisonBurnLeechSeed`).
+//! (`HandleSelfConfusionDamage`) oraz trucizna, oparzenie i Leech Seed po ruchu (`HandlePoisonBurnLeechSeed`);
+//! ETAP R13: Bide, Thrash, wiązanie i Rage w toku (wznowienie tury w innym miejscu).
 
 use super::turn::{
     BRN, CHARGING_UP, CONFUSED, FLINCHED, MOVE_EFFECT, MOVE_POWER, MOVE_TYPE, NEEDS_TO_RECHARGE, PAR, PSN,
-    SEEDED, SLP_MASK, STORING_ENERGY, THRASHING_ABOUT, USING_RAGE, USING_TRAPPING_MOVE,
-    apply_damage_to_pokemon, bit, calculate_damage, enemy_turn, get_damage_vars, get_move_name, print_far,
-    set_bit,
+    Resume, SEEDED, SLP_MASK, STORING_ENERGY, THRASHING_ABOUT, USING_RAGE, USING_TRAPPING_MOVE,
+    apply_damage_to_pokemon, bit, calculate_damage, enemy_turn, get_damage_vars, get_move_name,
+    get_move_name_to_string_buffer, print_far, set_bit,
 };
 use super::{battle_random, draw_huds_and_hp_bars, draw_player_hud_and_hp_bar};
 use crate::engine::battle::animations::play_move_animation;
 use crate::engine::battle::consts::{
-    ABSORB, BADLY_POISONED, BURN_PSN_ANIM, CHARGE_EFFECT, CONF_ANIM, CONF_PLAYER_ANIM, FLY_EFFECT, POUND,
-    SLP_ANIM, SLP_PLAYER_ANIM, STATUS_AFFECTED_ANIM,
+    ABSORB, BADLY_POISONED, BIDE, BURN_PSN_ANIM, CHARGE_EFFECT, CONF_ANIM, CONF_PLAYER_ANIM, FLY_EFFECT,
+    POUND, RAGE, SLP_ANIM, SLP_PLAYER_ANIM, STATUS_AFFECTED_ANIM, THRASH,
 };
 use crate::engine::gfx::hp_bar::update_hp_bar2;
 use crate::exec::GameResult;
@@ -21,14 +22,15 @@ use crate::home::text::coord;
 use crate::mem::Gb;
 use crate::ram::{
     H_WHOSE_TURN, W_ANIMATION_TYPE, W_BATTLE_MON_DEFENSE, W_BATTLE_MON_HP, W_BATTLE_MON_MAX_HP,
-    W_BATTLE_MON_STATUS, W_CRITICAL_HIT_OR_OHKO, W_ENEMY_BATTLE_STATUS1, W_ENEMY_BATTLE_STATUS2,
-    W_ENEMY_BATTLE_STATUS3, W_ENEMY_CONFUSED_COUNTER, W_ENEMY_DISABLED_MOVE, W_ENEMY_DISABLED_MOVE_NUMBER,
-    W_ENEMY_MON_DEFENSE, W_ENEMY_MON_HP, W_ENEMY_MON_MAX_HP, W_ENEMY_MON_STATUS, W_ENEMY_MOVE_NUM,
-    W_ENEMY_SELECTED_MOVE, W_ENEMY_TOXIC_COUNTER, W_ENEMY_USED_MOVE, W_HP_BAR_MAX_HP, W_HP_BAR_NEW_HP,
-    W_HP_BAR_OLD_HP, W_HP_BAR_TYPE, W_PLAYER_BATTLE_STATUS1, W_PLAYER_BATTLE_STATUS2,
-    W_PLAYER_BATTLE_STATUS3, W_PLAYER_CONFUSED_COUNTER, W_PLAYER_DISABLED_MOVE,
-    W_PLAYER_DISABLED_MOVE_NUMBER, W_PLAYER_MOVE_NUM, W_PLAYER_SELECTED_MOVE, W_PLAYER_TOXIC_COUNTER,
-    W_PLAYER_USED_MOVE,
+    W_BATTLE_MON_STATUS, W_CRITICAL_HIT_OR_OHKO, W_DAMAGE, W_ENEMY_BATTLE_STATUS1, W_ENEMY_BATTLE_STATUS2,
+    W_ENEMY_BATTLE_STATUS3, W_ENEMY_BIDE_ACCUMULATED_DAMAGE, W_ENEMY_CONFUSED_COUNTER, W_ENEMY_DISABLED_MOVE,
+    W_ENEMY_DISABLED_MOVE_NUMBER, W_ENEMY_MON_DEFENSE, W_ENEMY_MON_HP, W_ENEMY_MON_MAX_HP,
+    W_ENEMY_MON_STATUS, W_ENEMY_MOVE_NUM, W_ENEMY_NUM_ATTACKS_LEFT, W_ENEMY_SELECTED_MOVE,
+    W_ENEMY_TOXIC_COUNTER, W_ENEMY_USED_MOVE, W_HP_BAR_MAX_HP, W_HP_BAR_NEW_HP, W_HP_BAR_OLD_HP,
+    W_HP_BAR_TYPE, W_MOVE_MISSED, W_MOVE_TYPE, W_PLAYER_BATTLE_STATUS1, W_PLAYER_BATTLE_STATUS2,
+    W_PLAYER_BATTLE_STATUS3, W_PLAYER_BIDE_ACCUMULATED_DAMAGE, W_PLAYER_CONFUSED_COUNTER,
+    W_PLAYER_DISABLED_MOVE, W_PLAYER_DISABLED_MOVE_NUMBER, W_PLAYER_MOVE_NUM, W_PLAYER_NUM_ATTACKS_LEFT,
+    W_PLAYER_SELECTED_MOVE, W_PLAYER_TOXIC_COUNTER, W_PLAYER_USED_MOVE,
 };
 
 /// `FRZ` (bit statusu).
@@ -62,6 +64,8 @@ struct Side {
     selected_move: u16,
     /// `w…MoveNum` (dane bieżącego ruchu).
     move_num: u16,
+    /// `w…NumAttacksLeft` (licznik Bide, Thrash, wiązania).
+    attacks_left: u16,
 }
 
 impl Side {
@@ -79,6 +83,7 @@ impl Side {
                 used_move: W_ENEMY_USED_MOVE,
                 selected_move: W_ENEMY_SELECTED_MOVE,
                 move_num: W_ENEMY_MOVE_NUM,
+                attacks_left: W_ENEMY_NUM_ATTACKS_LEFT,
             }
         } else {
             Self {
@@ -92,6 +97,7 @@ impl Side {
                 used_move: W_PLAYER_USED_MOVE,
                 selected_move: W_PLAYER_SELECTED_MOVE,
                 move_num: W_PLAYER_MOVE_NUM,
+                attacks_left: W_PLAYER_NUM_ATTACKS_LEFT,
             }
         }
     }
@@ -104,25 +110,25 @@ async fn play_status_animation(gb: &mut Gb, id: u8) {
 }
 
 /// Statusy przed ruchem strony `hWhoseTurn`: sen, zamrożenie, uwięzienie, wzdrygnięcie, ładowanie po Hyper Beam,
-/// licznik blokady, dezorientacja (z raną w siebie), zablokowany ruch, pełny paraliż; `true` = ruch normalnie.
+/// licznik blokady, dezorientacja (z raną w siebie), zablokowany ruch, pełny paraliż, Bide, Thrash, wiązanie
+/// i Rage; wynik = miejsce, od którego tura toczy się dalej (`jp hl` w asm).
 ///
 /// # Źródło asm
 /// `engine/battle/core.asm` → `CheckPlayerStatusConditions` (`.WakeUp`, `.FrozenCheck`, `.HeldInPlaceCheck`,
 /// `.FlinchedCheck`, `.HyperBeamCheck`, `.AnyMoveDisabledCheck`, `.ConfusedCheck`, `.IsConfused`,
-/// `.TriedToUseDisabledMoveCheck`, `.ParalysisCheck`, `.MonHurtItselfOrFullyParalysed`, `.FlyOrChargeEffect`),
+/// `.TriedToUseDisabledMoveCheck`, `.ParalysisCheck`, `.MonHurtItselfOrFullyParalysed`, `.FlyOrChargeEffect`,
+/// `.BideCheck`, `.ThrashingAboutCheck`, `.MultiturnMoveCheck`, `.RageCheck`, `.returnToHL`),
 /// `CheckEnemyStatusConditions` (to samo; przeciwnik śpiący — tekst przed animacją `SLP_ANIM`), `PrintMoveIsDisabledText`.
 ///
 /// # Zgodność ze sprzętem
 /// Przy pełnym paraliżu i ranie w siebie animacja `STATUS_AFFECTED_ANIM` zależy od efektu ruchu z poprzedniej tury
 /// (`GetCurrentMove` jest dopiero po tym sprawdzeniu) — jak w oryginale.
-///
-/// # Uproszczenia
-/// Bide, Thrash, ruchy wiążące (Wrap) i Rage, które przeskakują do innych miejsc tury — R13 (zapis w konsoli, ruch
-/// normalnie).
+/// Thrash ustawia numer ruchu THRASH także dla Petal Dance (animacja Thrash), a koniec szału — dezorientację
+/// 2–5 tur; licznik wiązania maleje bez sprawdzania zera (koniec w `CheckNumAttacksLeft`) — jak w oryginale.
 ///
 /// # Errors
 /// Soft reset w tekstach.
-pub(super) async fn check_status_conditions(gb: &mut Gb) -> GameResult<bool> {
+pub(super) async fn check_status_conditions(gb: &mut Gb) -> GameResult<Resume> {
     let enemy = enemy_turn(gb);
     let side = Side::of(enemy);
     let status = gb.r8(side.status);
@@ -139,26 +145,26 @@ pub(super) async fn check_status_conditions(gb: &mut Gb) -> GameResult<bool> {
             print_far(gb, &["_FastAsleepText"]).await?;
         }
         gb.w8(side.used_move, 0);
-        return Ok(false);
+        return Ok(Resume::Done);
     }
     if status & (1 << FRZ) != 0 {
         print_far(gb, &["_IsFrozenText"]).await?;
         gb.w8(side.used_move, 0);
-        return Ok(false);
+        return Ok(Resume::Done);
     }
     if bit(gb, side.other_status1, USING_TRAPPING_MOVE) {
         print_far(gb, &["_CantMoveText"]).await?;
-        return Ok(false);
+        return Ok(Resume::Done);
     }
     if bit(gb, side.status1, FLINCHED) {
         set_bit(gb, side.status1, FLINCHED, false);
         print_far(gb, &["_FlinchedText"]).await?;
-        return Ok(false);
+        return Ok(Resume::Done);
     }
     if bit(gb, side.status2, NEEDS_TO_RECHARGE) {
         set_bit(gb, side.status2, NEEDS_TO_RECHARGE, false);
         print_far(gb, &["_MustRechargeText"]).await?;
-        return Ok(false);
+        return Ok(Resume::Done);
     }
     let disabled = gb.r8(side.disabled);
     if disabled != 0 {
@@ -183,35 +189,112 @@ pub(super) async fn check_status_conditions(gb: &mut Gb) -> GameResult<bool> {
                 let only_confused = gb.r8(side.status1) & (1 << CONFUSED);
                 gb.w8(side.status1, only_confused);
                 handle_self_confusion_damage(gb, enemy).await?;
-                return Ok(mon_hurt_itself_or_fully_paralysed(gb, &side).await);
+                mon_hurt_itself_or_fully_paralysed(gb, &side).await;
+                return Ok(Resume::Done);
             }
         }
     }
     let disabled_number = gb.r8(side.disabled_number);
     if disabled_number != 0 && disabled_number == gb.r8(side.selected_move) {
         print_move_is_disabled_text(gb, &side).await?;
-        return Ok(false);
+        return Ok(Resume::Done);
     }
     if gb.r8(side.status) & (1 << PAR) != 0 && battle_random(gb) < FULLY_PARALYZED_CHANCE {
         print_far(gb, &["_FullyParalyzedText"]).await?;
-        return Ok(mon_hurt_itself_or_fully_paralysed(gb, &side).await);
+        mon_hurt_itself_or_fully_paralysed(gb, &side).await;
+        return Ok(Resume::Done);
     }
-    let status1 = gb.r8(side.status1);
-    if status1 & (1 << STORING_ENERGY | 1 << THRASHING_ABOUT | 1 << USING_TRAPPING_MOVE) != 0
-        || bit(gb, side.status2, USING_RAGE)
-    {
-        gb.port
-            .log("[R13] Bide / Thrash / Wrap / Rage przed ruchem — kolejny etap");
+    multiturn_checks(gb, &side, enemy).await
+}
+
+/// Koniec [`check_status_conditions`]: Bide, Thrash / Petal Dance, wiązanie w toku i Rage.
+///
+/// # Źródło asm
+/// `engine/battle/core.asm` → `CheckPlayerStatusConditions` `.BideCheck`, `.ThrashingAboutCheck`,
+/// `.MultiturnMoveCheck`, `.RageCheck` (przeciwnik: `.checkIfUsingBide`, `.checkIfThrashingAbout`,
+/// `.checkIfUsingMultiturnMove`, `.checkIfUsingRage`).
+///
+/// # Errors
+/// Soft reset w tekstach.
+async fn multiturn_checks(gb: &mut Gb, side: &Side, enemy: bool) -> GameResult<Resume> {
+    if bit(gb, side.status1, STORING_ENERGY) {
+        return bide_check(gb, side, enemy).await;
     }
-    Ok(true)
+    if bit(gb, side.status1, THRASHING_ABOUT) {
+        gb.w8(side.move_num, THRASH);
+        print_far(gb, &["_ThrashingAboutText"]).await?;
+        let left = gb.r8(side.attacks_left).wrapping_sub(1);
+        gb.w8(side.attacks_left, left);
+        if left == 0 {
+            set_bit(gb, side.status1, THRASHING_ABOUT, false);
+            set_bit(gb, side.status1, CONFUSED, true);
+            let turns = (battle_random(gb) & 3) + 2;
+            gb.w8(side.confused_counter, turns);
+        }
+        return Ok(Resume::CalcMoveDamage);
+    }
+    if bit(gb, side.status1, USING_TRAPPING_MOVE) {
+        print_far(gb, &["_AttackContinuesText"]).await?;
+        let left = gb.r8(side.attacks_left).wrapping_sub(1);
+        gb.w8(side.attacks_left, left);
+        return Ok(Resume::GetAnimationType);
+    }
+    if bit(gb, side.status2, USING_RAGE) {
+        gb.w8(W_MOVE_TYPE, RAGE); // wNamedObjectIndex
+        get_move_name_to_string_buffer(gb, RAGE);
+        gb.w8(side.move_num + MOVE_EFFECT, 0);
+        return Ok(Resume::CanExecuteMove);
+    }
+    Ok(Resume::Normal)
+}
+
+/// Bide w toku: dolicza `wDamage` do sumy obrażeń, a gdy licznik dojdzie do zera — „unleashed energy!”, obrażenia
+/// = 2 × suma (moc 1, ruch BIDE; zero = chybienie), wznowienie w `HandleIfMoveMissed`.
+///
+/// # Źródło asm
+/// `engine/battle/core.asm` → `CheckPlayerStatusConditions` `.BideCheck`, `.UnleashEnergy`, `.next`
+/// (przeciwnik: `.checkIfUsingBide`, `.unleashEnergy`, z `SwapPlayerAndEnemyLevels`, które port wykonuje
+/// w [`super::turn`] na wejściu `HandleIfMoveMissed`).
+///
+/// # Zgodność ze sprzętem
+/// Suma i podwojenie na 16 bitach z zawinięciem (przeniesienie z `rl` ginie); dolicza się to, co akurat jest
+/// w `wDamage` (także obrażenia z poprzedniej tury) — jak w oryginale.
+///
+/// # Errors
+/// Soft reset w tekście.
+async fn bide_check(gb: &mut Gb, side: &Side, enemy: bool) -> GameResult<Resume> {
+    let (accumulated, power) = if enemy {
+        (W_ENEMY_BIDE_ACCUMULATED_DAMAGE, W_ENEMY_MOVE_NUM + MOVE_POWER)
+    } else {
+        (W_PLAYER_BIDE_ACCUMULATED_DAMAGE, W_PLAYER_MOVE_NUM + MOVE_POWER)
+    };
+    gb.w8(side.move_num, 0);
+    let sum = gb.r16be(accumulated).wrapping_add(gb.r16be(W_DAMAGE));
+    gb.w16be(accumulated, sum);
+    let left = gb.r8(side.attacks_left).wrapping_sub(1);
+    gb.w8(side.attacks_left, left);
+    if left != 0 {
+        return Ok(Resume::Done);
+    }
+    set_bit(gb, side.status1, STORING_ENERGY, false);
+    print_far(gb, &["_UnleashedEnergyText"]).await?;
+    gb.w8(power, 1);
+    let damage = gb.r16be(accumulated).wrapping_shl(1);
+    gb.w16be(W_DAMAGE, damage);
+    if damage == 0 {
+        gb.w8(W_MOVE_MISSED, 1);
+    }
+    gb.w16be(accumulated, 0);
+    gb.w8(side.move_num, BIDE);
+    Ok(Resume::HandleIfMoveMissed)
 }
 
 /// Po pełnym paraliżu albo ranie w siebie: koniec Bide, Thrash, ładowania i wiązania; przy efekcie Fly / ładowania
-/// animacja `STATUS_AFFECTED_ANIM`. Zawsze `false` (bez ruchu).
+/// animacja `STATUS_AFFECTED_ANIM` (potem koniec ruchu).
 ///
 /// # Źródło asm
 /// `.MonHurtItselfOrFullyParalysed`, `.FlyOrChargeEffect`, `.NotFlyOrChargeEffect` (i odpowiedniki przeciwnika).
-async fn mon_hurt_itself_or_fully_paralysed(gb: &mut Gb, side: &Side) -> bool {
+async fn mon_hurt_itself_or_fully_paralysed(gb: &mut Gb, side: &Side) {
     let cleared = gb.r8(side.status1)
         & !(1 << STORING_ENERGY | 1 << THRASHING_ABOUT | 1 << CHARGING_UP | 1 << USING_TRAPPING_MOVE);
     gb.w8(side.status1, cleared);
@@ -219,7 +302,6 @@ async fn mon_hurt_itself_or_fully_paralysed(gb: &mut Gb, side: &Side) -> bool {
     if effect == FLY_EFFECT || effect == CHARGE_EFFECT {
         play_status_animation(gb, STATUS_AFFECTED_ANIM).await;
     }
-    false
 }
 
 /// „X's Y is disabled!” — wybrany ruch został zablokowany po wyborze; kończy ładowanie ruchu.

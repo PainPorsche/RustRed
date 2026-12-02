@@ -240,9 +240,18 @@ async fn print_hp_number(gb: &mut Gb, hl: u16) -> bool {
     let value = read_le(gb, crate::ram::W_HP_BAR_OLD_HP);
     let at = hl.wrapping_add(0x15);
     for i in 0..3 {
+        // ETAP R13: VBlank bywa w czyszczeniu pola (`.next`, HL = następny bajt; wyrocznia `# pc`; w grze bez).
+        crate::home::update_sprites::work_vblank_at_hl(
+            gb,
+            "UpdateHPBar_PrintHPNumber.next",
+            at.wrapping_add(i),
+            false,
+        )
+        .await;
         poke(gb, at.wrapping_add(i), 0x7F);
     }
-    crate::home::print_num::print_number(gb, at, u32::from(value), 3, 0);
+    // ETAP R13: VBlank bywa też w środku `PrintNumber` (wyrocznia `# pc`; w grze bez).
+    crate::home::print_num::print_number_oracle(gb, at, u32::from(value), 3, 0).await;
     crate::home::vblank::delay_frame(gb).await;
     true
 }

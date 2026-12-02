@@ -981,8 +981,20 @@ pub(crate) enum HudVblank {
 /// `Bankswitch` — wyrocznia `# pc`; w grze bez; ETAP R11, R12). Praca przed zapisem paska nie zmienia pamięci poza
 /// rejestrami HRAM mnożenia, więc miejsce jest jedno.
 async fn hp_length_vblank(gb: &mut Gb) {
-    // `Bankswitch` (i `.Return`) — `callfar _Multiply` / `_Divide` (ETAP R12).
-    for label in ["Multiply", "_Multiply", "Divide", "_Divide", "Bankswitch"] {
+    // ETAP R13: HUD-y rysowane dwa razy z rzędu (po ruchu gracza i na końcu tury) — rozstrzyga `hWhoseTurn`.
+    if !crate::home::update_sprites::whose_turn_matches(gb) {
+        return;
+    }
+    // `Bankswitch` (i `.Return`) — `callfar _Multiply` / `_Divide` (ETAP R12); sam `GetHPBarLength` (ETAP R13).
+    for label in [
+        "GetHPBarLength",
+        "Multiply",
+        "_Multiply",
+        "GetHPBarLength.maxHPSmaller256",
+        "Divide",
+        "_Divide",
+        "Bankswitch",
+    ] {
         crate::home::update_sprites::work_vblank_at(gb, label, false).await;
     }
 }
@@ -993,7 +1005,7 @@ pub(crate) async fn draw_huds_and_hp_bars_at(gb: &mut Gb, vblank: HudVblank) {
     if matches!(vblank, HudVblank::Labels | HudVblank::HpLengths) {
         draw_enemy_hud_split(gb).await;
     } else {
-        draw_enemy_hud(gb);
+        draw_enemy_hud_level_vblank(gb).await;
     }
     if matches!(vblank, HudVblank::Labels | HudVblank::HpLengths) {
         // ETAP R11: przygotowanie dzielenia w samym `DrawEnemyHUDAndHPBar` (wyrocznia `# pc`; w grze bez).
@@ -1080,6 +1092,13 @@ async fn draw_player_hud_and_hp_bar_split(gb: &mut Gb, vblank: HudVblank) {
         print_level(gb, coord(14, 8), level);
     }
     gb.wram.cur_party_species = gb.r8(W_LOADED_MON_SPECIES);
+    // ETAP R13: VBlank bywa na wejściu do `predef DrawHP` (`GetPredefPointer`) — rozstrzyga stan HUD-u z trace'u
+    // (w grze bez).
+    if crate::home::update_sprites::hud_state_oracle(gb) {
+        for label in ["Predef", "GetPredefPointer", "GetPredefPointer.nocarry"] {
+            crate::home::update_sprites::work_vblank_at(gb, label, false).await;
+        }
+    }
     let e = draw_hp(gb, coord(10, 9), vblank).await;
     // ETAP R12: VBlank bywa po powrocie z `predef DrawHP` (`Predef.done`, HL = pasek; wyrocznia `# pc`; w grze bez).
     crate::home::update_sprites::work_vblank_at_hl(gb, "Predef", coord(10, 9), false).await;
@@ -1090,6 +1109,8 @@ async fn draw_player_hud_and_hp_bar_split(gb: &mut Gb, vblank: HudVblank) {
         if gb.r8(W_LOW_HEALTH_ALARM_DISABLED) != 0 {
             return;
         }
+        // ETAP R13: VBlank bywa przy sprawdzeniu koloru paska (`.doNotPrintLevel`; wyrocznia `# pc`; w grze bez).
+        crate::home::update_sprites::work_vblank_at(gb, "DrawPlayerHUDAndHPBar.doNotPrintLevel", false).await;
         if gb.r8(W_PLAYER_HP_BAR_COLOR) == HP_BAR_RED {
             let alarm = gb.r8(W_LOW_HEALTH_ALARM) | 1 << BIT_LOW_HEALTH_ALARM;
             gb.w8(W_LOW_HEALTH_ALARM, alarm);
@@ -1115,16 +1136,35 @@ pub fn draw_enemy_hud_and_hp_bar(gb: &mut Gb) {
 
 /// Pierwsza część [`draw_enemy_hud_and_hp_bar`]: ramka, nazwa, status albo poziom.
 fn draw_enemy_hud(gb: &mut Gb) {
+    if draw_enemy_hud_head(gb) {
+        print_enemy_level(gb);
+    }
+}
+
+/// [`draw_enemy_hud`] z możliwym VBlank na wejściu do `PrintLevel` (wyrocznia `# pc` z HL; w grze bez; ETAP R13:
+/// po turze Bide bez tekstu rysowanie HUD-ów zaczyna się w środku klatki).
+async fn draw_enemy_hud_level_vblank(gb: &mut Gb) {
+    if draw_enemy_hud_head(gb) {
+        crate::home::update_sprites::work_vblank_at_hl(gb, "PrintLevel", coord(4, 1), false).await;
+        print_enemy_level(gb);
+    }
+}
+
+/// Ramka, nazwa i status przeciwnika; `true` = bez statusu (dalej poziom).
+fn draw_enemy_hud_head(gb: &mut Gb) -> bool {
     gb.hram.auto_bg_transfer_enabled = 0;
     clear_screen_area(gb, coord(0, 0), 4, 12);
     place_enemy_hud_tiles(gb);
     let at = center_mon_name(gb, W_ENEMY_MON_NICK, coord(1, 0));
     place_name(gb, W_ENEMY_MON_NICK, at);
-    if !print_status_condition_not_fainted(gb, W_ENEMY_MON_STATUS, coord(5, 1)) {
-        let level = gb.r8(W_ENEMY_MON_LEVEL);
-        gb.w8(W_LOADED_MON_LEVEL, level);
-        print_level(gb, coord(4, 1), level);
-    }
+    !print_status_condition_not_fainted(gb, W_ENEMY_MON_STATUS, coord(5, 1))
+}
+
+/// Poziom przeciwnika w HUD-zie (`wLoadedMonLevel`, `PrintLevel` w `hlcoord 4, 1`).
+fn print_enemy_level(gb: &mut Gb) {
+    let level = gb.r8(W_ENEMY_MON_LEVEL);
+    gb.w8(W_LOADED_MON_LEVEL, level);
+    print_level(gb, coord(4, 1), level);
 }
 
 /// `ClearScreenArea` (spacje w prostokącie `rows` × `cols` od `hl`) z możliwym VBlank przed kafelkiem (wyrocznia
@@ -1144,7 +1184,7 @@ async fn clear_screen_area_split(gb: &mut Gb, hl: u16, rows: u16, cols: u16) {
 async fn draw_enemy_hud_split(gb: &mut Gb) {
     gb.hram.auto_bg_transfer_enabled = 0;
     clear_screen_area_split(gb, coord(0, 0), 4, 12).await;
-    place_enemy_hud_tiles(gb);
+    crate::engine::battle::draw_hud_pokeball_gfx::place_enemy_hud_tiles_split(gb).await;
     let at = center_mon_name(gb, W_ENEMY_MON_NICK, coord(1, 0));
     for i in 0..11_u16 {
         crate::home::update_sprites::work_vblank_at_place_char(gb, at.wrapping_add(i), true).await;
@@ -1341,7 +1381,7 @@ fn print_level(gb: &mut Gb, hl: u16, level: u8) {
 /// Soft reset w menu.
 pub(crate) async fn display_battle_menu(gb: &mut Gb, vblank: HudVblank) -> GameResult<bool> {
     loop {
-        load_screen_tiles_from_buffer1(gb);
+        crate::home::copy2::load_screen_tiles_from_buffer1_split(gb).await;
         let battle_type = gb.r8(W_BATTLE_TYPE);
         if battle_type == 0 {
             draw_huds_and_hp_bars_at(gb, vblank).await;

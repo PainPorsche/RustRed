@@ -595,6 +595,10 @@ pub const W_PARTY_MON1_HP_EXP: u16 = 0xD17C;
 pub const W_PLAYER_NUM_HITS: u16 = 0xD074;
 /// `wEnemyBideAccumulatedDamage` ($CD05).
 pub const W_ENEMY_BIDE_ACCUMULATED_DAMAGE: u16 = 0xCD05;
+/// `wEnemyNumHits` ($CD05; unia z `wEnemyBideAccumulatedDamage`, ETAP R13).
+pub const W_ENEMY_NUM_HITS: u16 = 0xCD05;
+/// `wChargeMoveNum` ($CD3D): ruch ładowany w `ChargeEffect` (ETAP R13).
+pub const W_CHARGE_MOVE_NUM: u16 = 0xCD3D;
 /// `wLastBlackoutMap` ($D719): mapa powrotu po porażce (ETAP R10).
 pub const W_LAST_BLACKOUT_MAP: u16 = 0xD719;
 /// `wNormalMaxPPList` ($CD78): PP ruchów bez PP Up (`RestoreBonusPP`).
@@ -966,6 +970,8 @@ pub const LABELS: &[(&str, u16)] = &[
     ("wPartyMon1HPExp", W_PARTY_MON1_HP_EXP),
     ("wPlayerNumHits", W_PLAYER_NUM_HITS),
     ("wEnemyBideAccumulatedDamage", W_ENEMY_BIDE_ACCUMULATED_DAMAGE),
+    ("wEnemyNumHits", W_ENEMY_NUM_HITS),
+    ("wChargeMoveNum", W_CHARGE_MOVE_NUM),
     ("wLastBlackoutMap", W_LAST_BLACKOUT_MAP),
     ("wNormalMaxPPList", W_NORMAL_MAX_PP_LIST),
     ("wUsingPPUp", W_USING_PP_UP),

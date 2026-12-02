@@ -1,5 +1,6 @@
 //! `engine/battle/core.asm` — tura walki (ETAP R9b1; statusy — moduł [`super::status`], ETAP R11): pętla tury, wybór ruchu gracza i przeciwnika, kolejność,
-//! wykonanie ruchu (obrażenia, krytyk, celność, typy, pasek HP), omdlenie przeciwnika.
+//! wykonanie ruchu (obrażenia, krytyk, celność, typy, pasek HP), omdlenie przeciwnika; ETAP R13: ruchy dwuturowe,
+//! wznowienia tury po Bide/Thrash/wiązaniu/Rage, kolejne trafienia ataków wielokrotnych, `HandleBuildingRage`.
 
 use crate::engine::battle::animations::play_move_animation;
 use crate::engine::battle::consts::{
@@ -9,6 +10,7 @@ use crate::engine::battle::consts::{
     REFLECT_EFFECT, SEISMIC_TOSS, SELFDESTRUCT, SONICBOOM, SPECIAL, SPECIAL_DAMAGE_EFFECT,
     STATUS_AFFECTED_ANIM, STRUGGLE, SUPER_FANG_EFFECT, SWIFT_EFFECT, TWO_TO_FIVE_ATTACKS_EFFECT,
 };
+use crate::engine::battle::consts::{ATTACK_UP1_EFFECT, RAGE};
 use crate::engine::battle::core::{
     HudVblank, battle_random, display_battle_menu, draw_enemy_hud_and_hp_bar, draw_huds_and_hp_bars,
     draw_huds_and_hp_bars_at, draw_player_hud_and_hp_bar, print_empty_string,
@@ -52,6 +54,7 @@ use crate::ram::{
     W_PLAYER_MON_ACCURACY_MOD, W_PLAYER_MON_EVASION_MOD, W_PLAYER_MON_NUMBER, W_PLAYER_MOVE_LIST_INDEX,
     W_PLAYER_MOVE_NUM, W_PLAYER_SELECTED_MOVE, W_PLAYER_USED_MOVE, W_STRING_BUFFER, W_WHICH_POKEMON,
 };
+use crate::ram::{W_ENEMY_MON_ATTACK_MOD, W_PLAYER_MON_ATTACK_MOD};
 
 /// `wPartyMon1PP`.
 const W_PARTY_MON1_PP: u16 = 0xD188;
@@ -135,6 +138,10 @@ const ANIM_BLINK_ENEMY_MON_SPRITE: u8 = 4;
 const ANIM_SHAKE_SCREEN_HORIZONTALLY_LIGHT: u8 = 5;
 /// `MAX_NEUTRAL_DAMAGE − MIN_NEUTRAL_DAMAGE`.
 const MAX_DAMAGE_SPAN: u32 = 997;
+/// Najwyższy modyfikator statystyki (+6).
+const MAX_STAT_MOD: u8 = 0x0D;
+/// Adres `_Multiply` (`$0D:7D41`, pokered `3c81434`) — HL w `Bankswitch` przy `callfar _Multiply`.
+const MULTIPLY_FAR_ADDRESS: u16 = 0x7D41;
 
 /// Bit zmiennej.
 pub(super) fn bit(gb: &Gb, address: u16, n: u8) -> bool {
@@ -229,7 +236,9 @@ pub async fn main_in_battle_loop(gb: &mut Gb) -> GameResult {
         if after_turn {
             // Po turze `DrawHUDsAndHPBars` i odczyt HP przekraczają klatkę: VBlank w `CopyData` z
             // `SaveScreenTilesToBuffer1` (D64).
-            crate::home::update_sprites::work_vblank_at(gb, "CopyData", true).await;
+            // ETAP R13: tylko kopia z `wTileMap` (HL w źródle) — VBlank w `CopyData` z `LoadScreenTilesFromBuffer1`
+            // w `DisplayBattleMenu` (HL w `wTileMapBackup`) ma własne miejsce.
+            crate::home::update_sprites::work_vblank_at_hl_in(gb, "CopyData", 0xC3A0..0xC509, true).await;
         }
         save_screen_tiles_to_buffer1(gb);
         gb.w8(W_FIRST_MONS_NOT_OUT_YET, 0);
@@ -335,7 +344,7 @@ pub async fn main_in_battle_loop(gb: &mut Gb) -> GameResult {
     }
 }
 
-/// `CheckNumAttacksLeft`: koniec ruchu wielotur owego (Wrap), gdy licznik doszedł do zera.
+/// `CheckNumAttacksLeft`: koniec ruchu wiążącego (Wrap), gdy licznik doszedł do zera.
 fn check_num_attacks_left(gb: &mut Gb) {
     use crate::ram::{W_ENEMY_NUM_ATTACKS_LEFT, W_PLAYER_NUM_ATTACKS_LEFT};
     if gb.r8(W_PLAYER_NUM_ATTACKS_LEFT) == 0 {
@@ -887,16 +896,37 @@ fn select_enemy_move(gb: &mut Gb) {
     }
 }
 
+/// Miejsce, od którego toczy się ruch po sprawdzeniu statusów (`jp hl` z `Check…StatusConditions`).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) enum Resume {
+    /// Ruch normalnie (`.check…StatusConditionsDone`: `GetCurrentMove` i dalej).
+    Normal,
+    /// Koniec ruchu (`Execute…MoveDone`).
+    Done,
+    /// `PlayerCanExecuteMove` / `EnemyCanExecuteMove` (Rage).
+    CanExecuteMove,
+    /// `PlayerCalcMoveDamage` / `EnemyCalcMoveDamage` (Thrash, bez `DecrementPP`).
+    CalcMoveDamage,
+    /// `HandleIfPlayerMoveMissed` / `HandleIfEnemyMoveMissed` (Bide uwalnia energię).
+    HandleIfMoveMissed,
+    /// `GetPlayerAnimationType` / `GetEnemyAnimationType` (wiązanie trwa, kolejne trafienia).
+    GetAnimationType,
+}
+
 /// Ruch gracza; `false` = przeciwnik omdlał (`b` = 0 w asm).
 ///
 /// # Źródło asm
-/// `engine/battle/core.asm` → `ExecutePlayerMove`, `CheckIfPlayerNeedsToChargeUp`, `PlayerCanExecuteMove`,
-/// `PlayerCalcMoveDamage`, `HandleIfPlayerMoveMissed`, `GetPlayerAnimationType`, `PlayPlayerMoveAnimation`,
-/// `PlayerCheckIfFlyOrChargeEffect`, `MirrorMoveCheck`, `ExecutePlayerMoveDone`; `engine/battle/decrement_pp.asm`.
+/// `engine/battle/core.asm` → `ExecutePlayerMove`, `CheckIfPlayerNeedsToChargeUp`, `PlayerCanExecuteChargingMove`,
+/// `PlayerCanExecuteMove`, `PlayerCalcMoveDamage`, `HandleIfPlayerMoveMissed`, `GetPlayerAnimationType`,
+/// `PlayPlayerMoveAnimation`, `PlayerCheckIfFlyOrChargeEffect`, `MirrorMoveCheck`, `ExecutePlayerMoveDone`;
+/// `engine/battle/decrement_pp.asm`.
+///
+/// # Zgodność ze sprzętem
+/// Druga tura ruchu dwuturowego zdejmuje `CHARGING_UP` i `INVULNERABLE`; pełny paraliż albo rana w siebie w turze
+/// ładowania zdejmuje tylko `CHARGING_UP` — Fly/Dig zostaje nietykalny do końca walki (błąd oryginału).
 ///
 /// # Uproszczenia
-/// Ruchy dwuturowe, Rage, Bide, Thrash i ataki wielokrotne — R13; nieposłuszeństwo, Mirror Move, Metronome,
-/// Substitute, Transform i MIMIC — R14 (zapis w konsoli).
+/// Nieposłuszeństwo, Mirror Move, Metronome, Substitute, Transform i MIMIC — R14 (zapis w konsoli).
 ///
 /// # Errors
 /// Soft reset w tekstach.
@@ -912,39 +942,57 @@ async fn execute_player_move(gb: &mut Gb) -> GameResult<bool> {
     if gb.r8(W_ACTION_RESULT_OR_TOOK_BATTLE_TURN) != 0 {
         return Ok(execute_move_done(gb));
     }
-    if !super::status::check_status_conditions(gb).await? {
-        return Ok(execute_move_done(gb));
-    }
-    get_current_move(gb).await;
-    if bit(gb, W_PLAYER_BATTLE_STATUS1, CHARGING_UP) {
-        gb.port.log("[R13] ruch dwuturowy — kolejny etap");
-        return Ok(execute_move_done(gb));
-    }
-    check_for_disobedience(gb);
-    let effect = move_effect(gb);
-    if effect == CHARGE_EFFECT || effect == FLY_EFFECT {
-        return jump_move_effect(gb).await.map(|()| execute_move_done(gb));
-    }
-    // PlayerCanExecuteMove
-    display_used_move_text(gb).await?;
-    decrement_pp(gb);
-    let lists = gb.data.battle.effect_lists.clone();
-    if in_list(&lists.residual1, effect) {
-        jump_move_effect(gb).await?;
-        return Ok(execute_move_done(gb));
-    }
-    if in_list(&lists.special_cont, effect) {
-        jump_move_effect(gb).await?;
-    }
-    execute_move_tail(gb, false).await
+    let entry = match super::status::check_status_conditions(gb).await? {
+        Resume::Done => return Ok(execute_move_done(gb)),
+        Resume::Normal => {
+            get_current_move(gb).await;
+            if bit(gb, W_PLAYER_BATTLE_STATUS1, CHARGING_UP) {
+                // PlayerCanExecuteChargingMove
+                set_bit(gb, W_PLAYER_BATTLE_STATUS1, CHARGING_UP, false);
+                set_bit(gb, W_PLAYER_BATTLE_STATUS1, INVULNERABLE, false);
+            } else {
+                check_for_disobedience(gb);
+                let effect = move_effect(gb);
+                if effect == CHARGE_EFFECT || effect == FLY_EFFECT {
+                    return jump_move_effect(gb).await.map(|()| execute_move_done(gb));
+                }
+            }
+            Resume::CanExecuteMove
+        }
+        other => other,
+    };
+    let entry = if entry == Resume::CanExecuteMove {
+        // PlayerCanExecuteMove
+        display_used_move_text(gb).await?;
+        decrement_pp(gb);
+        let effect = move_effect(gb);
+        let lists = gb.data.battle.effect_lists.clone();
+        if in_list(&lists.residual1, effect) {
+            jump_move_effect(gb).await?;
+            return Ok(execute_move_done(gb));
+        }
+        if in_list(&lists.special_cont, effect) {
+            jump_move_effect(gb).await?;
+        }
+        Resume::CalcMoveDamage
+    } else {
+        entry
+    };
+    execute_move_tail(gb, false, entry).await
 }
 
 /// Ruch przeciwnika; `false` = Pokémon gracza omdlał.
 ///
 /// # Źródło asm
-/// `engine/battle/core.asm` → `ExecuteEnemyMove`, `CheckIfEnemyNeedsToChargeUp`, `EnemyCanExecuteMove`,
-/// `EnemyCalcMoveDamage` (z `SwapPlayerAndEnemyLevels`), `HandleIfEnemyMoveMissed`, `GetEnemyAnimationType`,
-/// `PlayEnemyMoveAnimation`, `EnemyCheckIfFlyOrChargeEffect`, `EnemyCheckIfMirrorMoveEffect`, `ExecuteEnemyMoveDone`.
+/// `engine/battle/core.asm` → `ExecuteEnemyMove`, `CheckIfEnemyNeedsToChargeUp`, `EnemyCanExecuteChargingMove`,
+/// `EnemyCanExecuteMove`, `EnemyCalcMoveDamage` (z `SwapPlayerAndEnemyLevels`), `HandleIfEnemyMoveMissed`,
+/// `GetEnemyAnimationType`, `PlayEnemyMoveAnimation`, `EnemyCheckIfFlyOrChargeEffect`,
+/// `EnemyCheckIfMirrorMoveEffect`, `ExecuteEnemyMoveDone`.
+///
+/// # Zgodność ze sprzętem
+/// `ExecuteEnemyMoveDone` nie zeruje `wActionResultOrTookBattleTurn` (w przeciwieństwie do ruchu gracza); druga
+/// tura ruchu dwuturowego pobiera nazwę ruchu od nowa (`GetName`, `CopyToStringBuffer`), bo `GetCurrentMove` jest
+/// pomijane.
 ///
 /// # Uproszczenia
 /// Jak [`execute_player_move`].
@@ -953,41 +1001,75 @@ async fn execute_player_move(gb: &mut Gb) -> GameResult<bool> {
 /// Soft reset w tekstach.
 async fn execute_enemy_move(gb: &mut Gb) -> GameResult<bool> {
     if gb.r8(W_ENEMY_SELECTED_MOVE) == CANNOT_MOVE {
-        return Ok(execute_move_done(gb));
+        return Ok(true);
     }
     let encouragement = gb.r8(W_AI_LAYER2_ENCOURAGEMENT).wrapping_add(1);
     gb.w8(W_AI_LAYER2_ENCOURAGEMENT, encouragement);
     gb.w8(W_MOVE_MISSED, 0);
     gb.w8(W_MOVE_DIDNT_MISS, 0);
     gb.w8(W_DAMAGE_MULTIPLIERS, EFFECTIVE);
-    if !super::status::check_status_conditions(gb).await? {
-        return Ok(execute_move_done(gb));
-    }
-    if bit(gb, W_ENEMY_BATTLE_STATUS1, CHARGING_UP) {
-        gb.port.log("[R13] ruch dwuturowy przeciwnika — kolejny etap");
-        return Ok(execute_move_done(gb));
-    }
-    get_current_move(gb).await;
-    let effect = move_effect(gb);
-    if effect == CHARGE_EFFECT || effect == FLY_EFFECT {
-        return jump_move_effect(gb).await.map(|()| execute_move_done(gb));
-    }
-    gb.w8(W_MON_IS_DISOBEDIENT, 0);
-    display_used_move_text(gb).await?;
-    let lists = gb.data.battle.effect_lists.clone();
-    if in_list(&lists.residual1, effect) {
-        jump_move_effect(gb).await?;
-        return Ok(execute_move_done(gb));
-    }
-    if in_list(&lists.special_cont, effect) {
-        jump_move_effect(gb).await?;
-    }
-    execute_move_tail(gb, true).await
+    let entry = match super::status::check_status_conditions(gb).await? {
+        Resume::Done => return Ok(true),
+        Resume::Normal => {
+            if bit(gb, W_ENEMY_BATTLE_STATUS1, CHARGING_UP) {
+                // EnemyCanExecuteChargingMove
+                set_bit(gb, W_ENEMY_BATTLE_STATUS1, CHARGING_UP, false);
+                set_bit(gb, W_ENEMY_BATTLE_STATUS1, INVULNERABLE, false);
+                let id = gb.r8(W_ENEMY_MOVE_NUM);
+                get_move_name_to_string_buffer(gb, id);
+            } else {
+                get_current_move(gb).await;
+                let effect = move_effect(gb);
+                if effect == CHARGE_EFFECT || effect == FLY_EFFECT {
+                    return jump_move_effect(gb).await.map(|()| true);
+                }
+            }
+            Resume::CanExecuteMove
+        }
+        other => other,
+    };
+    let entry = if entry == Resume::CanExecuteMove {
+        // EnemyCanExecuteMove
+        gb.w8(W_MON_IS_DISOBEDIENT, 0);
+        display_used_move_text(gb).await?;
+        let effect = move_effect(gb);
+        let lists = gb.data.battle.effect_lists.clone();
+        if in_list(&lists.residual1, effect) {
+            jump_move_effect(gb).await?;
+            return Ok(true);
+        }
+        if in_list(&lists.special_cont, effect) {
+            jump_move_effect(gb).await?;
+        }
+        Resume::CalcMoveDamage
+    } else {
+        entry
+    };
+    execute_move_tail(gb, true, entry).await
 }
 
-/// `ExecutePlayerMoveDone`/`ExecuteEnemyMoveDone`: `wActionResultOrTookBattleTurn = 0`, `b = 1`.
+/// `GetName` (lista ruchów) i `CopyToStringBuffer`: nazwa ruchu `id` w `wNameBuffer` i `wStringBuffer`.
+///
+/// # Źródło asm
+/// `engine/battle/core.asm` → `.RageCheck` / `.checkIfUsingRage` (`GetMoveName`, `CopyToStringBuffer`),
+/// `EnemyCanExecuteChargingMove`; `home/names2.asm` → `GetName`; `home/copy_string.asm` → `CopyToStringBuffer`.
+pub(super) fn get_move_name_to_string_buffer(gb: &mut Gb, id: u8) {
+    get_move_name(gb, id);
+    for i in 0..20_u16 {
+        let byte = gb.r8(W_NAME_BUFFER + i);
+        gb.w8(W_STRING_BUFFER + i, byte);
+        if byte == crate::hw::ch::TERMINATOR {
+            break;
+        }
+    }
+}
+
+/// `ExecutePlayerMoveDone`: `wActionResultOrTookBattleTurn = 0`, `b = 1`; w turze przeciwnika
+/// (`ExecuteEnemyMoveDone`) tylko `b = 1`.
 fn execute_move_done(gb: &mut Gb) -> bool {
-    gb.w8(W_ACTION_RESULT_OR_TOOK_BATTLE_TURN, 0);
+    if !enemy_turn(gb) {
+        gb.w8(W_ACTION_RESULT_OR_TOOK_BATTLE_TURN, 0);
+    }
     true
 }
 
@@ -998,163 +1080,232 @@ fn swap_levels(gb: &mut Gb) {
     gb.w8(W_ENEMY_MON_LEVEL, player);
 }
 
-/// Wspólna dalsza część ruchu: obrażenia i celność, animacja, efekty, atak, teksty krytyka i skuteczności.
-///
-/// # Źródło asm
-/// Od `PlayerCalcMoveDamage` / `EnemyCalcMoveDamage` do końca `ExecutePlayerMove` / `ExecuteEnemyMove` (wersje
-/// gracza i przeciwnika różnią się zamianą poziomów, rodzajem animacji i rysowanym HUD-em).
-#[allow(clippy::too_many_lines)] // wspólna druga połowa `ExecutePlayerMove`/`ExecuteEnemyMove`, jak w asm
-async fn execute_move_tail(gb: &mut Gb, enemy: bool) -> GameResult<bool> {
+/// Obrażenia i celność od `…CalcMoveDamage` do `MoveHitTest`; `true` = ruch o mocy 0 (`CalculateDamage` z `z`,
+/// dalej `…CheckIfFlyOrChargeEffect`). Counter chybiony pomija test celności. Poziomy w turze przeciwnika zostają
+/// zamienione (`SwapPlayerAndEnemyLevels` na wejściu).
+async fn calc_move_damage(gb: &mut Gb, enemy: bool) -> bool {
     let lists = gb.data.battle.effect_lists.clone();
     let effect = move_effect(gb);
     if enemy {
         swap_levels(gb);
     }
-    let mut zero_power = false;
     if in_list(&lists.set_damage, effect) {
         move_hit_test(gb);
-    } else {
-        critical_hit_test(gb);
-        let counter_missed = handle_counter_move(gb);
-        if !counter_missed {
-            if enemy {
-                swap_levels(gb);
-            }
-            let vars = get_damage_vars(gb);
-            if enemy {
-                swap_levels(gb);
-            }
-            match vars {
-                Some((power, attack, defense, level)) => {
-                    // ETAP R11: VBlank w mnożeniu / dzieleniu `CalculateDamage` (przed zapisem `wDamage`), gdy
-                    // następne losowanie należy już do późniejszej klatki (wyrocznia `# pc`; w grze bez).
-                    // ETAP R12: nie, gdy HL = `wDamage` / `wDamage + 1` — to już dzielenie w `RandomizeDamage`.
-                    let in_randomize = crate::home::update_sprites::oracle(gb)
-                        .is_some_and(|(_, hl, _)| hl == W_DAMAGE || hl == W_DAMAGE + 1);
-                    if gb.random_needs_vblank() && !in_randomize {
-                        for label in ["Multiply", "_Multiply", "Divide", "_Divide"] {
-                            work_vblank_at(gb, label, false).await;
-                        }
-                    }
-                    if calculate_damage(gb, power, attack, defense, level) {
-                        adjust_damage_for_move_type(gb).await;
-                        randomize_damage(gb).await;
-                        // VBlank w `CalcHitChance` (przed zapisem przeliczonej celności) — wyrocznia `# pc`.
-                        if hit_chance_vblank(gb) {
-                            work_vblank(gb, false).await;
-                        }
-                        move_hit_test(gb);
-                    } else {
-                        zero_power = true;
-                    }
+        return false;
+    }
+    critical_hit_test(gb);
+    if handle_counter_move(gb) {
+        return false;
+    }
+    if enemy {
+        swap_levels(gb);
+    }
+    let vars = get_damage_vars(gb);
+    if enemy {
+        swap_levels(gb);
+    }
+    let Some((power, attack, defense, level)) = vars else {
+        return true;
+    };
+    // ETAP R11: VBlank w mnożeniu / dzieleniu `CalculateDamage` (przed zapisem `wDamage`), gdy następne losowanie
+    // należy już do późniejszej klatki (wyrocznia `# pc`; w grze bez). ETAP R12: nie, gdy HL = `wDamage` /
+    // `wDamage + 1` — to już dzielenie w `RandomizeDamage`.
+    let in_randomize = crate::home::update_sprites::oracle(gb)
+        .is_some_and(|(_, hl, _)| hl == W_DAMAGE || hl == W_DAMAGE + 1);
+    if gb.random_needs_vblank() && !in_randomize {
+        for label in ["Multiply", "_Multiply", "Divide", "_Divide"] {
+            work_vblank_at(gb, label, false).await;
+        }
+    }
+    if !calculate_damage(gb, power, attack, defense, level) {
+        return true;
+    }
+    adjust_damage_for_move_type(gb).await;
+    randomize_damage(gb).await;
+    // VBlank w `CalcHitChance` (przed zapisem przeliczonej celności) — wyrocznia `# pc`.
+    if hit_chance_vblank(gb) {
+        work_vblank(gb, false).await;
+    }
+    move_hit_test(gb);
+    false
+}
+
+/// Rodzaj animacji trafienia (`Get…AnimationType`): gracz — mrugnięcie przeciwnika albo lekkie potrząsanie,
+/// przeciwnik — potrząsanie pionowe albo mocne poziome (ruch z efektem).
+fn animation_type(enemy: bool, effect: u8) -> u8 {
+    match (enemy, effect == 0) {
+        (false, true) => ANIM_BLINK_ENEMY_MON_SPRITE,
+        (false, false) => ANIM_SHAKE_SCREEN_HORIZONTALLY_LIGHT,
+        (true, true) => ANIM_SHAKE_SCREEN_VERTICALLY,
+        (true, false) => ANIM_SHAKE_SCREEN_HORIZONTALLY_HEAVY,
+    }
+}
+
+/// Wspólna dalsza część ruchu od punktu `entry`: obrażenia i celność, animacja, efekty, atak, teksty krytyka
+/// i skuteczności, Rage celu, kolejne trafienia ataku wielokrotnego.
+///
+/// # Źródło asm
+/// Od `PlayerCalcMoveDamage` / `EnemyCalcMoveDamage` do końca `ExecutePlayerMove` / `ExecuteEnemyMove` (wersje
+/// gracza i przeciwnika różnią się zamianą poziomów, rodzajem animacji i rysowanym HUD-em), `MultiHitText`,
+/// `HitXTimesText`.
+///
+/// # Zgodność ze sprzętem
+/// Kolejne trafienia ataku wielokrotnego wracają do `Get…AnimationType` bez liczenia obrażeń i celności (te same
+/// obrażenia), wiązanie w toku też — jak w oryginale.
+#[allow(clippy::too_many_lines)] // wspólna druga połowa `ExecutePlayerMove`/`ExecuteEnemyMove`, jak w asm
+async fn execute_move_tail(gb: &mut Gb, enemy: bool, entry: Resume) -> GameResult<bool> {
+    let lists = gb.data.battle.effect_lists.clone();
+    let mut entry = entry;
+    loop {
+        let effect = move_effect(gb);
+        // `None` = `…CheckIfFlyOrChargeEffect`, `Some(typ)` = `Play…MoveAnimation`.
+        let animation = if entry == Resume::GetAnimationType {
+            Some(animation_type(enemy, effect))
+        } else {
+            let zero_power = if entry == Resume::HandleIfMoveMissed {
+                if enemy {
+                    swap_levels(gb); // `.unleashEnergy`
                 }
-                None => zero_power = true,
-            }
-        }
-    }
-    let missed = gb.r8(W_MOVE_MISSED) != 0;
-    if zero_power || (missed && effect != EXPLODE_EFFECT) {
-        // PlayerCheckIfFlyOrChargeEffect
-        if enemy {
-            swap_levels(gb);
-        }
-        delay_frames(gb, 30).await;
-        if effect == FLY_EFFECT || effect == CHARGE_EFFECT {
-            gb.w8(W_ANIMATION_TYPE, 0);
-            play_move_animation(gb, STATUS_AFFECTED_ANIM).await;
-        }
-    } else {
-        let animation = if missed {
-            0
-        } else if enemy {
-            if effect == 0 {
-                ANIM_SHAKE_SCREEN_VERTICALLY
+                false
             } else {
-                ANIM_SHAKE_SCREEN_HORIZONTALLY_HEAVY
+                calc_move_damage(gb, enemy).await
+            };
+            let missed = gb.r8(W_MOVE_MISSED) != 0;
+            if enemy {
+                swap_levels(gb); // `.moveDidNotMiss`, `HandleExplosionMiss`, `EnemyCheckIfFlyOrChargeEffect`
             }
-        } else if effect == 0 {
-            ANIM_BLINK_ENEMY_MON_SPRITE
-        } else {
-            ANIM_SHAKE_SCREEN_HORIZONTALLY_LIGHT
+            if zero_power || (missed && effect != EXPLODE_EFFECT) {
+                None
+            } else if missed {
+                Some(0)
+            } else {
+                Some(animation_type(enemy, effect))
+            }
         };
-        if enemy && !missed {
-            swap_levels(gb);
-        }
-        if enemy && missed {
-            swap_levels(gb); // HandleExplosionMiss
-        }
-        let own_status2 = if enemy {
-            W_ENEMY_BATTLE_STATUS2
+        if let Some(animation) = animation {
+            let own_status2 = if enemy {
+                W_ENEMY_BATTLE_STATUS2
+            } else {
+                W_PLAYER_BATTLE_STATUS2
+            };
+            if bit(gb, own_status2, HAS_SUBSTITUTE_UP) {
+                gb.port.log("[R14] HideSubstituteShowMonAnim — kolejny etap");
+            }
+            gb.w8(W_ANIMATION_TYPE, animation);
+            let id = gb.r8(move_data(gb));
+            play_move_animation(gb, id).await;
+            handle_exploding_animation(gb).await;
+            if enemy {
+                draw_enemy_hud_and_hp_bar(gb);
+            } else {
+                draw_player_hud_and_hp_bar(gb).await;
+            }
+            if bit(gb, own_status2, HAS_SUBSTITUTE_UP) {
+                gb.port.log("[R14] ReshowSubstituteAnim — kolejny etap");
+            }
         } else {
-            W_PLAYER_BATTLE_STATUS2
-        };
-        if bit(gb, own_status2, HAS_SUBSTITUTE_UP) {
-            gb.port.log("[R14] HideSubstituteShowMonAnim — kolejny etap");
+            // PlayerCheckIfFlyOrChargeEffect
+            delay_frames(gb, 30).await;
+            if effect == FLY_EFFECT || effect == CHARGE_EFFECT {
+                gb.w8(W_ANIMATION_TYPE, 0);
+                play_move_animation(gb, STATUS_AFFECTED_ANIM).await;
+            }
         }
-        gb.w8(W_ANIMATION_TYPE, animation);
-        let id = gb.r8(move_data(gb));
-        play_move_animation(gb, id).await;
-        handle_exploding_animation(gb).await;
-        if enemy {
-            draw_enemy_hud_and_hp_bar(gb);
-        } else {
-            draw_player_hud_and_hp_bar(gb).await;
-        }
-        if bit(gb, own_status2, HAS_SUBSTITUTE_UP) {
-            gb.port.log("[R14] ReshowSubstituteAnim — kolejny etap");
-        }
-    }
-    // MirrorMoveCheck
-    if effect == MIRROR_MOVE_EFFECT || effect == METRONOME_EFFECT {
-        gb.port.log("[R14] Mirror Move / Metronome — kolejny etap");
-        return Ok(execute_move_done(gb));
-    }
-    if in_list(&lists.residual2, effect) {
-        jump_move_effect(gb).await?;
-        return Ok(execute_move_done(gb));
-    }
-    if gb.r8(W_MOVE_MISSED) != 0 {
-        print_move_failure_text(gb).await?;
-        if effect != EXPLODE_EFFECT {
+        // MirrorMoveCheck
+        if effect == MIRROR_MOVE_EFFECT || effect == METRONOME_EFFECT {
+            gb.port.log("[R14] Mirror Move / Metronome — kolejny etap");
             return Ok(execute_move_done(gb));
         }
-    } else {
-        apply_attack(gb).await;
-        print_critical_ohko_text(gb).await?;
-        display_effectiveness(gb).await?;
-        gb.w8(W_MOVE_DIDNT_MISS, 1);
-    }
-    if in_list(&lists.always_happen, effect) {
-        jump_move_effect(gb).await?;
-    }
-    let target_hp = if enemy { W_BATTLE_MON_HP } else { W_ENEMY_MON_HP };
-    if gb.r16be(target_hp) == 0 {
-        return Ok(false);
-    }
-    if bit(
-        gb,
-        if enemy {
-            W_PLAYER_BATTLE_STATUS2
+        if in_list(&lists.residual2, effect) {
+            jump_move_effect(gb).await?;
+            return Ok(true);
+        }
+        if gb.r8(W_MOVE_MISSED) != 0 {
+            print_move_failure_text(gb).await?;
+            if effect != EXPLODE_EFFECT {
+                return Ok(execute_move_done(gb));
+            }
         } else {
-            W_ENEMY_BATTLE_STATUS2
-        },
-        USING_RAGE,
-    ) {
-        gb.port.log("[R13] Rage — kolejny etap");
+            apply_attack(gb).await;
+            print_critical_ohko_text(gb).await?;
+            display_effectiveness(gb).await?;
+            gb.w8(W_MOVE_DIDNT_MISS, 1);
+        }
+        if in_list(&lists.always_happen, effect) {
+            jump_move_effect(gb).await?;
+        }
+        let target_hp = if enemy { W_BATTLE_MON_HP } else { W_ENEMY_MON_HP };
+        if gb.r16be(target_hp) == 0 {
+            return Ok(false);
+        }
+        handle_building_rage(gb).await?;
+        let (status1, attacks_left, hits) = if enemy {
+            (
+                W_ENEMY_BATTLE_STATUS1,
+                crate::ram::W_ENEMY_NUM_ATTACKS_LEFT,
+                crate::ram::W_ENEMY_NUM_HITS,
+            )
+        } else {
+            (
+                W_PLAYER_BATTLE_STATUS1,
+                crate::ram::W_PLAYER_NUM_ATTACKS_LEFT,
+                crate::ram::W_PLAYER_NUM_HITS,
+            )
+        };
+        if bit(gb, status1, ATTACKING_MULTIPLE_TIMES) {
+            let left = gb.r8(attacks_left).wrapping_sub(1);
+            gb.w8(attacks_left, left);
+            if left != 0 {
+                entry = Resume::GetAnimationType;
+                continue;
+            }
+            set_bit(gb, status1, ATTACKING_MULTIPLE_TIMES, false);
+            print_far(gb, &[if enemy { "_HitXTimesText" } else { "_MultiHitText" }]).await?;
+            gb.w8(hits, 0);
+        }
+        // ETAP R13: efekt ruchu czytany od nowa — Twineedle zmienia go w `TwoToFiveAttacksEffect` na truciznę.
+        let effect = move_effect(gb);
+        if effect != 0 && !in_list(&lists.special, effect) {
+            jump_move_effect(gb).await?;
+        }
+        return Ok(execute_move_done(gb));
     }
-    let status1 = if enemy {
-        W_ENEMY_BATTLE_STATUS1
+}
+
+/// Rage celu: gdy trafiony Pokémon jest w szale (i atak nie ma +6), „<USER>'s RAGE is building!” i +1 do ataku
+/// (`StatModifierUpEffect` z odwróconą turą, ruch celu na chwilę 0 / `ATTACK_UP1_EFFECT`, potem RAGE / 0).
+///
+/// # Źródło asm
+/// `engine/battle/core.asm` → `HandleBuildingRage` (`.next`), `BuildingRageText`.
+///
+/// # Zgodność ze sprzętem
+/// Po wszystkim ruch celu to RAGE z efektem 0 — także gdy szał wywołał MIMIC czy Metronome (jak w oryginale).
+///
+/// # Errors
+/// Soft reset w tekstach.
+async fn handle_building_rage(gb: &mut Gb) -> GameResult {
+    let (status2, attack_mod, move_num) = if enemy_turn(gb) {
+        (
+            W_PLAYER_BATTLE_STATUS2,
+            W_PLAYER_MON_ATTACK_MOD,
+            W_PLAYER_MOVE_NUM,
+        )
     } else {
-        W_PLAYER_BATTLE_STATUS1
+        (W_ENEMY_BATTLE_STATUS2, W_ENEMY_MON_ATTACK_MOD, W_ENEMY_MOVE_NUM)
     };
-    if bit(gb, status1, ATTACKING_MULTIPLE_TIMES) {
-        gb.port.log("[R13] atak wielokrotny — kolejny etap");
-        set_bit(gb, status1, ATTACKING_MULTIPLE_TIMES, false);
+    if !bit(gb, status2, USING_RAGE) || gb.r8(attack_mod) == MAX_STAT_MOD {
+        return Ok(());
     }
-    if effect != 0 && !in_list(&lists.special, effect) {
-        jump_move_effect(gb).await?;
-    }
-    Ok(execute_move_done(gb))
+    let turn = gb.r8(H_WHOSE_TURN);
+    gb.w8(H_WHOSE_TURN, turn ^ 1);
+    gb.w8(move_num, 0);
+    gb.w8(move_num + MOVE_EFFECT, ATTACK_UP1_EFFECT);
+    print_far(gb, &["_BuildingRageText"]).await?;
+    crate::engine::battle::effects::stat_modifier_up_effect(gb).await?;
+    gb.w8(move_num + MOVE_EFFECT, 0);
+    gb.w8(move_num, RAGE);
+    gb.w8(H_WHOSE_TURN, turn);
+    Ok(())
 }
 
 /// `CheckForDisobedience`: Pokémon z innym OT (wymieniony) może nie słuchać — R14 (zapis w konsoli).
@@ -1535,6 +1686,9 @@ fn hit_chance_vblank(gb: &Gb) -> bool {
         };
         if is(label, "Multiply") || is(label, "_Multiply") {
             matches!(de.to_be_bytes()[0], 1 | 2)
+        } else if label == "Bankswitch" {
+            // ETAP R13: `callfar _Multiply` (HL = adres `_Multiply`, bank $0D) z licznikiem pętli w D.
+            hl == MULTIPLY_FAR_ADDRESS && matches!(de.to_be_bytes()[0], 1 | 2)
         } else if is(label, "Divide") || is(label, "_Divide") {
             hl != W_DAMAGE && hl != W_DAMAGE + 1
         } else {

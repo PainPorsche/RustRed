@@ -110,6 +110,29 @@ pub fn load_screen_tiles_from_buffer1(gb: &mut Gb) {
     gb.hram.auto_bg_transfer_enabled = 1;
 }
 
+/// `wTileMapBackup` ($C508), źródło kopii w [`load_screen_tiles_from_buffer1_split`].
+const W_TILE_MAP_BACKUP: u16 = 0xC508;
+
+/// [`load_screen_tiles_from_buffer1`] z możliwym VBlank w środku `CopyData` (wyrocznia `# pc` ze źródłem HL
+/// w `wTileMapBackup`; w grze bez; ETAP R13).
+pub async fn load_screen_tiles_from_buffer1_split(gb: &mut Gb) {
+    gb.hram.auto_bg_transfer_enabled = 0;
+    let len = gb.wram.tile_map.len();
+    let backup: Vec<u8> = gb
+        .wram
+        .surrounding_tiles
+        .get(..len)
+        .map_or_else(Vec::new, <[u8]>::to_vec);
+    crate::home::update_sprites::copy_data_split_from(
+        gb,
+        Some(W_TILE_MAP_BACKUP),
+        crate::home::text::W_TILE_MAP,
+        &backup,
+    )
+    .await;
+    gb.hram.auto_bg_transfer_enabled = 1;
+}
+
 /// Kopiuje `wTileMap` do `wTileMapBackup2`.
 ///
 /// # Źródło asm

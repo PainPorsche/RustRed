@@ -274,6 +274,26 @@ pub const CONF_ANIM: u8 = 0xBF;
 pub const SHAKE_SCREEN_ANIM: u8 = 0xC7;
 /// `wPlayerBattleStatus3`, bit `BADLY_POISONED` (Toxic).
 pub const BADLY_POISONED: u8 = 0x00;
+/// `RAZOR_WIND` (ruch; ETAP R13).
+pub const RAZOR_WIND: u8 = 0x0D;
+/// `FLY` (ruch; ETAP R13).
+pub const FLY: u8 = 0x13;
+/// `SOLARBEAM` (ruch; ETAP R13).
+pub const SOLARBEAM: u8 = 0x4C;
+/// `DIG` (ruch; ETAP R13).
+pub const DIG: u8 = 0x5B;
+/// `SKULL_BASH` (ruch; ETAP R13).
+pub const SKULL_BASH: u8 = 0x82;
+/// `SKY_ATTACK` (ruch; ETAP R13).
+pub const SKY_ATTACK: u8 = 0x8F;
+/// `XSTATITEM_ANIM` (ETAP R13).
+pub const XSTATITEM_ANIM: u8 = 0xAE;
+/// `XSTATITEM_DUPLICATE_ANIM` (ETAP R13).
+pub const XSTATITEM_DUPLICATE_ANIM: u8 = 0xAF;
+/// `SHRINKING_SQUARE_ANIM` (ETAP R13).
+pub const SHRINKING_SQUARE_ANIM: u8 = 0xB0;
+/// `SLIDE_DOWN_ANIM` (ETAP R13).
+pub const SLIDE_DOWN_ANIM: u8 = 0xC0;
 
 /// Nazwy i wartości wszystkich stałych modułu — do testu zgodności z pokered.
 pub const ALL: &[(&str, u8)] = &[
@@ -413,4 +433,14 @@ pub const ALL: &[(&str, u8)] = &[
     ("CONF_ANIM", CONF_ANIM),
     ("SHAKE_SCREEN_ANIM", SHAKE_SCREEN_ANIM),
     ("BADLY_POISONED", BADLY_POISONED),
+    ("RAZOR_WIND", RAZOR_WIND),
+    ("FLY", FLY),
+    ("SOLARBEAM", SOLARBEAM),
+    ("DIG", DIG),
+    ("SKULL_BASH", SKULL_BASH),
+    ("SKY_ATTACK", SKY_ATTACK),
+    ("XSTATITEM_ANIM", XSTATITEM_ANIM),
+    ("XSTATITEM_DUPLICATE_ANIM", XSTATITEM_DUPLICATE_ANIM),
+    ("SHRINKING_SQUARE_ANIM", SHRINKING_SQUARE_ANIM),
+    ("SLIDE_DOWN_ANIM", SLIDE_DOWN_ANIM),
 ];

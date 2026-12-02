@@ -1,5 +1,6 @@
 //! `engine/battle/effects.asm` — efekty ruchów (ETAP R9b1: zmiany statystyk; ETAP R11: sen, trucizna, oparzenie,
-//! zamrożenie, paraliż, dezorientacja; ETAP R12: efekty jednoturowe; wieloturowe — R13, kopiujące i Substitute — R14).
+//! zamrożenie, paraliż, dezorientacja; ETAP R12: efekty jednoturowe; ETAP R13: wieloturowe; kopiujące i Substitute —
+//! R14).
 
 use crate::engine::battle::animations::move_animation;
 use crate::engine::battle::consts::{
@@ -13,6 +14,12 @@ use crate::engine::battle::consts::{
     PAY_DAY_EFFECT, POISON, POISON_EFFECT, POISON_SIDE_EFFECT1, POISON_SIDE_EFFECT2, RECOIL_EFFECT,
     REFLECT_EFFECT, SHAKE_SCREEN_ANIM, SLEEP_EFFECT, SPECIAL_DOWN_SIDE_EFFECT, SPLASH_EFFECT,
     SUBSTITUTE_EFFECT, SWITCH_AND_TELEPORT_EFFECT, TOXIC, TRANSFORM_EFFECT,
+};
+use crate::engine::battle::consts::{
+    ATTACK_TWICE_EFFECT, CHARGE_EFFECT, DIG, EFFECT_1E, FLY, FLY_EFFECT, RAGE_EFFECT, RAZOR_WIND,
+    SHRINKING_SQUARE_ANIM, SKULL_BASH, SKY_ATTACK, SLIDE_DOWN_ANIM, SOLARBEAM, TELEPORT,
+    THRASH_PETAL_DANCE_EFFECT, TRAPPING_EFFECT, TWINEEDLE_EFFECT, TWO_TO_FIVE_ATTACKS_EFFECT, XSTATITEM_ANIM,
+    XSTATITEM_DUPLICATE_ANIM,
 };
 use crate::engine::battle::core::{
     apply_badge_stat_boosts, apply_burn_and_paralysis_penalties, battle_random, halve_attack_due_to_burn,
@@ -77,6 +84,18 @@ const PERCENT_30: u8 = 76;
 const PERCENT_40: u8 = 102;
 /// `INVULNERABLE`.
 const INVULNERABLE: u8 = 6;
+/// `STORING_ENERGY` (`w…BattleStatus1`, Bide).
+const STORING_ENERGY: u8 = 0;
+/// `THRASHING_ABOUT` (`w…BattleStatus1`).
+const THRASHING_ABOUT: u8 = 1;
+/// `ATTACKING_MULTIPLE_TIMES` (`w…BattleStatus1`).
+const ATTACKING_MULTIPLE_TIMES: u8 = 2;
+/// `CHARGING_UP` (`w…BattleStatus1`).
+const CHARGING_UP: u8 = 4;
+/// `USING_TRAPPING_MOVE` (`w…BattleStatus1`).
+const USING_TRAPPING_MOVE: u8 = 5;
+/// `USING_RAGE` (`w…BattleStatus2`).
+const USING_RAGE: u8 = 6;
 /// `ANIMATIONTYPE_SHAKE_SCREEN_HORIZONTALLY_SLOW`.
 const ANIM_SHAKE_HORIZONTALLY_SLOW: u8 = 3;
 /// `ANIMATIONTYPE_SHAKE_SCREEN_HORIZONTALLY_SLOW_2`.
@@ -129,7 +148,7 @@ pub(crate) async fn print_far(gb: &mut Gb, labels: &[&str]) -> GameResult {
 /// `engine/battle/effects.asm` → `JumpMoveEffect`, `_JumpMoveEffect`; `data/moves/effects_pointers.asm`.
 ///
 /// # Uproszczenia
-/// Ruchy wieloturowe — R13, Transform, MIMIC i Substitute — R14 (zapis w konsoli).
+/// Mirror Move, Metronome, Transform, MIMIC i Substitute — R14 (zapis w konsoli).
 ///
 /// # Errors
 /// Soft reset w tekstach.
@@ -193,14 +212,38 @@ pub async fn jump_move_effect(gb: &mut Gb) -> GameResult {
             gb.port.log("[R14] Substitute — kolejny etap");
             Ok(())
         }
-        _ => {
-            let step = if effect == TRANSFORM_EFFECT || effect == MIMIC_EFFECT {
-                "R14"
-            } else {
-                "R13"
-            };
+        BIDE_EFFECT => {
+            bide_effect(gb).await;
+            Ok(())
+        }
+        THRASH_PETAL_DANCE_EFFECT => {
+            thrash_petal_dance_effect(gb).await;
+            Ok(())
+        }
+        TWO_TO_FIVE_ATTACKS_EFFECT | EFFECT_1E | ATTACK_TWICE_EFFECT | TWINEEDLE_EFFECT => {
+            two_to_five_attacks_effect(gb);
+            Ok(())
+        }
+        CHARGE_EFFECT | FLY_EFFECT => charge_effect(gb).await,
+        TRAPPING_EFFECT => {
+            trapping_effect(gb);
+            Ok(())
+        }
+        RAGE_EFFECT => {
+            rage_effect(gb);
+            Ok(())
+        }
+        TRANSFORM_EFFECT | MIMIC_EFFECT => {
             gb.port
-                .log(&format!("[{step}] efekt ruchu {effect:#04X} — kolejny etap"));
+                .log(&format!("[R14] efekt ruchu {effect:#04X} — kolejny etap"));
+            Ok(())
+        }
+        _ => {
+            // `NULL` w `MoveEffectPointerTable` (Mirror Move, Swift, Super Fang…) — te efekty omijają
+            // `JumpMoveEffect` (listy `SpecialEffects`); na sprzęcie skok pod $0000.
+            gb.port.log(&format!(
+                "efekt ruchu {effect:#04X} bez procedury (NULL) — pominięty"
+            ));
             Ok(())
         }
     }
@@ -307,7 +350,7 @@ fn penalties_for_other_side(gb: &mut Gb) {
 ///
 /// # Errors
 /// Soft reset w tekstach.
-async fn stat_modifier_up_effect(gb: &mut Gb) -> GameResult {
+pub(crate) async fn stat_modifier_up_effect(gb: &mut Gb) -> GameResult {
     let enemy = enemy_turn(gb);
     let mods = if enemy {
         W_ENEMY_MON_ATTACK_MOD
@@ -1046,4 +1089,177 @@ async fn switch_and_teleport_effect(gb: &mut Gb) -> GameResult {
         _ => "_WasBlownAwayText",
     };
     print_far(gb, &[text]).await
+}
+
+/// Adresy `w…BattleStatus1` i `w…NumAttacksLeft` strony, której jest tura.
+fn own_status1_and_attacks_left(gb: &Gb) -> (u16, u16) {
+    if enemy_turn(gb) {
+        (W_ENEMY_BATTLE_STATUS1, crate::ram::W_ENEMY_NUM_ATTACKS_LEFT)
+    } else {
+        (W_PLAYER_BATTLE_STATUS1, crate::ram::W_PLAYER_NUM_ATTACKS_LEFT)
+    }
+}
+
+/// Bide: atakujący gromadzi energię (`STORING_ENERGY`) przez 2–3 tury; zeruje sumę obrażeń i efekty ruchów obu
+/// stron, animacja `XSTATITEM_ANIM` (+ `hWhoseTurn`) z potrząsaniem.
+///
+/// # Źródło asm
+/// `engine/battle/effects.asm` → `BideEffect` (`.bideEffect`), `PlayBattleAnimation2`.
+///
+/// # Zgodność ze sprzętem
+/// Zeruje `wPlayerMoveEffect` i `wEnemyMoveEffect` niezależnie od tury — jak w oryginale.
+async fn bide_effect(gb: &mut Gb) {
+    let (status1, attacks_left) = own_status1_and_attacks_left(gb);
+    let accumulated = if enemy_turn(gb) {
+        crate::ram::W_ENEMY_BIDE_ACCUMULATED_DAMAGE
+    } else {
+        crate::ram::W_PLAYER_BIDE_ACCUMULATED_DAMAGE
+    };
+    let value = gb.r8(status1) | 1 << STORING_ENERGY;
+    gb.w8(status1, value);
+    gb.w16be(accumulated, 0);
+    gb.w8(W_PLAYER_MOVE_NUM + 1, 0);
+    gb.w8(W_ENEMY_MOVE_NUM + 1, 0);
+    let turns = (battle_random(gb) & 1) + 2;
+    gb.w8(attacks_left, turns);
+    let id = XSTATITEM_ANIM.wrapping_add(gb.r8(H_WHOSE_TURN));
+    play_battle_animation2(gb, id).await;
+}
+
+/// Thrash / Petal Dance: atakujący szaleje (`THRASHING_ABOUT`) jeszcze 2–3 tury; animacja `SHRINKING_SQUARE_ANIM`
+/// (+ `hWhoseTurn`) z potrząsaniem.
+///
+/// # Źródło asm
+/// `engine/battle/effects.asm` → `ThrashPetalDanceEffect`, `PlayBattleAnimation2`.
+async fn thrash_petal_dance_effect(gb: &mut Gb) {
+    let (status1, attacks_left) = own_status1_and_attacks_left(gb);
+    let value = gb.r8(status1) | 1 << THRASHING_ABOUT;
+    gb.w8(status1, value);
+    let turns = (battle_random(gb) & 1) + 2;
+    gb.w8(attacks_left, turns);
+    let id = SHRINKING_SQUARE_ANIM.wrapping_add(gb.r8(H_WHOSE_TURN));
+    play_battle_animation2(gb, id).await;
+}
+
+/// 2–5 losowań liczby trafień (3/8 na 2 i 3, 1/8 na 4 i 5): `(Random & 3)`, a przy wyniku ≥ 2 drugie losowanie.
+fn two_to_five_roll(gb: &mut Gb) -> u8 {
+    let mut a = battle_random(gb) & 3;
+    if a >= 2 {
+        a = battle_random(gb) & 3;
+    }
+    a
+}
+
+/// Ataki wielokrotne: ustawia `ATTACKING_MULTIPLE_TIMES` i liczbę trafień (Double Kick 2, Twineedle 2 z efektem
+/// zmienionym na trucizny 20%, pozostałe 2–5) w `w…NumAttacksLeft` i `w…NumHits`; przy kolejnych trafieniach nic.
+///
+/// # Źródło asm
+/// `engine/battle/effects.asm` → `TwoToFiveAttacksEffect` (`.setNumberOfHits`, `.gotNumHits`,
+/// `.saveNumberOfHits`, `.twineedle`).
+fn two_to_five_attacks_effect(gb: &mut Gb) {
+    let (status1, attacks_left) = own_status1_and_attacks_left(gb);
+    let (hits, effect_addr) = if enemy_turn(gb) {
+        (crate::ram::W_ENEMY_NUM_HITS, W_ENEMY_MOVE_NUM + 1)
+    } else {
+        (crate::ram::W_PLAYER_NUM_HITS, W_PLAYER_MOVE_NUM + 1)
+    };
+    if gb.r8(status1) & (1 << ATTACKING_MULTIPLE_TIMES) != 0 {
+        return;
+    }
+    let value = gb.r8(status1) | 1 << ATTACKING_MULTIPLE_TIMES;
+    gb.w8(status1, value);
+    let count = match gb.r8(effect_addr) {
+        TWINEEDLE_EFFECT => {
+            gb.w8(effect_addr, POISON_SIDE_EFFECT1);
+            2
+        }
+        ATTACK_TWICE_EFFECT => 2,
+        _ => two_to_five_roll(gb) + 2,
+    };
+    gb.w8(attacks_left, count);
+    gb.w8(hits, count);
+}
+
+/// Ruchy dwuturowe, tura 1: `CHARGING_UP` (Fly i Dig także `INVULNERABLE`), animacja (`XSTATITEM_ANIM` gracza,
+/// `XSTATITEM_DUPLICATE_ANIM` przeciwnika, Fly — `TELEPORT`, Dig — `SLIDE_DOWN_ANIM`), `wChargeMoveNum` i tekst
+/// „<USER> made a whirlwind! / took in sunlight! / lowered its head! / is glowing! / flew up high! / dug a hole!”.
+///
+/// # Źródło asm
+/// `engine/battle/effects.asm` → `ChargeEffect` (`.chargeEffect`, `.notFly`, `.notDigOrFly`),
+/// `ChargeMoveEffectText` (`text_asm`, `.gotText`), `PlayBattleAnimation`.
+///
+/// # Zgodność ze sprzętem
+/// Tekst wybiera numer ruchu; ruch spoza listy (nie występuje w danych) dostaje tekst Dig — jak `.gotText`.
+///
+/// # Errors
+/// Soft reset w tekście.
+async fn charge_effect(gb: &mut Gb) -> GameResult {
+    let enemy = enemy_turn(gb);
+    let (status1, move_num) = if enemy {
+        (W_ENEMY_BATTLE_STATUS1, W_ENEMY_MOVE_NUM)
+    } else {
+        (W_PLAYER_BATTLE_STATUS1, W_PLAYER_MOVE_NUM)
+    };
+    let mut animation = if enemy {
+        XSTATITEM_DUPLICATE_ANIM
+    } else {
+        XSTATITEM_ANIM
+    };
+    let mut value = gb.r8(status1) | 1 << CHARGING_UP;
+    if gb.r8(move_num + 1) == FLY_EFFECT {
+        value |= 1 << INVULNERABLE;
+        animation = TELEPORT;
+    }
+    let id = gb.r8(move_num);
+    if id == DIG {
+        value |= 1 << INVULNERABLE;
+        animation = SLIDE_DOWN_ANIM;
+    }
+    gb.w8(status1, value);
+    gb.w8(W_ANIMATION_TYPE, 0);
+    play_battle_animation(gb, animation).await;
+    gb.w8(crate::ram::W_CHARGE_MOVE_NUM, id);
+    let text = match id {
+        RAZOR_WIND => "_MadeWhirlwindText",
+        SOLARBEAM => "_TookInSunlightText",
+        SKULL_BASH => "_LoweredItsHeadText",
+        SKY_ATTACK => "_SkyAttackGlowingText",
+        FLY => "_FlewUpHighText",
+        _ => "_DugAHoleText",
+    };
+    print_far(gb, &["_ChargeMoveEffectText", text]).await
+}
+
+/// Ruchy wiążące (Wrap, Bind, Fire Spin, Clamp): `USING_TRAPPING_MOVE` i licznik 1–4 dalszych tur (łącznie 2–5
+/// ataków, 3/8 na 2 i 3, 1/8 na 4 i 5); cel nie musi już ładować Hyper Beam. Przy trwającym wiązaniu nic.
+///
+/// # Źródło asm
+/// `engine/battle/effects.asm` → `TrappingEffect` (`.trappingEffect`, `.setTrappingCounter`), `ClearHyperBeam`.
+///
+/// # Zgodność ze sprzętem
+/// Efekt działa przed testem celności — chybiony ruch też kasuje ładowanie Hyper Beam celu (jak w oryginale).
+fn trapping_effect(gb: &mut Gb) {
+    let (status1, attacks_left) = own_status1_and_attacks_left(gb);
+    if gb.r8(status1) & (1 << USING_TRAPPING_MOVE) != 0 {
+        return;
+    }
+    clear_hyper_beam(gb);
+    let value = gb.r8(status1) | 1 << USING_TRAPPING_MOVE;
+    gb.w8(status1, value);
+    let count = two_to_five_roll(gb) + 1;
+    gb.w8(attacks_left, count);
+}
+
+/// Rage: atakujący wpada w szał (`USING_RAGE`) do końca walki.
+///
+/// # Źródło asm
+/// `engine/battle/effects.asm` → `RageEffect`.
+fn rage_effect(gb: &mut Gb) {
+    let status2 = if enemy_turn(gb) {
+        W_ENEMY_BATTLE_STATUS2
+    } else {
+        W_PLAYER_BATTLE_STATUS2
+    };
+    let value = gb.r8(status2) | 1 << USING_RAGE;
+    gb.w8(status2, value);
 }

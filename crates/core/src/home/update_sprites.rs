@@ -187,9 +187,18 @@ pub fn expected_column(gb: &Gb, name: &str) -> Option<u32> {
     rows.get(key)?.get(column).copied()
 }
 
+/// Czy w testach `hWhoseTurn` portu jest taki, jaki emulator miał w VBlank bieżącej klatki (ETAP R13: ta sama praca
+/// — HUD-y, liczba HP — wykonuje się w obu turach); bez trace'u albo kolumny `true`.
+#[must_use]
+pub fn whose_turn_matches(gb: &Gb) -> bool {
+    expected_column(gb, "hWhoseTurn").is_none_or(|want| want == u32::from(gb.r8(crate::ram::H_WHOSE_TURN)))
+}
+
 /// Kolumny HUD-u walki porównywane przez [`hud_state_oracle`].
-const HUD_COLUMNS: [&str; 6] = [
+const HUD_COLUMNS: [&str; 7] = [
     "#wTileMap",
+    // ETAP R13: HUD-y rysowane dwa razy z rzędu (wiązanie, Bide) różnią się tylko turą.
+    "hWhoseTurn",
     "hAutoBGTransferEnabled",
     "wHPBarType",
     "wPlayerHPBarColor",
@@ -197,7 +206,7 @@ const HUD_COLUMNS: [&str; 6] = [
     "wLowHealthAlarm",
 ];
 
-/// Czy w testach stan HUD-u portu (`wTileMap`, transfer tła, typ i kolory pasków, alarm) jest teraz dokładnie taki,
+/// Czy w testach stan HUD-u portu (`wTileMap`, tura, transfer tła, typ i kolory pasków, alarm) jest teraz dokładnie taki,
 /// jaki emulator miał w VBlank bieżącej klatki (ETAP R12); poza testami `false`. Kolumn brakujących w trace'ie nie
 /// sprawdza, ale wymaga `#wTileMap`.
 #[must_use]
