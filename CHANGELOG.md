@@ -6,6 +6,8 @@
 
 ### [Unreleased]
 
+### [0.8.0] - 2026-12-02
+
 #### Dodano
 - ETAP R14: ruchy kopiujące i nieposłuszeństwo — Mirror Move (kopia ostatniego ruchu celu, „The MIRROR MOVE
   failed!”), Metronome (losowy ruch bez Metronome i Struggle), MIMIC (menu ruchów przeciwnika „WHICH TECHNIQUE?”,
@@ -276,6 +278,8 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 ## Wersja ENG
 
 ### [Unreleased]
+
+### [0.8.0] - 2026-12-02
 
 #### Added
 - STAGE R14: copying moves and disobedience — Mirror Move (copies the target's last move, “The MIRROR MOVE
