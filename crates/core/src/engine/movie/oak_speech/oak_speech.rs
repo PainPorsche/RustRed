@@ -155,7 +155,7 @@ pub async fn oak_speech(gb: &mut Gb) -> GameResult {
     gb.wram.item_quantity = 1;
     add_item_to_inventory(gb, Inventory::Box);
     gb.wram.destination_map = gb.wram.default_map;
-    prepare_for_special_warp(gb);
+    prepare_for_special_warp(gb).await;
     gb.hram.tile_animations = 0;
     if gb.wram.status_flags6 & (1 << BIT_DEBUG_MODE) == 0 {
         intro_display_pic_centered_or_upper_right(gb, "ProfOakPic", false).await;

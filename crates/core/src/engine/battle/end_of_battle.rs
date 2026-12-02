@@ -8,11 +8,9 @@ use crate::ram::{
     W_BATTLE_RESULT, W_BATTLE_STATUS_DATA, W_BATTLE_STATUS_DATA_END, W_BATTLE_TYPE, W_CHANNEL_SOUND_IDS,
     W_CUR_OPPONENT, W_ESCAPED_FROM_BATTLE, W_FORCE_PLAYER_TO_CHOOSE_MON, W_IS_IN_BATTLE,
     W_LIST_SCROLL_OFFSET, W_LOW_HEALTH_ALARM, W_MOVE_MISSED, W_NUM_RUN_ATTEMPTS,
-    W_PARTY_AND_BILLS_PC_SAVED_MENU_ITEM,
+    W_PARTY_AND_BILLS_PC_SAVED_MENU_ITEM, W_PLAYER_MONEY, W_TOTAL_PAY_DAY_MONEY,
 };
 
-/// `wTotalPayDayMoney`.
-const W_TOTAL_PAY_DAY_MONEY: u16 = 0xCCE5;
 /// `wForceEvolution`.
 const W_FORCE_EVOLUTION: u16 = 0xCCD4;
 /// `wEvolutionOccurred`.
@@ -52,12 +50,16 @@ fn evolution_after_battle(gb: &mut Gb) {
 /// `engine/battle/end_of_battle.asm` → `EndOfBattle` (`.notLinkBattle`, `.resetVariables`).
 ///
 /// # Uproszczenia
-/// Walka przez kabel; pieniądze z Pay Day — ETAP R12, sama ewolucja — R14 (zapis w konsoli). Pętla
-/// `EvolutionAfterBattle` po drużynie działa jak w oryginale (ETAP R9b1).
-pub async fn end_of_battle(gb: &mut Gb) {
+/// Walka przez kabel; sama ewolucja — R14 (zapis w konsoli). Pętla `EvolutionAfterBattle` po drużynie działa jak
+/// w oryginale (ETAP R9b1); pieniądze z Pay Day (`AddBCDPredef`, `PickUpPayDayMoneyText`) — ETAP R12.
+///
+/// # Errors
+/// Soft reset w tekście Pay Day.
+pub async fn end_of_battle(gb: &mut Gb) -> crate::exec::GameResult {
     if gb.r8(W_BATTLE_RESULT) == 0 {
         if (0..3).any(|i| gb.r8(W_TOTAL_PAY_DAY_MONEY + i) != 0) {
-            gb.port.log("[R12] pieniądze z Pay Day — kolejny etap");
+            crate::engine::math::bcd::add_bcd(gb, W_PLAYER_MONEY + 2, W_TOTAL_PAY_DAY_MONEY + 2, 3);
+            crate::engine::battle::effects::print_far(gb, &["_PickUpPayDayMoneyText"]).await?;
         }
         gb.w8(W_FORCE_EVOLUTION, 0);
         evolution_after_battle(gb);
@@ -88,4 +90,5 @@ pub async fn end_of_battle(gb: &mut Gb) {
     wait_for_sound_to_finish(gb).await;
     gb_pal_white_out(gb);
     gb.wram.destination_warp_id = 0xFF;
+    Ok(())
 }

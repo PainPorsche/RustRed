@@ -1078,6 +1078,10 @@ pub struct Gb {
     /// Rejestry BC i DE oraz przesunięcie PC od etykiety kodu przerwanego przez VBlank z wyroczni `# pc` (ETAP R11;
     /// `None` w grze i w starszych trace'ach).
     pub vblank_regs: Option<std::collections::HashMap<usize, (u16, u16, u16)>>,
+    /// Kolumny golden trace'u i ich wartości w chwili VBlank każdej klatki (ETAP R12; `None` w grze) — rozstrzygają
+    /// miejsca VBlank o tej samej etykiecie i rejestrach (np. dzielenie długości paska HP gracza i przeciwnika,
+    /// kolejne mnożniki typu w `AdjustDamageForMoveType`).
+    pub vblank_expected: Option<(Vec<String>, Vec<Vec<u32>>)>,
     /// Wejścia w `CalcStat` od ostatniego VBlank (do porównania z [`Gb::stat_interrupts`]).
     pub calc_stat_calls: u8,
     /// VBlank wypada w środku następnego `_Joypad` (po `hJoyReleased`/`hJoyPressed`, przed `hJoyHeld`) — praca
@@ -1533,6 +1537,7 @@ impl Gb {
             joypad_interrupts: None,
             vblank_labels: None,
             vblank_regs: None,
+            vblank_expected: None,
             calc_stat_calls: 0,
             vblank_in_next_joypad: false,
             sound_end: 0,

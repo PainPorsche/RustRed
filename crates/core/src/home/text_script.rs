@@ -31,8 +31,8 @@ pub const TEXT_PREDEFS: u16 = 0xFFFF;
 /// i zamyka przez [`close_text_display`].
 ///
 /// # Uproszczenia
-/// - Skrypty tekstowe (`TX_SCRIPT_*`: sklep, Centrum Pokémon, PC…) i specjalne ID (Safari, omdlenie, Repel) —
-///   późniejsze etapy.
+/// - Skrypty tekstowe (`TX_SCRIPT_*`: sklep, Centrum Pokémon, PC…) i specjalne ID Safari i Repel — późniejsze
+///   etapy (omdlenie i porażka poza walką — ETAP R12).
 ///
 /// # Errors
 /// Soft reset z `Joypad`.
@@ -44,6 +44,9 @@ pub async fn display_text_id(gb: &mut Gb) -> GameResult {
     gb.wram.sprite_index = text_id;
     if text_id == 0 {
         return display_start_menu(gb).await;
+    }
+    if let Some(result) = crate::engine::events::poison::display_predef_text(gb, text_id).await {
+        return result;
     }
     let text = if gb.wram.cur_map_text_ptr == TEXT_PREDEFS {
         gb.data

@@ -122,6 +122,7 @@ fn run_port(data: GameData, script: &Script, golden: &TraceFile) -> Vec<Vec<Opti
             .map(|(k, l, hl)| (*k, (l.clone(), *hl)))
             .collect(),
     );
+    gb.vblank_expected = Some((golden.columns.clone(), golden.rows.clone()));
     // Kolumny golden trace'u + cały wTileMap (tylko port: do sprawdzenia przerwanej kopii w klatkach lag).
     let tile_map: Vec<String> = (0..360).map(|i| format!("wTileMap+{i}")).collect();
     let mut columns: Vec<&str> = golden.columns.iter().map(String::as_str).collect();
@@ -530,6 +531,72 @@ fn dzika_walka_paraliz_klatka_w_klatke() {
     check(
         include_str!("golden/dziki_paraliz.wej"),
         include_str!("golden/dziki_paraliz.csv"),
+    );
+}
+
+/// Trucizna poza walką (ETAP R12): zatruty starter traci HP co 4 kroki, mdleje na mapie, porażka i powrót.
+#[test]
+fn trucizna_poza_walka_klatka_w_klatke() {
+    check(
+        include_str!("golden/trucizna_mapa.wej"),
+        include_str!("golden/trucizna_mapa.csv"),
+    );
+}
+
+/// Efekty ochronne w dzikiej walce (ETAP R12): Focus Energy, Mist (blokuje Tail Whip), Reflect, Splash, nieudane
+/// powtórki.
+#[test]
+fn dzika_walka_ochrona_klatka_w_klatke() {
+    check(
+        include_str!("golden/dziki_ochrona.wej"),
+        include_str!("golden/dziki_ochrona.csv"),
+    );
+}
+
+/// Disable, Conversion, Haze, zamiana ruchów SELECT i ucieczka Teleportem (ETAP R12).
+#[test]
+fn dzika_walka_haze_klatka_w_klatke() {
+    check(
+        include_str!("golden/dziki_haze.wej"),
+        include_str!("golden/dziki_haze.csv"),
+    );
+}
+
+/// Absorb, Minimize, Rest (sen, nieudany przy pełnym HP) i Double-Edge z odrzutem do zwycięstwa (ETAP R12).
+#[test]
+fn dzika_walka_leczenie_klatka_w_klatke() {
+    check(
+        include_str!("golden/dziki_leczenie.wej"),
+        include_str!("golden/dziki_leczenie.csv"),
+    );
+}
+
+/// Pay Day (monety po walce), Hyper Beam z ładowaniem, wzdrygnięcie po Headbutt, chybiony i trafiony Horn Drill
+/// (ETAP R12).
+#[test]
+fn dzika_walka_pay_day_klatka_w_klatke() {
+    check(
+        include_str!("golden/dziki_pay_day.wej"),
+        include_str!("golden/dziki_pay_day.csv"),
+    );
+}
+
+/// Dream Eater (chybiony na przytomnego, wysysanie ze śpiącego), Jump Kick super skuteczny, Selfdestruct i porażka
+/// (ETAP R12).
+#[test]
+fn dzika_walka_wybuch_klatka_w_klatke() {
+    check(
+        include_str!("golden/dziki_wybuch.wej"),
+        include_str!("golden/dziki_wybuch.csv"),
+    );
+}
+
+/// Jump Kick na PIDGEY (ETAP R12): „not very effective”, chybienie z „kept going and crashed!” i odrzutem 1 HP.
+#[test]
+fn dzika_walka_jump_kick_klatka_w_klatke() {
+    check(
+        include_str!("golden/dziki_jump_kick.wej"),
+        include_str!("golden/dziki_jump_kick.csv"),
     );
 }
 

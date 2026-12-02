@@ -172,6 +172,10 @@ pub async fn update_hp_bar2(gb: &mut Gb, hl: u16) {
             current + 1
         };
         write_le(gb, W_HP_BAR_NEW_HP, next);
+        // ETAP R12: VBlank bywa w `GetHPBarLength` (`Multiply` / `Divide`; wyrocznia `# pc`; w grze bez).
+        for label in ["Multiply", "_Multiply", "Divide", "_Divide"] {
+            crate::home::update_sprites::work_vblank_at(gb, label, false).await;
+        }
         let (new_px, old_px, mut c) = pixels(gb);
         let count = if current > target {
             old_px.wrapping_sub(new_px)
@@ -211,6 +215,8 @@ async fn animate_hp_bar(gb: &mut Gb, hl: u16, count: u8, e: u8, c: u8, delta: u8
     let mut e = e;
     let mut count = count;
     loop {
+        // ETAP R12: VBlank bywa przed krokiem paska (`.barAnimationLoop`, HL = pasek; wyrocznia `# pc`; w grze bez).
+        crate::home::update_sprites::work_vblank_at_hl(gb, "UpdateHPBar_AnimateHPBar", hl, false).await;
         draw_hp_bar(gb, hl, 6, e, c);
         crate::home::delay::delay_frames(gb, 2).await;
         let next = e.wrapping_add(delta);

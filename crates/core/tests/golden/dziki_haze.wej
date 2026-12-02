@@ -1,0 +1,124 @@
+# Golden trace: Disable, Conversion, Haze, Teleport i zamiana ruchów SELECT w dzikiej walce (ETAP R12) — jak
+# dziki_statusy.wej do Route 1; przed walką `poke`: starter 48/48 HP, ruchy DISABLE, CONVERSION, HAZE, TELEPORT.
+# Nagranie: rustred-golden nagraj --skrypt crates/core/tests/golden/dziki_haze.wej --out crates/core/tests/golden/dziki_haze.csv
+- 330
+A 2, - 45
+A 2, - 300
+START 2, - 200
+A 2, - 15
+A 2, - 58 x 28
+DOWN 2, - 18
+A 2, - 58
+A 2, - 58 x 11
+DOWN 2, - 8
+DOWN 2, - 8
+A 2, - 58
+A 2, - 58 x 9
+- 1
+A 2, - 57
+A 2, - 58 x 2
+- 250
+- 20
+RIGHT 32, - 10
+UP 80, - 10
+RIGHT 32, - 120
+DOWN 16, - 10
+LEFT 96, - 10
+DOWN 64, - 10
+RIGHT 16, - 10
+DOWN 48, - 150
+RIGHT 64, - 10
+UP 64, - 10
+RIGHT 16, - 10
+UP 16, - 30
+A 2, - 58 x 7
+- 1
+A 2, - 57
+A 2, - 58 x 21
+- 1
+A 2, - 57
+A 2, - 58 x 13
+- 1
+A 2, - 57
+A 2, - 58 x 3
+- 1
+A 2, - 57
+A 2, - 58 x 2
+- 1
+A 2, - 57
+- 1
+A 2, - 57
+A 2, - 58 x 2
+- 40
+DOWN 16, - 10
+RIGHT 16, - 10
+UP 4, - 30
+A 2, - 58 x 5
+- 1
+A 2, - 57
+A 2, - 58 x 4
+- 1
+A 2, - 57
+A 2, - 58 x 4
+DOWN 2, - 8
+A 2, - 48
+A 2, - 58 x 11
+- 40
+DOWN 24, - 10
+LEFT 20, - 10
+DOWN 20, - 30
+A 2, - 58 x 6
+- 98
+A 2, - 30 x 175
+DOWN 100, - 120
+LEFT 48, - 10
+UP 160, - 10
+RIGHT 16, - 10
+UP 48, - 60
+poke wOptions $83
+poke wPartyMon1HP 0
+poke wPartyMon1HP+1 48
+poke wPartyMon1MaxHP 0
+poke wPartyMon1MaxHP+1 48
+poke wPartyMon1Moves $32
+poke wPartyMon1Moves+1 $A0
+poke wPartyMon1Moves+2 $72
+poke wPartyMon1Moves+3 $64
+poke wPartyMon1PP 20
+poke wPartyMon1PP+1 30
+poke wPartyMon1PP+2 30
+poke wPartyMon1PP+3 20
+start walka
+UP 16, - 8
+DOWN 16, - 8
+UP 16, - 8
+DOWN 16, - 8
+UP 16, - 8
+DOWN 16, - 8
+UP 16, - 8
+DOWN 16, - 8
+UP 16, - 8
+DOWN 16, - 8
+UP 16, - 8
+DOWN 16, - 8
+UP 16, - 8
+DOWN 16, - 8
+UP 16, - 8
+DOWN 16, - 8
+UP 16, - 8
+DOWN 2, - 363
+A 2, - 300
+A 2, - 40
+A 2, - 60 x 21
+DOWN 2, - 8
+A 2, - 60 x 11
+DOWN 2, - 8
+A 2, - 60 x 11
+SELECT 2, - 20
+UP 2, - 20
+SELECT 2, - 40
+A 2, - 60 x 11
+DOWN 2, - 8
+A 2, - 60 x 4
+- 30
+A 2, - 300

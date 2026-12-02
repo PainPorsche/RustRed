@@ -1,19 +1,24 @@
 //! `engine/battle/effects.asm` — efekty ruchów (ETAP R9b1: zmiany statystyk; ETAP R11: sen, trucizna, oparzenie,
-//! zamrożenie, paraliż, dezorientacja; pozostałe w R12).
+//! zamrożenie, paraliż, dezorientacja; ETAP R12: efekty jednoturowe; wieloturowe i kopiujące — R13).
 
 use crate::engine::battle::animations::move_animation;
 use crate::engine::battle::consts::{
     ATTACK_DOWN_SIDE_EFFECT, ATTACK_DOWN1_EFFECT, ATTACK_DOWN2_EFFECT, ATTACK_UP1_EFFECT, ATTACK_UP2_EFFECT,
-    BIDE_EFFECT, BURN_SIDE_EFFECT1, BURN_SIDE_EFFECT2, CONFUSION_EFFECT, CONFUSION_SIDE_EFFECT, EFFECT_01,
-    ENEMY_HUD_SHAKE_ANIM, EVASION_DOWN1_EFFECT, EVASION_DOWN2_EFFECT, EVASION_UP1_EFFECT, EVASION_UP2_EFFECT,
-    FIRE, FREEZE_SIDE_EFFECT1, FREEZE_SIDE_EFFECT2, LEECH_SEED_EFFECT, PARALYZE_EFFECT,
-    PARALYZE_SIDE_EFFECT1, PARALYZE_SIDE_EFFECT2, POISON, POISON_EFFECT, POISON_SIDE_EFFECT1,
-    POISON_SIDE_EFFECT2, SHAKE_SCREEN_ANIM, SLEEP_EFFECT, SPECIAL_DOWN_SIDE_EFFECT, TOXIC,
+    BIDE_EFFECT, BURN_SIDE_EFFECT1, BURN_SIDE_EFFECT2, CONFUSION_EFFECT, CONFUSION_SIDE_EFFECT,
+    CONVERSION_EFFECT, DISABLE_EFFECT, DRAIN_HP_EFFECT, DREAM_EATER_EFFECT, EFFECT_01, ENEMY_HUD_SHAKE_ANIM,
+    EVASION_DOWN1_EFFECT, EVASION_DOWN2_EFFECT, EVASION_UP1_EFFECT, EVASION_UP2_EFFECT, EXPLODE_EFFECT, FIRE,
+    FLINCH_SIDE_EFFECT1, FLINCH_SIDE_EFFECT2, FOCUS_ENERGY_EFFECT, FREEZE_SIDE_EFFECT1, FREEZE_SIDE_EFFECT2,
+    HAZE_EFFECT, HEAL_EFFECT, HYPER_BEAM_EFFECT, LEECH_SEED_EFFECT, LIGHT_SCREEN_EFFECT, MINIMIZE,
+    MIST_EFFECT, OHKO_EFFECT, PARALYZE_EFFECT, PARALYZE_SIDE_EFFECT1, PARALYZE_SIDE_EFFECT2, PAY_DAY_EFFECT,
+    POISON, POISON_EFFECT, POISON_SIDE_EFFECT1, POISON_SIDE_EFFECT2, RECOIL_EFFECT, REFLECT_EFFECT,
+    SHAKE_SCREEN_ANIM, SLEEP_EFFECT, SPECIAL_DOWN_SIDE_EFFECT, SPLASH_EFFECT, SUBSTITUTE_EFFECT,
+    SWITCH_AND_TELEPORT_EFFECT, TOXIC,
 };
 use crate::engine::battle::core::{
     apply_badge_stat_boosts, apply_burn_and_paralysis_penalties, battle_random, halve_attack_due_to_burn,
     quarter_speed_due_to_paralysis,
 };
+use crate::engine::battle::move_effects as me;
 use crate::engine::movie::oak_speech::oak_speech::far_text;
 use crate::exec::GameResult;
 use crate::home::delay::delay_frames;
@@ -30,6 +35,7 @@ use crate::ram::{
     W_PLAYER_MON_ATTACK_MOD, W_PLAYER_MON_NUMBER, W_PLAYER_MON_UNMODIFIED_ATTACK, W_PLAYER_MOVE_NUM,
     W_PLAYER_TOXIC_COUNTER, W_STRING_BUFFER,
 };
+use crate::ram::{W_ENEMY_MON_MINIMIZED, W_NAMED_OBJECT_INDEX, W_PLAYER_MON_MINIMIZED};
 
 /// `MAX_STAT_VALUE`.
 const MAX_STAT_VALUE: u16 = 999;
@@ -39,6 +45,12 @@ const HAS_SUBSTITUTE_UP: u8 = 4;
 const NEEDS_TO_RECHARGE: u8 = 5;
 /// `CONFUSED` (`w…BattleStatus1`).
 const CONFUSED: u8 = 7;
+/// `FLINCHED` (`w…BattleStatus1`).
+const FLINCHED: u8 = 3;
+/// `SEEDED` (`w…BattleStatus2`).
+const SEEDED: u8 = 7;
+/// `PP_MASK`.
+const PP_MASK: u8 = 0x3F;
 /// `BADLY_POISONED` (`w…BattleStatus3`).
 const BADLY_POISONED: u8 = 0;
 /// `SLP_MASK`.
@@ -65,29 +77,44 @@ const PERCENT_30: u8 = 76;
 const PERCENT_40: u8 = 102;
 /// `INVULNERABLE`.
 const INVULNERABLE: u8 = 6;
-/// `MINIMIZE` (ruch).
-const MINIMIZE: u8 = 0x6B;
 /// `ANIMATIONTYPE_SHAKE_SCREEN_HORIZONTALLY_SLOW`.
 const ANIM_SHAKE_HORIZONTALLY_SLOW: u8 = 3;
 /// `ANIMATIONTYPE_SHAKE_SCREEN_HORIZONTALLY_SLOW_2`.
 const ANIM_SHAKE_HORIZONTALLY_SLOW_2: u8 = 6;
 /// Polecenie `text_pause` (`TX_PAUSE`) dla [`far_text`].
-const TEXT_PAUSE: &str = "$0A";
+pub(crate) const TEXT_PAUSE: &str = "$0A";
 /// Nazwy statystyk z `data/battle/stat_mod_names.asm` (`StatModTextStrings`).
 const STAT_NAMES: [&str; 6] = ["ATTACK", "DEFENSE", "SPEED", "SPECIAL", "ACCURACY", "EVADE"];
 
 /// Czy tura należy do przeciwnika.
-fn enemy_turn(gb: &Gb) -> bool {
+pub(crate) fn enemy_turn(gb: &Gb) -> bool {
     gb.r8(H_WHOSE_TURN) != 0
 }
 
 /// Efekt ruchu strony, której jest tura.
-fn move_effect(gb: &Gb) -> u8 {
+pub(crate) fn move_effect(gb: &Gb) -> u8 {
     gb.r8(if enemy_turn(gb) {
         W_ENEMY_MOVE_NUM
     } else {
         W_PLAYER_MOVE_NUM
     } + 1)
+}
+
+/// Pasek HP atakującego: adres w `wTileMap` i `wHPBarType` (gracz `hlcoord 10, 9` / 1, przeciwnik `hlcoord 2, 2`
+/// / 0) — zapisuje typ i zwraca adres dla `UpdateHPBar2`.
+pub(crate) fn own_hp_bar(gb: &mut Gb) -> u16 {
+    let (hl, kind) = if enemy_turn(gb) {
+        (crate::home::text::coord(2, 2), 0)
+    } else {
+        (crate::home::text::coord(10, 9), 1)
+    };
+    gb.w8(crate::ram::W_HP_BAR_TYPE, kind);
+    hl
+}
+
+/// „But it failed!” (`PrintButItFailedText_`).
+pub(crate) async fn print_but_it_failed_text(gb: &mut Gb) -> GameResult {
+    print_far(gb, &["_ButItFailedText"]).await
 }
 
 /// Tekst `text_far` z `text_end`.
@@ -102,8 +129,7 @@ pub(crate) async fn print_far(gb: &mut Gb, labels: &[&str]) -> GameResult {
 /// `engine/battle/effects.asm` → `JumpMoveEffect`, `_JumpMoveEffect`; `data/moves/effects_pointers.asm`.
 ///
 /// # Uproszczenia
-/// ETAP R9b1: zmiany statystyk (`StatModifierUpEffect`, `StatModifierDownEffect`); ETAP R11: statusy; pozostałe
-/// efekty — R12 (zapis w konsoli).
+/// Ruchy wieloturowe i kopiujące, Transform, MIMIC i Substitute — R13 (zapis w konsoli).
 ///
 /// # Errors
 /// Soft reset w tekstach.
@@ -133,9 +159,43 @@ pub async fn jump_move_effect(gb: &mut Gb) -> GameResult {
         CONFUSION_SIDE_EFFECT => confusion_side_effect(gb).await,
         PARALYZE_EFFECT => crate::engine::battle::move_effects::paralyze::paralyze_effect(gb).await,
         LEECH_SEED_EFFECT => crate::engine::battle::move_effects::leech_seed::leech_seed_effect(gb).await,
+        DRAIN_HP_EFFECT | DREAM_EATER_EFFECT => me::drain_hp::drain_hp_effect(gb).await,
+        EXPLODE_EFFECT => {
+            explode_effect(gb);
+            Ok(())
+        }
+        PAY_DAY_EFFECT => me::pay_day::pay_day_effect(gb).await,
+        CONVERSION_EFFECT => me::conversion::conversion_effect(gb).await,
+        HAZE_EFFECT => me::haze::haze_effect(gb).await,
+        SWITCH_AND_TELEPORT_EFFECT => switch_and_teleport_effect(gb).await,
+        FLINCH_SIDE_EFFECT1 | FLINCH_SIDE_EFFECT2 => {
+            flinch_side_effect(gb);
+            Ok(())
+        }
+        OHKO_EFFECT => {
+            me::one_hit_ko::one_hit_ko_effect(gb);
+            Ok(())
+        }
+        MIST_EFFECT => me::mist::mist_effect(gb).await,
+        FOCUS_ENERGY_EFFECT => me::focus_energy::focus_energy_effect(gb).await,
+        RECOIL_EFFECT => me::recoil::recoil_effect(gb).await,
+        HEAL_EFFECT => me::heal::heal_effect(gb).await,
+        LIGHT_SCREEN_EFFECT | REFLECT_EFFECT => {
+            me::reflect_light_screen::reflect_light_screen_effect(gb).await
+        }
+        HYPER_BEAM_EFFECT => {
+            hyper_beam_effect(gb);
+            Ok(())
+        }
+        SPLASH_EFFECT => splash_effect(gb).await,
+        DISABLE_EFFECT => disable_effect(gb).await,
+        SUBSTITUTE_EFFECT => {
+            gb.port.log("[R13] Substitute — kolejny etap");
+            Ok(())
+        }
         _ => {
             gb.port
-                .log(&format!("[R12] efekt ruchu {effect:#04X} — kolejny etap"));
+                .log(&format!("[R13] efekt ruchu {effect:#04X} — kolejny etap"));
             Ok(())
         }
     }
@@ -238,7 +298,7 @@ fn penalties_for_other_side(gb: &mut Gb) {
 /// `RestoreOriginalStatModifier`, `PrintNothingHappenedText`, `MonsStatsRoseText`.
 ///
 /// # Uproszczenia
-/// Minimize z Substitute (`HideSubstituteShowMonAnim`) — R12.
+/// Minimize z Substitute (`HideSubstituteShowMonAnim`, `ReshowSubstituteAnim`) — R13 (zapis w konsoli).
 ///
 /// # Errors
 /// Soft reset w tekstach.
@@ -284,10 +344,32 @@ async fn stat_modifier_up_effect(gb: &mut Gb) -> GameResult {
     } else {
         W_PLAYER_MOVE_NUM
     });
-    if id == MINIMIZE {
-        gb.port.log("[R12] Minimize — kolejny etap");
+    let substitute = id == MINIMIZE
+        && gb.r8(if enemy {
+            W_ENEMY_BATTLE_STATUS2
+        } else {
+            W_PLAYER_BATTLE_STATUS2
+        }) & (1 << HAS_SUBSTITUTE_UP)
+            != 0;
+    if substitute {
+        gb.port
+            .log("[R13] Minimize z Substitute (HideSubstituteShowMonAnim) — kolejny etap");
     }
     play_current_move_animation(gb, false).await;
+    if id == MINIMIZE {
+        gb.w8(
+            if enemy {
+                W_ENEMY_MON_MINIMIZED
+            } else {
+                W_PLAYER_MON_MINIMIZED
+            },
+            1,
+        );
+        if substitute {
+            gb.port
+                .log("[R13] Minimize z Substitute (ReshowSubstituteAnim) — kolejny etap");
+        }
+    }
     if !enemy {
         apply_badge_stat_boosts(gb);
     }
@@ -410,7 +492,7 @@ async fn move_missed(gb: &mut Gb, side: bool) -> GameResult {
 }
 
 /// `PlayBattleAnimation`: animacja `id` z bieżącym `wAnimationType`.
-async fn play_battle_animation(gb: &mut Gb, id: u8) {
+pub(crate) async fn play_battle_animation(gb: &mut Gb, id: u8) {
     gb.w8(W_ANIMATION_ID, id);
     move_animation(gb).await;
 }
@@ -755,4 +837,208 @@ async fn confusion_effect_failed(gb: &mut Gb, a: u8) -> GameResult {
     }
     delay_frames(gb, 50).await;
     move_missed(gb, false).await
+}
+
+/// Atakujący (Explosion, Selfdestruct) traci całe HP i status, Leech Seed znika.
+///
+/// # Źródło asm
+/// `engine/battle/effects.asm` → `ExplodeEffect` (`.faintUser`).
+fn explode_effect(gb: &mut Gb) {
+    let (hp, status2) = if enemy_turn(gb) {
+        (crate::ram::W_ENEMY_MON_HP, W_ENEMY_BATTLE_STATUS2)
+    } else {
+        (crate::ram::W_BATTLE_MON_HP, W_PLAYER_BATTLE_STATUS2)
+    };
+    gb.w16be(hp, 0);
+    gb.w8(hp + 3, 0);
+    let value = gb.r8(status2) & !(1 << SEEDED);
+    gb.w8(status2, value);
+}
+
+/// Wzdrygnięcie celu (10% albo 30%, nie przez Substitute); kasuje też ładowanie Hyper Beam celu.
+///
+/// # Źródło asm
+/// `engine/battle/effects.asm` → `FlinchSideEffect` (`.flinchSideEffect`, `.gotEffectChance`), `ClearHyperBeam`.
+fn flinch_side_effect(gb: &mut Gb) {
+    if target_has_substitute(gb) {
+        return;
+    }
+    let status1 = if enemy_turn(gb) {
+        W_PLAYER_BATTLE_STATUS1
+    } else {
+        W_ENEMY_BATTLE_STATUS1
+    };
+    let chance = if move_effect(gb) == FLINCH_SIDE_EFFECT1 {
+        PERCENT_10 + 1
+    } else {
+        PERCENT_30 + 1
+    };
+    if battle_random(gb) >= chance {
+        return;
+    }
+    let value = gb.r8(status1) | 1 << FLINCHED;
+    gb.w8(status1, value);
+    clear_hyper_beam(gb);
+}
+
+/// Hyper Beam: atakujący musi w następnej turze ładować (`NEEDS_TO_RECHARGE`).
+///
+/// # Źródło asm
+/// `engine/battle/effects.asm` → `HyperBeamEffect`.
+fn hyper_beam_effect(gb: &mut Gb) {
+    let status2 = if enemy_turn(gb) {
+        W_ENEMY_BATTLE_STATUS2
+    } else {
+        W_PLAYER_BATTLE_STATUS2
+    };
+    let value = gb.r8(status2) | 1 << NEEDS_TO_RECHARGE;
+    gb.w8(status2, value);
+}
+
+/// Splash: animacja i „No effect!”.
+///
+/// # Źródło asm
+/// `engine/battle/effects.asm` → `SplashEffect`, `PrintNoEffectText`.
+///
+/// # Errors
+/// Soft reset w tekście.
+async fn splash_effect(gb: &mut Gb) -> GameResult {
+    play_current_move_animation(gb, false).await;
+    print_far(gb, &["_NoEffectText"]).await
+}
+
+/// Blokuje losowy ruch celu na 1–8 tur (`w…DisabledMove`: numer w górnej połowie, licznik w dolnej); cel z już
+/// zablokowanym ruchem albo chybienie — „But it failed!”.
+///
+/// # Źródło asm
+/// `engine/battle/effects.asm` → `DisableEffect` (`.disableEffect`, `.pickMoveToDisable`, `.enemyTurn`,
+/// `.playerTurnNotLinkBattle`, `.printDisableText`, `.moveMissedPopHL`, `.moveMissed`), `MoveWasDisabledText`.
+///
+/// # Zgodność ze sprzętem
+/// Przeciwnik losuje tylko ruchy Pokémona gracza z PP > 0 (przy braku PP — porażka); gracz w walce bez kabla losuje
+/// spośród wszystkich ruchów przeciwnika (dziki ma nieskończone PP) — jak w oryginale.
+///
+/// # Errors
+/// Soft reset w tekście.
+async fn disable_effect(gb: &mut Gb) -> GameResult {
+    use crate::ram::{
+        W_BATTLE_MON_MOVES, W_BATTLE_MON_PP, W_ENEMY_DISABLED_MOVE, W_ENEMY_DISABLED_MOVE_NUMBER,
+        W_ENEMY_MON_MOVES, W_ENEMY_MON_PP, W_PLAYER_DISABLED_MOVE, W_PLAYER_DISABLED_MOVE_NUMBER,
+    };
+    crate::engine::battle::core::turn::move_hit_test(gb);
+    if gb.r8(W_MOVE_MISSED) != 0 {
+        return print_but_it_failed_text(gb).await;
+    }
+    let enemy = enemy_turn(gb);
+    let (disabled, moves) = if enemy {
+        (W_PLAYER_DISABLED_MOVE, W_BATTLE_MON_MOVES)
+    } else {
+        (W_ENEMY_DISABLED_MOVE, W_ENEMY_MON_MOVES)
+    };
+    if gb.r8(disabled) != 0 {
+        return print_but_it_failed_text(gb).await;
+    }
+    let pp = if enemy {
+        Some(W_BATTLE_MON_PP)
+    } else if gb.wram.link_state == LINK_STATE_BATTLING {
+        Some(W_ENEMY_MON_PP)
+    } else {
+        None
+    };
+    let (slot, id) = loop {
+        let c = battle_random(gb) & 3;
+        let id = gb.r8(moves + u16::from(c));
+        if id == 0 {
+            continue;
+        }
+        if let Some(pp) = pp {
+            let any = (0..4).fold(0, |a, i| a | gb.r8(pp + i)) & PP_MASK;
+            if any == 0 {
+                return print_but_it_failed_text(gb).await;
+            }
+            if gb.r8(pp + u16::from(c)) == 0 {
+                continue;
+            }
+        }
+        break (c, id);
+    };
+    gb.w8(W_NAMED_OBJECT_INDEX, id);
+    let turns = (battle_random(gb) & 7) + 1;
+    gb.w8(disabled, ((slot + 1) << 4).wrapping_add(turns));
+    play_current_move_animation(gb, true).await;
+    gb.w8(
+        if enemy {
+            W_PLAYER_DISABLED_MOVE_NUMBER
+        } else {
+            W_ENEMY_DISABLED_MOVE_NUMBER
+        },
+        id,
+    );
+    crate::engine::battle::core::turn::get_move_name(gb, id);
+    print_far(gb, &["_MoveWasDisabledText"]).await
+}
+
+/// Teleport, Roar i Whirlwind: w dzikiej walce ucieczka, gdy atakujący ma poziom ≥ celu albo los z 0…(suma poziomów)
+/// ≥ poziom celu / 4; inaczej 50 klatek i „But it failed!” (Teleport) albo „didn't affect” (Roar, Whirlwind);
+/// w walce z trenerem — „is unaffected!” / „But it failed!”.
+///
+/// # Źródło asm
+/// `engine/battle/effects.asm` → `SwitchAndTeleportEffect` (`.rejectionSampleLoop1/2`,
+/// `.playerMoveWasSuccessful`, `.enemyMoveWasSuccessful`, `.notWildBattle1/2`, `.playAnimAndPrintText`),
+/// `RanFromBattleText`, `RanAwayScaredText`, `WasBlownAwayText`.
+///
+/// # Errors
+/// Soft reset w tekstach.
+async fn switch_and_teleport_effect(gb: &mut Gb) -> GameResult {
+    use crate::engine::battle::consts::{ROAR, TELEPORT};
+    use crate::ram::{W_BATTLE_MON_LEVEL, W_CUR_ENEMY_LEVEL, W_ESCAPED_FROM_BATTLE, W_IS_IN_BATTLE};
+    let enemy = enemy_turn(gb);
+    let id = gb.r8(if enemy {
+        W_ENEMY_MOVE_NUM
+    } else {
+        W_PLAYER_MOVE_NUM
+    });
+    if gb.r8(W_IS_IN_BATTLE) != 1 {
+        delay_frames(gb, 50).await;
+        if id != TELEPORT {
+            return print_far(gb, &["_IsUnaffectedText"]).await;
+        }
+        return if enemy {
+            move_missed(gb, false).await
+        } else {
+            print_but_it_failed_text(gb).await
+        };
+    }
+    let (own, other) = if enemy {
+        (gb.r8(W_CUR_ENEMY_LEVEL), gb.r8(W_BATTLE_MON_LEVEL))
+    } else {
+        (gb.r8(W_BATTLE_MON_LEVEL), gb.r8(W_CUR_ENEMY_LEVEL))
+    };
+    if own < other {
+        let c = own.wrapping_add(other).wrapping_add(1);
+        let r = loop {
+            let r = battle_random(gb);
+            if r < c {
+                break r;
+            }
+        };
+        if r < other >> 2 {
+            delay_frames(gb, 50).await;
+            if id != TELEPORT {
+                return print_didnt_affect_text(gb).await;
+            }
+            return print_but_it_failed_text(gb).await;
+        }
+    }
+    crate::engine::battle::core::read_player_mon_cur_hp_and_status(gb);
+    gb.w8(W_ANIMATION_TYPE, 0);
+    gb.w8(W_ESCAPED_FROM_BATTLE, 1);
+    play_battle_animation(gb, id).await;
+    delay_frames(gb, 20).await;
+    let text = match id {
+        TELEPORT => "_RanFromBattleText",
+        ROAR => "_RanAwayScaredText",
+        _ => "_WasBlownAwayText",
+    };
+    print_far(gb, &[text]).await
 }

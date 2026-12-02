@@ -152,9 +152,19 @@ pub async fn work_vblank_at_place_char(gb: &mut Gb, hl: u16, no_delay: bool) {
 /// `CopyData` — liczba skopiowanych bajtów z rejestru DE i przesunięcia PC (`+2` = po `ld [de], a`, przed `inc de`:
 /// bajt pod DE już zapisany); w grze — kopia bez VBlank.
 pub async fn copy_data_split(gb: &mut Gb, dest: u16, bytes: &[u8]) {
-    let written = oracle(gb).and_then(|(label, _, regs)| {
+    copy_data_split_from(gb, None, dest, bytes).await;
+}
+
+/// [`copy_data_split`] ze źródłem `src` w ROM-ie (ETAP R12): VBlank tylko, gdy HL przerwanego kodu − skopiowane bajty
+/// = `src` (kilka kopii o tym samym celu w jednej klatce, np. nazwy kolejnych ruchów do `wNameBuffer`).
+pub async fn copy_data_split_from(gb: &mut Gb, src: Option<u16>, dest: u16, bytes: &[u8]) {
+    let written = oracle(gb).and_then(|(label, hl, regs)| {
         let (_, de, offset) = regs?;
-        (label == "CopyData").then(|| usize::from(de.wrapping_sub(dest)) + usize::from(offset == 2))
+        let written = de.wrapping_sub(dest).wrapping_add(u16::from(offset == 2));
+        // `+1` = po `ld a, [hli]`, przed `ld [de], a`: HL już o bajt dalej niż zapisane.
+        let read = written.wrapping_add(u16::from(offset == 1));
+        let src_ok = src.is_none_or(|src| hl.wrapping_sub(read) == src);
+        (label == "CopyData" && src_ok).then_some(usize::from(written))
     });
     for (i, &byte) in bytes.iter().enumerate() {
         if written == Some(i) {
@@ -162,6 +172,40 @@ pub async fn copy_data_split(gb: &mut Gb, dest: u16, bytes: &[u8]) {
         }
         gb.w8(dest.wrapping_add(u16::try_from(i).unwrap_or(u16::MAX)), byte);
     }
+    // ETAP R12: VBlank także po ostatnim bajcie (DE za kopią, przed `ret`).
+    if written == Some(bytes.len()) {
+        work_vblank_take(gb, false).await;
+    }
+}
+
+/// Wartość kolumny `name` golden trace'u w VBlank bieżącej klatki (ETAP R12); poza testami `None`.
+#[must_use]
+pub fn expected_column(gb: &Gb, name: &str) -> Option<u32> {
+    let (columns, rows) = gb.vblank_expected.as_ref()?;
+    let column = columns.iter().position(|c| c == name)?;
+    let key = usize::try_from(gb.frame).ok()?;
+    rows.get(key)?.get(column).copied()
+}
+
+/// Kolumny HUD-u walki porównywane przez [`hud_state_oracle`].
+const HUD_COLUMNS: [&str; 6] = [
+    "#wTileMap",
+    "hAutoBGTransferEnabled",
+    "wHPBarType",
+    "wPlayerHPBarColor",
+    "wEnemyHPBarColor",
+    "wLowHealthAlarm",
+];
+
+/// Czy w testach stan HUD-u portu (`wTileMap`, transfer tła, typ i kolory pasków, alarm) jest teraz dokładnie taki,
+/// jaki emulator miał w VBlank bieżącej klatki (ETAP R12); poza testami `false`. Kolumn brakujących w trace'ie nie
+/// sprawdza, ale wymaga `#wTileMap`.
+#[must_use]
+pub fn hud_state_oracle(gb: &Gb) -> bool {
+    expected_column(gb, "#wTileMap").is_some()
+        && HUD_COLUMNS
+            .iter()
+            .all(|name| expected_column(gb, name).is_none_or(|want| gb.read_column(name) == Some(want)))
 }
 
 /// Rejestry BC i DE oraz przesunięcie PC od etykiety z wyroczni `# pc` (ETAP R11).

@@ -52,3 +52,35 @@ pub fn print_number(gb: &mut Gb, hl: u16, value: u32, digits: u8, flags: u8) -> 
     poke(gb, at, zero.wrapping_add(u8::try_from(rest).unwrap_or(0)));
     at.wrapping_add(1)
 }
+
+/// [`print_number`] z możliwym `VBlank` w środku (ETAP R12): w testach, gdy wyrocznia `# pc` wskazuje
+/// `PrintNumber…` z HL w polu liczby (cyfry przed HL już zapisane); w grze bez `VBlank`.
+pub async fn print_number_oracle(gb: &mut Gb, hl: u16, value: u32, digits: u8, flags: u8) -> u16 {
+    let width = u16::from(digits & 0x0F);
+    let split = crate::home::update_sprites::oracle(gb).and_then(|(label, at, _)| {
+        let name_ok = label == "PrintNumber" || label.starts_with("PrintNumber.");
+        (name_ok && at >= hl && at < hl.wrapping_add(width)).then_some(at)
+    });
+    let Some(at) = split else {
+        return print_number(gb, hl, value, digits, flags);
+    };
+    let saved: Vec<u8> = (0..width)
+        .map(|i| crate::home::text::peek(gb, hl.wrapping_add(i)))
+        .collect();
+    let end = print_number(gb, hl, value, digits, flags);
+    let drawn: Vec<u8> = (0..width)
+        .map(|i| crate::home::text::peek(gb, hl.wrapping_add(i)))
+        .collect();
+    for (i, &byte) in (0..width).zip(&saved) {
+        if hl.wrapping_add(i) >= at {
+            crate::home::text::poke(gb, hl.wrapping_add(i), byte);
+        }
+    }
+    crate::home::update_sprites::work_vblank(gb, false).await;
+    for (i, &byte) in (0..width).zip(&drawn) {
+        if hl.wrapping_add(i) >= at {
+            crate::home::text::poke(gb, hl.wrapping_add(i), byte);
+        }
+    }
+    end
+}

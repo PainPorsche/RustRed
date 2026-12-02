@@ -1,8 +1,7 @@
 //! `engine/battle/experience.asm` — doświadczenie po walce (ETAP R9b1): punkty statystyk, EXP, awans poziomu.
 
 use crate::engine::battle::core::{
-    apply_badge_stat_boosts, apply_burn_and_paralysis_penalties, draw_player_hud_and_hp_bar,
-    print_empty_string,
+    apply_badge_stat_boosts, apply_burn_and_paralysis_penalties, print_empty_string,
 };
 use crate::engine::movie::oak_speech::oak_speech::far_text;
 use crate::exec::GameResult;
@@ -87,15 +86,20 @@ fn calc_experience(gb: &Gb, growth: u8, level: u8) -> u32 {
 /// w testach według wyroczni `# pc` (`CalcDSquared`, `_Multiply`, `_Divide`), w grze co drugi obrót (D64).
 async fn calc_level_from_experience(gb: &mut Gb, growth: u8, exp: u32) -> u8 {
     use crate::home::update_sprites::work_vblank_at_hl_in;
-    // W `CalcExperience` HL wskazuje wiersz `GrowthRateTable` (ROM) — odróżnia to jej mnożenia od innych.
+    // W `CalcExperience` HL wskazuje wiersz `GrowthRateTable` (ROM) — odróżnia to jej mnożenia od innych; rejestr D
+    // to sprawdzany poziom (ETAP R12: `HPBarLength` zaraz po awansie ma ten sam HL z `wPredefHL`, ale D = 0).
     const ROM: std::ops::Range<u16> = 0x4000..0x8000;
     let mut d: u8 = 1;
     loop {
         d = d.wrapping_add(1);
         let odd = d % 2 == 1;
-        work_vblank_at_hl_in(gb, "CalcDSquared", ROM, false).await;
-        work_vblank_at_hl_in(gb, "_Multiply", ROM, false).await;
-        work_vblank_at_hl_in(gb, "_Divide", ROM, odd).await;
+        let level_ok = crate::home::update_sprites::oracle(gb)
+            .is_none_or(|(_, _, regs)| regs.is_none_or(|(_, de, _)| de.to_be_bytes()[0] == d));
+        if level_ok {
+            work_vblank_at_hl_in(gb, "CalcDSquared", ROM, false).await;
+            work_vblank_at_hl_in(gb, "_Multiply", ROM, false).await;
+            work_vblank_at_hl_in(gb, "_Divide", ROM, odd).await;
+        }
         if calc_experience(gb, growth, d) > exp || d == 0xFF {
             return d.wrapping_sub(1);
         }
@@ -255,7 +259,12 @@ async fn level_up(gb: &mut Gb, which: u8, mon: u16, level: u8) -> GameResult {
         calculate_modified_stats(gb);
         apply_burn_and_paralysis_penalties(gb, 1);
         apply_badge_stat_boosts(gb);
-        draw_player_hud_and_hp_bar(gb).await;
+        // ETAP R12: VBlank bywa w liczeniu długości paska (`_Multiply` / `_Divide` w `DrawHP`; wyrocznia `# pc`).
+        crate::engine::battle::core::draw_player_hud_and_hp_bar_at(
+            gb,
+            crate::engine::battle::core::HudVblank::PlayerHpLength,
+        )
+        .await;
         print_empty_string(gb).await?;
         save_screen_tiles_to_buffer1(gb);
     }

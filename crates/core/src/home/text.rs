@@ -167,9 +167,53 @@ pub fn text_box_border(gb: &mut Gb, hl: u16, b: u8, c: u8) {
 /// [`text_box_border`] z możliwym `VBlank` po górnej krawędzi ([`crate::home::update_sprites::work_vblank`],
 /// `default` — w grze; D64).
 pub async fn text_box_border_split(gb: &mut Gb, hl: u16, b: u8, c: u8, default: bool) {
+    // ETAP R12: gdy wyrocznia `# pc` wskazuje miejsce w samej ramce, VBlank wypada tam (HL).
+    let inside = crate::home::update_sprites::oracle(gb).is_some_and(|(label, at, _)| {
+        (label == "TextBoxBorder" || label.starts_with("TextBoxBorder."))
+            && at > hl.wrapping_add(u16::from(c) + 1)
+            && at < hl.wrapping_add((u16::from(b) + 2) * ROW)
+    });
+    if inside {
+        return text_box_border_oracle(gb, hl, b, c).await;
+    }
     text_box_border_top(gb, hl, c);
     crate::home::update_sprites::work_vblank(gb, default).await;
     text_box_border_rest(gb, hl, b, c);
+}
+
+/// [`text_box_border`] z możliwym `VBlank` w środku (ETAP R12): w testach, gdy wyrocznia `# pc` wskazuje
+/// `TextBoxBorder…` z HL = adres następnego kafelka (zapisy w kolejności rosnących adresów — wcześniejsze już są);
+/// w grze bez `VBlank`.
+pub async fn text_box_border_oracle(gb: &mut Gb, hl: u16, b: u8, c: u8) {
+    let split = crate::home::update_sprites::oracle(gb).and_then(|(label, at, _)| {
+        (label == "TextBoxBorder" || label.starts_with("TextBoxBorder.")).then_some(at)
+    });
+    let Some(at) = split else {
+        text_box_border(gb, hl, b, c);
+        return;
+    };
+    // Ramka na kopii, potem zapis do `wTileMap` w dwóch częściach: przed `at` i od `at`.
+    let rows = u16::from(b) + 2;
+    let width = u16::from(c) + 2;
+    let saved: Vec<u8> = (0..rows * ROW).map(|i| peek(gb, hl.wrapping_add(i))).collect();
+    text_box_border(gb, hl, b, c);
+    let drawn: Vec<u8> = (0..rows * ROW).map(|i| peek(gb, hl.wrapping_add(i))).collect();
+    for (i, &byte) in saved.iter().enumerate() {
+        poke(gb, hl.wrapping_add(u16::try_from(i).unwrap_or(0)), byte);
+    }
+    let in_box = |i: u16| i % ROW < width;
+    for pass in [true, false] {
+        if !pass {
+            crate::home::update_sprites::work_vblank(gb, false).await;
+        }
+        for (i, &byte) in drawn.iter().enumerate() {
+            let i = u16::try_from(i).unwrap_or(0);
+            let address = hl.wrapping_add(i);
+            if in_box(i) && (address < at) == pass {
+                poke(gb, address, byte);
+            }
+        }
+    }
 }
 
 /// Górna krawędź ramki `TextBoxBorder`.
@@ -505,7 +549,7 @@ pub async fn scroll_text_up_one_line(gb: &mut Gb) {
 /// Wykonuje polecenia tekstu od `hl`, pisząc pod `bc`; zwraca końcowe `bc`.
 ///
 /// # Źródło asm
-/// `home/text.asm` → `TextCommandProcessor`, `NextTextCommand`, `TextCommand_START`, `_RAM`, `_MOVE`, `_BOX`,
+/// `home/text.asm` → `TextCommandProcessor`, `NextTextCommand`, `TextCommand_START`, `_RAM`, `_BCD`, `_MOVE`, `_BOX`,
 /// `_LOW`, `_PROMPT_BUTTON`, `_SCROLL`, `_START_ASM`, `_PAUSE`, `_SOUND`, `_DOTS`, `_WAIT_BUTTON`, `_FAR`.
 ///
 /// # Zgodność ze sprzętem
@@ -515,8 +559,6 @@ pub async fn scroll_text_up_one_line(gb: &mut Gb) {
 /// # Uproszczenia
 /// - Dźwięki (`TX_SOUND_*`) bez dźwięku i bez czekania na koniec (`WaitForSoundToFinish`) — etap dźwięku; krzyk
 ///   `TX_SOUND_CRY_NIDORINA` czeka tyle klatek, ile krzyk na sprzęcie (D49), pozostałe krzyki — etap dźwięku.
-/// - `TX_BCD` i `TX_NUM` (liczby) — etapy, w których pojawiają się w tekstach (pieniądze, przedmioty); tu tekst
-///   się kończy i konsola dostaje komunikat.
 /// - `TX_START_ASM`: kod asm wykonuje procedura Rust przypisana do nazwy tekstu ([`crate::engine::text_asm`]).
 ///
 /// # Errors
@@ -552,6 +594,13 @@ pub async fn text_command_processor(gb: &mut Gb, src: Src, bc: u16) -> GameResul
                 let address = args.word(gb);
                 hl = args.add(2);
                 bc = Box::pin(place_string(gb, Src::Ram(address), bc)).await?.bc;
+            }
+            0x02 => {
+                // `TX_BCD` (`text_bcd`): `PrintBCDNumber` (ETAP R12: pieniądze z Pay Day).
+                let address = args.word(gb);
+                let flags = args.add(2).byte(gb);
+                bc = Box::pin(crate::home::print_bcd::print_bcd_number(gb, address, bc, flags)).await?;
+                hl = args.add(3);
             }
             0x03 => {
                 bc = args.word(gb);

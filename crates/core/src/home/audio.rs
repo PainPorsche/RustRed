@@ -17,21 +17,27 @@ pub enum Sfx {
     BallPoof,
     /// `SFX_PRESS_AB` (A/B w menu i w przewijaniu tekstu).
     PressAb,
-    /// `SFX_DAMAGE` (trafienie zwykłe; ETAP R9b1).
+    /// `SFX_DAMAGE` (trafienie zwykłe; ETAP R9b1, długość z trace'u `dziki_leczenie`).
     Damage,
     /// `SFX_SUPER_EFFECTIVE`.
     SuperEffective,
     /// `SFX_NOT_VERY_EFFECTIVE`.
     NotVeryEffective,
+    /// `SFX_POISONED` (trucizna poza walką; ETAP R12).
+    Poisoned,
 }
 
 impl Sfx {
-    /// Długość efektu w klatkach (golden trace'y walki, ETAP R9a). `SFX_RUN` i `SFX_BALL_POOF` kończą się w trace'ach
-    /// przed następnym `WaitForSoundToFinish` (tekst „Got away safely!”, reszta animacji) — długość niezmierzona, 0.
+    /// Długość efektu w klatkach (golden trace'y walki, ETAP R9a; dźwięki trafienia z modyfikatorami częstotliwości
+    /// i tempa z `PlayApplyingAttackSound` — ETAP R12). `SFX_RUN`, `SFX_BALL_POOF` i `SFX_POISONED` kończą się
+    /// w trace'ach przed następnym `WaitForSoundToFinish` — długość niezmierzona, 0.
     #[must_use]
     pub const fn frames(self) -> u8 {
         match self {
-            Self::Run | Self::BallPoof | Self::Damage | Self::SuperEffective | Self::NotVeryEffective => 0,
+            Self::Run | Self::BallPoof | Self::Poisoned => 0,
+            Self::Damage => 23,
+            Self::SuperEffective => 22,
+            Self::NotVeryEffective => 34,
             Self::PressAb => 17,
         }
     }

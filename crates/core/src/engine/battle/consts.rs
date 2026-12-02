@@ -248,6 +248,14 @@ pub const POUND: u8 = 0x01;
 pub const ABSORB: u8 = 0x47;
 /// `TOXIC` (ruch).
 pub const TOXIC: u8 = 0x5C;
+/// `ROAR` (ruch; ETAP R12).
+pub const ROAR: u8 = 0x2E;
+/// `TELEPORT` (ruch; ETAP R12).
+pub const TELEPORT: u8 = 0x64;
+/// `MINIMIZE` (ruch; ETAP R12).
+pub const MINIMIZE: u8 = 0x6B;
+/// `REST` (ruch; ETAP R12).
+pub const REST: u8 = 0x9C;
 /// `STATUS_AFFECTED_ANIM`.
 pub const STATUS_AFFECTED_ANIM: u8 = 0xA7;
 /// `ENEMY_HUD_SHAKE_ANIM`.
@@ -392,6 +400,10 @@ pub const ALL: &[(&str, u8)] = &[
     ("POUND", POUND),
     ("ABSORB", ABSORB),
     ("TOXIC", TOXIC),
+    ("ROAR", ROAR),
+    ("TELEPORT", TELEPORT),
+    ("MINIMIZE", MINIMIZE),
+    ("REST", REST),
     ("STATUS_AFFECTED_ANIM", STATUS_AFFECTED_ANIM),
     ("ENEMY_HUD_SHAKE_ANIM", ENEMY_HUD_SHAKE_ANIM),
     ("BURN_PSN_ANIM", BURN_PSN_ANIM),

@@ -22,6 +22,7 @@ pub mod pathfinding;
 pub mod pics;
 pub mod pokemon;
 pub mod pomiary;
+pub mod print_bcd;
 pub mod print_num;
 pub mod random;
 pub mod reload_sprites;

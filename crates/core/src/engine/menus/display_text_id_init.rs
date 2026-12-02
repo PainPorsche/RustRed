@@ -2,7 +2,7 @@
 
 use crate::home::copy2::copy_screen_tile_buffer_to_vram;
 use crate::home::load_font::load_font_tile_patterns;
-use crate::home::text::{coord, text_box_border};
+use crate::home::text::{coord, text_box_border, text_box_border_oracle};
 use crate::hw::{
     BIT_FONT_LOADED, BIT_NO_AUTO_TEXT_BOX, BIT_NO_SPRITE_UPDATES, EVENT_GOT_POKEDEX, sprite1, sprite2,
 };
@@ -31,7 +31,8 @@ pub async fn display_text_id_init(gb: &mut Gb) {
             };
             text_box_border(gb, coord(10, 0), b, 0x08);
         } else {
-            text_box_border(gb, coord(0, 12), 0x04, 0x12);
+            // ETAP R12: po `CloseTextDisplay` (np. drugi tekst trucizny poza walką) VBlank wypada w ramce.
+            text_box_border_oracle(gb, coord(0, 12), 0x04, 0x12).await;
         }
     }
     gb.wram.font_loaded |= 1 << BIT_FONT_LOADED;

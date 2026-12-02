@@ -117,7 +117,7 @@ async fn play_status_animation(gb: &mut Gb, id: u8) {
 /// (`GetCurrentMove` jest dopiero po tym sprawdzeniu) — jak w oryginale.
 ///
 /// # Uproszczenia
-/// Bide, Thrash, ruchy wiążące (Wrap) i Rage, które przeskakują do innych miejsc tury — R12 (zapis w konsoli, ruch
+/// Bide, Thrash, ruchy wiążące (Wrap) i Rage, które przeskakują do innych miejsc tury — R13 (zapis w konsoli, ruch
 /// normalnie).
 ///
 /// # Errors

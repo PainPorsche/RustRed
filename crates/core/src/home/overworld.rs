@@ -232,7 +232,7 @@ pub fn load_current_map_view(gb: &mut Gb) {
 /// - warpy (`CheckWarpsNoCollision`, `CheckWarpsCollision`, `ExtraWarpCheck`, `WarpFound2`, lot), połączenia map
 ///   (`CheckMapConnections`; zamiast nich brzeg mapy działa jak ściana — patrz [`collision_check_on_land`]),
 /// - walki (`NewBattle` → `InitBattle`: zawsze „bez walki”), Safari (`SafariZoneCheck`, `SafariZoneCheckSteps`),
-///   `ApplyOutOfBattlePoisonDamage`, `HandleBlackOut`, Surf (`CollisionCheckOnWater`), strzałki
+///   Surf (`CollisionCheckOnWater`), strzałki
 ///   (`LoadSpinnerArrowTiles`), dźwięk kolizji.
 ///
 /// # Errors
@@ -398,6 +398,14 @@ async fn overworld_iteration(gb: &mut Gb, lag: &mut bool) -> GameResult<Next> {
                 }
             }
         }
+        if gb.r8(crate::ram::W_IS_IN_BATTLE) != 0 {
+            return check_warps_no_collision(gb).await;
+        }
+        crate::engine::events::poison::apply_out_of_battle_poison_damage(gb).await?;
+        if gb.r8(crate::ram::W_OUT_OF_BATTLE_BLACKOUT) != 0 {
+            handle_black_out(gb).await;
+            return Ok(Next::EnterMap);
+        }
         // .newBattle
         let battle = new_battle(gb).await?;
         gb.wram.movement_flags &= !(1 << BIT_STANDING_ON_WARP);
@@ -480,7 +488,7 @@ async fn handle_black_out(gb: &mut Gb) {
     crate::home::audio::stop_music(gb, 8).await;
     gb.wram.status_flags4 &= !(1 << crate::hw::BIT_BATTLE_OVER_OR_BLACKOUT);
     crate::engine::events::black_out::reset_status_and_halve_money_on_blackout(gb);
-    crate::engine::overworld::special_warps::prepare_for_special_warp(gb);
+    crate::engine::overworld::special_warps::prepare_for_special_warp(gb).await;
     crate::engine::menus::main_menu::special_enter_map_prepare(gb).await;
 }
 

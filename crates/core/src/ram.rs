@@ -614,6 +614,23 @@ pub const W_LOADED_MON_SPEED_EXP: u16 = 0xCFAF;
 /// `wCalculateWhoseStats` ($D11E).
 pub const W_CALCULATE_WHOSE_STATS: u16 = 0xD11E;
 
+/// `wPayDayMoney` ($CD6D; pieniądze z jednego Pay Day, unia z `wNameBuffer`; ETAP R12).
+pub const W_PAY_DAY_MONEY: u16 = 0xCD6D;
+/// `wNameBuffer` ($CD6D; ETAP R12).
+pub const W_NAME_BUFFER: u16 = 0xCD6D;
+/// `wPlayerMoney` ($D347; BCD, 3 bajty; ETAP R12).
+pub const W_PLAYER_MONEY: u16 = 0xD347;
+/// `wOutOfBattleBlackout` ($D12D; ETAP R12).
+pub const W_OUT_OF_BATTLE_BLACKOUT: u16 = 0xD12D;
+/// `wDayCareInUse` ($DA48; ETAP R12).
+pub const W_DAY_CARE_IN_USE: u16 = 0xDA48;
+/// `wDayCareMonExp` ($DA6D; 3 bajty; ETAP R12).
+pub const W_DAY_CARE_MON_EXP: u16 = 0xDA6D;
+/// `wPlayerSubstituteHP` ($CCD7; ETAP R12).
+pub const W_PLAYER_SUBSTITUTE_HP: u16 = 0xCCD7;
+/// `wEnemySubstituteHP` ($CCD8; ETAP R12).
+pub const W_ENEMY_SUBSTITUTE_HP: u16 = 0xCCD8;
+
 /// Wszystkie etykiety modułu z adresami — do [`crate::mem::Gb::address_of`] (stan startowy, kolumny trace'u).
 pub const LABELS: &[(&str, u16)] = &[
     ("wChannelSoundIDs", W_CHANNEL_SOUND_IDS),
@@ -958,4 +975,12 @@ pub const LABELS: &[(&str, u16)] = &[
     ("wPartyMon1Special", W_PARTY_MON1_SPECIAL),
     ("wLoadedMonSpeedExp", W_LOADED_MON_SPEED_EXP),
     ("wCalculateWhoseStats", W_CALCULATE_WHOSE_STATS),
+    ("wPayDayMoney", W_PAY_DAY_MONEY),
+    ("wNameBuffer", W_NAME_BUFFER),
+    ("wPlayerMoney", W_PLAYER_MONEY),
+    ("wOutOfBattleBlackout", W_OUT_OF_BATTLE_BLACKOUT),
+    ("wDayCareInUse", W_DAY_CARE_IN_USE),
+    ("wDayCareMonExp", W_DAY_CARE_MON_EXP),
+    ("wPlayerSubstituteHP", W_PLAYER_SUBSTITUTE_HP),
+    ("wEnemySubstituteHP", W_ENEMY_SUBSTITUTE_HP),
 ];

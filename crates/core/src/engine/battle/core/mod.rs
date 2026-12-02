@@ -282,7 +282,7 @@ async fn init_battle_common_(gb: &mut Gb) -> GameResult {
         draw_enemy_hud_and_hp_bar(gb);
     }
     start_battle(gb).await?;
-    end_of_battle(gb).await;
+    end_of_battle(gb).await?;
     Ok(())
 }
 
@@ -344,6 +344,18 @@ pub async fn load_enemy_mon_data(gb: &mut Gb) {
     }
     load_move_pps(gb, W_ENEMY_MON_MOVES, W_ENEMY_MON_PP).await;
     for i in 0..5 {
+        // ETAP R12: VBlank bywa w `.copyBaseStatsLoop` (DE = cel; `+2` — po `ld [de], a`; wyrocznia `# pc`).
+        let hit = crate::home::update_sprites::oracle(gb).is_some_and(|(label, _, regs)| {
+            label == "LoadEnemyMonData.copyBaseStatsLoop"
+                && regs.is_some_and(|(_, de, offset)| {
+                    de.wrapping_add(u16::from(offset == 2))
+                        .wrapping_sub(W_ENEMY_MON_BASE_STATS)
+                        == i
+                })
+        });
+        if hit {
+            crate::home::update_sprites::work_vblank(gb, false).await;
+        }
         gb.w8(W_ENEMY_MON_BASE_STATS + i, header[1 + usize::from(i)]);
     }
     gb.w8(W_ENEMY_MON_ACTUAL_CATCH_RATE, header[8]);
@@ -382,7 +394,8 @@ async fn load_move_pps(gb: &mut Gb, moves: u16, pp: u16) {
             if i == 0 {
                 // `AddNTimes` (pozycja ruchu w `Moves`) pierwszego ruchu: w trace'ach dzikich walk tu kończy się
                 // klatka pracy `LoadEnemyMonData` (statystyki, ruchy).
-                crate::home::update_sprites::work_vblank(gb, true).await;
+                // ETAP R12: w testach tylko przy wyroczni `AddNTimes` (gdy praca jest krótsza, VBlank wypada dalej).
+                crate::home::update_sprites::work_vblank_at(gb, "AddNTimes", true).await;
             }
             let data = gb
                 .data
@@ -964,10 +977,12 @@ pub(crate) enum HudVblank {
     HpLengths,
 }
 
-/// VBlank w liczeniu długości paska HP (`Multiply`, `_Multiply`, `Divide`, `_Divide` — wyrocznia `# pc`; w grze bez;
-/// ETAP R11). Praca przed zapisem paska nie zmienia pamięci poza rejestrami HRAM mnożenia, więc miejsce jest jedno.
+/// VBlank w liczeniu długości paska HP (`Multiply`, `_Multiply`, `Divide`, `_Divide`, `callfar` przez
+/// `Bankswitch` — wyrocznia `# pc`; w grze bez; ETAP R11, R12). Praca przed zapisem paska nie zmienia pamięci poza
+/// rejestrami HRAM mnożenia, więc miejsce jest jedno.
 async fn hp_length_vblank(gb: &mut Gb) {
-    for label in ["Multiply", "_Multiply", "Divide", "_Divide"] {
+    // `Bankswitch` (i `.Return`) — `callfar _Multiply` / `_Divide` (ETAP R12).
+    for label in ["Multiply", "_Multiply", "Divide", "_Divide", "Bankswitch"] {
         crate::home::update_sprites::work_vblank_at(gb, label, false).await;
     }
 }
@@ -1066,6 +1081,8 @@ async fn draw_player_hud_and_hp_bar_split(gb: &mut Gb, vblank: HudVblank) {
     }
     gb.wram.cur_party_species = gb.r8(W_LOADED_MON_SPECIES);
     let e = draw_hp(gb, coord(10, 9), vblank).await;
+    // ETAP R12: VBlank bywa po powrocie z `predef DrawHP` (`Predef.done`, HL = pasek; wyrocznia `# pc`; w grze bez).
+    crate::home::update_sprites::work_vblank_at_hl(gb, "Predef", coord(10, 9), false).await;
     gb.hram.auto_bg_transfer_enabled = 1;
     get_battle_health_bar_color(gb, W_PLAYER_HP_BAR_COLOR, e);
     let fainted = gb.r16be(W_BATTLE_MON_HP) == 0;
@@ -1137,6 +1154,8 @@ async fn draw_enemy_hud_split(gb: &mut Gb) {
         }
         poke(gb, at.wrapping_add(i), byte);
     }
+    // ETAP R12: VBlank bywa po nazwie (`hlcoord 4, 1` / `push hl`; wyrocznia `# pc` z HL; w grze bez).
+    crate::home::update_sprites::work_vblank_at_hl(gb, "DrawEnemyHUDAndHPBar", coord(4, 1), false).await;
     if !print_status_condition_not_fainted(gb, W_ENEMY_MON_STATUS, coord(5, 1)) {
         let level = gb.r8(W_ENEMY_MON_LEVEL);
         gb.w8(W_LOADED_MON_LEVEL, level);
@@ -1195,7 +1214,12 @@ fn get_battle_health_bar_color(gb: &mut Gb, hl: u16, e: u8) {
 /// `engine/gfx/hp_bar.asm` → `HPBarLength`.
 async fn draw_hp(gb: &mut Gb, hl: u16, vblank: HudVblank) -> u8 {
     gb.w8(W_HP_BAR_TYPE, 1);
-    if vblank == HudVblank::PlayerHpLength || vblank == HudVblank::HpLengths {
+    // ETAP R12: VBlank bywa też w dzieleniu paska gracza w innych miejscach (menu walki, HUD po odrzucie) — tę samą
+    // etykietę ma pasek przeciwnika, więc rozstrzyga stan HUD-u z trace'u (w grze bez VBlank).
+    if vblank == HudVblank::PlayerHpLength
+        || vblank == HudVblank::HpLengths
+        || crate::home::update_sprites::hud_state_oracle(gb)
+    {
         hp_length_vblank(gb).await;
     }
     let split = vblank == HudVblank::Labels;
@@ -1212,9 +1236,10 @@ async fn draw_hp(gb: &mut Gb, hl: u16, vblank: HudVblank) -> u8 {
         draw_hp_bar(gb, hl, d, e, c);
     }
     let below = hl.wrapping_add(21);
-    let after = print_number(gb, below, u32::from(hp), 3, 0);
+    // ETAP R12: VBlank bywa w `PrintNumber` liczb pod paskiem (wyrocznia `# pc`; w grze bez).
+    let after = crate::home::print_num::print_number_oracle(gb, below, u32::from(hp), 3, 0).await;
     poke(gb, after, slash(gb));
-    print_number(gb, after.wrapping_add(1), u32::from(max), 3, 0);
+    crate::home::print_num::print_number_oracle(gb, after.wrapping_add(1), u32::from(max), 3, 0).await;
     e
 }
 

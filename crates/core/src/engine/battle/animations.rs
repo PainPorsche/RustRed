@@ -206,7 +206,7 @@ async fn shake_screen_vertically(gb: &mut Gb, b: u8) {
 
 /// `PredefShakeScreenHorizontally`: `rWX` = 7 + (`hMutateWX` ^ `b`, ujemne → 0) po 4 klatki, z 1 klatką między,
 /// `b` razy; na końcu `rWX` = 7.
-async fn shake_screen_horizontally(gb: &mut Gb, b: u8) {
+pub(crate) async fn shake_screen_horizontally(gb: &mut Gb, b: u8) {
     let mutate = |gb: &mut Gb, b: u8| {
         let value = gb.r8(H_MUTATE_WX) ^ b;
         gb.w8(H_MUTATE_WX, value);
