@@ -6,6 +6,8 @@
 
 ### [Unreleased]
 
+### [0.6.0] - 2026-12-02
+
 #### Dodano
 - ETAP R12: efekty ruchów jednoturowych — Haze, Reflect i Light Screen, Mist, Focus Energy, Recover i Rest (sen na
   2 tury), wysysanie HP (Absorb, Mega Drain, Dream Eater), odrzut (Take Down, Double-Edge, Struggle), Pay Day
@@ -249,6 +251,8 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 ## Wersja ENG
 
 ### [Unreleased]
+
+### [0.6.0] - 2026-12-02
 
 #### Added
 - STAGE R12: single-turn move effects — Haze, Reflect and Light Screen, Mist, Focus Energy, Recover and Rest (2 turns

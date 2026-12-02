@@ -1,6 +1,6 @@
 # RustRed — postęp i zasady pracy (przekazanie do nowej sesji)
 
-Stan na 2026-12-02 (po R12, niewydany; ostatnie wydanie v0.5.0 z R11). Plan kroków ze statusami:
+Stan na 2026-12-02 (po R12, wydanie v0.6.0 z R12; wcześniej v0.5.0 — R11, v0.4.x — R9, R10, procesy D71 i D72). Plan kroków ze statusami:
 [PLAN.md](PLAN.md). Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered → 218 testów,
 0 nieudanych; clippy (z cechami i bez), rustdoc, fmt, `cargo deny`, `cargo audit`, gitleaks bez uwag.
 
