@@ -6,6 +6,20 @@
 
 ### [Unreleased]
 
+#### Dodano
+- ETAP R12: efekty ruchów jednoturowych — Haze, Reflect i Light Screen, Mist, Focus Energy, Recover i Rest (sen na
+  2 tury), wysysanie HP (Absorb, Mega Drain, Dream Eater), odrzut (Take Down, Double-Edge, Struggle), Pay Day
+  (monety i „picked up ¥” po wygranej), Conversion, Splash, Disable, Hyper Beam z ładowaniem, wzdrygnięcie, Minimize,
+  ruchy OHKO, Jump Kick z „kept going and crashed!”, Explosion i Selfdestruct, Teleport/Roar/Whirlwind w dzikiej
+  walce; zamiana ruchów klawiszem SELECT w menu ruchów.
+- Trucizna poza walką: co 4 kroki zatruty Pokémon traci 1 HP (mignięcie ekranu), może zemdleć na mapie, a cała
+  drużyna omdlała kończy się „blacked out!” i powrotem do domu — jak w oryginale.
+- Długości dźwięków trafienia (zwykłe, super skuteczne, mało skuteczne) zmierzone w emulatorze. Klatka w klatkę:
+  siedem nowych golden trace'ów. Opis: [docs/etapy/ETAP-R12.md](docs/etapy/ETAP-R12.md).
+
+#### Zmieniono
+- Substitute przeniesiony do kroku R13 razem z Transform (D75).
+
 ### [0.5.0] - 2026-12-01
 
 #### Dodano
@@ -234,6 +248,20 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 ## Wersja ENG
 
 ### [Unreleased]
+
+#### Added
+- STAGE R12: single-turn move effects — Haze, Reflect and Light Screen, Mist, Focus Energy, Recover and Rest (2 turns
+  of sleep), HP draining (Absorb, Mega Drain, Dream Eater), recoil (Take Down, Double-Edge, Struggle), Pay Day (coins
+  and “picked up ¥” after winning), Conversion, Splash, Disable, Hyper Beam with recharge, flinching, Minimize, OHKO
+  moves, Jump Kick with “kept going and crashed!”, Explosion and Selfdestruct, Teleport/Roar/Whirlwind in wild battles;
+  swapping moves with SELECT in the move menu.
+- Poison outside battle: every 4 steps a poisoned Pokémon loses 1 HP (screen flash), can faint on the map, and a
+  fully fainted party ends with “blacked out!” and returning home — as in the original.
+- Hit sound lengths (normal, super effective, not very effective) measured in the emulator. Frame by frame: seven new
+  golden traces. Details (Polish): [docs/etapy/ETAP-R12.md](docs/etapy/ETAP-R12.md).
+
+#### Changed
+- Substitute moved to step R13 together with Transform (D75).
 
 ### [0.5.0] - 2026-12-01
 

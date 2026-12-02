@@ -1,14 +1,19 @@
 # RustRed — postęp i zasady pracy (przekazanie do nowej sesji)
 
-Stan na 2026-12-01 (po R11, wydanie v0.5.0 z R11; wcześniej v0.4.0–v0.4.2 — R9, R10, procesy D71 i D72). Plan kroków ze statusami:
-[PLAN.md](PLAN.md). Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered → 210 testów,
+Stan na 2026-12-02 (po R12, niewydany; ostatnie wydanie v0.5.0 z R11). Plan kroków ze statusami:
+[PLAN.md](PLAN.md). Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered → 218 testów,
 0 nieudanych; clippy (z cechami i bez), rustdoc, fmt, `cargo deny`, `cargo audit`, gitleaks bez uwag.
 
 ## Stan
 
+**ETAP R12 (efekty jednoturowe i trucizna poza walką) jest UKOŃCZONY**: kod `a02890b`, raport
+[etapy/ETAP-R12.md](etapy/ETAP-R12.md); 218 testów, 29 golden (nowe `trucizna_mapa`, `dziki_ochrona`, `dziki_haze`,
+`dziki_leczenie`, `dziki_pay_day`, `dziki_wybuch`, `dziki_jump_kick`); D75 (Substitute → R13, wyrocznia stanu kolumn,
+długości dźwięków trafienia). Następny krok: **R13 — ruchy wieloturowe i kopiujące + Substitute** (czeka na „dalej”).
+
 **ETAP R11 (statusy) jest UKOŃCZONY**: kod `b101778`, raport [etapy/ETAP-R11.md](etapy/ETAP-R11.md); 210 testów,
 22 golden (nowe `dziki_statusy` 7741, `dziki_sen` 5137, `dziki_paraliz` 5385 klatek); D73 (wyrocznia `# pc` z BC, DE
-i `+N`, trucizna poza walką → R12). Następny krok: **R12 — efekty jednoturowe i trucizna poza walką** (D74; czeka na „dalej”).
+i `+N`, trucizna poza walką → R12).
 
 **ETAP R10 (omdlenie Pokémona gracza i porażka) jest UKOŃCZONY**: kod `3ded648`, raport
 [etapy/ETAP-R10.md](etapy/ETAP-R10.md); 204 testy, 19 golden (nowy `dziki_porazka`, 3577 klatek); D69 (podział
@@ -48,7 +53,7 @@ Windows/Linux.
 | 11, 17, 20 | kolejka „Następne kroki gry” + „Następna interakcja” | ❌ brak (wymaga intra i fabuły) | R20 |
 | 12 | powiększenie domyślnie 3×, zmiana w Ustawieniach | ✅ | — |
 | 13 | nakładka debugowania F1 | ❌ brak | R20 |
-| 16 | Dzika walka przez `TryDoWildEncounter` | ✅ etykietka pod ekranem (`tools::force_wild_encounter`; tura do zwycięstwa — R9; statusy — R11; efekty — R12–R13) | — |
+| 16 | Dzika walka przez `TryDoWildEncounter` | ✅ etykietka pod ekranem (`tools::force_wild_encounter`; tura do zwycięstwa — R9; statusy — R11; efekty jednoturowe — R12; wieloturowe — R13) | — |
 | 17+ | „Następny przeciwnik” (trenerzy w lokacji) | ❌ brak | R17 |
 | 18 | Następny dziki — trawy bieżącej mapy w kółko | ✅ etykietka pod ekranem (`tools::next_grass`) | — |
 | 19, E1–E9 | edytor save'ów | ❌ brak | R20 |
@@ -182,9 +187,15 @@ Pełna lista z uzasadnieniami: [DECYZJE.md](DECYZJE.md) (D1–D51) i [DECYZJE-ME
   `CalcHitChance`) w testach z wyroczni `# pc` (D73), w grze bez VBlank w tych miejscach — przy ruchach o wysokich
   numerach gra może być o klatkę szybsza niż Game Boy. Bez trace'u: zamrożenie (tylko efekt uboczny 10%/30%),
   oparzenie i paraliż jako efekty uboczne, rozmrażanie ogniem, trucizna gracza w walce, omdlenie gracza od statusu,
-  Hyper Beam, Disable, wzdrygnięcie. Trucizna poza walką — R12 (D73): zatruty Pokémon nie traci HP na mapie.
-- Nieprzeniesione: skrypty map poza pokojem Reda, Pallet Town i laboratorium (R18: paczka, Pokédex, mama), efekty
-  ruchów (R12–R13), trenerzy (R17, w tym walka z rywalem w laboratorium), dźwięk, rower, Surf, lot, czas pracy przy wyłączonym LCD.
+  Hyper Beam, Disable, wzdrygnięcie (od R12 sprawdzone trace'ami).
+- R12: nowe miejsca VBlank w długiej pracy walki i wyrocznia stanu kolumn (D75) działają tylko w testach — w grze
+  bez VBlank w tych miejscach (gra może być o klatkę szybsza niż Game Boy przy dalekich ruchach, dwóch mnożnikach
+  typu, awansie). Bez trace'u: Light Screen, Recover/Softboiled (wspólny kod z Reflect i Rest), Struggle, OHKO
+  wolniejszego atakującego („is unaffected!”), Roar/Whirlwind, Teleport nieudany i w walce z trenerem, Explosion
+  (wspólny kod z Selfdestruct), Disable przez przeciwnika, Pay Day przeciwnika, żłobek przy truciźnie. `SFX_POISONED`
+  bez długości (nic na niego nie czeka). Substitute — R13 (D75).
+- Nieprzeniesione: skrypty map poza pokojem Reda, Pallet Town i laboratorium (R18: paczka, Pokédex, mama), ruchy
+  wieloturowe, kopiujące i Substitute (R13), trenerzy (R17, w tym walka z rywalem w laboratorium), dźwięk, rower, Surf, lot, czas pracy przy wyłączonym LCD.
 - Tylko wersja Red: `_RED` na stałe w parserze; wybór Red/Blue — zadanie dodatkowe RB (D62, z R9).
 - Tryb PAIN/PORSCHE, zapis/odczyt `.sav`, Walkthrough, nakładka F1, kolejka kroków, edytor save'ów, osobne okno —
   jeszcze nie ma (kroki 9, 11, 12).

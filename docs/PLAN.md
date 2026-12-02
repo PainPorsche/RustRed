@@ -91,15 +91,17 @@ kolejności z raportu po R3 (R4–R12); właściciel nie zatwierdził jej formal
     `CheckPlayerStatusConditions`/`CheckEnemyStatusConditions`, efekty nakładające statusy, obrażenia od trucizny,
     oparzenia i Leech Seed (`HandlePoisonBurnLeechSeed`), omdlenie od nich; trace ze statusami. Trucizna poza walką
     przeniesiona do R12 (D73). — commit `b101778` + dokumentacja, raport [etapy/ETAP-R11.md](etapy/ETAP-R11.md).
-12. [ ] **R12 — Efekty jednoturowe i trucizna poza walką** (D69, D73, D74). Trucizna poza walką
+12. [x] **R12 — Efekty jednoturowe i trucizna poza walką** (D69, D73, D74, D75). Trucizna poza walką
     (`ApplyOutOfBattlePoisonDamage`: co 4 kroki, mignięcie palety, `SFX_POISONED`, omdlenie i porażka na mapie).
     Z `effects.asm` i `move_effects/`: Haze, Reflect/Light Screen, Mist, Focus Energy, leczenie, wysysanie HP,
-    odrzut, Pay Day, Conversion, Splash, Disable, Hyper Beam, wzdrygnięcie, Substitute, Minimize, OHKO, Jump Kick;
-    zamiana ruchów w walce (SELECT); długości dźwięków trafienia (`SFX_DAMAGE`, `SFX_SUPER_EFFECTIVE`,
-    `SFX_NOT_VERY_EFFECTIVE`).
+    odrzut, Pay Day, Conversion, Splash, Disable, Hyper Beam, wzdrygnięcie, Minimize, OHKO, Jump Kick, Explosion,
+    Teleport/Roar/Whirlwind; zamiana ruchów w walce (SELECT); długości `SFX_DAMAGE`, `SFX_SUPER_EFFECTIVE`,
+    `SFX_NOT_VERY_EFFECTIVE`. Substitute przeniesiony do R13 (D75). — commit `a02890b` + dokumentacja, raport
+    [etapy/ETAP-R12.md](etapy/ETAP-R12.md).
 13. [ ] **R13 — Ruchy wieloturowe i kopiujące** (D74; do D74 część R12). Wrap, Thrash, Bide, Rage, ruchy
     dwuturowe (Fly, Dig, Solar Beam), ataki wielokrotne, Mirror Move, Metronome, Transform, MIMIC,
-    nieposłuszeństwo; gałęzie `CheckPlayerStatusConditions` skaczące do innych miejsc tury.
+    nieposłuszeństwo; gałęzie `CheckPlayerStatusConditions` skaczące do innych miejsc tury; Substitute
+    z animacjami obrazka (`AttackSubstitute`, `HideSubstituteShowMonAnim`, `ReshowSubstituteAnim`, D75).
 14. [ ] **R14 — Nauka ruchu i ewolucja** (D69; do D69 część R10). `LearnMoveFromLevelUp` (z zapomnieniem ruchu),
     `EvolutionAfterBattle`/`EvolveMon` (animacja ewolucji, przerwanie B); trace z awansem poziomu.
 15. [ ] **R15 — Animacje ataków i PORSCHE** (D68: R11; dawniej R9c). Animacje z włączonymi animacjami: efekty specjalne
