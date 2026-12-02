@@ -1,6 +1,6 @@
 //! `engine/battle/effects.asm` — efekty ruchów (ETAP R9b1: zmiany statystyk; ETAP R11: sen, trucizna, oparzenie,
 //! zamrożenie, paraliż, dezorientacja; ETAP R12: efekty jednoturowe; ETAP R13: wieloturowe; ETAP R14: MIMIC;
-//! Transform i Substitute — R15).
+//! ETAP R15: Transform i Substitute w `move_effects/`).
 
 use crate::engine::battle::animations::move_animation;
 use crate::engine::battle::consts::{
@@ -148,8 +148,7 @@ pub(crate) async fn print_far(gb: &mut Gb, labels: &[&str]) -> GameResult {
 /// `engine/battle/effects.asm` → `JumpMoveEffect`, `_JumpMoveEffect`; `data/moves/effects_pointers.asm`.
 ///
 /// # Uproszczenia
-/// Transform i Substitute — R15 (zapis w konsoli); Mirror Move i Metronome nie przechodzą przez `JumpMoveEffect`
-/// (`MirrorMoveCheck` w `core::turn`, ETAP R14).
+/// Mirror Move i Metronome nie przechodzą przez `JumpMoveEffect` (`MirrorMoveCheck` w `core::turn`, ETAP R14).
 ///
 /// # Errors
 /// Soft reset w tekstach.
@@ -209,10 +208,7 @@ pub async fn jump_move_effect(gb: &mut Gb) -> GameResult {
         }
         SPLASH_EFFECT => splash_effect(gb).await,
         DISABLE_EFFECT => disable_effect(gb).await,
-        SUBSTITUTE_EFFECT => {
-            gb.port.log("[R15] Substitute — kolejny etap");
-            Ok(())
-        }
+        SUBSTITUTE_EFFECT => me::substitute::substitute_effect(gb).await,
         BIDE_EFFECT => {
             bide_effect(gb).await;
             Ok(())
@@ -235,10 +231,7 @@ pub async fn jump_move_effect(gb: &mut Gb) -> GameResult {
             Ok(())
         }
         MIMIC_EFFECT => mimic_effect(gb).await,
-        TRANSFORM_EFFECT => {
-            gb.port.log("[R15] Transform — kolejny etap");
-            Ok(())
-        }
+        TRANSFORM_EFFECT => me::transform::transform_effect(gb).await,
         _ => {
             // `NULL` w `MoveEffectPointerTable` (Mirror Move, Swift, Super Fang…) — te efekty omijają
             // `JumpMoveEffect` (listy `SpecialEffects`); na sprzęcie skok pod $0000.
@@ -344,10 +337,8 @@ fn penalties_for_other_side(gb: &mut Gb) {
 ///
 /// # Źródło asm
 /// `engine/battle/effects.asm` → `StatModifierUpEffect`, `UpdateStat`, `UpdateStatDone`,
-/// `RestoreOriginalStatModifier`, `PrintNothingHappenedText`, `MonsStatsRoseText`.
-///
-/// # Uproszczenia
-/// Minimize z Substitute (`HideSubstituteShowMonAnim`, `ReshowSubstituteAnim`) — R15 (zapis w konsoli).
+/// `RestoreOriginalStatModifier`, `PrintNothingHappenedText`, `MonsStatsRoseText`; Minimize z zastępcą:
+/// `HideSubstituteShowMonAnim` przed animacją i `ReshowSubstituteAnim` po niej (ETAP R15).
 ///
 /// # Errors
 /// Soft reset w tekstach.
@@ -401,8 +392,7 @@ pub(crate) async fn stat_modifier_up_effect(gb: &mut Gb) -> GameResult {
         }) & (1 << HAS_SUBSTITUTE_UP)
             != 0;
     if substitute {
-        gb.port
-            .log("[R15] Minimize z Substitute (HideSubstituteShowMonAnim) — kolejny etap");
+        crate::engine::battle::animations::hide_substitute_show_mon_anim(gb).await;
     }
     play_current_move_animation(gb, false).await;
     if id == MINIMIZE {
@@ -415,8 +405,7 @@ pub(crate) async fn stat_modifier_up_effect(gb: &mut Gb) -> GameResult {
             1,
         );
         if substitute {
-            gb.port
-                .log("[R15] Minimize z Substitute (ReshowSubstituteAnim) — kolejny etap");
+            crate::engine::battle::animations::reshow_substitute_anim(gb).await;
         }
     }
     if !enemy {

@@ -1,5 +1,6 @@
 //! `engine/battle/animations.asm`: `CopyTileIDsFromList`, `CopyTileIDs` (ETAP R7a: Gengar w intro), silnik animacji
-//! walki (`MoveAnimation`, `PlayAnimation`, `DrawFrameBlock`) i `CopyDownscaledMonTiles` (ETAP R9a).
+//! walki (`MoveAnimation`, `PlayAnimation`, `DrawFrameBlock`) i `CopyDownscaledMonTiles` (ETAP R9a); obrazek
+//! Pokémona przy Substitute, Minimize i Transform (ETAP R15).
 
 use crate::mem::Gb;
 
@@ -39,7 +40,10 @@ use crate::home::clear_sprites::clear_sprites;
 use crate::home::copy2::copy_video_data;
 use crate::home::delay::delay_frames;
 use crate::home::palettes::delay3;
+use crate::home::palettes::run_palette_command;
+use crate::home::pokemon::{get_mon_header, load_front_sprite_by_mon_index};
 use crate::home::text::{clear_screen_area, coord};
+use crate::home::tilemap::fill_memory;
 use crate::home::vblank::delay_frame;
 use crate::hw::{BIT_BATTLE_ANIMATION, FIRST_SE_ID, GROWL, POOF_ANIM, TOSS_ANIM};
 use crate::ram::{
@@ -48,6 +52,10 @@ use crate::ram::{
     W_SUB_ANIM_FRAME_DELAY, W_SUB_ANIM_SUB_ENTRY_ADDR, W_SUB_ANIM_TRANSFORM, W_TEMP_TILESET_NUM_TILES,
     W_TEMPO_MODIFIER, W_UNUSED_MOVE_ANIM_BYTE, W_WHICH_BATTLE_ANIM_TILESET,
 };
+use crate::ram::{W_BATTLE_MON_SPECIES, W_ENEMY_MON_SPECIES, W_SLIDE_MON_DELAY, W_TEMP_PIC};
+
+/// `HAS_SUBSTITUTE_UP` (`w…BattleStatus2`).
+const HAS_SUBSTITUTE_UP: u8 = 4;
 
 /// `wShadowOAM`.
 const SHADOW_OAM: u16 = 0xC300;
@@ -544,4 +552,322 @@ pub fn copy_downscaled_mon_tiles(gb: &mut Gb, hl: u16, size: u8, base: u8) {
         }
     }
     gb.hram.auto_bg_transfer_enabled = 1; // koniec `CopyTileIDs`
+}
+
+/// `PIC_SIZE` kafelków (7 × 7).
+const PIC_TILES: u16 = 49;
+/// `TILE_SIZE` (bajty 2bpp kafelka).
+const TILE_SIZE: u16 = 16;
+
+/// Kafelek jako 16 bajtów 2bpp (bit 7 = lewy piksel, najpierw bit niski koloru).
+fn tile_to_2bpp(tile: &crate::data::Tile) -> [u8; 16] {
+    let mut out = [0_u8; 16];
+    for (row, pixels) in tile.as_chunks::<8>().0.iter().enumerate() {
+        for (x, color) in pixels.iter().enumerate() {
+            let mask = 0x80_u8 >> x;
+            for plane in 0..2 {
+                if color >> plane & 1 != 0
+                    && let Some(byte) = out.get_mut(row * 2 + plane)
+                {
+                    *byte |= mask;
+                }
+            }
+        }
+    }
+    out
+}
+
+/// 16 bajtów 2bpp jako kafelek (odwrotność [`tile_to_2bpp`]).
+fn tile_from_2bpp(bytes: &[u8]) -> crate::data::Tile {
+    let mut tile = [0_u8; 64];
+    for (row, pair) in bytes.as_chunks::<2>().0.iter().take(8).enumerate() {
+        for x in 0..8 {
+            let bit = |b: u8| (b >> (7 - x)) & 1;
+            if let Some(slot) = tile.get_mut(row * 8 + x) {
+                *slot = bit(pair[0]) | bit(pair[1]) << 1;
+            }
+        }
+    }
+    tile
+}
+
+/// Pierwszy kafelek obrazka 7×7 strony `hWhoseTurn` w `wTileMap` przy `rows` widocznych wierszach (niżej o
+/// 7 − `rows` wierszy).
+///
+/// # Źródło asm
+/// `engine/battle/animations.asm` → `GetMonSpriteTileMapPointerFromRowCount`.
+fn get_mon_sprite_tile_map_pointer_from_row_count(gb: &Gb, rows: u8) -> u16 {
+    let base = if gb.r8(H_WHOSE_TURN) != 0 {
+        coord(12, 0)
+    } else {
+        coord(1, 5)
+    };
+    base.wrapping_add(u16::from(7_u8.saturating_sub(rows)) * 20)
+}
+
+/// `CopyPicTiles`: `rows` wierszy obrazka z `MonTiles` od `hl` (baza $31 dla gracza, 0 dla przeciwnika), bez
+/// transferu tła w trakcie (`CopyTileIDs_NoBGTransfer`).
+fn copy_pic_tiles(gb: &mut Gb, hl: u16, rows: u8) {
+    let base = if gb.r8(H_WHOSE_TURN) != 0 { 0 } else { 0x31 };
+    gb.hram.auto_bg_transfer_enabled = 0;
+    let tiles = gb.data.battle.front_tilemap.clone();
+    copy_tile_ids_from_list(gb, hl, base, &tiles, rows, 7);
+}
+
+/// `CopyTempPicToMonPic`: `wTempPic` (49 kafelków) do `vBackPic` (gracz) albo `vFrontPic` (przeciwnik), po 8
+/// kafelków na klatkę.
+///
+/// # Źródło asm
+/// `engine/battle/animations.asm` → `CopyTempPicToMonPic` (`CopyVideoData`, `ld bc, PIC_SIZE`).
+async fn copy_temp_pic_to_mon_pic(gb: &mut Gb) {
+    use crate::engine::battle::core::{V_BACK_PIC, V_FRONT_PIC};
+    let dest = if gb.r8(H_WHOSE_TURN) != 0 {
+        V_FRONT_PIC
+    } else {
+        V_BACK_PIC
+    };
+    let bytes: Vec<u8> = (0..PIC_TILES * TILE_SIZE)
+        .map(|i| gb.r8(W_TEMP_PIC.wrapping_add(i)))
+        .collect();
+    let tiles: Vec<_> = bytes
+        .as_chunks::<16>()
+        .0
+        .iter()
+        .map(|t| tile_from_2bpp(t))
+        .collect();
+    copy_video_data(gb, dest, &tiles).await;
+}
+
+/// `wTempPic` wyzerowany (`FillMemory`, `PIC_SIZE` kafelków).
+fn clear_temp_pic(gb: &mut Gb) {
+    fill_memory(gb, W_TEMP_PIC, PIC_TILES * TILE_SIZE, 0);
+}
+
+/// Zastępuje obrazek strony `hWhoseTurn` małym sprite'em `MonsterSprite` (przeciwnik — przodem, gracz — tyłem).
+///
+/// # Źródło asm
+/// `engine/battle/animations.asm` → `AnimationSubstitute` (`FillMemory` `wTempPic`, `CopyMonsterSpriteData` =
+/// `FarCopyData2` po 16 bajtów do `wTempPic + $120…`, `CopyTempPicToMonPic`, `AnimationShowMonPic`).
+///
+/// # Zgodność ze sprzętem
+/// `wTempPic` leży w unii z `wOverworldMap` — zapis zmienia te same bajty co na Game Boyu.
+pub(crate) async fn animation_substitute(gb: &mut Gb) {
+    clear_temp_pic(gb);
+    let places: [(usize, u16); 4] = if gb.r8(H_WHOSE_TURN) != 0 {
+        [
+            (0, 0x120),
+            (1, 0x120 + 0x70),
+            (2, 0x120 + 0x10),
+            (3, 0x120 + 0x10 + 0x70),
+        ]
+    } else {
+        [
+            (4, 0x120 + 0x70),
+            (5, 0x120 + 0xE0),
+            (6, 0x120 + 0x80),
+            (7, 0x120 + 0xF0),
+        ]
+    };
+    for (tile, offset) in places {
+        let bytes = gb
+            .data
+            .battle
+            .anims
+            .monster_sprite
+            .get(tile)
+            .map_or([0; 16], tile_to_2bpp);
+        gb.copy_bytes_to(W_TEMP_PIC.wrapping_add(offset), &bytes);
+    }
+    copy_temp_pic_to_mon_pic(gb).await;
+    animation_show_mon_pic(gb).await;
+}
+
+/// Zamienia obrazek strony `hWhoseTurn` na mały czarny kształt `MinimizedMonSprite`.
+///
+/// # Źródło asm
+/// `engine/battle/animations.asm` → `AnimationMinimizeMon` (`FillMemory`, każdy wiersz do obu bajtów 2bpp od
+/// `wTempPic + (PIC_WIDTH * 3 + 4) tiles + TILE_SIZE / 4`, `CopyTempPicToMonPic`, `Delay3`, `AnimationShowMonPic`).
+pub(crate) async fn animation_minimize_mon(gb: &mut Gb) {
+    clear_temp_pic(gb);
+    let mut hl = W_TEMP_PIC + (7 * 3 + 4) * TILE_SIZE + TILE_SIZE / 4;
+    for row in gb.data.battle.anims.minimized_mon_sprite.clone() {
+        gb.w8(hl, row);
+        gb.w8(hl.wrapping_add(1), row);
+        hl = hl.wrapping_add(2);
+    }
+    copy_temp_pic_to_mon_pic(gb).await;
+    delay3(gb).await;
+    animation_show_mon_pic(gb).await;
+}
+
+/// Zsuwa obrazek strony `hWhoseTurn` w dół za ekran: 7 kroków po wierszu, każdy 3 klatki.
+///
+/// # Źródło asm
+/// `engine/battle/animations.asm` → `AnimationSlideMonDown` (`.loop`: `GetMonSpriteTileMapPointerFromRowCount`,
+/// `CopyPicTiles`, `Delay3`, `AnimationHideMonPic`).
+pub(crate) async fn animation_slide_mon_down(gb: &mut Gb) {
+    for rows in (1..=7).rev() {
+        let hl = get_mon_sprite_tile_map_pointer_from_row_count(gb, rows);
+        copy_pic_tiles(gb, hl, rows);
+        delay3(gb).await;
+        animation_hide_mon_pic(gb);
+    }
+}
+
+/// Wysuwa obrazek strony `hWhoseTurn` za ekran w poziomie (gracz w lewo, przeciwnik w prawo): 8 kroków po
+/// kafelku, po każdym 3 klatki.
+///
+/// # Źródło asm
+/// `engine/battle/animations.asm` → `AnimationSlideMonOff` (`e = 8`, `wSlideMonDelay = 3`), `_AnimationSlideMonOff`
+/// (`.PlayerNextTile`, `.EnemyNextTile`).
+///
+/// # Zgodność ze sprzętem
+/// Błąd oryginału zachowany: `.PlayerNextTile` porównuje z $61 zamiast $62, więc prawy dolny kafelek obrazka
+/// gracza znika już w pierwszym kroku.
+pub(crate) async fn animation_slide_mon_off(gb: &mut Gb) {
+    gb.w8(W_SLIDE_MON_DELAY, 3);
+    let enemy = gb.r8(H_WHOSE_TURN) != 0;
+    let start = if enemy { coord(12, 0) } else { coord(0, 5) };
+    for _ in 0..8 {
+        let mut hl = start;
+        for _ in 0..7 {
+            for _ in 0..8 {
+                let tile = gb.r8(hl);
+                let next = if enemy {
+                    let a = tile.wrapping_sub(7);
+                    if a < 0x30 { a } else { 0x7F }
+                } else {
+                    let a = tile.wrapping_add(7);
+                    if a < 0x61 { a } else { 0x7F }
+                };
+                gb.w8(hl, next);
+                hl = hl.wrapping_add(1);
+            }
+            hl = hl.wrapping_add(20 - 8);
+        }
+        let delay = gb.r8(W_SLIDE_MON_DELAY);
+        delay_frames(gb, delay).await;
+    }
+}
+
+/// Rysuje obrazek strony `hWhoseTurn` od nowa: gracz — z tyłu gatunku `wChangeMonPicPlayerTurnSpecies`,
+/// przeciwnik — z przodu `wChangeMonPicEnemyTurnSpecies`.
+///
+/// # Źródło asm
+/// `engine/battle/animations.asm` → `ChangeMonPic` (przeciwnik: `GetMonHeader`, `LoadFrontSpriteByMonIndex` w (12, 0);
+/// gracz: `wBattleMonSpecies2` tymczasowo podmieniony, `GetMonHeader`, `predef LoadMonBackPic`, `CopyPicTiles`;
+/// na końcu `RunPaletteCommand` `SET_PAL_BATTLE`).
+///
+/// # Uproszczenia
+/// `RunPaletteCommand` na DMG nic nie robi (Super Game Boy — poza zakresem).
+pub(crate) async fn change_mon_pic(gb: &mut Gb) {
+    use crate::ram::{
+        W_BATTLE_MON_SPECIES2, W_CHANGE_MON_PIC_ENEMY_TURN_SPECIES, W_CHANGE_MON_PIC_PLAYER_TURN_SPECIES,
+    };
+    if gb.r8(H_WHOSE_TURN) != 0 {
+        let species = gb.r8(W_CHANGE_MON_PIC_ENEMY_TURN_SPECIES);
+        gb.wram.cur_party_species = species;
+        gb.wram.cur_species = species;
+        gb.wram.sprite_flipped = 0;
+        get_mon_header(gb);
+        load_front_sprite_by_mon_index(gb, coord(12, 0)).await;
+    } else {
+        let saved = gb.r8(W_BATTLE_MON_SPECIES2);
+        let species = gb.r8(W_CHANGE_MON_PIC_PLAYER_TURN_SPECIES);
+        gb.w8(W_BATTLE_MON_SPECIES2, species);
+        gb.wram.cur_species = species;
+        get_mon_header(gb);
+        crate::engine::battle::core::load_mon_back_pic(gb).await;
+        let hl = get_mon_sprite_tile_map_pointer_from_row_count(gb, 7);
+        copy_pic_tiles(gb, hl, 7);
+        gb.w8(W_BATTLE_MON_SPECIES2, saved);
+    }
+    run_palette_command(gb);
+}
+
+/// `AnimationFlashMonPic`: obrazek strony `hWhoseTurn` narysowany od nowa z bieżących gatunków (`ChangeMonPic`).
+pub(crate) async fn animation_flash_mon_pic(gb: &mut Gb) {
+    set_change_mon_pic_species(gb, W_BATTLE_MON_SPECIES, W_ENEMY_MON_SPECIES);
+    change_mon_pic(gb).await;
+}
+
+/// `AnimationTransformMon`: obrazek atakującego zamieniony na obrazek gatunku przeciwnej strony (Transform).
+pub(crate) async fn animation_transform_mon(gb: &mut Gb) {
+    set_change_mon_pic_species(gb, W_ENEMY_MON_SPECIES, W_BATTLE_MON_SPECIES);
+    change_mon_pic(gb).await;
+}
+
+/// `wChangeMonPicPlayerTurnSpecies` = bajt `player`, `wChangeMonPicEnemyTurnSpecies` = bajt `enemy`.
+fn set_change_mon_pic_species(gb: &mut Gb, player: u16, enemy: u16) {
+    use crate::ram::{W_CHANGE_MON_PIC_ENEMY_TURN_SPECIES, W_CHANGE_MON_PIC_PLAYER_TURN_SPECIES};
+    let (p, e) = (gb.r8(player), gb.r8(enemy));
+    gb.w8(W_CHANGE_MON_PIC_PLAYER_TURN_SPECIES, p);
+    gb.w8(W_CHANGE_MON_PIC_ENEMY_TURN_SPECIES, e);
+}
+
+/// Chowa zastępcę strony `hWhoseTurn` (zjazd w dół, gdy pękł, inaczej w bok) i pokazuje Pokémona: pomniejszonego po
+/// Minimize albo narysowanego od nowa.
+///
+/// # Źródło asm
+/// `engine/battle/animations.asm` → `HideSubstituteShowMonAnim` (`.substituteStillUp`, `AnimationSlideMonDown`,
+/// `AnimationSlideMonOff`, `AnimationMinimizeMon`, `AnimationFlashMonPic`, `AnimationShowMonPic`).
+pub(crate) async fn hide_substitute_show_mon_anim(gb: &mut Gb) {
+    use crate::ram::{
+        W_ENEMY_BATTLE_STATUS2, W_ENEMY_MON_MINIMIZED, W_PLAYER_BATTLE_STATUS2, W_PLAYER_MON_MINIMIZED,
+    };
+    let (minimized, status2) = if gb.r8(H_WHOSE_TURN) != 0 {
+        (W_ENEMY_MON_MINIMIZED, W_ENEMY_BATTLE_STATUS2)
+    } else {
+        (W_PLAYER_MON_MINIMIZED, W_PLAYER_BATTLE_STATUS2)
+    };
+    if gb.r8(status2) & (1 << HAS_SUBSTITUTE_UP) != 0 {
+        animation_slide_mon_off(gb).await;
+    } else {
+        animation_slide_mon_down(gb).await;
+    }
+    if gb.r8(minimized) != 0 {
+        animation_minimize_mon(gb).await;
+    } else {
+        animation_flash_mon_pic(gb).await;
+        animation_show_mon_pic(gb).await;
+    }
+}
+
+/// Wysuwa Pokémona strony `hWhoseTurn` w bok i pokazuje z powrotem zastępcę.
+///
+/// # Źródło asm
+/// `engine/battle/animations.asm` → `ReshowSubstituteAnim` (`AnimationSlideMonOff`, `AnimationSubstitute`,
+/// `AnimationShowMonPic`).
+pub(crate) async fn reshow_substitute_anim(gb: &mut Gb) {
+    animation_slide_mon_off(gb).await;
+    animation_substitute(gb).await;
+    animation_show_mon_pic(gb).await;
+}
+
+/// [`hide_substitute_show_mon_anim`] z odwróconym `hWhoseTurn` (`AttackSubstitute`: `xor $01` przed i po
+/// `callfar HideSubstituteShowMonAnim`).
+pub(crate) async fn hide_substitute_show_mon_anim_turn_flipped(gb: &mut Gb) {
+    let turn = gb.r8(H_WHOSE_TURN);
+    gb.w8(H_WHOSE_TURN, turn ^ 1);
+    hide_substitute_show_mon_anim(gb).await;
+    let turn = gb.r8(H_WHOSE_TURN);
+    gb.w8(H_WHOSE_TURN, turn ^ 1);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn kafelek_2bpp_tam_i_z_powrotem() {
+        let mut tile = [0_u8; 64];
+        for (i, pixel) in tile.iter_mut().enumerate() {
+            *pixel = u8::try_from(i * 7 % 4).unwrap();
+        }
+        let bytes = tile_to_2bpp(&tile);
+        assert_eq!(tile_from_2bpp(&bytes), tile);
+        // Pierwszy wiersz: kolory 0,3,2,1,0,3,2,1 → bit niski 01010101, wysoki 01100110.
+        assert_eq!(bytes[0], 0b0101_0101);
+        assert_eq!(bytes[1], 0b0110_0110);
+    }
 }

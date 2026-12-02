@@ -357,13 +357,13 @@ pub(super) async fn handle_self_confusion_damage(gb: &mut Gb, enemy: bool) -> Ga
         gb.w8(H_WHOSE_TURN, 0);
         play_move_animation(gb, POUND).await;
         gb.w8(H_WHOSE_TURN, 1);
-        apply_damage_to_pokemon(gb, false).await;
+        apply_damage_to_pokemon(gb, false).await?;
     } else {
         gb.w8(H_WHOSE_TURN, 1);
         play_move_animation(gb, POUND).await;
         draw_player_hud_and_hp_bar(gb).await;
         gb.w8(H_WHOSE_TURN, 0);
-        apply_damage_to_pokemon(gb, true).await;
+        apply_damage_to_pokemon(gb, true).await?;
     }
     Ok(())
 }

@@ -649,6 +649,26 @@ fn dzika_walka_nieposluszenstwo_klatka_w_klatke() {
     );
 }
 
+/// Substitute w dzikiej walce (ETAP R15): „It created a SUBSTITUTE!”, „has a SUBSTITUTE!”, ataki w zastępcę
+/// („took damage for”), Minimize i TACKLE z chowaniem i pokazywaniem zastępcy, „SUBSTITUTE broke!”, „Too weak…”.
+#[test]
+fn dzika_walka_substytut_klatka_w_klatke() {
+    check(
+        include_str!("golden/dziki_substytut.wej"),
+        include_str!("golden/dziki_substytut.csv"),
+    );
+}
+
+/// Transform w dzikiej walce (ETAP R15): zastępca, potem TRANSFORM z chowaniem i pokazywaniem zastępcy, obrazek
+/// z tyłu gatunku przeciwnika, „transformed into RATTATA!”, skopiowane ruchy z PP 5 do zwycięstwa i tekstu EXP.
+#[test]
+fn dzika_walka_transform_klatka_w_klatke() {
+    check(
+        include_str!("golden/dziki_transform.wej"),
+        include_str!("golden/dziki_transform.csv"),
+    );
+}
+
 /// Narzędzia launchera #16 i #18 (ETAP R9a): ze stanu trace'u `dziki_ucieczka` (Route 1, CHARMANDER) prośba
 /// „Następny dziki” stawia gracza na trawie, a „Dzika walka” zaczyna walkę bez trace'u (losowość z modelu `rDIV`).
 #[test]

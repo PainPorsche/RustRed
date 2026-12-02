@@ -534,7 +534,76 @@ pub fn load_anim_data(dir: &PokeredDir, consts: &Constants) -> AsmResult<rustred
     )?;
     data.tiles0 = image(dir, "gfx/battle/move_anim_0.png")?.tiles();
     data.tiles1 = image(dir, "gfx/battle/move_anim_1.png")?.tiles();
+    let monster_file = "gfx/sprites/monster.png";
+    data.monster_sprite = image(dir, monster_file)?.tiles();
+    if data.monster_sprite.len() < 8 {
+        return Err(invalid(monster_file, "oczekiwano co najmniej 8 kafelków"));
+    }
+    let minimized_file = "engine/battle/animations.asm";
+    data.minimized_mon_sprite = read_bit_rows(
+        &asm(dir, minimized_file)?,
+        "MinimizedMonSprite",
+        "MinimizedMonSpriteEnd",
+        minimized_file,
+    )?;
     Ok(data)
+}
+
+/// Najwięcej bajtów w [`read_bit_rows`].
+const MAX_BIT_ROWS: usize = 16;
+
+/// Bajty `db %…` między `label:` a `end:`, z opcją RGBDS `pusho b<0><1>` (np. `pusho b.X`: `.` = 0, `X` = 1) i `popo`.
+///
+/// # Errors
+/// Brak etykiet, nieznana linia, zła opcja `b`, wartość inna niż 8 cyfr albo więcej niż [`MAX_BIT_ROWS`] bajtów.
+fn read_bit_rows(text: &str, label: &str, end: &str, file: &str) -> AsmResult<Vec<u8>> {
+    let (start, stop) = (format!("{label}:"), format!("{end}:"));
+    let mut inside = false;
+    let mut digits = ['0', '1'];
+    let mut out = Vec::new();
+    for raw in text.lines() {
+        let line = strip_comment(raw).trim();
+        if !inside {
+            inside = line == start;
+            continue;
+        }
+        if line == stop {
+            return Ok(out);
+        }
+        let (word, args) = keyword(line);
+        if word.eq_ignore_ascii_case("pusho") {
+            let chars: Vec<char> = args.trim().strip_prefix('b').unwrap_or("").chars().collect();
+            digits = match chars.as_slice() {
+                [zero, one] if zero != one => [*zero, *one],
+                _ => return Err(invalid(file, format!("zła opcja pusho w {label}"))),
+            };
+        } else if word.eq_ignore_ascii_case("popo") {
+            digits = ['0', '1'];
+        } else if word == "db" {
+            let value = args.trim().strip_prefix('%').unwrap_or("");
+            if value.chars().count() != 8 {
+                return Err(invalid(file, format!("zły wiersz bitów w {label}")));
+            }
+            let mut byte = 0_u8;
+            for c in value.chars() {
+                let bit = if c == digits[1] {
+                    1
+                } else if c == digits[0] {
+                    0
+                } else {
+                    return Err(invalid(file, format!("zła cyfra w {label}")));
+                };
+                byte = byte.wrapping_shl(1) | bit;
+            }
+            out.push(byte);
+            if out.len() > MAX_BIT_ROWS {
+                return Err(invalid(file, format!("za długie {label}")));
+            }
+        } else if !line.is_empty() {
+            return Err(invalid(file, format!("nieznana linia w {label}")));
+        }
+    }
+    Err(invalid(file, format!("brak {end}")))
 }
 
 /// Napisy z linii `li "NAPIS"` (np. `MoveNames`), w kolejności.
@@ -684,6 +753,24 @@ pub fn load_turn_data(dir: &PokeredDir, consts: &Constants, data: &mut BattleDat
 #[cfg(test)]
 mod tests {
     use super::*;
+    use proptest::prelude::*;
+
+    #[test]
+    fn wiersze_bitow_z_opcja_pusho() {
+        let text = "X:\nMinimizedMonSprite:\npusho b.X ; . = 0\n\tdb %...XX...\n\tdb %XXXXXXXX\npopo\n\tdb %00000011\nMinimizedMonSpriteEnd:\n";
+        let rows = read_bit_rows(text, "MinimizedMonSprite", "MinimizedMonSpriteEnd", "x").unwrap();
+        assert_eq!(rows, [0x18, 0xFF, 0x03]);
+        assert!(read_bit_rows("A:\n\tdb %...X\nB:\n", "A", "B", "x").is_err());
+        assert!(read_bit_rows("A:\n\tdb %0000000\n", "A", "B", "x").is_err());
+    }
+
+    proptest! {
+        #[test]
+        fn wiersze_bitow_bez_paniki(lines in proptest::collection::vec("(pusho|popo|db|nop) [b.X01%]{0,12}", 0..40)) {
+            let text = format!("A:\n{}\nB:\n", lines.join("\n"));
+            let _ = read_bit_rows(&text, "A", "B", "x");
+        }
+    }
 
     fn consts() -> Constants {
         let mut c = Constants::new();

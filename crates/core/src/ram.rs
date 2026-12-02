@@ -636,6 +636,12 @@ pub const W_DAY_CARE_MON_EXP: u16 = 0xDA6D;
 pub const W_PLAYER_SUBSTITUTE_HP: u16 = 0xCCD7;
 /// `wEnemySubstituteHP` ($CCD8; ETAP R12).
 pub const W_ENEMY_SUBSTITUTE_HP: u16 = 0xCCD8;
+/// `wTempPic` ($C6E8; `PIC_SIZE` kafelków 2bpp, unia z `wOverworldMap`; ETAP R15).
+pub const W_TEMP_PIC: u16 = 0xC6E8;
+/// `wChangeMonPicEnemyTurnSpecies` ($CEE9; ETAP R15).
+pub const W_CHANGE_MON_PIC_ENEMY_TURN_SPECIES: u16 = 0xCEE9;
+/// `wChangeMonPicPlayerTurnSpecies` ($CEEA; ETAP R15).
+pub const W_CHANGE_MON_PIC_PLAYER_TURN_SPECIES: u16 = 0xCEEA;
 
 /// Wszystkie etykiety modułu z adresami — do [`crate::mem::Gb::address_of`] (stan startowy, kolumny trace'u).
 pub const LABELS: &[(&str, u16)] = &[
@@ -992,4 +998,13 @@ pub const LABELS: &[(&str, u16)] = &[
     ("wDayCareMonExp", W_DAY_CARE_MON_EXP),
     ("wPlayerSubstituteHP", W_PLAYER_SUBSTITUTE_HP),
     ("wEnemySubstituteHP", W_ENEMY_SUBSTITUTE_HP),
+    ("wTempPic", W_TEMP_PIC),
+    (
+        "wChangeMonPicEnemyTurnSpecies",
+        W_CHANGE_MON_PIC_ENEMY_TURN_SPECIES,
+    ),
+    (
+        "wChangeMonPicPlayerTurnSpecies",
+        W_CHANGE_MON_PIC_PLAYER_TURN_SPECIES,
+    ),
 ];

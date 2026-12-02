@@ -90,9 +90,9 @@ use crate::ram::{
 };
 
 /// `vFrontPic` (`vChars2`, kafelek 0).
-const V_FRONT_PIC: u16 = V_CHARS2;
+pub(crate) const V_FRONT_PIC: u16 = V_CHARS2;
 /// `vBackPic` (`vFrontPic` + 7 × 7 kafelków).
-const V_BACK_PIC: u16 = V_CHARS2 + 49;
+pub(crate) const V_BACK_PIC: u16 = V_CHARS2 + 49;
 /// `wShadowOAM`.
 const SHADOW_OAM: u16 = 0xC300;
 /// `hSlideAmount` / `hOAMTile` / `hBaseTileID` ($FF8B).
@@ -541,8 +541,41 @@ async fn slide_player_and_enemy_silhouettes_on_screen(gb: &mut Gb) -> GameResult
 /// Obrazki Pokémonów — razem z tabeli pomiaru (`home::pomiary::BACK_UNCOMPRESS_FRAMES`, D66).
 const BACK_PIC_FRAMES: &[(&str, u8, u8)] = &[("RED", 14, 1)];
 
-/// Przerwania VBlank w dekompresji i powiększaniu obrazka z tyłu `name` (0 dla nieznanego).
+/// Procedury dekompresji i powiększania obrazka (`home/uncompress.asm`, `engine/battle/scale_sprites.asm`,
+/// `UncompressMonSprite` z `home/pics.asm`) — etykiety wyroczni `# pc` w [`back_pic_uncompress`] (ETAP R15).
+const UNCOMPRESS_LABELS: &[&str] = &[
+    "UncompressMonSprite",
+    "UncompressSpriteData",
+    "_UncompressSpriteData",
+    "UncompressSpriteDataLoop",
+    "MoveToNextBufferPosition",
+    "WriteSpriteBitsToBuffer",
+    "ReadNextInputBit",
+    "ReadNextInputByte",
+    "UnpackSprite",
+    "SpriteDifferentialDecode",
+    "DifferentialDecodeNybble",
+    "XorSpriteChunks",
+    "ReverseNybble",
+    "ResetSpriteBufferPointers",
+    "StoreSpriteOutputPointer",
+    "ScaleSpriteByTwo",
+    "ScaleFirstThreeSpriteColumnsByTwo",
+    "ScaleLastSpriteColumnByTwo",
+    "ScalePixelsByTwo",
+];
+
+/// Przerwania VBlank w dekompresji i powiększaniu obrazka z tyłu `name` (0 dla nieznanego). W testach zgodności
+/// liczba z wyroczni `# pc` (kolejne klatki z etykietą procedury dekompresji): czas zależy od fazy klatki, w której
+/// praca się zaczyna (ETAP R15: obrazek gracza narysowany od nowa po zastępcy — 14 zamiast 15 klatek); w grze z tabeli
+/// pomiaru (D49, D66).
 async fn back_pic_uncompress(gb: &mut Gb, name: &str) {
+    if gb.vblank_labels.is_some() && back_pic_uncompress_oracle(gb) {
+        while back_pic_uncompress_oracle(gb) {
+            vblank_interrupt(gb).await;
+        }
+        return;
+    }
     let frames = BACK_PIC_FRAMES
         .iter()
         .find(|(n, ..)| *n == name)
@@ -557,6 +590,14 @@ async fn back_pic_uncompress(gb: &mut Gb, name: &str) {
     for _ in 0..frames {
         vblank_interrupt(gb).await;
     }
+}
+
+/// Czy wyrocznia `# pc` bieżącej klatki wskazuje procedurę dekompresji ([`UNCOMPRESS_LABELS`]).
+fn back_pic_uncompress_oracle(gb: &Gb) -> bool {
+    crate::home::update_sprites::oracle(gb).is_some_and(|(label, ..)| {
+        let base = label.split('.').next().unwrap_or("");
+        UNCOMPRESS_LABELS.contains(&base)
+    })
 }
 
 /// Przerwania VBlank w `InterlaceMergeSpriteBuffers` obrazka z tyłu `name`.
@@ -615,7 +656,7 @@ async fn load_player_back_pic(gb: &mut Gb) {
 ///
 /// # Uproszczenia
 /// Jak [`load_player_back_pic`].
-async fn load_mon_back_pic(gb: &mut Gb) {
+pub(crate) async fn load_mon_back_pic(gb: &mut Gb) {
     let species = gb.r8(W_BATTLE_MON_SPECIES2);
     gb.wram.cur_party_species = species;
     clear_screen_area(gb, coord(1, 5), 7, 8);
@@ -1094,7 +1135,13 @@ async fn draw_player_hud_and_hp_bar_split(gb: &mut Gb, vblank: HudVblank) {
         W_LOADED_MON_LEVEL,
         W_BATTLE_MON_PP - W_BATTLE_MON_LEVEL,
     );
-    if !print_status_condition_not_fainted(gb, W_LOADED_MON_STATUS, coord(15, 8)) {
+    // ETAP R15: VBlank bywa na wejściu do `PrintStatusConditionNotFainted` (HL = (15, 8)) albo po powrocie (`pop hl`,
+    // HL = (14, 8)); wyrocznie `# pc`, w grze bez.
+    crate::home::update_sprites::work_vblank_at_hl(gb, "PrintStatusConditionNotFainted", coord(15, 8), false)
+        .await;
+    let status_printed = print_status_condition_not_fainted(gb, W_LOADED_MON_STATUS, coord(15, 8));
+    crate::home::update_sprites::work_vblank_at_hl(gb, "DrawPlayerHUDAndHPBar", coord(14, 8), false).await;
+    if !status_printed {
         let level = gb.r8(W_LOADED_MON_LEVEL);
         print_level(gb, coord(14, 8), level);
     }
@@ -1153,6 +1200,8 @@ fn draw_enemy_hud(gb: &mut Gb) {
 async fn draw_enemy_hud_level_vblank(gb: &mut Gb) {
     if draw_enemy_hud_head(gb) {
         crate::home::update_sprites::work_vblank_at_hl(gb, "PrintLevel", coord(4, 1), false).await;
+        let level = gb.r8(W_ENEMY_MON_LEVEL);
+        print_enemy_level_common_vblank(gb, level).await;
         print_enemy_level(gb);
     }
 }
@@ -1209,8 +1258,19 @@ async fn draw_enemy_hud_split(gb: &mut Gb) {
     if !print_status_condition_not_fainted(gb, W_ENEMY_MON_STATUS, coord(5, 1)) {
         let level = gb.r8(W_ENEMY_MON_LEVEL);
         gb.w8(W_LOADED_MON_LEVEL, level);
+        print_enemy_level_common_vblank(gb, level).await;
         print_level(gb, coord(4, 1), level);
     }
+}
+
+/// VBlank w `PrintLevelCommon` HUD-u przeciwnika — po `<LV>` i zapisie `wTempByteValue`, przed `PrintNumber`
+/// (HL = (5, 1); wyrocznia `# pc`; w grze bez; ETAP R15).
+async fn print_enemy_level_common_vblank(gb: &mut Gb, level: u8) {
+    if level < 100 {
+        poke(gb, coord(4, 1), 0x6E); // <LV>
+    }
+    gb.w8(W_TEMP_BYTE_VALUE, level);
+    crate::home::update_sprites::work_vblank_at_hl(gb, "PrintLevelCommon", coord(5, 1), false).await;
 }
 
 /// Druga część [`draw_enemy_hud_and_hp_bar`]: pasek HP i jego kolor.

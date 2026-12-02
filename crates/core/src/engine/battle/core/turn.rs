@@ -3,7 +3,10 @@
 //! wznowienia tury po Bide/Thrash/wiązaniu/Rage, kolejne trafienia ataków wielokrotnych, `HandleBuildingRage`;
 //! ETAP R14: powrót do `Check…NeedsToChargeUp` po Mirror Move i Metronome, menu MIMIC, „instead,”.
 
-use crate::engine::battle::animations::play_move_animation;
+use crate::engine::battle::animations::{
+    hide_substitute_show_mon_anim, hide_substitute_show_mon_anim_turn_flipped, play_move_animation,
+    reshow_substitute_anim,
+};
 use crate::engine::battle::consts::{
     ATTACK_DOWN1_EFFECT, ATTACK_DOWN2_EFFECT, CHARGE_EFFECT, COUNTER, DRAGON_RAGE, DRAIN_HP_EFFECT,
     DREAM_EATER_EFFECT, EFFECT_1E, EFFECTIVE, EXPLODE_EFFECT, EXPLOSION, FIGHTING, FLY_EFFECT, GHOST,
@@ -53,6 +56,7 @@ use crate::ram::{
     W_PLAYER_USED_MOVE, W_STRING_BUFFER, W_WHICH_POKEMON,
 };
 use crate::ram::{W_ENEMY_MON_ATTACK_MOD, W_PLAYER_MON_ATTACK_MOD};
+use crate::ram::{W_ENEMY_MOVE_EFFECT, W_ENEMY_SUBSTITUTE_HP, W_PLAYER_MOVE_EFFECT, W_PLAYER_SUBSTITUTE_HP};
 
 /// `wPartyMon1PP`.
 const W_PARTY_MON1_PP: u16 = 0xD188;
@@ -643,7 +647,13 @@ pub(super) async fn get_move_name_vblank(gb: &mut Gb, id: u8, count: Option<u8>)
         work_vblank(gb, false).await;
     }
     gb.w8(W_MOVE_TYPE, id); // wNamedObjectIndex
-    if at(gb, true, id) {
+    // ETAP R15: także `.otherEntries` przed przeszukaniem listy (B jeszcze sprzed `GetName`: licznik ruchów albo 0
+    // po `CopyData` w `GetCurrentMove`).
+    let other_entries = crate::home::update_sprites::oracle(gb).is_some_and(|(label, _, regs)| {
+        label == "GetName.otherEntries"
+            && regs.is_none_or(|(bc, _, _)| bc.to_be_bytes()[0] == count.unwrap_or(0))
+    });
+    if other_entries || at(gb, true, id) {
         work_vblank(gb, false).await;
     }
     get_move_name_copy_split(gb, id).await;
@@ -662,6 +672,10 @@ fn get_move_name_copy(gb: &mut Gb, id: u8) {
 
 /// Adres listy `MoveNames` w ROM-ie (`$2C:4000`, `pokered.sym`) — do rozpoznania kopii nazwy w wyroczni `# pc`.
 const MOVE_NAMES_ADDRESS: u16 = 0x4000;
+
+/// Adres tabeli `Moves` w ROM-ie (`$0E:4000`, `pokered.sym`) — do rozpoznania kopii danych ruchu w wyroczni `# pc`
+/// (ETAP R15).
+const MOVES_ADDRESS: u16 = 0x4000;
 
 /// Adres nazwy ruchu `id` w `MoveNames` (nazwy po kolei, każda z `@`).
 fn move_name_address(gb: &Gb, id: u8) -> u16 {
@@ -854,7 +868,13 @@ pub async fn get_current_move(gb: &mut Gb) {
         .unwrap_or_default();
     add_n_times_vblank(gb, Some(dest)).await;
     gb.wram.naming_screen_name_length = gb.data.pokemon.moves_bank; // wBuffer
-    gb.copy_bytes_to(dest, &data);
+    let source = MOVES_ADDRESS.wrapping_add(u16::from(id.wrapping_sub(1)).wrapping_mul(6));
+    for (i, byte) in (0_u16..).zip(data) {
+        gb.w8(dest + i, byte);
+        // ETAP R15: VBlank bywa w `CopyData` z `FarCopyData` po zapisie bajtu (`+2`, HL = źródło + i + 1;
+        // wyrocznia `# pc`; w grze bez).
+        work_vblank_at_hl(gb, "CopyData", source.wrapping_add(i + 1), false).await;
+    }
     // ETAP R12: VBlank bywa po `FarCopyData`, przed `GetName` (wyrocznia `# pc`; w grze bez).
     work_vblank_at(gb, "GetCurrentMove.selected", false).await;
     get_move_name_vblank(gb, id, None).await;
@@ -964,9 +984,6 @@ enum Tail {
 /// # Zgodność ze sprzętem
 /// Druga tura ruchu dwuturowego zdejmuje `CHARGING_UP` i `INVULNERABLE`; pełny paraliż albo rana w siebie w turze
 /// ładowania zdejmuje tylko `CHARGING_UP` — Fly/Dig zostaje nietykalny do końca walki (błąd oryginału).
-///
-/// # Uproszczenia
-/// Substitute i Transform — R15 (zapis w konsoli).
 ///
 /// # Errors
 /// Soft reset w tekstach.
@@ -1247,7 +1264,7 @@ async fn execute_move_tail(gb: &mut Gb, enemy: bool, entry: Resume) -> GameResul
                 W_PLAYER_BATTLE_STATUS2
             };
             if bit(gb, own_status2, HAS_SUBSTITUTE_UP) {
-                gb.port.log("[R15] HideSubstituteShowMonAnim — kolejny etap");
+                hide_substitute_show_mon_anim(gb).await;
             }
             gb.w8(W_ANIMATION_TYPE, animation);
             let id = gb.r8(move_data(gb));
@@ -1259,7 +1276,7 @@ async fn execute_move_tail(gb: &mut Gb, enemy: bool, entry: Resume) -> GameResul
                 draw_player_hud_and_hp_bar(gb).await;
             }
             if bit(gb, own_status2, HAS_SUBSTITUTE_UP) {
-                gb.port.log("[R15] ReshowSubstituteAnim — kolejny etap");
+                reshow_substitute_anim(gb).await;
             }
         } else {
             // PlayerCheckIfFlyOrChargeEffect
@@ -1293,7 +1310,7 @@ async fn execute_move_tail(gb: &mut Gb, enemy: bool, entry: Resume) -> GameResul
                 return Ok(Tail::Done(execute_move_done(gb)));
             }
         } else {
-            apply_attack(gb).await;
+            apply_attack(gb).await?;
             print_critical_ohko_text(gb).await?;
             display_effectiveness(gb).await?;
             gb.w8(W_MOVE_DIDNT_MISS, 1);
@@ -1892,9 +1909,9 @@ fn calc_hit_chance(gb: &mut Gb) {
 /// `engine/battle/core.asm` → `ApplyAttackToEnemyPokemon`, `ApplyDamageToEnemyPokemon`, `ApplyAttackToPlayerPokemon`,
 /// `ApplyDamageToPlayerPokemon`, `ApplyAttackTo*PokemonDone`.
 ///
-/// # Uproszczenia
-/// Substitute (`AttackSubstitute`) — R15.
-async fn apply_attack(gb: &mut Gb) {
+/// # Errors
+/// Soft reset w tekstach `AttackSubstitute`.
+async fn apply_attack(gb: &mut Gb) -> GameResult {
     let enemy = enemy_turn(gb);
     let data = move_data(gb);
     let effect = gb.r8(data + MOVE_EFFECT);
@@ -1927,21 +1944,21 @@ async fn apply_attack(gb: &mut Gb) {
         gb.w16be(W_DAMAGE, u16::from(b));
     } else if effect != OHKO_EFFECT && gb.r8(data + MOVE_POWER) == 0 {
         draw_huds_and_hp_bars(gb).await;
-        return;
+        return Ok(());
     }
-    apply_damage_to_pokemon(gb, enemy).await;
+    apply_damage_to_pokemon(gb, enemy).await
 }
 
 /// Odejmuje `wDamage` od HP Pokémona gracza (`to_player`) albo przeciwnika (przy przekroczeniu HP `wDamage` = HP
-/// sprzed ataku), animuje pasek i rysuje oba HUD-y.
+/// sprzed ataku), animuje pasek i rysuje oba HUD-y; cel z zastępcą — [`attack_substitute`].
 ///
 /// # Źródło asm
 /// `engine/battle/core.asm` → `ApplyDamageToEnemyPokemon`, `ApplyDamageToPlayerPokemon`,
 /// `ApplyAttackToEnemyPokemonDone`, `ApplyAttackToPlayerPokemonDone`.
 ///
-/// # Uproszczenia
-/// Substitute (`AttackSubstitute`) — R15 (zapis w konsoli).
-pub(super) async fn apply_damage_to_pokemon(gb: &mut Gb, to_player: bool) {
+/// # Errors
+/// Soft reset w tekstach `AttackSubstitute`.
+pub(super) async fn apply_damage_to_pokemon(gb: &mut Gb, to_player: bool) -> GameResult {
     let (target_hp, target_max) = if to_player {
         (W_BATTLE_MON_HP, W_BATTLE_MON_MAX_HP)
     } else {
@@ -1950,7 +1967,7 @@ pub(super) async fn apply_damage_to_pokemon(gb: &mut Gb, to_player: bool) {
     let damage = gb.r16be(W_DAMAGE);
     if damage == 0 {
         draw_huds_and_hp_bars(gb).await;
-        return;
+        return Ok(());
     }
     let substitute = bit(
         gb,
@@ -1962,8 +1979,7 @@ pub(super) async fn apply_damage_to_pokemon(gb: &mut Gb, to_player: bool) {
         HAS_SUBSTITUTE_UP,
     );
     if substitute {
-        gb.port.log("[R15] AttackSubstitute — kolejny etap");
-        return;
+        return attack_substitute(gb).await;
     }
     let old = gb.r16be(target_hp);
     gb.w8(W_HP_BAR_OLD_HP, old.to_le_bytes()[0]);
@@ -1986,6 +2002,50 @@ pub(super) async fn apply_damage_to_pokemon(gb: &mut Gb, to_player: bool) {
     gb.w8(W_HP_BAR_TYPE, kind);
     update_hp_bar2(gb, hl).await;
     draw_huds_and_hp_bars(gb).await;
+    Ok(())
+}
+
+/// Obrażenia trafiają w zastępcę strony przeciwnej do `hWhoseTurn`: „The SUBSTITUTE took damage…”; obrażenia ponad
+/// $FF albo większe od jego HP — „…SUBSTITUTE broke!”, zjazd zastępcy, wyzerowany efekt ruchu atakującego i HUD-y.
+///
+/// # Źródło asm
+/// `engine/battle/core.asm` → `AttackSubstitute` (`.applyDamageToSubstitute`, `.substituteBroke`, `.nullifyEffect`),
+/// `SubstituteTookDamageText`, `SubstituteBrokeText`.
+///
+/// # Zgodność ze sprzętem
+/// Jak w oryginale: zastępca wybierany według `hWhoseTurn`, więc rana w siebie i odrzut Jump Kick trafiają
+/// w zastępcę przeciwnika; po zniszczeniu `wDamage` się nie zmienia; HP zastępcy równe obrażeniom daje zastępcę
+/// z 0 HP (`ret nc`), bez rysowania HUD-ów.
+///
+/// # Errors
+/// Soft reset w tekstach.
+async fn attack_substitute(gb: &mut Gb) -> GameResult {
+    print_far(gb, &["_SubstituteTookDamageText"]).await?;
+    let (substitute_hp, status2) = if gb.r8(H_WHOSE_TURN) == 0 {
+        (W_ENEMY_SUBSTITUTE_HP, W_ENEMY_BATTLE_STATUS2)
+    } else {
+        (W_PLAYER_SUBSTITUTE_HP, W_PLAYER_BATTLE_STATUS2)
+    };
+    let [high, low] = gb.r16be(W_DAMAGE).to_be_bytes();
+    if high == 0 {
+        let (left, broke) = gb.r8(substitute_hp).overflowing_sub(low);
+        gb.w8(substitute_hp, left);
+        if !broke {
+            return Ok(());
+        }
+    }
+    let value = gb.r8(status2);
+    gb.w8(status2, value & !(1 << HAS_SUBSTITUTE_UP));
+    print_far(gb, &["_SubstituteBrokeText"]).await?;
+    hide_substitute_show_mon_anim_turn_flipped(gb).await;
+    let effect = if gb.r8(H_WHOSE_TURN) == 0 {
+        W_PLAYER_MOVE_EFFECT
+    } else {
+        W_ENEMY_MOVE_EFFECT
+    };
+    gb.w8(effect, 0);
+    draw_huds_and_hp_bars(gb).await;
+    Ok(())
 }
 
 /// `PrintCriticalOHKOText`: „Critical hit!” / „One-hit KO!”, potem zawsze 20 klatek.
@@ -2071,8 +2131,7 @@ async fn print_move_failure_text(gb: &mut Gb) -> GameResult {
     print_far(gb, &["_KeptGoingAndCrashedText"]).await?;
     crate::engine::battle::animations::shake_screen_horizontally(gb, 4).await;
     let enemy = enemy_turn(gb);
-    apply_damage_to_pokemon(gb, !enemy).await;
-    Ok(())
+    apply_damage_to_pokemon(gb, !enemy).await
 }
 
 /// Omdlenie przeciwnika w walce z dzikim Pokémonem: zsunięcie obrazka, tekst, doświadczenie.

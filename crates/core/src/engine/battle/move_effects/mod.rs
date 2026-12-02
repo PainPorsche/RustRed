@@ -1,5 +1,5 @@
 //! `engine/battle/move_effects/`: efekty ruchów w osobnych plikach pokered (ETAP R11: paraliż, Leech Seed; ETAP R12:
-//! efekty jednoturowe).
+//! efekty jednoturowe; ETAP R15: Substitute, Transform).
 
 pub mod conversion;
 pub mod drain_hp;
@@ -13,3 +13,5 @@ pub mod paralyze;
 pub mod pay_day;
 pub mod recoil;
 pub mod reflect_light_screen;
+pub mod substitute;
+pub mod transform;

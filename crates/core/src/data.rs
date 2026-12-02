@@ -192,6 +192,10 @@ pub struct AnimData {
     pub tiles0: Vec<Tile>,
     /// `MoveAnimationTiles1`.
     pub tiles1: Vec<Tile>,
+    /// `MonsterSprite` (`gfx/sprites/monster.png`): kafelki 0–3 przodem, 4–7 tyłem (`AnimationSubstitute`, ETAP R15).
+    pub monster_sprite: Vec<Tile>,
+    /// `MinimizedMonSprite` (`engine/battle/animations.asm`): 5 wierszy 1bpp (`AnimationMinimizeMon`, ETAP R15).
+    pub minimized_mon_sprite: Vec<u8>,
 }
 
 /// Statystyki bazowe gatunku (`base_stats/*.asm`, nagłówek kopiowany przez `GetMonHeader`).
