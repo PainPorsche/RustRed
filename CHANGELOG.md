@@ -6,6 +6,18 @@
 
 ### [Unreleased]
 
+#### Dodano
+- ETAP R13: ruchy wieloturowe — Wrap i inne ruchy wiążące (2–5 ataków, przeciwnik „can't move!”, te same obrażenia
+  w kolejnych turach), Thrash i Petal Dance (2–3 tury bez menu, potem dezorientacja), Bide (2–3 tury, „unleashed
+  energy!”, podwójne zebrane obrażenia, chybienie przy zerze), Rage (szał do końca walki, „RAGE is building!” i wzrost
+  ataku po trafieniu), ruchy dwuturowe (Fly i Dig z nietykalnością, Solar Beam, Skull Bash, Sky Attack, Razor Wind
+  z tekstami ładowania, druga tura bez menu), ataki wielokrotne (Double Kick, Twineedle z trucizną, Fury Attack i inne
+  2–5 trafień, „Hit the enemy X times!”). Klatka w klatkę: trzy nowe golden trace'y. Opis:
+  [docs/etapy/ETAP-R13.md](docs/etapy/ETAP-R13.md).
+
+#### Poprawiono
+- Koniec ruchu przeciwnika nie zeruje już `wActionResultOrTookBattleTurn` (jak `ExecuteEnemyMoveDone` w oryginale).
+
 ### [0.6.0] - 2026-12-02
 
 #### Dodano
@@ -251,6 +263,19 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 ## Wersja ENG
 
 ### [Unreleased]
+
+#### Added
+- Stage R13: multi-turn moves — Wrap and other trapping moves (2–5 attacks, the opponent “can't move!”, the same
+  damage on later turns), Thrash and Petal Dance (2–3 turns without the menu, then confusion), Bide (2–3 turns,
+  “unleashed energy!”, double the stored damage, a miss at zero), Rage (rage until the end of the battle, “RAGE is
+  building!” and an attack boost when hit), two-turn moves (Fly and Dig with invulnerability, Solar Beam, Skull Bash,
+  Sky Attack, Razor Wind with charge texts, second turn without the menu), multi-hit attacks (Double Kick, Twineedle
+  with poison, Fury Attack and other 2–5 hit moves, “Hit the enemy X times!”). Frame by frame: three new golden
+  traces. Details (Polish): [docs/etapy/ETAP-R13.md](docs/etapy/ETAP-R13.md).
+
+#### Fixed
+- The end of the opponent's move no longer clears `wActionResultOrTookBattleTurn` (like `ExecuteEnemyMoveDone` in
+  the original).
 
 ### [0.6.0] - 2026-12-02
 

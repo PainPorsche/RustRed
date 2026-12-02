@@ -98,9 +98,10 @@ kolejności z raportu po R3 (R4–R12); właściciel nie zatwierdził jej formal
     Teleport/Roar/Whirlwind; zamiana ruchów w walce (SELECT); długości `SFX_DAMAGE`, `SFX_SUPER_EFFECTIVE`,
     `SFX_NOT_VERY_EFFECTIVE`. Substitute przeniesiony do R14 (D75, D76). — commit `a02890b` + dokumentacja, raport
     [etapy/ETAP-R12.md](etapy/ETAP-R12.md).
-13. [ ] **R13 — Ruchy wieloturowe** (D74, D76; do D74 część R12). Wrap i ruchy wiążące, Thrash / Petal Dance,
+13. [x] **R13 — Ruchy wieloturowe** (D74, D76, D77; do D74 część R12). Wrap i ruchy wiążące, Thrash / Petal Dance,
     Bide, Rage, ruchy dwuturowe (Fly, Dig, Solar Beam, Skull Bash, Sky Attack, Razor Wind), ataki wielokrotne
     (Double Kick, Twineedle, 2–5 trafień); gałęzie `CheckPlayerStatusConditions` skaczące do innych miejsc tury.
+    — commit `cd62f50` + dokumentacja, raport [etapy/ETAP-R13.md](etapy/ETAP-R13.md).
 14. [ ] **R14 — Ruchy kopiujące i Substitute** (D76; do D76 część R13). Mirror Move, Metronome, Transform, MIMIC,
     nieposłuszeństwo (`CheckForDisobedience`), Substitute z animacjami obrazka (`AttackSubstitute`,
     `HideSubstituteShowMonAnim`, `ReshowSubstituteAnim`, D75).
