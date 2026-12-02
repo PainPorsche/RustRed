@@ -105,10 +105,10 @@ kolejności z raportu po R3 (R4–R12); właściciel nie zatwierdził jej formal
 14. [x] **R14 — Ruchy kopiujące i nieposłuszeństwo** (D76, D78; do D76 część R13). Mirror Move, Metronome
     (powrót do `Check…NeedsToChargeUp`), MIMIC (menu ruchów przeciwnika), nieposłuszeństwo (`CheckForDisobedience`).
     — commit `df893e1` + dokumentacja, raport [etapy/ETAP-R14.md](etapy/ETAP-R14.md).
-15. [ ] **R15 — Transform i Substitute** (D78; do D78 część R14). `TransformEffect` (kopia gatunku, typów, statystyk,
-    ruchów z PP 5, `AnimationTransformMon`/`ChangeMonPic`), Substitute (`SubstituteEffect`, `AnimationSubstitute`
-    z `MonsterSprite`, `AttackSubstitute`, `HideSubstituteShowMonAnim`, `ReshowSubstituteAnim`, Minimize przy
-    Substitute, D75).
+15. [x] **R15 — Transform i Substitute** (D78, D79; do D78 część R14). `TransformEffect` (kopia gatunku, typów,
+    statystyk, ruchów z PP 5, `AnimationTransformMon`/`ChangeMonPic`), Substitute (`SubstituteEffect`,
+    `AnimationSubstitute` z `MonsterSprite`, `AttackSubstitute`, `HideSubstituteShowMonAnim`, `ReshowSubstituteAnim`,
+    Minimize przy Substitute, D75). — commit `22b1363` + dokumentacja, raport [etapy/ETAP-R15.md](etapy/ETAP-R15.md).
 16. [ ] **R16 — Nauka ruchu i ewolucja** (D69; do D69 część R10). `LearnMoveFromLevelUp` (z zapomnieniem ruchu),
     `EvolutionAfterBattle`/`EvolveMon` (animacja ewolucji, przerwanie B); trace z awansem poziomu.
 17. [ ] **R17 — Animacje ataków i PORSCHE** (D68: R11; dawniej R9c). Animacje z włączonymi animacjami: efekty specjalne

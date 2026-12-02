@@ -1,16 +1,20 @@
 # RustRed — postęp i zasady pracy (przekazanie do nowej sesji)
 
-Stan na 2026-12-02 (po R14, wydanie v0.8.0 z R14; wcześniej v0.7.0 — R13, v0.6.0 — R12, v0.5.0 — R11, v0.4.x — R9, R10,
+Stan na 2026-12-02 (po R15, niewydany; wydanie v0.8.0 z R14; wcześniej v0.7.0 — R13, v0.6.0 — R12, v0.5.0 — R11, v0.4.x — R9, R10,
 procesy D71 i D72). Plan kroków ze statusami: [PLAN.md](PLAN.md). Sprawdzone: `cargo test --workspace` z `POKERED_DIR`
-i na czystym klonie pokered → 223 testy, 0 nieudanych; clippy (z cechami i bez), rustdoc, fmt, `cargo deny`,
+i na czystym klonie pokered → 228 testów, 0 nieudanych; clippy (z cechami i bez), rustdoc, fmt, `cargo deny`,
 `cargo audit`, gitleaks bez uwag.
 
 ## Stan
 
+**ETAP R15 (Transform i Substitute) jest UKOŃCZONY**: kod `22b1363`, raport [etapy/ETAP-R15.md](etapy/ETAP-R15.md);
+228 testów, 36 golden (nowe `dziki_substytut` 8729, `dziki_transform` 4356 klatek); D79 (`wTempPic` w unii
+z `wOverworldMap`, czas dekompresji obrazka z wyroczni, nowe miejsca VBlank). Następny krok: **R16 — nauka ruchu
+i ewolucja** (czeka na „dalej”); wydanie z R15 — na prośbę właściciela.
+
 **ETAP R14 (ruchy kopiujące i nieposłuszeństwo) jest UKOŃCZONY**: kod `df893e1`, raport
 [etapy/ETAP-R14.md](etapy/ETAP-R14.md); 223 testy, 34 golden (nowe `dziki_kopiujace` 9211, `dziki_nieposluszenstwo` 8557
-klatek); D78 (Transform i Substitute → R15, dalsze kroki +1). Następny krok: **R15 — Transform i Substitute**
-(czeka na „dalej”).
+klatek); D78 (Transform i Substitute → R15, dalsze kroki +1).
 
 **ETAP R13 (ruchy wieloturowe) jest UKOŃCZONY**: kod `cd62f50`, raport [etapy/ETAP-R13.md](etapy/ETAP-R13.md);
 221 testów, 32 golden (nowe `dziki_wiazanie` 9159, `dziki_dwuturowe` 4819, `dziki_wielokrotne` 9831 klatek); D77
@@ -63,7 +67,7 @@ Windows/Linux.
 | 11, 17, 20 | kolejka „Następne kroki gry” + „Następna interakcja” | ❌ brak (wymaga intra i fabuły) | R22 |
 | 12 | powiększenie domyślnie 3×, zmiana w Ustawieniach | ✅ | — |
 | 13 | nakładka debugowania F1 | ❌ brak | R22 |
-| 16 | Dzika walka przez `TryDoWildEncounter` | ✅ etykietka pod ekranem (`tools::force_wild_encounter`; tura do zwycięstwa — R9; statusy — R11; efekty jednoturowe — R12; wieloturowe — R13; kopiujące i nieposłuszeństwo — R14; Transform, Substitute — R15, niezrobione) | — |
+| 16 | Dzika walka przez `TryDoWildEncounter` | ✅ etykietka pod ekranem (`tools::force_wild_encounter`; tura do zwycięstwa — R9; statusy — R11; efekty jednoturowe — R12; wieloturowe — R13; kopiujące i nieposłuszeństwo — R14; Transform, Substitute — R15) | — |
 | 17+ | „Następny przeciwnik” (trenerzy w lokacji) | ❌ brak | R19 |
 | 18 | Następny dziki — trawy bieżącej mapy w kółko | ✅ etykietka pod ekranem (`tools::next_grass`) | — |
 | 19, E1–E9 | edytor save'ów | ❌ brak | R22 |
@@ -214,8 +218,13 @@ Pełna lista z uzasadnieniami: [DECYZJE.md](DECYZJE.md) (D1–D51) i [DECYZJE-ME
   nap!”), Mirror Move i Metronome przeciwnika (dzikie Pokémony z Route 1 ich nie znają), MIMIC przeciwnika i w walce
   przez kabel, Metronome losujący Mirror Move, Transform albo Substitute (te dwa — R15, zapis w konsoli), awans
   poziomu po walce z ruchem kopiującym (trace kończy się na tekście EXP, D78).
-- Nieprzeniesione: skrypty map poza pokojem Reda, Pallet Town i laboratorium (R20: paczka, Pokédex, mama), Transform
-  i Substitute (R15), trenerzy (R19, w tym walka z rywalem w laboratorium), dźwięk, rower, Surf, lot, czas pracy przy wyłączonym LCD.
+- R15: nowe miejsca VBlank (D79) i czas dekompresji obrazka z wyroczni działają tylko w testach; w grze czas
+  z tabeli pomiaru (obrazek narysowany od nowa po zastępcy bywa o klatkę krótszy niż przy wypuszczeniu). Bez
+  trace'u: Transform i Substitute przeciwnika (dzikie Pokémony z Route 1 ich nie znają; trenerzy — R19), Transform
+  na zastępcę przeciwnika, Transform przy włączonych animacjach (efekty specjalne animacji — R17), zastępca
+  z 0 HP (HP równe ćwiartce), odświeżenie obrazka przeciwnika z zastępcą po ekranie statusu w menu drużyny (R18),
+  koniec walki z zastępcą albo po Transform (trace `dziki_transform` kończy się na tekście EXP).
+- Nieprzeniesione: skrypty map poza pokojem Reda, Pallet Town i laboratorium (R20: paczka, Pokédex, mama), trenerzy (R19, w tym walka z rywalem w laboratorium), dźwięk, rower, Surf, lot, czas pracy przy wyłączonym LCD.
 - Tylko wersja Red: `_RED` na stałe w parserze; wybór Red/Blue — zadanie dodatkowe RB (D62, z R9).
 - Tryb PAIN/PORSCHE, zapis/odczyt `.sav`, Walkthrough, nakładka F1, kolejka kroków, edytor save'ów, osobne okno —
   jeszcze nie ma (kroki 9, 11, 12).

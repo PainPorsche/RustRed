@@ -6,6 +6,13 @@
 
 ### [Unreleased]
 
+#### Dodano
+- ETAP R15: Transform i Substitute — Substitute (zastępca za ¼ maksymalnego HP, „It created a SUBSTITUTE!”, „has
+  a SUBSTITUTE!”, „Too weak to make a SUBSTITUTE!”, obrażenia w zastępcę „took damage for…”, „SUBSTITUTE broke!”,
+  mały sprite zastępcy zamiast obrazka, chowanie i pokazywanie zastępcy przy ruchach i Minimize), Transform (kopia
+  gatunku, typów, ruchów z PP 5, statystyk i modyfikatorów celu, obrazek gatunku przeciwnika, „transformed into …!”).
+  Klatka w klatkę: dwa nowe golden trace'y. Opis: [docs/etapy/ETAP-R15.md](docs/etapy/ETAP-R15.md).
+
 ### [0.8.0] - 2026-12-02
 
 #### Dodano
@@ -278,6 +285,14 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 ## Wersja ENG
 
 ### [Unreleased]
+
+#### Added
+- Stage R15: Transform and Substitute — Substitute (a substitute for ¼ of max HP, “It created a SUBSTITUTE!”, “has
+  a SUBSTITUTE!”, “Too weak to make a SUBSTITUTE!”, damage to the substitute “took damage for…”, “SUBSTITUTE
+  broke!”, the small substitute sprite instead of the picture, hiding and re-showing the substitute around moves and
+  Minimize), Transform (copies the target's species, types, moves with 5 PP, stats and stat modifiers, the opponent's
+  species picture, “transformed into …!”). Frame by frame: two new golden traces. Details (Polish):
+  [docs/etapy/ETAP-R15.md](docs/etapy/ETAP-R15.md).
 
 ### [0.8.0] - 2026-12-02
 
