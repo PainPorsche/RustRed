@@ -17,8 +17,8 @@ workspace = true
 
 [dependencies]
 eframe = { version = "=0.37.0", default-features = false, features = ["glow", "default_fonts", "x11", "wayland"] }
-rustred-asm = { version = "0.6.0", path = "../asm" }
-rustred-core = { version = "0.6.0", path = "../core" }
+rustred-asm = { version = "0.7.0", path = "../asm" }
+rustred-core = { version = "0.7.0", path = "../core" }
 # Lokalne logo (PNG → RGBA) i tryb zrzutów okna.
 png = "0.18.1"
 # „Pobierz dane gry” (D61): jedno pobranie HTTPS archiwum pret/pokered na żądanie, rozpakowanie i weryfikacja SHA-256.

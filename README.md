@@ -13,7 +13,7 @@ RustRed zastępuje projekt PyRed [Hardware] (Python), który służy tylko jako 
 
 ![RustRed — okno w trybie jasnym (PL)](assets/zrzut_pl.png)
 
-> **Stan: ETAP R13 — ruchy wieloturowe (po v0.6.0).** „Odpal grę” włącza konsolę: ekran copyright, logo Game Freak, walka
+> **Stan: ETAP R13 — ruchy wieloturowe (v0.7.0).** „Odpal grę” włącza konsolę: ekran copyright, logo Game Freak, walka
 > Nidorino z Gengarem, ekran tytułowy i menu główne, a po NEW GAME — przemowa profesora Oaka, imiona, pokój Reda, Oak
 > prowadzący do laboratorium i wybór startera. Można chodzić po całym świecie (schody, drzwi, przejścia map, LOKACJE),
 > czytać tabliczki, rozmawiać z NPC, otwierać menu START i OPTION, a w trawie walczyć z dzikimi Pokémonami: uciec albo
@@ -97,7 +97,7 @@ porównującymi pamięć z emulatorem klatka po klatce.
 | R10 | Omdlenie Pokémona gracza i porażka: „blacked out”, połowa pieniędzy, leczenie, powrót do Pokémon Center albo Pallet Town | ✅ 2026-12-01 (v0.4.0) |
 | R11 | Statusy: sen, trucizna, paraliż, oparzenie, zamrożenie, dezorientacja, Leech Seed | ✅ 2026-12-01 (v0.5.0) |
 | R12 | Efekty jednoturowe (Reflect, Haze, leczenie, Pay Day, OHKO i inne) i trucizna poza walką | ✅ 2026-12-02 (v0.6.0) |
-| R13 | Ruchy wieloturowe (Wrap, Thrash, Bide, Rage, Fly, Dig, ataki wielokrotne) | ✅ 2026-12-02 |
+| R13 | Ruchy wieloturowe (Wrap, Thrash, Bide, Rage, Fly, Dig, ataki wielokrotne) | ✅ 2026-12-02 (v0.7.0) |
 | R14 | Ruchy kopiujące (Mirror Move, Metronome, Transform, MIMIC), Substitute, nieposłuszeństwo | planowany |
 | R15 | Nauka ruchu przy awansie i ewolucja | planowany |
 | R16 | Animacje ataków i przyspieszacze PORSCHE (szybkie walki, animacje 4×, A pomija) | planowany |
@@ -222,7 +222,7 @@ RustRed replaces the PyRed [Hardware] project (Python), which serves only as an 
 
 ![RustRed — window in dark mode (EN)](assets/zrzut_en.png)
 
-> **Status: stage R13 — multi-turn moves (after v0.6.0).** “Run game” powers on the console: copyright screen, Game Freak logo,
+> **Status: stage R13 — multi-turn moves (v0.7.0).** “Run game” powers on the console: copyright screen, Game Freak logo,
 > Nidorino vs Gengar fight, title screen and main menu, and after NEW GAME — Professor Oak's speech, names, Red's room,
 > Oak leading you to the lab and choosing a starter. You can walk around the whole world (stairs, doors, map
 > transitions, LOCATIONS), read signs, talk to NPCs, open the START menu and OPTION, and fight wild Pokémon in the
@@ -305,7 +305,7 @@ compare memory with an emulator frame by frame.
 | R10 | The player's Pokémon fainting and losing: “blacked out”, half the money, healing, back to the Pokémon Center or Pallet Town | ✅ 2026-12-01 (v0.4.0) |
 | R11 | Status conditions: sleep, poison, paralysis, burn, freeze, confusion, Leech Seed | ✅ 2026-12-01 (v0.5.0) |
 | R12 | Single-turn move effects (Reflect, Haze, healing, Pay Day, OHKO and more) and poison outside battle | ✅ 2026-12-02 (v0.6.0) |
-| R13 | Multi-turn moves (Wrap, Thrash, Bide, Rage, Fly, Dig, multi-hit attacks) | ✅ 2026-12-02 |
+| R13 | Multi-turn moves (Wrap, Thrash, Bide, Rage, Fly, Dig, multi-hit attacks) | ✅ 2026-12-02 (v0.7.0) |
 | R14 | Copying moves (Mirror Move, Metronome, Transform, MIMIC), Substitute, disobedience | planned |
 | R15 | Learning moves on level-up and evolution | planned |
 | R16 | Attack animations and PORSCHE speed-ups (quick battles, 4× animations, A skips) | planned |

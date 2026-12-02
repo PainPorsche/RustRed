@@ -6,6 +6,8 @@
 
 ### [Unreleased]
 
+### [0.7.0] - 2026-12-02
+
 #### Dodano
 - ETAP R13: ruchy wieloturowe — Wrap i inne ruchy wiążące (2–5 ataków, przeciwnik „can't move!”, te same obrażenia
   w kolejnych turach), Thrash i Petal Dance (2–3 tury bez menu, potem dezorientacja), Bide (2–3 tury, „unleashed
@@ -17,6 +19,7 @@
 
 #### Poprawiono
 - Koniec ruchu przeciwnika nie zeruje już `wActionResultOrTookBattleTurn` (jak `ExecuteEnemyMoveDone` w oryginale).
+- Zależność pośrednia `pin-project-lite` 0.2.19 zamiast wycofanej z crates.io 0.2.18 (`cargo audit`: yanked).
 
 ### [0.6.0] - 2026-12-02
 
@@ -264,6 +267,8 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 
 ### [Unreleased]
 
+### [0.7.0] - 2026-12-02
+
 #### Added
 - Stage R13: multi-turn moves — Wrap and other trapping moves (2–5 attacks, the opponent “can't move!”, the same
   damage on later turns), Thrash and Petal Dance (2–3 turns without the menu, then confusion), Bide (2–3 turns,
@@ -276,6 +281,7 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 #### Fixed
 - The end of the opponent's move no longer clears `wActionResultOrTookBattleTurn` (like `ExecuteEnemyMoveDone` in
   the original).
+- Transitive dependency `pin-project-lite` 0.2.19 instead of 0.2.18, which was yanked from crates.io (`cargo audit`).
 
 ### [0.6.0] - 2026-12-02
 
