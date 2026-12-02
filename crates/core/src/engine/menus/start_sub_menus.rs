@@ -15,7 +15,7 @@ use crate::mem::Gb;
 /// `LoadScreenTilesFromBuffer2`, `LoadTextBoxTilePatterns`, `UpdateSprites`).
 ///
 /// # Uproszczenia
-/// `POKéDEX`, `POKéMON` z drużyną, ITEM, karta trenera i SAVE — kolejne etapy (R8, R20): tu komunikat w konsoli
+/// `POKéDEX`, `POKéMON` z drużyną, ITEM, karta trenera i SAVE — kolejne etapy (R8, R21): tu komunikat w konsoli
 /// i powrót do menu (na Game Boyu otworzyłyby się ich ekrany).
 ///
 /// # Errors
@@ -37,7 +37,7 @@ pub async fn start_sub_menu(gb: &mut Gb, item: u8) -> GameResult {
                 .get(usize::from(item))
                 .copied()
                 .unwrap_or("?");
-            gb.port.log(&format!("[MENU] {name} — kolejny etap (R8/R20)"));
+            gb.port.log(&format!("[MENU] {name} — kolejny etap (R8/R21)"));
         }
     }
     Ok(())

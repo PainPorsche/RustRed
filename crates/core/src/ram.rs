@@ -607,6 +607,8 @@ pub const W_NORMAL_MAX_PP_LIST: u16 = 0xCD78;
 pub const W_USING_PP_UP: u16 = 0xD11E;
 /// `wAudioFadeOutControl` ($CFC7).
 pub const W_AUDIO_FADE_OUT_CONTROL: u16 = 0xCFC7;
+/// `wEnemyMon1PP` ($D8C1): PP pierwszego Pokémona przeciwnika (`IncrementMovePP`, ETAP R14).
+pub const W_ENEMY_MON1_PP: u16 = 0xD8C1;
 /// `wEnemyMon1` ($D8A4).
 pub const W_ENEMY_MON1: u16 = 0xD8A4;
 /// `wPartyMon1Defense` ($D191).
@@ -966,6 +968,7 @@ pub const LABELS: &[(&str, u16)] = &[
     ("wEnemyMonAttackMod", W_ENEMY_MON_ATTACK_MOD),
     ("wPartyMon1Moves", W_PARTY_MON1_MOVES),
     ("wPartyMon1PP", W_PARTY_MON1_PP),
+    ("wEnemyMon1PP", W_ENEMY_MON1_PP),
     ("wPartyMon1Exp", W_PARTY_MON1_EXP),
     ("wPartyMon1HPExp", W_PARTY_MON1_HP_EXP),
     ("wPlayerNumHits", W_PLAYER_NUM_HITS),

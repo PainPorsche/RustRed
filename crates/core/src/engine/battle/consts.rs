@@ -295,6 +295,15 @@ pub const SHRINKING_SQUARE_ANIM: u8 = 0xB0;
 /// `SLIDE_DOWN_ANIM` (ETAP R13).
 pub const SLIDE_DOWN_ANIM: u8 = 0xC0;
 
+/// `BIT_CASCADEBADGE` (`wObtainedBadges`, ETAP R14).
+pub const BIT_CASCADEBADGE: u8 = 1;
+/// `BIT_RAINBOWBADGE` (ETAP R14).
+pub const BIT_RAINBOWBADGE: u8 = 3;
+/// `BIT_MARSHBADGE` (ETAP R14).
+pub const BIT_MARSHBADGE: u8 = 5;
+/// `BIT_EARTHBADGE` (ETAP R14).
+pub const BIT_EARTHBADGE: u8 = 7;
+
 /// Nazwy i wartości wszystkich stałych modułu — do testu zgodności z pokered.
 pub const ALL: &[(&str, u8)] = &[
     ("NO_ADDITIONAL_EFFECT", NO_ADDITIONAL_EFFECT),
@@ -443,4 +452,8 @@ pub const ALL: &[(&str, u8)] = &[
     ("XSTATITEM_DUPLICATE_ANIM", XSTATITEM_DUPLICATE_ANIM),
     ("SHRINKING_SQUARE_ANIM", SHRINKING_SQUARE_ANIM),
     ("SLIDE_DOWN_ANIM", SLIDE_DOWN_ANIM),
+    ("BIT_CASCADEBADGE", BIT_CASCADEBADGE),
+    ("BIT_RAINBOWBADGE", BIT_RAINBOWBADGE),
+    ("BIT_MARSHBADGE", BIT_MARSHBADGE),
+    ("BIT_EARTHBADGE", BIT_EARTHBADGE),
 ];

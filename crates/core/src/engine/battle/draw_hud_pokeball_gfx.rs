@@ -113,6 +113,9 @@ pub fn place_enemy_hud_tiles(gb: &mut Gb) {
 /// [`place_enemy_hud_tiles`] z możliwym VBlank w pętli `PlaceHUDTiles.loop` po kafelku $76 (wyrocznia `# pc`
 /// z HL = zapisany kafelek; w grze bez; ETAP R13).
 pub async fn place_enemy_hud_tiles_split(gb: &mut Gb) {
+    // ETAP R14: VBlank bywa w `callfar PlaceEnemyHUDTiles` (`Bankswitch`, HL = adres procedury $0E:6919; wyrocznia
+    // `# pc`; w grze bez).
+    crate::home::update_sprites::work_vblank_at_hl(gb, "Bankswitch", PLACE_ENEMY_HUD_TILES, false).await;
     let tiles = gb.data.battle.enemy_hud_tiles;
     let hl = coord(1, 2);
     for (i, tile) in (0..).zip(tiles) {
@@ -129,6 +132,9 @@ pub async fn place_enemy_hud_tiles_split(gb: &mut Gb) {
     at = at.wrapping_add(1);
     poke(gb, at, tiles[2]);
 }
+
+/// Adres `PlaceEnemyHUDTiles` ($0E:6919, `pokered.sym`) — HL w `callfar` (wyrocznia `# pc`).
+const PLACE_ENEMY_HUD_TILES: u16 = 0x6919;
 
 /// `PlaceHUDTiles`: $73 nad rogiem, róg, 8 × $76 i trójkąt (`wHUDGraphicsTiles`).
 fn place_hud_tiles(gb: &mut Gb, tiles: [u8; 3], hl: u16, de: u16) {

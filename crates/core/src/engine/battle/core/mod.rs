@@ -1,5 +1,7 @@
 //! `engine/battle/core.asm`: `CopyUncompressedPicToHL` (ETAP R7a: Pokémon na ekranie tytułowym).
 
+pub mod disobedience;
+pub mod mirror_move;
 pub mod status;
 pub mod turn;
 
@@ -143,7 +145,7 @@ pub fn battle_random(gb: &mut Gb) -> u8 {
 /// (`wMapPalOffset` i `wLetterPrintingDelayFlags` zapamiętane, bez opóźnienia liter), `_InitBattleCommon` (koniec).
 ///
 /// # Uproszczenia
-/// Walka z trenerem — ETAP R18 (zapis w konsoli, bez walki).
+/// Walka z trenerem — ETAP R19 (zapis w konsoli, bez walki).
 ///
 /// # Errors
 /// Soft reset w tekstach i menu walki.
@@ -172,7 +174,7 @@ pub async fn init_battle(gb: &mut Gb) -> GameResult<bool> {
 /// `engine/battle/core.asm` → `InitBattleCommon` (do `jp c, InitWildBattle`), koniec `_InitBattleCommon`.
 ///
 /// # Uproszczenia
-/// Walka z trenerem — ETAP R18 (zapis w konsoli, bez walki).
+/// Walka z trenerem — ETAP R19 (zapis w konsoli, bez walki).
 ///
 /// # Errors
 /// Soft reset w tekstach i menu walki.
@@ -182,7 +184,7 @@ pub async fn init_battle_common(gb: &mut Gb) -> GameResult<bool> {
     gb.wram.letter_printing_delay_flags &= !(1 << BIT_TEXT_DELAY);
     init_battle_variables(gb).await;
     if gb.r8(W_ENEMY_MON_SPECIES2) >= OPP_ID_OFFSET {
-        gb.port.log("[R18] walka z trenerem — kolejny etap");
+        gb.port.log("[R19] walka z trenerem — kolejny etap");
         gb.wram.letter_printing_delay_flags = letter_flags;
         gb.w8(W_MAP_PAL_OFFSET, map_pal_offset);
         return Ok(false);
@@ -634,7 +636,7 @@ async fn load_mon_back_pic(gb: &mut Gb) {
 /// `.playerSendOutFirstMon`, `.findFirstAliveMonLoop`, `.foundFirstAliveMon`), potem `MainInBattleLoop`.
 ///
 /// # Uproszczenia
-/// Walka z trenerem (`EnemySendOutFirstMon`), Safari Zone — etapy R18, R21 (zapis w konsoli).
+/// Walka z trenerem (`EnemySendOutFirstMon`), Safari Zone — etapy R19, R22 (zapis w konsoli).
 ///
 /// # Errors
 /// Soft reset w tekstach i menu walki.
@@ -654,7 +656,7 @@ async fn start_battle(gb: &mut Gb) -> GameResult {
     }
     gb.w8(W_SERIAL_NYBBLE, d);
     if gb.r8(W_IS_IN_BATTLE) != 1 {
-        gb.port.log("[R18] przeciwnik wypuszcza Pokémona — kolejny etap");
+        gb.port.log("[R19] przeciwnik wypuszcza Pokémona — kolejny etap");
     }
     delay_frames(gb, 40).await;
     save_screen_tiles_to_buffer1(gb);
@@ -664,7 +666,7 @@ async fn start_battle(gb: &mut Gb) -> GameResult {
     load_screen_tiles_from_buffer1(gb);
     if gb.r8(W_BATTLE_TYPE) != 0 {
         gb.port
-            .log("[R21] walka w Safari Zone / pokaz starca — kolejny etap");
+            .log("[R22] walka w Safari Zone / pokaz starca — kolejny etap");
         return Ok(());
     }
     // .playerSendOutFirstMon
@@ -1008,8 +1010,13 @@ pub(crate) async fn draw_huds_and_hp_bars_at(gb: &mut Gb, vblank: HudVblank) {
         draw_enemy_hud_level_vblank(gb).await;
     }
     if matches!(vblank, HudVblank::Labels | HudVblank::HpLengths) {
-        // ETAP R11: przygotowanie dzielenia w samym `DrawEnemyHUDAndHPBar` (wyrocznia `# pc`; w grze bez).
-        for label in ["DrawEnemyHUDAndHPBar.hpNonzero", "DrawEnemyHUDAndHPBar.doDivide"] {
+        // ETAP R11: przygotowanie dzielenia w samym `DrawEnemyHUDAndHPBar` (wyrocznia `# pc`; w grze bez); ETAP R14:
+        // także odczyt HP po poziomie (`.skipPrintLevel`).
+        for label in [
+            "DrawEnemyHUDAndHPBar.skipPrintLevel",
+            "DrawEnemyHUDAndHPBar.hpNonzero",
+            "DrawEnemyHUDAndHPBar.doDivide",
+        ] {
             crate::home::update_sprites::work_vblank_at(gb, label, false).await;
         }
     }
@@ -1196,6 +1203,9 @@ async fn draw_enemy_hud_split(gb: &mut Gb) {
     }
     // ETAP R12: VBlank bywa po nazwie (`hlcoord 4, 1` / `push hl`; wyrocznia `# pc` z HL; w grze bez).
     crate::home::update_sprites::work_vblank_at_hl(gb, "DrawEnemyHUDAndHPBar", coord(4, 1), false).await;
+    // ETAP R14: także na wejściu do `PrintStatusConditionNotFainted` (HL = pole statusu; w grze bez).
+    crate::home::update_sprites::work_vblank_at_hl(gb, "PrintStatusConditionNotFainted", coord(5, 1), false)
+        .await;
     if !print_status_condition_not_fainted(gb, W_ENEMY_MON_STATUS, coord(5, 1)) {
         let level = gb.r8(W_ENEMY_MON_LEVEL);
         gb.w8(W_LOADED_MON_LEVEL, level);
@@ -1375,7 +1385,7 @@ fn print_level(gb: &mut Gb, hl: u16, level: u8) {
 /// `BattleMenu_RunWasSelected`.
 ///
 /// # Uproszczenia
-/// Safari Zone, pokaz starca, torba (`ITEM`) i drużyna (`PkMn`) — etapy R17 i R21: zapis w konsoli i menu od nowa.
+/// Safari Zone, pokaz starca, torba (`ITEM`) i drużyna (`PkMn`) — etapy R18 i R22: zapis w konsoli i menu od nowa.
 ///
 /// # Errors
 /// Soft reset w menu.
@@ -1395,7 +1405,7 @@ pub(crate) async fn display_battle_menu(gb: &mut Gb, vblank: HudVblank) -> GameR
         };
         display_text_box_id(gb).await?;
         if battle_type == BATTLE_TYPE_OLD_MAN {
-            gb.port.log("[R21] pokaz łapania przez starca — kolejny etap");
+            gb.port.log("[R22] pokaz łapania przez starca — kolejny etap");
             return Ok(true);
         }
         let saved = gb.wram.battle_and_start_saved_menu_item;
@@ -1442,7 +1452,7 @@ pub(crate) async fn display_battle_menu(gb: &mut Gb, vblank: HudVblank) -> GameR
         match item {
             0 => {
                 if battle_type == BATTLE_TYPE_SAFARI {
-                    gb.port.log("[R21] Safari Ball — kolejny etap");
+                    gb.port.log("[R22] Safari Ball — kolejny etap");
                     continue;
                 }
                 gb.w8(W_NUM_RUN_ATTEMPTS, 0);
@@ -1450,10 +1460,10 @@ pub(crate) async fn display_battle_menu(gb: &mut Gb, vblank: HudVblank) -> GameR
                 return Ok(false);
             }
             2 => {
-                gb.port.log("[R17] torba w walce — kolejny etap");
+                gb.port.log("[R18] torba w walce — kolejny etap");
             }
             1 => {
-                gb.port.log("[R17] drużyna w walce — kolejny etap");
+                gb.port.log("[R18] drużyna w walce — kolejny etap");
             }
             _ => {
                 // BattleMenu_RunWasSelected

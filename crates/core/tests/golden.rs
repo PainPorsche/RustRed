@@ -629,6 +629,26 @@ fn dzika_walka_wielokrotne_klatka_w_klatke() {
     );
 }
 
+/// Ruchy kopiujące w dzikiej walce (ETAP R14): Mirror Move (porażka przed pierwszym ruchem celu, potem kopia ruchu
+/// celu), Metronome (losowy ruch), MIMIC (menu ruchów przeciwnika „WHICH TECHNIQUE?”, „learned …!”).
+#[test]
+fn dzika_walka_kopiujace_klatka_w_klatke() {
+    check(
+        include_str!("golden/dziki_kopiujace.wej"),
+        include_str!("golden/dziki_kopiujace.csv"),
+    );
+}
+
+/// Nieposłuszeństwo w dzikiej walce (ETAP R14): Pokémon z innym OT i poziomem 40 bez odznak — „ignored orders!”,
+/// „won't obey!” z raną w siebie, „turned away!”, „is loafing around.”, inny ruch („used instead,”).
+#[test]
+fn dzika_walka_nieposluszenstwo_klatka_w_klatke() {
+    check(
+        include_str!("golden/dziki_nieposluszenstwo.wej"),
+        include_str!("golden/dziki_nieposluszenstwo.csv"),
+    );
+}
+
 /// Narzędzia launchera #16 i #18 (ETAP R9a): ze stanu trace'u `dziki_ucieczka` (Route 1, CHARMANDER) prośba
 /// „Następny dziki” stawia gracza na trawie, a „Dzika walka” zaczyna walkę bez trace'u (losowość z modelu `rDIV`).
 #[test]

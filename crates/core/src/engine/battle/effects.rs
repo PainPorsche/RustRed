@@ -1,6 +1,6 @@
 //! `engine/battle/effects.asm` — efekty ruchów (ETAP R9b1: zmiany statystyk; ETAP R11: sen, trucizna, oparzenie,
-//! zamrożenie, paraliż, dezorientacja; ETAP R12: efekty jednoturowe; ETAP R13: wieloturowe; kopiujące i Substitute —
-//! R14).
+//! zamrożenie, paraliż, dezorientacja; ETAP R12: efekty jednoturowe; ETAP R13: wieloturowe; ETAP R14: MIMIC;
+//! Transform i Substitute — R15).
 
 use crate::engine::battle::animations::move_animation;
 use crate::engine::battle::consts::{
@@ -148,7 +148,8 @@ pub(crate) async fn print_far(gb: &mut Gb, labels: &[&str]) -> GameResult {
 /// `engine/battle/effects.asm` → `JumpMoveEffect`, `_JumpMoveEffect`; `data/moves/effects_pointers.asm`.
 ///
 /// # Uproszczenia
-/// Mirror Move, Metronome, Transform, MIMIC i Substitute — R14 (zapis w konsoli).
+/// Transform i Substitute — R15 (zapis w konsoli); Mirror Move i Metronome nie przechodzą przez `JumpMoveEffect`
+/// (`MirrorMoveCheck` w `core::turn`, ETAP R14).
 ///
 /// # Errors
 /// Soft reset w tekstach.
@@ -209,7 +210,7 @@ pub async fn jump_move_effect(gb: &mut Gb) -> GameResult {
         SPLASH_EFFECT => splash_effect(gb).await,
         DISABLE_EFFECT => disable_effect(gb).await,
         SUBSTITUTE_EFFECT => {
-            gb.port.log("[R14] Substitute — kolejny etap");
+            gb.port.log("[R15] Substitute — kolejny etap");
             Ok(())
         }
         BIDE_EFFECT => {
@@ -233,9 +234,9 @@ pub async fn jump_move_effect(gb: &mut Gb) -> GameResult {
             rage_effect(gb);
             Ok(())
         }
-        TRANSFORM_EFFECT | MIMIC_EFFECT => {
-            gb.port
-                .log(&format!("[R14] efekt ruchu {effect:#04X} — kolejny etap"));
+        MIMIC_EFFECT => mimic_effect(gb).await,
+        TRANSFORM_EFFECT => {
+            gb.port.log("[R15] Transform — kolejny etap");
             Ok(())
         }
         _ => {
@@ -346,7 +347,7 @@ fn penalties_for_other_side(gb: &mut Gb) {
 /// `RestoreOriginalStatModifier`, `PrintNothingHappenedText`, `MonsStatsRoseText`.
 ///
 /// # Uproszczenia
-/// Minimize z Substitute (`HideSubstituteShowMonAnim`, `ReshowSubstituteAnim`) — R14 (zapis w konsoli).
+/// Minimize z Substitute (`HideSubstituteShowMonAnim`, `ReshowSubstituteAnim`) — R15 (zapis w konsoli).
 ///
 /// # Errors
 /// Soft reset w tekstach.
@@ -401,7 +402,7 @@ pub(crate) async fn stat_modifier_up_effect(gb: &mut Gb) -> GameResult {
             != 0;
     if substitute {
         gb.port
-            .log("[R14] Minimize z Substitute (HideSubstituteShowMonAnim) — kolejny etap");
+            .log("[R15] Minimize z Substitute (HideSubstituteShowMonAnim) — kolejny etap");
     }
     play_current_move_animation(gb, false).await;
     if id == MINIMIZE {
@@ -415,7 +416,7 @@ pub(crate) async fn stat_modifier_up_effect(gb: &mut Gb) -> GameResult {
         );
         if substitute {
             gb.port
-                .log("[R14] Minimize z Substitute (ReshowSubstituteAnim) — kolejny etap");
+                .log("[R15] Minimize z Substitute (ReshowSubstituteAnim) — kolejny etap");
         }
     }
     if !enemy {
@@ -1024,6 +1025,75 @@ async fn disable_effect(gb: &mut Gb) -> GameResult {
     );
     crate::engine::battle::core::turn::get_move_name(gb, id);
     print_far(gb, &["_MoveWasDisabledText"]).await
+}
+
+/// MIMIC: po 50 klatkach i teście celności ruch celu zastępuje MIMIC w ruchach atakującego (do końca walki;
+/// PP bez zmian) — gracz wybiera go z menu ruchów przeciwnika („WHICH TECHNIQUE?”), przeciwnik i gracz w walce
+/// przez kabel losują; potem animacja i „<USER> learned <ruch>!”. Chybienie albo cel w Fly/Dig — „But, it failed!”.
+///
+/// # Źródło asm
+/// `engine/battle/effects.asm` → `MimicEffect` (`.enemyTurn`, `.getRandomMove`, `.letPlayerChooseMove`,
+/// `.playerTurn`, `.mimicMissed`), `MimicLearnedMoveText`; `engine/battle/core.asm` → `MoveSelectionMenu`
+/// (`wMoveMenuType` = 1).
+///
+/// # Zgodność ze sprzętem
+/// Gracz: MIMIC zastępuje ruch w miejscu `wCurrentMenuItem` sprzed menu (zapamiętanym przez `push af`), przeciwnik
+/// — w `wEnemyMoveListIndex`; nietykalność celu sprawdzana dopiero po teście celności — jak w oryginale.
+///
+/// # Errors
+/// Soft reset w menu i tekstach.
+async fn mimic_effect(gb: &mut Gb) -> GameResult {
+    use crate::ram::{W_BATTLE_MON_MOVES, W_ENEMY_MON_MOVES, W_MOVE_MENU_TYPE, W_PLAYER_MOVE_LIST_INDEX};
+    /// `wEnemyMoveListIndex`.
+    const W_ENEMY_MOVE_LIST_INDEX: u16 = 0xCCE2;
+    /// `INVULNERABLE` (`w…BattleStatus1`).
+    const INVULNERABLE: u8 = 6;
+    delay_frames(gb, 50).await;
+    crate::engine::battle::core::turn::move_hit_test(gb);
+    if gb.r8(W_MOVE_MISSED) != 0 {
+        return print_but_it_failed_text(gb).await;
+    }
+    let enemy = enemy_turn(gb);
+    let (id, moves, slot) = if !enemy && gb.wram.link_state != LINK_STATE_BATTLING {
+        // .letPlayerChooseMove
+        if gb.r8(W_ENEMY_BATTLE_STATUS1) & (1 << INVULNERABLE) != 0 {
+            return print_but_it_failed_text(gb).await;
+        }
+        let saved = gb.wram.current_menu_item;
+        gb.w8(W_MOVE_MENU_TYPE, 1);
+        crate::engine::battle::core::turn::move_selection_menu(gb).await?;
+        crate::home::copy2::load_screen_tiles_from_buffer1(gb);
+        let item = gb.wram.current_menu_item;
+        let id = gb.r8(W_ENEMY_MON_MOVES.wrapping_add(u16::from(item)));
+        (id, W_BATTLE_MON_MOVES, saved)
+    } else {
+        // Cel: przy ruchu przeciwnika — Pokémon gracza, przez kabel — przeciwnik.
+        let (source, status1) = if enemy {
+            (W_BATTLE_MON_MOVES, W_PLAYER_BATTLE_STATUS1)
+        } else {
+            (W_ENEMY_MON_MOVES, W_ENEMY_BATTLE_STATUS1)
+        };
+        if gb.r8(status1) & (1 << INVULNERABLE) != 0 {
+            return print_but_it_failed_text(gb).await;
+        }
+        let id = loop {
+            let c = battle_random(gb) & 3;
+            let id = gb.r8(source + u16::from(c));
+            if id != 0 {
+                break id;
+            }
+        };
+        if enemy {
+            (id, W_ENEMY_MON_MOVES, gb.r8(W_ENEMY_MOVE_LIST_INDEX))
+        } else {
+            (id, W_BATTLE_MON_MOVES, gb.r8(W_PLAYER_MOVE_LIST_INDEX))
+        }
+    };
+    gb.w8(moves.wrapping_add(u16::from(slot)), id);
+    gb.w8(W_NAMED_OBJECT_INDEX, id);
+    crate::engine::battle::core::turn::get_move_name(gb, id);
+    play_current_move_animation(gb, false).await;
+    print_far(gb, &["_MimicLearnedMoveText"]).await
 }
 
 /// Teleport, Roar i Whirlwind: w dzikiej walce ucieczka, gdy atakujący ma poziom ≥ celu albo los z 0…(suma poziomów)

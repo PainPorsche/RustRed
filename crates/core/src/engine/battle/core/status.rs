@@ -332,7 +332,7 @@ async fn print_move_is_disabled_text(gb: &mut Gb, side: &Side) -> GameResult {
 ///
 /// # Errors
 /// Soft reset w tekście.
-async fn handle_self_confusion_damage(gb: &mut Gb, enemy: bool) -> GameResult {
+pub(super) async fn handle_self_confusion_damage(gb: &mut Gb, enemy: bool) -> GameResult {
     print_far(gb, &["_HurtItselfText"]).await?;
     let (target_defense, own_defense, move_num) = if enemy {
         (W_BATTLE_MON_DEFENSE, W_ENEMY_MON_DEFENSE, W_ENEMY_MOVE_NUM)
