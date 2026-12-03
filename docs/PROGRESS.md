@@ -1,6 +1,6 @@
 # RustRed — postęp i zasady pracy (przekazanie do nowej sesji)
 
-Stan na 2026-12-03 (po R16; ostatnie wydanie v0.9.0 z R15; wcześniej v0.8.0 — R14, v0.7.0 — R13, v0.6.0 — R12,
+Stan na 2026-12-03 (po R16, wydanie v0.10.0 z R16; wcześniej v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13, v0.6.0 — R12,
 v0.5.0 — R11, v0.4.x — R9, R10, procesy D71 i D72). Plan kroków ze statusami: [PLAN.md](PLAN.md). Sprawdzone:
 `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered → 231 testów, 0 nieudanych; clippy (z cechami
 i bez), rustdoc, fmt, `cargo deny`, `cargo audit`, gitleaks bez uwag.
@@ -10,8 +10,7 @@ i bez), rustdoc, fmt, `cargo deny`, `cargo audit`, gitleaks bez uwag.
 **ETAP R16 (nauka ruchu i ewolucja) jest UKOŃCZONY**: kod `da93b6d`, raport [etapy/ETAP-R16.md](etapy/ETAP-R16.md);
 231 testów, 39 golden (nowe `dziki_nauka` 4133, `dziki_ewolucja` 2884, `dziki_ewolucja_stop` 2408 klatek); D80
 (VBlank w `CalcLevelFromExperience` rozwiązany — D78, `CalculateModifiedStats` dla 4 statystyk, `SFX_LEVEL_UP` 133,
-`SFX_GET_ITEM_2` 181). Commity lokalne, niewysłane. Następny krok: **R17 — animacje ataków i PORSCHE** (czeka na
-„dalej”); wydanie v0.10.0 (R16, ewentualnie z R17) — na prośbę właściciela.
+`SFX_GET_ITEM_2` 181). Wydane jako v0.10.0. Następny krok: **R17 — animacje ataków i PORSCHE** (czeka na „dalej”).
 
 **ETAP R15 (Transform i Substitute) jest UKOŃCZONY**: kod `22b1363`, raport [etapy/ETAP-R15.md](etapy/ETAP-R15.md);
 228 testów, 36 golden (nowe `dziki_substytut` 8729, `dziki_transform` 4356 klatek); D79 (`wTempPic` w unii

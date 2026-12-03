@@ -6,6 +6,8 @@
 
 ### [Unreleased]
 
+### [0.10.0] - 2026-12-03
+
 #### Dodano
 - ETAP R16: nauka ruchu i ewolucja — po awansie nowy ruch z listy gatunku („learned …!”), przy czterech ruchach
   „trying to learn…”, wybór ruchu do zapomnienia („1, 2 and… Poof!”, „forgot …!”) albo rezygnacja („Abandon
@@ -298,6 +300,8 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 ## Wersja ENG
 
 ### [Unreleased]
+
+### [0.10.0] - 2026-12-03
 
 #### Added
 - Stage R16: learning moves and evolution — after a level-up a new move from the species' list (“learned …!”), with
