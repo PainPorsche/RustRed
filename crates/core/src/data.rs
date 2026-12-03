@@ -247,6 +247,11 @@ pub struct PokemonData {
     pub dex_entries: Vec<DexEntry>,
     /// Ruchy z poziomami z `EvosMovesPointerTable` (indeks = numer wewnętrzny − 1).
     pub learnsets: Vec<Vec<(u8, u8)>>,
+    /// Ewolucje z `EvosMovesPointerTable` (indeks = numer wewnętrzny − 1): bajty wpisów bez końcowego 0
+    /// (`EVOLVE_LEVEL` poziom gatunek, `EVOLVE_ITEM` przedmiot poziom gatunek, `EVOLVE_TRADE` poziom gatunek).
+    pub evolutions: Vec<Vec<u8>>,
+    /// `HMMoves` (`data/moves/hm_moves.asm`): ruchy, których nie da się zapomnieć (`IsMoveHM`).
+    pub hm_moves: Vec<u8>,
     /// `Moves`: 6 bajtów ruchu (animacja, efekt, moc, typ, celność, PP; indeks = numer ruchu − 1).
     pub moves: Vec<[u8; 6]>,
     /// `BANK(Moves)` (zapisywany przez `FarCopyData` do `wBuffer`), z tabeli symboli `rustred_asm::symbole`.

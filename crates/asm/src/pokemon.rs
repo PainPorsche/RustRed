@@ -80,10 +80,13 @@ pub fn load_pokemon_data(dir: &PokeredDir, consts: &Constants) -> AsmResult<Poke
         .flat_map(|(_, args)| args)
         .map(|a| byte(consts, a, order_file))
         .collect::<AsmResult<Vec<u8>>>()?;
+    let evos_moves = load_evos_moves(dir, consts)?;
     Ok(PokemonData {
         base_stats: load_base_stats(dir, consts)?,
         dex_entries: load_dex_entries(dir, consts, names.len())?,
-        learnsets: load_learnsets(dir, consts)?,
+        learnsets: evos_moves.iter().map(|(_, moves)| moves.clone()).collect(),
+        evolutions: evos_moves.into_iter().map(|(evos, _)| evos).collect(),
+        hm_moves: load_hm_moves(dir, consts)?,
         moves: load_moves(dir, consts)?,
         moves_bank: crate::symbole::bank("Moves").unwrap_or(0),
         growth_rates: load_growth_rates(dir, consts)?,
@@ -220,8 +223,38 @@ fn load_dex_entries(dir: &PokeredDir, consts: &Constants, count: usize) -> AsmRe
         .collect()
 }
 
-/// Ruchy z poziomami z `EvosMovesPointerTable` (`data/pokemon/evos_moves.asm`, kolejność wewnętrzna).
-fn load_learnsets(dir: &PokeredDir, consts: &Constants) -> AsmResult<Vec<Vec<(u8, u8)>>> {
+/// Najwięcej ruchów HM (`data/moves/hm_moves.asm`; w grze 5).
+const MAX_HM_MOVES: usize = 16;
+
+/// `HMMoves` (`data/moves/hm_moves.asm`: `db` ruchu do `db -1`).
+fn load_hm_moves(dir: &PokeredDir, consts: &Constants) -> AsmResult<Vec<u8>> {
+    let file = "data/moves/hm_moves.asm";
+    let mut out = Vec::new();
+    for raw in asm(dir, file)?.lines() {
+        let (word, args) = keyword(strip_comment(raw).trim());
+        if word != "db" {
+            continue;
+        }
+        let arg = args.trim();
+        if arg == "-1" {
+            return Ok(out);
+        }
+        out.push(byte(consts, arg, file)?);
+        if out.len() > MAX_HM_MOVES {
+            return Err(invalid(file, "za dużo ruchów HM"));
+        }
+    }
+    Err(invalid(file, "brak końca listy (-1)"))
+}
+
+/// Wpis gatunku z `EvosMovesPointerTable`: bajty ewolucji (bez końcowego 0) i ruchy z poziomami.
+type EvosMoves = (Vec<u8>, Vec<(u8, u8)>);
+
+/// Najwięcej bajtów ewolucji jednego gatunku (Eevee: 3 wpisy przedmiotowe po 4 bajty; z zapasem).
+const MAX_EVOLUTION_BYTES: usize = 32;
+
+/// Ewolucje i ruchy z poziomami z `EvosMovesPointerTable` (`data/pokemon/evos_moves.asm`, kolejność wewnętrzna).
+fn load_evos_moves(dir: &PokeredDir, consts: &Constants) -> AsmResult<Vec<EvosMoves>> {
     let file = "data/pokemon/evos_moves.asm";
     let text = asm(dir, file)?;
     let pointers: Vec<String> = lines_after(&text, "EvosMovesPointerTable")
@@ -251,6 +284,10 @@ fn load_learnsets(dir: &PokeredDir, consts: &Constants) -> AsmResult<Vec<Vec<(u8
                 }
                 i = i.saturating_add(if method == 2 { 4 } else { 3 });
             }
+            if i > MAX_EVOLUTION_BYTES {
+                return Err(invalid(file, "za długie dane ewolucji"));
+            }
+            let evolutions = bytes.get(..i).unwrap_or(&[]).to_vec();
             let moves = bytes
                 .get(i.saturating_add(1)..)
                 .unwrap_or(&[])
@@ -261,7 +298,7 @@ fn load_learnsets(dir: &PokeredDir, consts: &Constants) -> AsmResult<Vec<Vec<(u8
                     _ => None,
                 })
                 .collect();
-            Ok(moves)
+            Ok((evolutions, moves))
         })
         .collect()
 }

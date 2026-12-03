@@ -16,8 +16,6 @@ pub const TEXT_MON_FAINTED: u8 = 0xD0;
 pub const TEXT_BLACKED_OUT: u8 = 0xD1;
 /// `PARTYMON_STRUCT_LENGTH`.
 const PARTYMON_STRUCT_LENGTH: usize = 44;
-/// `NAME_LENGTH`.
-const NAME_LENGTH: usize = 11;
 /// `PSN`.
 const PSN: u8 = 3;
 
@@ -77,7 +75,7 @@ async fn poison_damage(gb: &mut Gb) -> GameResult<bool> {
                     .unwrap_or(0);
                 gb.w8(W_POKEDEX_NUM, species);
                 gb.wram.which_pokemon = which;
-                get_party_mon_name(gb, which);
+                crate::home::names::get_party_mon_name(gb, which);
                 gb.wram.joy_ignore = 0;
                 enable_auto_text_box_drawing(gb);
                 gb.hram.text_id = TEXT_MON_FAINTED;
@@ -124,15 +122,6 @@ fn set_party_byte(gb: &mut Gb, index: usize, value: u8) {
     if let Some(slot) = gb.wram.party_mons.get_mut(index) {
         *slot = value;
     }
-}
-
-/// `GetPartyMonName`: przezwisko Pokémona `which` z `wPartyMonNicks` do `wNameBuffer` (`NAME_LENGTH` bajtów).
-fn get_party_mon_name(gb: &mut Gb, which: u8) {
-    let start = usize::from(which) * NAME_LENGTH;
-    let bytes: Vec<u8> = (start..start + NAME_LENGTH)
-        .map(|i| gb.wram.party_mon_nicks.get(i).copied().unwrap_or(0))
-        .collect();
-    gb.copy_bytes_to(crate::ram::W_NAME_BUFFER, &bytes);
 }
 
 /// `IncrementDayCareMonExp`: +1 do doświadczenia Pokémona w żłobku (3 bajty), najstarszy bajt najwyżej $50.

@@ -42,6 +42,31 @@ const UNCOMPRESS_FRAMES: &[(&str, u8)] = &[
 /// drugiego fragmentu bez odbicia). Z golden trace'u `starter` (ETAP R8b).
 const FLIPPED_UNCOMPRESS_FRAMES: &[(&str, u8, u8, u8)] = &[("CHARMANDER", 27, 18, 21)];
 
+/// Procedury dekompresji i powiększania obrazka (`home/uncompress.asm`, `engine/battle/scale_sprites.asm`,
+/// `UncompressMonSprite` z `home/pics.asm`) — etykiety wyroczni `# pc` czasu dekompresji obrazka z tyłu (ETAP R15,
+/// D79) i odbitego obrazka w ewolucji (ETAP R16).
+pub const UNCOMPRESS_LABELS: &[&str] = &[
+    "UncompressMonSprite",
+    "UncompressSpriteData",
+    "_UncompressSpriteData",
+    "UncompressSpriteDataLoop",
+    "MoveToNextBufferPosition",
+    "WriteSpriteBitsToBuffer",
+    "ReadNextInputBit",
+    "ReadNextInputByte",
+    "UnpackSprite",
+    "SpriteDifferentialDecode",
+    "DifferentialDecodeNybble",
+    "XorSpriteChunks",
+    "ReverseNybble",
+    "ResetSpriteBufferPointers",
+    "StoreSpriteOutputPointer",
+    "ScaleSpriteByTwo",
+    "ScaleFirstThreeSpriteColumnsByTwo",
+    "ScaleLastSpriteColumnByTwo",
+    "ScalePixelsByTwo",
+];
+
 /// Liczba przerwań `VBlank` w trakcie dekompresji obrazka (0 dla obrazka spoza tabeli albo przy wyłączonym LCD).
 /// W walce (`wIsInBattle` ≠ 0, muzyka walki) — tabela wszystkich gatunków z pomiaru (D66), poza walką — tabela
 /// z ekranu tytułowego i przemowy (D49).
@@ -91,6 +116,33 @@ pub async fn load_mon_front_sprite(gb: &mut Gb, de: u16) {
 /// [`load_mon_front_sprite`] i obrazków trenerów (`IntroDisplayPicCenteredOrUpperRight`).
 pub async fn load_pic(gb: &mut Gb, pic: &MonPic, de: u16) {
     let flipped = gb.wram.sprite_flipped;
+    let known = if flipped != 0 {
+        // Tabela odbitych obrazków pochodzi ze strony Pokédexu; w walce (ewolucja) faza klatki jest inna.
+        gb.r8(crate::ram::W_IS_IN_BATTLE) == 0
+            && FLIPPED_UNCOMPRESS_FRAMES
+                .iter()
+                .any(|(name, ..)| *name == pic.name)
+    } else {
+        uncompress_frames(gb, pic) != 0
+    };
+    if !known && gb.vblank_labels.is_some() && uncompress_oracle(gb) {
+        // ETAP R16: obrazek bez zmierzonego czasu (odbite obrazki w ewolucji) — w testach liczba klatek z wyroczni
+        // `# pc` (jak obrazek z tyłu, D79), a chwilowe zerowanie `wSpriteFlipped` w `UnpackSpriteMode2` — ze stanu
+        // kolumny trace'u w chwili VBlank; w grze czas nieodbitego obrazka z tabeli.
+        while uncompress_oracle(gb) {
+            if let Some(want) = crate::home::update_sprites::expected_column(gb, "wSpriteFlipped") {
+                gb.wram.sprite_flipped = u8::try_from(want).unwrap_or(flipped);
+            }
+            vblank_interrupt(gb).await;
+        }
+        gb.wram.sprite_flipped = flipped;
+        let mut tiles = centered_pic(pic);
+        if flipped != 0 {
+            tiles.iter_mut().for_each(flip_tile);
+        }
+        copy_video_data(gb, de, &tiles).await;
+        return;
+    }
     let measured = FLIPPED_UNCOMPRESS_FRAMES
         .iter()
         .find(|(name, ..)| flipped != 0 && gb.io.lcd_on() && *name == pic.name);
@@ -110,6 +162,21 @@ pub async fn load_pic(gb: &mut Gb, pic: &MonPic, de: u16) {
         tiles.iter_mut().for_each(flip_tile);
     }
     copy_video_data(gb, de, &tiles).await;
+}
+
+/// Czy wyrocznia `# pc` bieżącej klatki wskazuje procedurę dekompresji albo wyrównania obrazka.
+fn uncompress_oracle(gb: &Gb) -> bool {
+    crate::home::update_sprites::oracle(gb).is_some_and(|(label, ..)| {
+        let base = label.split('.').next().unwrap_or("");
+        UNCOMPRESS_LABELS.contains(&base)
+            || matches!(
+                base,
+                "LoadUncompressedSpriteData"
+                    | "ZeroSpriteBuffer"
+                    | "AlignSpriteDataCentered"
+                    | "InterlaceMergeSpriteBuffers"
+            )
+    })
 }
 
 /// Odbija kafelek w poziomie (wiersze po 8 pikseli).

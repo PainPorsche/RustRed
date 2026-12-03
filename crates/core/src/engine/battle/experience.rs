@@ -15,9 +15,9 @@ use crate::hw::LINK_STATE_BATTLING;
 use crate::mem::Gb;
 use crate::ram::{
     W_BATTLE_MON_HP, W_BATTLE_MON_LEVEL, W_BOOST_EXP_BY_EXP_ALL, W_ENEMY_MON_LEVEL, W_EXP_AMOUNT_GAINED,
-    W_GAIN_BOOSTED_EXP, W_IS_IN_BATTLE, W_PARTY_GAIN_EXP_FLAGS, W_PLAYER_BATTLE_STATUS3, W_PLAYER_ID,
-    W_PLAYER_MON_ATTACK_MOD, W_PLAYER_MON_NUMBER, W_PLAYER_MON_UNMODIFIED_LEVEL, W_TEMP_BYTE_VALUE,
-    W_WHICH_POKEMON,
+    W_GAIN_BOOSTED_EXP, W_IS_IN_BATTLE, W_MON_DATA_LOCATION, W_PARTY_GAIN_EXP_FLAGS, W_PLAYER_BATTLE_STATUS3,
+    W_PLAYER_ID, W_PLAYER_MON_ATTACK_MOD, W_PLAYER_MON_NUMBER, W_PLAYER_MON_UNMODIFIED_LEVEL,
+    W_TEMP_BYTE_VALUE, W_WHICH_POKEMON,
 };
 
 /// `wPartyMon1`.
@@ -98,8 +98,10 @@ async fn calc_level_from_experience(gb: &mut Gb, growth: u8, exp: u32) -> u8 {
         if level_ok {
             work_vblank_at_hl_in(gb, "CalcDSquared", ROM, false).await;
             work_vblank_at_hl_in(gb, "_Multiply", ROM, false).await;
-            work_vblank_at_hl_in(gb, "_Divide", ROM, odd).await;
         }
+        // ETAP R16 (D78): `_Divide` nadpisuje D — VBlank w pierwszym dzieleniu po poprzednim (dopasowanie zachłanne
+        // podciągu: kolejne wyrocznie z D i tak wyrównują miejsce, a liczba VBlanków się zgadza).
+        work_vblank_at_hl_in(gb, "_Divide", ROM, odd).await;
         if calc_experience(gb, growth, d) > exp || d == 0xFF {
             return d.wrapping_sub(1);
         }
@@ -108,7 +110,7 @@ async fn calc_level_from_experience(gb: &mut Gb, growth: u8, exp: u32) -> u8 {
 
 /// `CalcStat` z punktami doświadczenia statystyk (`b = 1`): ⌈√EXP statystyki⌉ (najwyżej 255) / 4 dodane do
 /// (baza + DV) × 2, × poziom / 100, + 5 (HP: + poziom + 10), limit 999.
-fn calc_stat_with_exp(header: &[u8; 28], dvs: [u8; 2], stat_exp: u16, stat: u8, level: u8) -> u16 {
+pub(crate) fn calc_stat_with_exp(header: &[u8; 28], dvs: [u8; 2], stat_exp: u16, stat: u8, level: u8) -> u16 {
     let mut b: u32 = 0;
     loop {
         b += 1;
@@ -156,11 +158,11 @@ async fn print_far(gb: &mut Gb, labels: &[&str]) -> GameResult {
 /// `engine/battle/experience.asm` → `GainExperience` (`.partyMonLoop`, `.gainStatExpLoop`, `.statExpDone`,
 /// `.tradedMon`, `.next2`, `.printGrewLevelText`, `.nextMon`, `.done`), `DivideExpDataByNumMonsGainingExp`,
 /// `BoostExp`, `GainedText`, `GrewLevelText`; `engine/pokemon/experience.asm` → `CalcLevelFromExperience`;
+/// `engine/pokemon/evos_moves.asm` → `LearnMoveFromLevelUp` (ETAP R16);
 /// `home/move_mon.asm` → `CalcStats`; `engine/pokemon/status_screen.asm` → `PrintStatsBox` (`LEVEL_UP_STATS_BOX`).
 ///
 /// # Uproszczenia
-/// Nauka ruchu przy awansie (`LearnMoveFromLevelUp`) — R16 (zapis w konsoli); dźwięk awansu tylko jako polecenie
-/// tekstu bez czasu. Awans nie jest pokryty golden trace'em.
+/// Dźwięk awansu tylko jako czas ([`crate::home::audio`]).
 ///
 /// # Errors
 /// Soft reset w tekstach.
@@ -215,7 +217,7 @@ pub async fn gain_experience(gb: &mut Gb) -> GameResult {
             vec!["_GainedText", "_ExpPointsText"]
         };
         print_far(gb, &tail).await?;
-        gb.copy_mem(mon, W_LOADED_MON, PARTYMON); // LoadMonData
+        crate::engine::pokemon::evos_moves::load_mon_data(gb, which);
         let exp_now = r24(gb, mon + MON_EXP);
         let level = calc_level_from_experience(gb, growth, exp_now).await;
         if gb.r8(mon + MON_LEVEL) == level {
@@ -243,6 +245,13 @@ async fn level_up(gb: &mut Gb, which: u8, mon: u16, level: u8) -> GameResult {
     let old_max = gb.r16be(mon + MON_MAXHP);
     let dvs = [gb.r8(mon + MON_DVS), gb.r8(mon + MON_DVS + 1)];
     for stat in 1..=5_u8 {
+        // ETAP R16: `CalcStats` przekracza klatkę — VBlank w `CalcStat` według linii `# przerwanie statystyki`
+        // (D60), w grze w drugim i czwartym (trace `dziki_nauka`).
+        let interrupted =
+            crate::engine::pokemon::add_mon::take_stat_interrupt(gb).unwrap_or(matches!(stat, 2 | 4));
+        if interrupted {
+            crate::home::vblank::vblank_interrupt(gb).await;
+        }
         let stat_exp = gb.r16be(mon + MON_HP_EXP + u16::from(stat - 1) * 2);
         let value = calc_stat_with_exp(&header, dvs, stat_exp, stat, level);
         gb.w16be(mon + MON_MAXHP + u16::from(stat - 1) * 2, value);
@@ -256,7 +265,7 @@ async fn level_up(gb: &mut Gb, which: u8, mon: u16, level: u8) -> GameResult {
         if gb.r8(W_PLAYER_BATTLE_STATUS3) & (1 << TRANSFORMED) == 0 {
             gb.copy_mem(mon + MON_LEVEL, W_PLAYER_MON_UNMODIFIED_LEVEL, 11);
         }
-        calculate_modified_stats(gb);
+        calculate_modified_stats(gb).await;
         apply_burn_and_paralysis_penalties(gb, 1);
         apply_badge_stat_boosts(gb);
         // ETAP R12: VBlank bywa w liczeniu długości paska (`_Multiply` / `_Divide` w `DrawHP`; wyrocznia `# pc`).
@@ -268,31 +277,56 @@ async fn level_up(gb: &mut Gb, which: u8, mon: u16, level: u8) -> GameResult {
         print_empty_string(gb).await?;
         save_screen_tiles_to_buffer1(gb);
     }
-    print_far(gb, &["_GrewLevelText"]).await?;
-    gb.copy_mem(mon, W_LOADED_MON, PARTYMON);
+    print_far(gb, &["_GrewLevelText", "$0B"]).await?;
+    gb.w8(W_MON_DATA_LOCATION, 0);
+    crate::engine::pokemon::evos_moves::load_mon_data(gb, which);
     print_stats_box(gb).await?;
     wait_for_text_scroll_button_press(gb).await?;
     load_screen_tiles_from_buffer1(gb);
-    gb.port.log("[R16] nauka ruchu przy awansie — kolejny etap");
+    gb.w8(W_MON_DATA_LOCATION, 0);
+    let species = gb.wram.cur_species;
+    gb.w8(crate::ram::W_POKEDEX_NUM, species);
+    crate::engine::pokemon::evos_moves::learn_move_from_level_up(gb).await?;
     let flags = gb.r8(W_CAN_EVOLVE_FLAGS) | 1 << (which & 7);
     gb.w8(W_CAN_EVOLVE_FLAGS, flags);
     gb.wram.cur_enemy_level = saved_level;
     Ok(())
 }
 
-/// `CalculateModifiedStats` dla Pokémona gracza: statystyki ze stopni ≠ 7 (najmniej 1, najwyżej 999).
-fn calculate_modified_stats(gb: &mut Gb) {
+/// Adres `StatModifierRatios` w ROM-ie (`$0F:76CB`, `pokered.sym`) — do rozpoznania dzielenia w wyroczni `# pc`.
+const STAT_MODIFIER_RATIOS: u16 = 0x76CB;
+
+/// `CalculateModifiedStats` dla Pokémona gracza: każda z 4 statystyk × licznik / mianownik stopnia (także stopnia 7,
+/// ×1/1), najwyżej 999, zero → 1.
+///
+/// # Źródło asm
+/// `engine/battle/core.asm` → `CalculateModifiedStats`, `CalculateModifiedStat` (`Multiply`, `Divide`,
+/// `.storeNewStatValue`).
+///
+/// # Zgodność ze sprzętem
+/// Cztery mnożenia i dzielenia trwają długo: VBlank w `_Multiply` (DE = bajt niższy statystyki niezmienionej) albo
+/// w `_Divide` (HL = mianownik w `StatModifierRatios`; pierwsze pasujące dzielenie) — w testach z wyroczni `# pc`
+/// (ETAP R16), w grze bez.
+async fn calculate_modified_stats(gb: &mut Gb) {
+    use crate::home::update_sprites::{oracle, work_vblank, work_vblank_at_hl};
     for stat in 0..4_u16 {
         let modifier = gb.r8(W_PLAYER_MON_ATTACK_MOD + stat);
-        if modifier == 7 {
-            continue;
+        let unmodified = W_PLAYER_MON_UNMODIFIED_LEVEL + 3 + stat * 2; // po poziomie i max HP
+        let multiply = oracle(gb).is_some_and(|(label, _, regs)| {
+            label.starts_with("_Multiply") && regs.is_some_and(|(_, de, _)| de == unmodified + 1)
+        });
+        if multiply {
+            work_vblank(gb, false).await;
         }
-        let base = u32::from(gb.r16be(W_PLAYER_MON_UNMODIFIED_LEVEL + 1 + stat * 2));
+        let index = modifier.wrapping_sub(1);
+        let ratio = STAT_MODIFIER_RATIOS.wrapping_add(u16::from(index) * 2 + 1);
+        work_vblank_at_hl(gb, "_Divide", ratio, false).await;
+        let base = u32::from(gb.r16be(unmodified));
         let [num, den] = gb
             .data
             .battle
             .stat_mod_ratios
-            .get(usize::from(modifier.wrapping_sub(1)))
+            .get(usize::from(index))
             .copied()
             .unwrap_or([1, 1]);
         let value = (base * u32::from(num))

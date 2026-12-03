@@ -643,6 +643,26 @@ pub const W_CHANGE_MON_PIC_ENEMY_TURN_SPECIES: u16 = 0xCEE9;
 /// `wChangeMonPicPlayerTurnSpecies` ($CEEA; ETAP R15).
 pub const W_CHANGE_MON_PIC_PLAYER_TURN_SPECIES: u16 = 0xCEEA;
 
+/// `wEvoOldSpecies` ($CEE9; ETAP R16).
+pub const W_EVO_OLD_SPECIES: u16 = 0xCEE9;
+/// `wEvoNewSpecies` ($CEEA; ETAP R16).
+pub const W_EVO_NEW_SPECIES: u16 = 0xCEEA;
+/// `wEvoMonTileOffset` ($CEEB; ETAP R16).
+pub const W_EVO_MON_TILE_OFFSET: u16 = 0xCEEB;
+/// `wEvoCancelled` ($CEEC; ETAP R16).
+pub const W_EVO_CANCELLED: u16 = 0xCEEC;
+/// `wWholeScreenPaletteMonSpecies` ($CF1D; ETAP R16).
+pub const W_WHOLE_SCREEN_PALETTE_MON_SPECIES: u16 = 0xCF1D;
+/// `wLearnMoveMonName` ($D036; ETAP R16).
+pub const W_LEARN_MOVE_MON_NAME: u16 = 0xD036;
+/// `wMonHIndex` ($D0B8; ETAP R16).
+pub const W_MON_H_INDEX: u16 = 0xD0B8;
+/// `wMoveNum` ($D0E0; ETAP R16).
+pub const W_MOVE_NUM: u16 = 0xD0E0;
+/// `wLoadedMonHPExp` ($CFA9; ETAP R16).
+pub const W_LOADED_MON_HP_EXP: u16 = 0xCFA9;
+/// `wLoadedMonStats` ($CFBA; ETAP R16).
+pub const W_LOADED_MON_STATS: u16 = 0xCFBA;
 /// Wszystkie etykiety modułu z adresami — do [`crate::mem::Gb::address_of`] (stan startowy, kolumny trace'u).
 pub const LABELS: &[(&str, u16)] = &[
     ("wChannelSoundIDs", W_CHANNEL_SOUND_IDS),
@@ -1007,4 +1027,17 @@ pub const LABELS: &[(&str, u16)] = &[
         "wChangeMonPicPlayerTurnSpecies",
         W_CHANGE_MON_PIC_PLAYER_TURN_SPECIES,
     ),
+    ("wEvoOldSpecies", W_EVO_OLD_SPECIES),
+    ("wEvoNewSpecies", W_EVO_NEW_SPECIES),
+    ("wEvoMonTileOffset", W_EVO_MON_TILE_OFFSET),
+    ("wEvoCancelled", W_EVO_CANCELLED),
+    (
+        "wWholeScreenPaletteMonSpecies",
+        W_WHOLE_SCREEN_PALETTE_MON_SPECIES,
+    ),
+    ("wLearnMoveMonName", W_LEARN_MOVE_MON_NAME),
+    ("wMonHIndex", W_MON_H_INDEX),
+    ("wMoveNum", W_MOVE_NUM),
+    ("wLoadedMonHPExp", W_LOADED_MON_HP_EXP),
+    ("wLoadedMonStats", W_LOADED_MON_STATS),
 ];

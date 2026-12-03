@@ -25,16 +25,30 @@ pub enum Sfx {
     NotVeryEffective,
     /// `SFX_POISONED` (trucizna poza walką; ETAP R12).
     Poisoned,
+    /// `SFX_LEVEL_UP` (awans i nauka ruchu w walce, `TX_SOUND_LEVEL_UP`; ETAP R16).
+    LevelUp,
+    /// `SFX_GET_ITEM_1` poza walką (`TX_SOUND_GET_ITEM_1`; ETAP R16 — niezmierzony).
+    GetItem1,
+    /// `SFX_GET_ITEM_2` (ewolucja: „evolved into …!”; ETAP R16).
+    GetItem2,
+    /// `SFX_SWAP` („1, 2 and… Poof!”; ETAP R16).
+    Swap,
+    /// `SFX_TINK` (początek ewolucji; ETAP R16).
+    Tink,
 }
 
 impl Sfx {
     /// Długość efektu w klatkach (golden trace'y walki, ETAP R9a; dźwięki trafienia z modyfikatorami częstotliwości
-    /// i tempa z `PlayApplyingAttackSound` — ETAP R12). `SFX_RUN`, `SFX_BALL_POOF` i `SFX_POISONED` kończą się
-    /// w trace'ach przed następnym `WaitForSoundToFinish` — długość niezmierzona, 0.
+    /// i tempa z `PlayApplyingAttackSound` — ETAP R12; `SFX_LEVEL_UP` 133 i `SFX_GET_ITEM_2` 181 z trace'ów
+    /// `dziki_nauka` i `dziki_ewolucja` — ETAP R16). `SFX_RUN`, `SFX_BALL_POOF`, `SFX_POISONED`, `SFX_SWAP`
+    /// i `SFX_TINK` kończą się w trace'ach przed następnym `WaitForSoundToFinish`, a `SFX_GET_ITEM_1` poza walką nie
+    /// występuje w trace'ach — długość niezmierzona, 0.
     #[must_use]
     pub const fn frames(self) -> u8 {
         match self {
-            Self::Run | Self::BallPoof | Self::Poisoned => 0,
+            Self::Run | Self::BallPoof | Self::Poisoned | Self::GetItem1 | Self::Swap | Self::Tink => 0,
+            Self::LevelUp => 133,
+            Self::GetItem2 => 181,
             Self::Damage => 23,
             Self::SuperEffective => 22,
             Self::NotVeryEffective => 34,

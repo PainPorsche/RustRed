@@ -541,30 +541,6 @@ async fn slide_player_and_enemy_silhouettes_on_screen(gb: &mut Gb) -> GameResult
 /// Obrazki Pokémonów — razem z tabeli pomiaru (`home::pomiary::BACK_UNCOMPRESS_FRAMES`, D66).
 const BACK_PIC_FRAMES: &[(&str, u8, u8)] = &[("RED", 14, 1)];
 
-/// Procedury dekompresji i powiększania obrazka (`home/uncompress.asm`, `engine/battle/scale_sprites.asm`,
-/// `UncompressMonSprite` z `home/pics.asm`) — etykiety wyroczni `# pc` w [`back_pic_uncompress`] (ETAP R15).
-const UNCOMPRESS_LABELS: &[&str] = &[
-    "UncompressMonSprite",
-    "UncompressSpriteData",
-    "_UncompressSpriteData",
-    "UncompressSpriteDataLoop",
-    "MoveToNextBufferPosition",
-    "WriteSpriteBitsToBuffer",
-    "ReadNextInputBit",
-    "ReadNextInputByte",
-    "UnpackSprite",
-    "SpriteDifferentialDecode",
-    "DifferentialDecodeNybble",
-    "XorSpriteChunks",
-    "ReverseNybble",
-    "ResetSpriteBufferPointers",
-    "StoreSpriteOutputPointer",
-    "ScaleSpriteByTwo",
-    "ScaleFirstThreeSpriteColumnsByTwo",
-    "ScaleLastSpriteColumnByTwo",
-    "ScalePixelsByTwo",
-];
-
 /// Przerwania VBlank w dekompresji i powiększaniu obrazka z tyłu `name` (0 dla nieznanego). W testach zgodności
 /// liczba z wyroczni `# pc` (kolejne klatki z etykietą procedury dekompresji): czas zależy od fazy klatki, w której
 /// praca się zaczyna (ETAP R15: obrazek gracza narysowany od nowa po zastępcy — 14 zamiast 15 klatek); w grze z tabeli
@@ -596,7 +572,7 @@ async fn back_pic_uncompress(gb: &mut Gb, name: &str) {
 fn back_pic_uncompress_oracle(gb: &Gb) -> bool {
     crate::home::update_sprites::oracle(gb).is_some_and(|(label, ..)| {
         let base = label.split('.').next().unwrap_or("");
-        UNCOMPRESS_LABELS.contains(&base)
+        crate::home::pics::UNCOMPRESS_LABELS.contains(&base)
     })
 }
 

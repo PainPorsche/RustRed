@@ -9,6 +9,7 @@
 use std::rc::Rc;
 
 use crate::exec::GameResult;
+use crate::home::audio::{Sfx, play_sound, wait_for_sound_to_finish};
 use crate::home::delay::delay_frames;
 use crate::home::joypad::joypad;
 use crate::home::joypad2::joypad_low_sensitivity;
@@ -692,7 +693,25 @@ pub async fn text_command_processor(gb: &mut Gb, src: Src, bc: u16) -> GameResul
                 }
                 hl = args;
             }
-            0x0B | 0x0E..=0x10 | 0x12 | 0x13 | 0x15 | 0x16 => hl = args, // dźwięk bez dźwięku
+            0x0B => {
+                // `TX_SOUND_GET_ITEM_1` (= `TX_SOUND_LEVEL_UP`): `PlaySound` + `WaitForSoundToFinish`; przy silniku
+                // dźwięku walki gra `SFX_LEVEL_UP` (ETAP R16: awans i nauka ruchu w walce).
+                let sfx = if gb.r8(crate::ram::W_IS_IN_BATTLE) != 0 {
+                    Sfx::LevelUp
+                } else {
+                    Sfx::GetItem1
+                };
+                play_sound(gb, sfx);
+                wait_for_sound_to_finish(gb).await;
+                hl = args;
+            }
+            0x10 => {
+                // `TX_SOUND_GET_ITEM_2`: `PlaySound` + `WaitForSoundToFinish` (ETAP R16).
+                play_sound(gb, Sfx::GetItem2);
+                wait_for_sound_to_finish(gb).await;
+                hl = args;
+            }
+            0x0E | 0x0F | 0x12 | 0x13 | 0x15 | 0x16 => hl = args, // dźwięk bez dźwięku
             _ => {
                 if let Src::Text(index, _) = hl {
                     log_unsupported(gb, index, &format!("polecenie ${command:02X}"));
@@ -733,11 +752,25 @@ const SOUND_GET_KEY_ITEM_FRAMES: u8 = 121;
 /// # Errors
 /// Soft reset z `Joypad`.
 pub async fn print_text(gb: &mut Gb, src: Src) -> GameResult {
+    print_text_bc(gb, src).await?;
+    Ok(())
+}
+
+/// [`print_text`] zwracające kursor BC po tekście (dla tekstów, które po `text_asm` wracają do
+/// `NextTextCommand` z nowym HL — ETAP R16: `OneTwoAndText` → `PoofText`).
+///
+/// # Źródło asm
+/// Jak [`print_text`].
+///
+/// # Errors
+/// Soft reset z `Joypad`.
+pub async fn print_text_bc(gb: &mut Gb, src: Src) -> GameResult<u16> {
     gb.wram.text_box_id = 1; // MESSAGE_BOX
-    text_box_border(gb, coord(0, 12), 4, 18);
+    // ETAP R16: VBlank bywa w rysowaniu ramki (wyrocznia `# pc` `TextBoxBorder…`; w grze bez).
+    text_box_border_oracle(gb, coord(0, 12), 4, 18).await;
     crate::home::update_sprites::update_sprites_split(gb).await;
     delay3(gb).await;
-    print_text_no_creating_text_box(gb, src).await
+    text_command_processor(gb, src, coord(1, 14)).await
 }
 
 /// Wypisuje tekst od (1, 14) bez rysowania ramki.

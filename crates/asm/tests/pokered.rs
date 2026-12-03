@@ -780,6 +780,10 @@ fn dane_gatunkow_z_pokered() {
     );
     assert_eq!(data.dex_entries[i].description, "_CharmanderDexEntry");
     assert_eq!(data.learnsets[i].first(), Some(&(9, 52))); // EMBER
+    // ETAP R16: EVOLVE_LEVEL, 16, CHARMELEON ($B2); EEVEE — trzy ewolucje przedmiotem po 4 bajty.
+    assert_eq!(data.evolutions[i], [1, 16, 0xB2]);
+    assert_eq!(data.evolutions[0x66 - 1].len(), 12);
+    assert_eq!(data.hm_moves, [15, 19, 57, 70, 148]); // CUT, FLY, SURF, STRENGTH, FLASH
     assert_eq!(data.moves[9], [10, 0, 40, 0, 255, 35]); // SCRATCH, NORMAL, 100 % = $FF
     assert_eq!(data.moves_bank, 0x0E);
     assert_eq!(data.growth_rates[3], [6, 5, -15, 100, 140]);

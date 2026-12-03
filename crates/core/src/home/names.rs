@@ -1,4 +1,4 @@
-//! `home/names.asm`: `GetMonName` (ETAP R8b).
+//! `home/names.asm`: `GetMonName` (ETAP R8b); `home/pokemon.asm` → `GetPartyMonName` (ETAP R16).
 
 use crate::hw::ch;
 use crate::mem::Gb;
@@ -14,4 +14,13 @@ pub fn get_mon_name(gb: &mut Gb) {
     for (i, slot) in gb.wram.name_buffer.iter_mut().take(11).enumerate() {
         *slot = bytes.get(i).copied().unwrap_or(ch::TERMINATOR);
     }
+}
+
+/// `GetPartyMonName` z `wPartyMonNicks`: przezwisko Pokémona `which` do `wNameBuffer` (`NAME_LENGTH` bajtów).
+///
+/// # Źródło asm
+/// `home/pokemon.asm` → `GetPartyMonName` (`SkipFixedLengthTextEntries`, `CopyData`).
+pub fn get_party_mon_name(gb: &mut Gb, which: u8) {
+    let from = crate::ram::W_PARTY_MON_NICKS.wrapping_add(u16::from(which).wrapping_mul(11));
+    gb.copy_mem(from, crate::ram::W_NAME_BUFFER, 11);
 }

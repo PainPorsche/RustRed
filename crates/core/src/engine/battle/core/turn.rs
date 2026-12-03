@@ -546,7 +546,7 @@ async fn any_move_to_select(gb: &mut Gb) -> GameResult<bool> {
 /// `GetName` szuka nazwy liniowo od początku listy — przy dalekich ruchach budowa trwa ponad klatkę: VBlank w
 /// skanie nazwy ruchu, który wskazuje wyrocznia (`# pc K: GetName… $HL $BC`, B = numer ruchu; ETAP R11); w grze bez
 /// VBlank.
-async fn format_moves_string(gb: &mut Gb) {
+pub(crate) async fn format_moves_string(gb: &mut Gb) {
     let mut pos: u16 = 0;
     let mut count = 0_u8;
     for i in 0..4_u16 {
@@ -627,7 +627,7 @@ fn get_move_name_start(gb: &mut Gb, id: u8) {
 /// `GetName` (przed `wNamedObjectIndex`; B = licznik ruchów `count`) albo w przeszukiwaniu listy (`GetName.…`;
 /// B = numer ruchu `id`; z `GetCurrentMove` — `count` = `None`, tylko przeszukiwanie). Trace bez BC — pierwsze
 /// wywołanie w klatce.
-pub(super) async fn get_move_name_vblank(gb: &mut Gb, id: u8, count: Option<u8>) {
+pub(crate) async fn get_move_name_vblank(gb: &mut Gb, id: u8, count: Option<u8>) {
     let at = |gb: &Gb, local: bool, b: u8| {
         crate::home::update_sprites::oracle(gb).is_some_and(|(label, _, regs)| {
             let name_ok = if local {
@@ -883,7 +883,7 @@ pub async fn get_current_move(gb: &mut Gb) {
 
 /// `CopyToStringBuffer` z `wNameBuffer` (do `@` włącznie) z możliwym VBlank: na wejściu i w `CopyString` przed
 /// bajtem pod HL (wyrocznie `# pc`, ETAP R12; w grze bez).
-pub(super) async fn copy_to_string_buffer_vblank(gb: &mut Gb) {
+pub(crate) async fn copy_to_string_buffer_vblank(gb: &mut Gb) {
     work_vblank_at(gb, "CopyToStringBuffer", false).await;
     for i in 0..20_u16 {
         work_vblank_at_hl(gb, "CopyString", W_STRING_BUFFER + i, false).await;

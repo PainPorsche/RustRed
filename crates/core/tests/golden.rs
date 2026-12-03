@@ -669,6 +669,36 @@ fn dzika_walka_transform_klatka_w_klatke() {
     );
 }
 
+/// Nauka ruchu przy awansie (ETAP R16): CHARMANDER awansuje na poziom 9 z czterema ruchami — „trying to learn
+/// EMBER!”, NO i „Abandon learning EMBER?” NO, YES i B w liście ruchów, znowu NO, potem zapomnienie GROWL („1, 2
+/// and… Poof!”, „forgot GROWL!”, „And…”, „learned EMBER!”).
+#[test]
+fn dzika_walka_nauka_ruchu_klatka_w_klatke() {
+    check(
+        include_str!("golden/dziki_nauka.wej"),
+        include_str!("golden/dziki_nauka.csv"),
+    );
+}
+
+/// Ewolucja po walce (ETAP R16): CHARMANDER awansuje na poziom 16 — „What? CHARMANDER is evolving!”, animacja,
+/// „CHARMANDER evolved into CHARMELEON!”, nowe statystyki, nazwa i wpis w Pokédeksie.
+#[test]
+fn dzika_walka_ewolucja_klatka_w_klatke() {
+    check(
+        include_str!("golden/dziki_ewolucja.wej"),
+        include_str!("golden/dziki_ewolucja.csv"),
+    );
+}
+
+/// Przerwana ewolucja (ETAP R16): B w animacji — „Huh? CHARMANDER stopped evolving!”.
+#[test]
+fn dzika_walka_ewolucja_przerwana_klatka_w_klatke() {
+    check(
+        include_str!("golden/dziki_ewolucja_stop.wej"),
+        include_str!("golden/dziki_ewolucja_stop.csv"),
+    );
+}
+
 /// Narzędzia launchera #16 i #18 (ETAP R9a): ze stanu trace'u `dziki_ucieczka` (Route 1, CHARMANDER) prośba
 /// „Następny dziki” stawia gracza na trawie, a „Dzika walka” zaczyna walkę bez trace'u (losowość z modelu `rDIV`).
 #[test]

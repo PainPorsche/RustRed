@@ -387,7 +387,7 @@ fn load_subanimation(gb: &mut Gb, sub: u8) -> Vec<[u8; 3]> {
 /// `wFBMode`, `DoSpecialEffectByAnimationId`).
 ///
 /// # Uproszczenia
-/// Dźwięk podanimacji (`GetMoveSound`) — ETAP R16.
+/// Dźwięk podanimacji (`GetMoveSound`) — ETAP R17.
 async fn play_subanimation(gb: &mut Gb, entries: &[[u8; 3]]) {
     if gb.r8(W_ANIM_SOUND_ID) != 0xFF {
         gb.port.log("[R17] dźwięk podanimacji — kolejny etap");

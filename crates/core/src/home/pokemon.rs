@@ -65,7 +65,8 @@ pub async fn load_front_sprite_by_mon_index(gb: &mut Gb, hl: u16) {
 /// Czekanie trwa tyle klatek, ile krzyk na sprzęcie (przerwania `VBlank` w pętli `.waitLoop`).
 ///
 /// # Uproszczenia
-/// Dźwięku nie ma; długość krzyku pochodzi z tabeli zmierzonej w emulatorze (D49), dla gatunku spoza tabeli — 0.
+/// Dźwięku nie ma; długość krzyku pochodzi z tabeli zmierzonej w emulatorze (D49), dla gatunku spoza niej — z tabeli
+/// pomiaru krzyków przeciwnika w walce (D66).
 pub async fn play_cry(gb: &mut Gb, species: u8) {
     let name = if species == gb.data.oak_speech.nidorina {
         "NIDORINA".to_owned() // `sound_cry_nidorina` w przemowie Oaka
@@ -75,7 +76,13 @@ pub async fn play_cry(gb: &mut Gb, species: u8) {
             .mon_pic(species)
             .map_or_else(String::new, |p| p.name.clone())
     };
-    play_cry_from(gb, &name, CRY_FRAMES).await;
+    // ETAP R16: gatunek spoza tabeli ekranu tytułowego (np. krzyki w ewolucji) — tabela pomiaru 151 gatunków (D66).
+    let table = if CRY_FRAMES.iter().any(|(n, _)| *n == name) {
+        CRY_FRAMES
+    } else {
+        crate::home::pomiary::ENEMY_CRY_FRAMES
+    };
+    play_cry_from(gb, &name, table).await;
 }
 
 /// Krzyk gatunku `species` w walce: długość z tabeli pomiaru (D66) — `send_out` = krzyk Pokémona gracza po „Go!”
