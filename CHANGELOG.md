@@ -6,6 +6,8 @@
 
 ### [Unreleased]
 
+### [0.9.0] - 2026-12-03
+
 #### Dodano
 - ETAP R15: Transform i Substitute — Substitute (zastępca za ¼ maksymalnego HP, „It created a SUBSTITUTE!”, „has
   a SUBSTITUTE!”, „Too weak to make a SUBSTITUTE!”, obrażenia w zastępcę „took damage for…”, „SUBSTITUTE broke!”,
@@ -285,6 +287,8 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 ## Wersja ENG
 
 ### [Unreleased]
+
+### [0.9.0] - 2026-12-03
 
 #### Added
 - Stage R15: Transform and Substitute — Substitute (a substitute for ¼ of max HP, “It created a SUBSTITUTE!”, “has
