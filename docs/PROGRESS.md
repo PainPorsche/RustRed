@@ -1,16 +1,21 @@
 # RustRed — postęp i zasady pracy (przekazanie do nowej sesji)
 
-Stan na 2026-12-03 (po R15, wydanie v0.9.0 z R15; wcześniej v0.8.0 — R14, v0.7.0 — R13, v0.6.0 — R12, v0.5.0 — R11, v0.4.x — R9, R10,
-procesy D71 i D72). Plan kroków ze statusami: [PLAN.md](PLAN.md). Sprawdzone: `cargo test --workspace` z `POKERED_DIR`
-i na czystym klonie pokered → 228 testów, 0 nieudanych; clippy (z cechami i bez), rustdoc, fmt, `cargo deny`,
-`cargo audit`, gitleaks bez uwag.
+Stan na 2026-12-03 (po R16; ostatnie wydanie v0.9.0 z R15; wcześniej v0.8.0 — R14, v0.7.0 — R13, v0.6.0 — R12,
+v0.5.0 — R11, v0.4.x — R9, R10, procesy D71 i D72). Plan kroków ze statusami: [PLAN.md](PLAN.md). Sprawdzone:
+`cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered → 231 testów, 0 nieudanych; clippy (z cechami
+i bez), rustdoc, fmt, `cargo deny`, `cargo audit`, gitleaks bez uwag.
 
 ## Stan
 
+**ETAP R16 (nauka ruchu i ewolucja) jest UKOŃCZONY**: kod `da93b6d`, raport [etapy/ETAP-R16.md](etapy/ETAP-R16.md);
+231 testów, 39 golden (nowe `dziki_nauka` 4133, `dziki_ewolucja` 2884, `dziki_ewolucja_stop` 2408 klatek); D80
+(VBlank w `CalcLevelFromExperience` rozwiązany — D78, `CalculateModifiedStats` dla 4 statystyk, `SFX_LEVEL_UP` 133,
+`SFX_GET_ITEM_2` 181). Commity lokalne, niewysłane. Następny krok: **R17 — animacje ataków i PORSCHE** (czeka na
+„dalej”); wydanie v0.10.0 (R16, ewentualnie z R17) — na prośbę właściciela.
+
 **ETAP R15 (Transform i Substitute) jest UKOŃCZONY**: kod `22b1363`, raport [etapy/ETAP-R15.md](etapy/ETAP-R15.md);
 228 testów, 36 golden (nowe `dziki_substytut` 8729, `dziki_transform` 4356 klatek); D79 (`wTempPic` w unii
-z `wOverworldMap`, czas dekompresji obrazka z wyroczni, nowe miejsca VBlank). Następny krok: **R16 — nauka ruchu
-i ewolucja** (czeka na „dalej”); wydanie z R15 — na prośbę właściciela.
+z `wOverworldMap`, czas dekompresji obrazka z wyroczni, nowe miejsca VBlank). Wydane jako v0.9.0.
 
 **ETAP R14 (ruchy kopiujące i nieposłuszeństwo) jest UKOŃCZONY**: kod `df893e1`, raport
 [etapy/ETAP-R14.md](etapy/ETAP-R14.md); 223 testy, 34 golden (nowe `dziki_kopiujace` 9211, `dziki_nieposluszenstwo` 8557
@@ -67,7 +72,7 @@ Windows/Linux.
 | 11, 17, 20 | kolejka „Następne kroki gry” + „Następna interakcja” | ❌ brak (wymaga intra i fabuły) | R22 |
 | 12 | powiększenie domyślnie 3×, zmiana w Ustawieniach | ✅ | — |
 | 13 | nakładka debugowania F1 | ❌ brak | R22 |
-| 16 | Dzika walka przez `TryDoWildEncounter` | ✅ etykietka pod ekranem (`tools::force_wild_encounter`; tura do zwycięstwa — R9; statusy — R11; efekty jednoturowe — R12; wieloturowe — R13; kopiujące i nieposłuszeństwo — R14; Transform, Substitute — R15) | — |
+| 16 | Dzika walka przez `TryDoWildEncounter` | ✅ etykietka pod ekranem (`tools::force_wild_encounter`; tura do zwycięstwa — R9; statusy — R11; efekty jednoturowe — R12; wieloturowe — R13; kopiujące i nieposłuszeństwo — R14; Transform, Substitute — R15; nauka ruchu i ewolucja — R16) | — |
 | 17+ | „Następny przeciwnik” (trenerzy w lokacji) | ❌ brak | R19 |
 | 18 | Następny dziki — trawy bieżącej mapy w kółko | ✅ etykietka pod ekranem (`tools::next_grass`) | — |
 | 19, E1–E9 | edytor save'ów | ❌ brak | R22 |
@@ -217,13 +222,19 @@ Pełna lista z uzasadnieniami: [DECYZJE.md](DECYZJE.md) (D1–D51) i [DECYZJE-ME
 - R14: nowe miejsca VBlank (D78) działają tylko w testach. Bez trace'u: drzemka z nieposłuszeństwa („began to
   nap!”), Mirror Move i Metronome przeciwnika (dzikie Pokémony z Route 1 ich nie znają), MIMIC przeciwnika i w walce
   przez kabel, Metronome losujący Mirror Move, Transform albo Substitute (te dwa — R15, zapis w konsoli), awans
-  poziomu po walce z ruchem kopiującym (trace kończy się na tekście EXP, D78).
+  poziomu po walce z ruchem kopiującym (trace kończy się na tekście EXP, D78; awans sprawdzony w R16).
 - R15: nowe miejsca VBlank (D79) i czas dekompresji obrazka z wyroczni działają tylko w testach; w grze czas
   z tabeli pomiaru (obrazek narysowany od nowa po zastępcy bywa o klatkę krótszy niż przy wypuszczeniu). Bez
   trace'u: Transform i Substitute przeciwnika (dzikie Pokémony z Route 1 ich nie znają; trenerzy — R19), Transform
   na zastępcę przeciwnika, Transform przy włączonych animacjach (efekty specjalne animacji — R17), zastępca
   z 0 HP (HP równe ćwiartce), odświeżenie obrazka przeciwnika z zastępcą po ekranie statusu w menu drużyny (R18),
   koniec walki z zastępcą albo po Transform (trace `dziki_transform` kończy się na tekście EXP).
+- R16: nowe miejsca VBlank (ramka `PrintText`, `GetPartyMonName`, `EndOfBattle.resetVariables`, dzielenia
+  w `CalculateModifiedStats`) i czas dekompresji odbitego obrazka w ewolucji działają z wyroczni tylko w testach;
+  w grze VBlank w `CalcStats` w 2. i 4. statystyce, czasy z tabel (D80). Bez trace'u: nauka do wolnego slotu, „did not
+  learn”, HM w liście, nauka ruchu nowego gatunku po ewolucji, ewolucja przedmiotem/wymianą, kilka Pokémonów
+  w drużynie, ewolucja poza walką (`TryEvolvingMon` — R18). `SFX_SWAP`, `SFX_TINK`, `SFX_GET_ITEM_1` poza walką bez
+  długości; muzyka ewolucji pominięta.
 - Nieprzeniesione: skrypty map poza pokojem Reda, Pallet Town i laboratorium (R20: paczka, Pokédex, mama), trenerzy (R19, w tym walka z rywalem w laboratorium), dźwięk, rower, Surf, lot, czas pracy przy wyłączonym LCD.
 - Tylko wersja Red: `_RED` na stałe w parserze; wybór Red/Blue — zadanie dodatkowe RB (D62, z R9).
 - Tryb PAIN/PORSCHE, zapis/odczyt `.sav`, Walkthrough, nakładka F1, kolejka kroków, edytor save'ów, osobne okno —

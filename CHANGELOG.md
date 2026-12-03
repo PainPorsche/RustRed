@@ -6,6 +6,17 @@
 
 ### [Unreleased]
 
+#### Dodano
+- ETAP R16: nauka ruchu i ewolucja — po awansie nowy ruch z listy gatunku („learned …!”), przy czterech ruchach
+  „trying to learn…”, wybór ruchu do zapomnienia („1, 2 and… Poof!”, „forgot …!”) albo rezygnacja („Abandon
+  learning…?”, „did not learn…!”); ewolucja po walce („What? … is evolving!”, animacja przemiany, „evolved into …!”,
+  nowa nazwa, statystyki, typy i Pokédex), przerwanie przyciskiem B („stopped evolving!”). Klatka w klatkę: trzy nowe
+  golden trace'y. Opis: [docs/etapy/ETAP-R16.md](docs/etapy/ETAP-R16.md).
+
+#### Poprawiono
+- Awans poziomu w walce trwał o kilka klatek krócej niż na Game Boyu (dźwięk awansu, statystyki ze stopniem 7,
+  obliczenia przerwane VBlankiem).
+
 ### [0.9.0] - 2026-12-03
 
 #### Dodano
@@ -287,6 +298,17 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 ## Wersja ENG
 
 ### [Unreleased]
+
+#### Added
+- Stage R16: learning moves and evolution — after a level-up a new move from the species' list (“learned …!”), with
+  four moves “trying to learn…”, picking a move to forget (“1, 2 and… Poof!”, “forgot …!”) or giving up (“Abandon
+  learning…?”, “did not learn…!”); evolution after battle (“What? … is evolving!”, the transformation animation,
+  “evolved into …!”, new name, stats, types and Pokédex), cancelling with B (“stopped evolving!”). Frame by frame: three
+  new golden traces. Details (Polish): [docs/etapy/ETAP-R16.md](docs/etapy/ETAP-R16.md).
+
+#### Fixed
+- A level-up in battle took a few frames less than on a Game Boy (level-up sound, stats at stage 7, calculations
+  interrupted by VBlank).
 
 ### [0.9.0] - 2026-12-03
 

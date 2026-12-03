@@ -13,7 +13,7 @@ RustRed zastępuje projekt PyRed [Hardware] (Python), który służy tylko jako 
 
 ![RustRed — okno w trybie jasnym (PL)](assets/zrzut_pl.png)
 
-> **Stan: ETAP R15 — Transform i Substitute (v0.9.0).** „Odpal grę” włącza konsolę: ekran copyright, logo Game Freak, walka
+> **Stan: ETAP R16 — nauka ruchu i ewolucja (po v0.9.0).** „Odpal grę” włącza konsolę: ekran copyright, logo Game Freak, walka
 > Nidorino z Gengarem, ekran tytułowy i menu główne, a po NEW GAME — przemowa profesora Oaka, imiona, pokój Reda, Oak
 > prowadzący do laboratorium i wybór startera. Można chodzić po całym świecie (schody, drzwi, przejścia map, LOKACJE),
 > czytać tabliczki, rozmawiać z NPC, otwierać menu START i OPTION, a w trawie walczyć z dzikimi Pokémonami: uciec albo
@@ -22,7 +22,8 @@ RustRed zastępuje projekt PyRed [Hardware] (Python), który służy tylko jako 
 > Leech Seed — R11), efekty ruchów jednoturowych (Haze, Reflect, Rest, Absorb, Pay Day, Hyper Beam, OHKO i inne —
 > R12) i trucizna poza walką, ruchy wieloturowe (Wrap, Thrash, Bide, Rage, Fly, Dig, ataki wielokrotne — R13),
 > ruchy kopiujące (Mirror Move, Metronome, MIMIC) i nieposłuszeństwo (R14), Transform i Substitute z obrazkiem
-> zastępcy (R15), a przegrana kończy się jak w oryginale (R10); nauka ruchów, łapanie i trenerzy to kolejne etapy. Plan:
+> zastępcy (R15), nauka ruchu po awansie i ewolucja po walce (R16), a przegrana kończy się jak w oryginale (R10);
+> łapanie i trenerzy to kolejne etapy. Plan:
 > [docs/PLAN.md](docs/PLAN.md).
 
 ### Funkcje
@@ -101,7 +102,7 @@ porównującymi pamięć z emulatorem klatka po klatce.
 | R13 | Ruchy wieloturowe (Wrap, Thrash, Bide, Rage, Fly, Dig, ataki wielokrotne) | ✅ 2026-12-02 (v0.7.0) |
 | R14 | Ruchy kopiujące (Mirror Move, Metronome, MIMIC) i nieposłuszeństwo | ✅ 2026-12-02 (v0.8.0) |
 | R15 | Transform i Substitute (obrazek Pokémona) | ✅ 2026-12-02 (v0.9.0) |
-| R16 | Nauka ruchu przy awansie i ewolucja | planowany |
+| R16 | Nauka ruchu przy awansie i ewolucja | ✅ 2026-12-03 |
 | R17 | Animacje ataków i przyspieszacze PORSCHE (szybkie walki, animacje 4×, A pomija) | planowany |
 | R18 | Drużyna, torba i łapanie w walce | planowany |
 | R19 | Trenerzy i rywal (`CheckTrainerSight`); w launcherze „Następny przeciwnik” | planowany |
@@ -224,7 +225,7 @@ RustRed replaces the PyRed [Hardware] project (Python), which serves only as an 
 
 ![RustRed — window in dark mode (EN)](assets/zrzut_en.png)
 
-> **Status: stage R15 — Transform and Substitute (v0.9.0).** “Run game” powers on the console: copyright screen, Game Freak logo,
+> **Status: stage R16 — learning moves and evolution (after v0.9.0).** “Run game” powers on the console: copyright screen, Game Freak logo,
 > Nidorino vs Gengar fight, title screen and main menu, and after NEW GAME — Professor Oak's speech, names, Red's room,
 > Oak leading you to the lab and choosing a starter. You can walk around the whole world (stairs, doors, map
 > transitions, LOCATIONS), read signs, talk to NPCs, open the START menu and OPTION, and fight wild Pokémon in the
@@ -233,8 +234,8 @@ RustRed replaces the PyRed [Hardware] project (Python), which serves only as an 
 > confusion, Leech Seed — R11), single-turn move effects (Haze, Reflect, Rest, Absorb, Pay Day, Hyper Beam, OHKO and
 > more — R12) and poison outside battle, multi-turn moves (Wrap, Thrash, Bide, Rage, Fly, Dig, multi-hit attacks —
 > R13), copying moves (Mirror Move, Metronome, MIMIC) and disobedience (R14), Transform and Substitute with the
-> substitute picture (R15), and losing ends as in the original (R10); learning moves, catching and trainers are the
-> next stages.
+> substitute picture (R15), learning moves after a level-up and evolution after battle (R16), and losing ends as in the
+> original (R10); catching and trainers are the next stages.
 > Plan (Polish): [docs/PLAN.md](docs/PLAN.md).
 
 ### Features
@@ -312,7 +313,7 @@ compare memory with an emulator frame by frame.
 | R13 | Multi-turn moves (Wrap, Thrash, Bide, Rage, Fly, Dig, multi-hit attacks) | ✅ 2026-12-02 (v0.7.0) |
 | R14 | Copying moves (Mirror Move, Metronome, MIMIC) and disobedience | ✅ 2026-12-02 (v0.8.0) |
 | R15 | Transform and Substitute (Pokémon picture) | ✅ 2026-12-02 (v0.9.0) |
-| R16 | Learning moves on level-up and evolution | planned |
+| R16 | Learning moves on level-up and evolution | ✅ 2026-12-03 |
 | R17 | Attack animations and PORSCHE speed-ups (quick battles, 4× animations, A skips) | planned |
 | R18 | Party, bag and catching in battle | planned |
 | R19 | Trainers and the rival (`CheckTrainerSight`); “Next opponent” in the launcher | planned |

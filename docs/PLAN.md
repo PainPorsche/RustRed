@@ -109,8 +109,9 @@ kolejności z raportu po R3 (R4–R12); właściciel nie zatwierdził jej formal
     statystyk, ruchów z PP 5, `AnimationTransformMon`/`ChangeMonPic`), Substitute (`SubstituteEffect`,
     `AnimationSubstitute` z `MonsterSprite`, `AttackSubstitute`, `HideSubstituteShowMonAnim`, `ReshowSubstituteAnim`,
     Minimize przy Substitute, D75). — commit `22b1363` + dokumentacja, raport [etapy/ETAP-R15.md](etapy/ETAP-R15.md).
-16. [ ] **R16 — Nauka ruchu i ewolucja** (D69; do D69 część R10). `LearnMoveFromLevelUp` (z zapomnieniem ruchu),
-    `EvolutionAfterBattle`/`EvolveMon` (animacja ewolucji, przerwanie B); trace z awansem poziomu.
+16. [x] **R16 — Nauka ruchu i ewolucja** (D69, D80; do D69 część R10). `LearnMoveFromLevelUp` (z zapomnieniem ruchu),
+    `EvolutionAfterBattle`/`EvolveMon` (animacja ewolucji, przerwanie B); trace'y z awansem poziomu. — commit `da93b6d`
+    + dokumentacja, raport [etapy/ETAP-R16.md](etapy/ETAP-R16.md).
 17. [ ] **R17 — Animacje ataków i PORSCHE** (D68: R11; dawniej R9c). Animacje z włączonymi animacjami: efekty specjalne
     (`SpecialEffectPointers`), dźwięki ruchów jako czas; przyspieszacze **#27 Szybkie walki**, **#28 animacje ataków
     4×** (wł./wył. tylko w OPTION gry), **#29 A pomija** przejście, animacje i pasek HP.
