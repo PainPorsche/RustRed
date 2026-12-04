@@ -6,6 +6,8 @@
 
 ### [Unreleased]
 
+### [0.11.0] - 2026-12-04
+
 #### Dodano
 - ETAP R17: animacje ataków przy włączonych animacjach (OPTION „BATTLE SCENE ON”) — wszystkie efekty specjalne
   oryginału (błyski i palety ekranu, potrząsanie, krople wody, przesuwanie, zsuwanie i drganie obrazka, kule energii,
@@ -310,6 +312,8 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 ## Wersja ENG
 
 ### [Unreleased]
+
+### [0.11.0] - 2026-12-04
 
 #### Added
 - Stage R17: attack animations with animations enabled (OPTION “BATTLE SCENE ON”) — all of the original's special

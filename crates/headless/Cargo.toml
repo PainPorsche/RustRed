@@ -17,5 +17,5 @@ workspace = true
 
 [dependencies]
 png = "0.18.1"
-rustred-asm = { version = "0.10.0", path = "../asm" }
-rustred-core = { version = "0.10.0", path = "../core" }
+rustred-asm = { version = "0.11.0", path = "../asm" }
+rustred-core = { version = "0.11.0", path = "../core" }

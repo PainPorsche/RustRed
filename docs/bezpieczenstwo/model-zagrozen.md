@@ -1,6 +1,6 @@
 # Model zagrożeń RustRed
 
-Stan: v0.10.0 (2026-12-03; R11–R16 bez zmian powierzchni ataku; D72: STRIDE, SBOM, wymagane CI przed `main`, cotygodniowy audyt; budowanie wydań bez prawa zapisu od v0.4.1; pobieranie danych gry od v0.3.0, D61; pierwsza wersja w ETAPIE R1). Krok 1 z zasad przeglądu bezpieczeństwa właściciela projektu, zastosowany **projektowo**:
+Stan: v0.11.0 (2026-12-04; R11–R17 bez zmian powierzchni ataku — R17: parser efektów dźwiękowych przez `PokeredDir` z limitami; D72: STRIDE, SBOM, wymagane CI przed `main`, cotygodniowy audyt; budowanie wydań bez prawa zapisu od v0.4.1; pobieranie danych gry od v0.3.0, D61; pierwsza wersja w ETAPIE R1). Krok 1 z zasad przeglądu bezpieczeństwa właściciela projektu, zastosowany **projektowo**:
 to nowy kod, więc wymagania poniżej obowiązują od pierwszego commita.
 
 ## Rozpoznanie

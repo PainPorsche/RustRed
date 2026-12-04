@@ -1,6 +1,6 @@
 # RustRed — postęp i zasady pracy (przekazanie do nowej sesji)
 
-Stan na 2026-12-04 (po R17; ostatnie wydanie v0.10.0 z R16; wcześniej v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13,
+Stan na 2026-12-04 (po R17, wydanie v0.11.0 z R17; wcześniej v0.10.0 — R16, v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13,
 v0.6.0 — R12, v0.5.0 — R11, v0.4.x — R9, R10, procesy D71 i D72). Plan kroków ze statusami: [PLAN.md](PLAN.md).
 Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered → 238 testów, 0 nieudanych; clippy
 (z cechami i bez), rustdoc, fmt, `cargo deny`, `cargo audit`, gitleaks bez uwag.
@@ -10,7 +10,7 @@ Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered
 **ETAP R17 (animacje ataków) jest UKOŃCZONY**: kod `7d86145`, raport [etapy/ETAP-R17.md](etapy/ETAP-R17.md);
 238 testów, 44 golden (nowe `dziki_animacje` 2081, `dziki_animacje_efekty` 3502, `dziki_animacje_ekran` 3275,
 `dziki_animacje_ataki` 3864, `dziki_animacje_blyski` 3151 klatek); D81 (przyspieszacze PORSCHE → R18, dalsze kroki +1;
-silnik czasu `Audio2` dla efektów i krzyków w walce; falujący ekran; nowe miejsca VBlank). Niewydane. Następny krok:
+silnik czasu `Audio2` dla efektów i krzyków w walce; falujący ekran; nowe miejsca VBlank). Wydane jako v0.11.0. Następny krok:
 **R18 — przyspieszacze PORSCHE** (czeka na „dalej”).
 
 **ETAP R16 (nauka ruchu i ewolucja) jest UKOŃCZONY**: kod `da93b6d`, raport [etapy/ETAP-R16.md](etapy/ETAP-R16.md);
