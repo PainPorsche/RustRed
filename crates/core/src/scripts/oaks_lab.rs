@@ -1,5 +1,5 @@
 //! `scripts/OaksLab.asm`: laboratorium Oaka — wejście za Oakiem, rozmowa z rywalem, mowa o wyborze Pokémona
-//! (ETAP R8a), wybór startera, starter rywala i wyzwanie (ETAP R8b; walka — R19).
+//! (ETAP R8a), wybór startera, starter rywala i wyzwanie (ETAP R8b; walka — R20).
 
 use crate::engine::events::starter_dex::starter_dex;
 use crate::engine::overworld::pathfinding::{calc_position_of_player_relative_to_npc, find_path_to_player};
@@ -62,14 +62,14 @@ const PLAYER_ENTRY_MOVEMENT_RLE: [(u8, u8); 1] = [(PAD_UP, 8)];
 /// take you on!”, droga do gracza z `FindPathToPlayer`), `OaksLabRivalStartBattleScript`.
 ///
 /// # Uproszczenia
-/// Muzyka pominięta; `OaksLabLoadTextPointers2Script` (po Poké Ballach) — R19. Krok 11 nie zaczyna walki
-/// (`wCurOpponent` bez zmian, D59): po dojściu rywala zapis w konsoli i krok 12 (bez działania) — walka w R18.
+/// Muzyka pominięta; `OaksLabLoadTextPointers2Script` (po Poké Ballach) — R20. Krok 11 nie zaczyna walki
+/// (`wCurOpponent` bez zmian, D59): po dojściu rywala zapis w konsoli i krok 12 (bez działania) — walka w R19.
 ///
 /// # Errors
 /// [`crate::exec::Interrupt::SoftReset`].
 #[allow(clippy::too_many_lines)] // jedna tablica `OaksLab_ScriptPointers` (kroki 0–7)
 pub async fn oaks_lab_script(gb: &mut Gb) -> GameResult {
-    let _ = gb.wram.event(EVENT_PALLET_AFTER_GETTING_POKEBALLS_2); // OaksLabLoadTextPointers2Script — R20
+    let _ = gb.wram.event(EVENT_PALLET_AFTER_GETTING_POKEBALLS_2); // OaksLabLoadTextPointers2Script — R21
     gb.wram.auto_text_box_drawing_control = 1 << BIT_NO_AUTO_TEXT_BOX;
     gb.wram.do_not_wait_for_button_press_after_displaying_text = 0;
     let current = gb.read_symbol("wOaksLabCurScript").unwrap_or(0);
@@ -201,8 +201,8 @@ pub async fn oaks_lab_script(gb: &mut Gb) -> GameResult {
             if gb.wram.status_flags5 & (1 << BIT_SCRIPTED_NPC_MOVEMENT) != 0 {
                 return Ok(());
             }
-            // OaksLabRivalStartBattleScript: walka z rywalem (`OPP_RIVAL1`) — R19 (D59).
-            gb.port.log("[R19] walka z rywalem w laboratorium — kolejny etap");
+            // OaksLabRivalStartBattleScript: walka z rywalem (`OPP_RIVAL1`) — R20 (D59).
+            gb.port.log("[R20] walka z rywalem w laboratorium — kolejny etap");
             next(gb, 12);
         }
         _ => {}

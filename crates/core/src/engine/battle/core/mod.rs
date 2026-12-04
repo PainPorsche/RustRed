@@ -145,7 +145,7 @@ pub fn battle_random(gb: &mut Gb) -> u8 {
 /// (`wMapPalOffset` i `wLetterPrintingDelayFlags` zapamiętane, bez opóźnienia liter), `_InitBattleCommon` (koniec).
 ///
 /// # Uproszczenia
-/// Walka z trenerem — ETAP R19 (zapis w konsoli, bez walki).
+/// Walka z trenerem — ETAP R20 (zapis w konsoli, bez walki).
 ///
 /// # Errors
 /// Soft reset w tekstach i menu walki.
@@ -174,7 +174,7 @@ pub async fn init_battle(gb: &mut Gb) -> GameResult<bool> {
 /// `engine/battle/core.asm` → `InitBattleCommon` (do `jp c, InitWildBattle`), koniec `_InitBattleCommon`.
 ///
 /// # Uproszczenia
-/// Walka z trenerem — ETAP R19 (zapis w konsoli, bez walki).
+/// Walka z trenerem — ETAP R20 (zapis w konsoli, bez walki).
 ///
 /// # Errors
 /// Soft reset w tekstach i menu walki.
@@ -184,7 +184,7 @@ pub async fn init_battle_common(gb: &mut Gb) -> GameResult<bool> {
     gb.wram.letter_printing_delay_flags &= !(1 << BIT_TEXT_DELAY);
     init_battle_variables(gb).await;
     if gb.r8(W_ENEMY_MON_SPECIES2) >= OPP_ID_OFFSET {
-        gb.port.log("[R19] walka z trenerem — kolejny etap");
+        gb.port.log("[R20] walka z trenerem — kolejny etap");
         gb.wram.letter_printing_delay_flags = letter_flags;
         gb.w8(W_MAP_PAL_OFFSET, map_pal_offset);
         return Ok(false);
@@ -300,7 +300,7 @@ async fn init_battle_common_(gb: &mut Gb) -> GameResult {
 /// w środku `CalcStat` (mnożenie i dzielenie) w testach z golden trace'u (D60), w grze bez przerwania.
 ///
 /// # Uproszczenia
-/// Walka przez kabel i Pokémony trenera (z drużyny przeciwnika) — ETAP R18.
+/// Walka przez kabel i Pokémony trenera (z drużyny przeciwnika) — ETAP R19.
 pub async fn load_enemy_mon_data(gb: &mut Gb) {
     let species = gb.r8(W_ENEMY_MON_SPECIES2);
     gb.w8(W_ENEMY_MON_SPECIES, species);
@@ -653,7 +653,7 @@ pub(crate) async fn load_mon_back_pic(gb: &mut Gb) {
 /// `.playerSendOutFirstMon`, `.findFirstAliveMonLoop`, `.foundFirstAliveMon`), potem `MainInBattleLoop`.
 ///
 /// # Uproszczenia
-/// Walka z trenerem (`EnemySendOutFirstMon`), Safari Zone — etapy R19, R22 (zapis w konsoli).
+/// Walka z trenerem (`EnemySendOutFirstMon`), Safari Zone — etapy R20, R23 (zapis w konsoli).
 ///
 /// # Errors
 /// Soft reset w tekstach i menu walki.
@@ -673,7 +673,7 @@ async fn start_battle(gb: &mut Gb) -> GameResult {
     }
     gb.w8(W_SERIAL_NYBBLE, d);
     if gb.r8(W_IS_IN_BATTLE) != 1 {
-        gb.port.log("[R19] przeciwnik wypuszcza Pokémona — kolejny etap");
+        gb.port.log("[R20] przeciwnik wypuszcza Pokémona — kolejny etap");
     }
     delay_frames(gb, 40).await;
     save_screen_tiles_to_buffer1(gb);
@@ -683,7 +683,7 @@ async fn start_battle(gb: &mut Gb) -> GameResult {
     load_screen_tiles_from_buffer1(gb);
     if gb.r8(W_BATTLE_TYPE) != 0 {
         gb.port
-            .log("[R22] walka w Safari Zone / pokaz starca — kolejny etap");
+            .log("[R23] walka w Safari Zone / pokaz starca — kolejny etap");
         return Ok(());
     }
     // .playerSendOutFirstMon
@@ -1217,6 +1217,8 @@ async fn draw_enemy_hud_split(gb: &mut Gb) {
     gb.hram.auto_bg_transfer_enabled = 0;
     clear_screen_area_split(gb, coord(0, 0), 4, 12).await;
     crate::engine::battle::draw_hud_pokeball_gfx::place_enemy_hud_tiles_split(gb).await;
+    // ETAP R17: VBlank bywa przed `CenterMonName` (`hlcoord 1, 0`; wyrocznia `# pc` z HL; w grze bez).
+    crate::home::update_sprites::work_vblank_at_hl(gb, "DrawEnemyHUDAndHPBar", coord(1, 0), false).await;
     let at = center_mon_name(gb, W_ENEMY_MON_NICK, coord(1, 0));
     for i in 0..11_u16 {
         crate::home::update_sprites::work_vblank_at_place_char(gb, at.wrapping_add(i), true).await;
@@ -1247,6 +1249,8 @@ async fn print_enemy_level_common_vblank(gb: &mut Gb, level: u8) {
     }
     gb.w8(W_TEMP_BYTE_VALUE, level);
     crate::home::update_sprites::work_vblank_at_hl(gb, "PrintLevelCommon", coord(5, 1), false).await;
+    // ETAP R17: także w samym `PrintNumber` poziomu (`.ok`; wyrocznia `# pc` z HL; w grze bez).
+    crate::home::update_sprites::work_vblank_at_hl(gb, "PrintNumber", coord(5, 1), false).await;
 }
 
 /// Druga część [`draw_enemy_hud_and_hp_bar`]: pasek HP i jego kolor.
@@ -1421,7 +1425,7 @@ fn print_level(gb: &mut Gb, hl: u16, level: u8) {
 /// `BattleMenu_RunWasSelected`.
 ///
 /// # Uproszczenia
-/// Safari Zone, pokaz starca, torba (`ITEM`) i drużyna (`PkMn`) — etapy R18 i R22: zapis w konsoli i menu od nowa.
+/// Safari Zone, pokaz starca, torba (`ITEM`) i drużyna (`PkMn`) — etapy R19 i R23: zapis w konsoli i menu od nowa.
 ///
 /// # Errors
 /// Soft reset w menu.
@@ -1441,7 +1445,7 @@ pub(crate) async fn display_battle_menu(gb: &mut Gb, vblank: HudVblank) -> GameR
         };
         display_text_box_id(gb).await?;
         if battle_type == BATTLE_TYPE_OLD_MAN {
-            gb.port.log("[R22] pokaz łapania przez starca — kolejny etap");
+            gb.port.log("[R23] pokaz łapania przez starca — kolejny etap");
             return Ok(true);
         }
         let saved = gb.wram.battle_and_start_saved_menu_item;
@@ -1488,7 +1492,7 @@ pub(crate) async fn display_battle_menu(gb: &mut Gb, vblank: HudVblank) -> GameR
         match item {
             0 => {
                 if battle_type == BATTLE_TYPE_SAFARI {
-                    gb.port.log("[R22] Safari Ball — kolejny etap");
+                    gb.port.log("[R23] Safari Ball — kolejny etap");
                     continue;
                 }
                 gb.w8(W_NUM_RUN_ATTEMPTS, 0);
@@ -1496,10 +1500,10 @@ pub(crate) async fn display_battle_menu(gb: &mut Gb, vblank: HudVblank) -> GameR
                 return Ok(false);
             }
             2 => {
-                gb.port.log("[R18] torba w walce — kolejny etap");
+                gb.port.log("[R19] torba w walce — kolejny etap");
             }
             1 => {
-                gb.port.log("[R18] drużyna w walce — kolejny etap");
+                gb.port.log("[R19] drużyna w walce — kolejny etap");
             }
             _ => {
                 // BattleMenu_RunWasSelected

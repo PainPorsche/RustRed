@@ -508,3 +508,13 @@ pub const TOSS_ANIM: u8 = 0xC1;
 pub const POOF_ANIM: u8 = 0xC3;
 /// `GROWL` (animacja bez czyszczenia OAM między blokami).
 pub const GROWL: u8 = 0x2D;
+/// `ROAR` (dźwięk ruchu z krzyku, ETAP R17).
+pub const ROAR: u8 = 0x2E;
+/// `AMNESIA` (przeciwnik: animacja `CONF_ANIM`).
+pub const AMNESIA: u8 = 0x85;
+/// `REST` (przeciwnik: animacja `SLP_ANIM`).
+pub const REST: u8 = 0x9C;
+/// `SLP_ANIM` (animacja śpiącego Pokémona).
+pub const SLP_ANIM: u8 = 0xBD;
+/// `CONF_ANIM` (animacja zdezorientowanego Pokémona).
+pub const CONF_ANIM: u8 = 0xBF;

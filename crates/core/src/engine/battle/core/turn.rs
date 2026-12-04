@@ -220,7 +220,7 @@ fn move_order(gb: &mut Gb, player_move: u8, enemy_move: u8) -> bool {
 /// `CheckNumAttacksLeft`.
 ///
 /// # Uproszczenia
-/// Walka przez kabel, AI trenera — R19 (zapis w konsoli).
+/// Walka przez kabel, AI trenera — R20 (zapis w konsoli).
 ///
 /// # Errors
 /// Soft reset w tekstach i menu.
@@ -398,7 +398,7 @@ pub(crate) async fn move_selection_menu(gb: &mut Gb) -> GameResult<bool> {
             poke(gb, coord(4, 12), 0x7A); // '─'
             poke(gb, coord(10, 12), 0x7E); // '┘'
             // `ei` po ramce: VBlank zablokowany przez `di` wypada tutaj (wyrocznia `# pc`; ETAP R11; w grze bez).
-            work_vblank_at(gb, "MoveSelectionMenu", false).await;
+            vblank_if_oracle_is(gb, &["MoveSelectionMenu", "MoveSelectionMenu.regularmenu"]).await;
             gb.hram.ui_layout_flags |= 1 << crate::hw::BIT_SINGLE_SPACED_LINES;
             place_string(gb, Src::Ram(W_MOVES_STRING), coord(6, 13)).await?;
             gb.hram.ui_layout_flags &= !(1 << crate::hw::BIT_SINGLE_SPACED_LINES);
@@ -407,6 +407,7 @@ pub(crate) async fn move_selection_menu(gb: &mut Gb) -> GameResult<bool> {
             let index = gb.r8(W_PLAYER_MOVE_LIST_INDEX).wrapping_add(1);
             gb.wram.current_menu_item = index;
             gb.wram.max_menu_item = gb.r8(W_NUM_MOVES_MINUS_ONE).wrapping_add(2);
+            vblank_if_oracle_is(gb, &["MoveSelectionMenu.selectedmoveknown"]).await;
             gb.wram.menu_watched_keys = !(PAD_LEFT | PAD_RIGHT | PAD_START);
             gb.wram.last_menu_item = index;
         }
@@ -418,8 +419,7 @@ pub(crate) async fn move_selection_menu(gb: &mut Gb) -> GameResult<bool> {
             } else {
                 print_menu_item(gb, first).await?;
                 first = false;
-                let swap = gb.r8(W_MENU_ITEM_TO_SWAP);
-                if swap != 0 {
+                if let swap @ 1.. = gb.r8(W_MENU_ITEM_TO_SWAP) {
                     poke(gb, coord(5, 13).wrapping_add(u16::from(swap - 1) * 20), 0xEC); // '▷'
                 }
             }
@@ -539,6 +539,15 @@ async fn any_move_to_select(gb: &mut Gb) -> GameResult<bool> {
     Ok(false)
 }
 
+/// VBlank w długiej pracy, gdy wyrocznia `# pc` bieżącej klatki wskazuje dokładnie jedną z etykiet `labels` (bez
+/// dopasowania etykiet lokalnych po prefiksie; tylko w testach). ETAP R17: w `MoveSelectionMenu` miejsce po ramce
+/// (`.regularmenu`, `ei`) i po zapisie `wMaxMenuItem` (`.selectedmoveknown +26`) mają różne etykiety.
+async fn vblank_if_oracle_is(gb: &mut Gb, labels: &[&str]) {
+    if crate::home::update_sprites::oracle(gb).is_some_and(|(name, _, _)| labels.contains(&name)) {
+        work_vblank(gb, false).await;
+    }
+}
+
 /// `FormatMovesString`: nazwy ruchów z `wMoves` (przez `GetName`) rozdzielone `<NEXT>`, puste — `-`;
 /// `wNumMovesMinusOne`.
 ///
@@ -630,10 +639,11 @@ fn get_move_name_start(gb: &mut Gb, id: u8) {
 pub(crate) async fn get_move_name_vblank(gb: &mut Gb, id: u8, count: Option<u8>) {
     let at = |gb: &Gb, local: bool, b: u8| {
         crate::home::update_sprites::oracle(gb).is_some_and(|(label, _, regs)| {
+            // ETAP R17: także tuż przed `call GetName` (`FormatMovesString.printMoveNameLoop`, B = licznik ruchów).
             let name_ok = if local {
                 label.starts_with("GetName.")
             } else {
-                label == "GetName"
+                label == "GetName" || label == "FormatMovesString.printMoveNameLoop"
             };
             name_ok && regs.is_none_or(|(bc, _, _)| bc.to_be_bytes()[0] == b)
         })
@@ -803,6 +813,8 @@ async fn get_max_pp(gb: &mut Gb, id: u8, pp: u8, vblank: bool) {
         .get(usize::from(id.wrapping_sub(1)))
         .copied()
         .unwrap_or_default();
+    // ETAP R17: VBlank bywa na wejściu (`GetMaxPP.sourceWithOneMon`; wyrocznia `# pc`; w grze bez).
+    crate::home::update_sprites::work_vblank_at(gb, "GetMaxPP", false).await;
     add_n_times_vblank(gb, None).await;
     gb.wram.naming_screen_name_length = gb.data.pokemon.moves_bank; // wBuffer
     gb.copy_bytes_to(W_NAME_BUFFER, &data); // wMoveData
@@ -902,7 +914,7 @@ pub(crate) async fn copy_to_string_buffer_vblank(gb: &mut Gb) {
 /// `.moveChosen`).
 ///
 /// # Uproszczenia
-/// AI trenera (`AIEnemyTrainerChooseMoves`) — R19; walka przez kabel — nie ma.
+/// AI trenera (`AIEnemyTrainerChooseMoves`) — R20; walka przez kabel — nie ma.
 fn select_enemy_move(gb: &mut Gb) {
     if gb.r8(W_ENEMY_BATTLE_STATUS2) & (1 << NEEDS_TO_RECHARGE | 1 << USING_RAGE) != 0
         || gb.r8(W_ENEMY_BATTLE_STATUS1) & (1 << CHARGING_UP | 1 << THRASHING_ABOUT) != 0
@@ -920,7 +932,7 @@ fn select_enemy_move(gb: &mut Gb) {
         return;
     }
     if gb.r8(W_IS_IN_BATTLE) != 1 {
-        gb.port.log("[R19] AI trenera — kolejny etap");
+        gb.port.log("[R20] AI trenera — kolejny etap");
     }
     loop {
         let r = battle_random(gb);
@@ -2142,7 +2154,7 @@ async fn print_move_failure_text(gb: &mut Gb) -> GameResult {
 /// `PlayBattleVictoryMusic`.
 ///
 /// # Uproszczenia
-/// Walka z trenerem (następny Pokémon, nagroda), EXP. ALL — R18.
+/// Walka z trenerem (następny Pokémon, nagroda), EXP. ALL — R19.
 ///
 /// # Errors
 /// Soft reset w tekstach.
@@ -2177,7 +2189,7 @@ async fn faint_enemy_pokemon(gb: &mut Gb) -> GameResult {
     };
     read_player_mon_cur_hp_and_status(gb);
     if gb.r8(W_IS_IN_BATTLE) != 1 {
-        gb.port.log("[R19] omdlenie Pokémona trenera — kolejny etap");
+        gb.port.log("[R20] omdlenie Pokémona trenera — kolejny etap");
     }
     set_bit(gb, W_PLAYER_BATTLE_STATUS1, ATTACKING_MULTIPLE_TIMES, false);
     gb.w8(crate::ram::W_PLAYER_BIDE_ACCUMULATED_DAMAGE, 0);
@@ -2196,6 +2208,7 @@ async fn faint_enemy_pokemon(gb: &mut Gb) -> GameResult {
     gb.w8(crate::ram::W_LOW_HEALTH_ALARM_DISABLED, 1);
     crate::home::audio::wait_for_sound_to_finish(gb).await;
     gb.sound_end = gb.frame; // SFX_STOP_ALL_MUSIC
+    crate::audio::engine_2::audio2_play_sound(gb, crate::audio::engine_2::SFX_STOP_ALL_MUSIC);
     delay3(gb).await;
     // .sfxplayed: muzyka zwycięstwa gra także wtedy, gdy Pokémon gracza też omdlał (błąd oryginału).
     if gb.r16be(W_BATTLE_MON_HP) == 0 && gb.r8(crate::ram::W_IN_HANDLE_PLAYER_MON_FAINTED) == 0 {
@@ -2220,8 +2233,8 @@ async fn faint_enemy_pokemon(gb: &mut Gb) -> GameResult {
 ///
 /// # Uproszczenia
 /// Wybór następnego Pokémona (`DoUseNextMonDialogue`: „Use next #MON?”, YES/NO, ucieczka; `ChooseNextMon`: menu
-/// drużyny) — R18 razem z menu drużyny (zapis w konsoli, koniec walki); w grze nie da się jeszcze mieć dwóch
-/// Pokémonów (łapanie — R18). Walka z trenerem — R18.
+/// drużyny) — R19 razem z menu drużyny (zapis w konsoli, koniec walki); w grze nie da się jeszcze mieć dwóch
+/// Pokémonów (łapanie — R19). Walka z trenerem — R19.
 ///
 /// # Errors
 /// Soft reset w tekstach.
@@ -2237,11 +2250,11 @@ pub(crate) async fn handle_player_mon_fainted(gb: &mut Gb) -> GameResult {
             return Ok(());
         }
         gb.port
-            .log("[R19] zwycięstwo z trenerem po omdleniu obu Pokémonów — kolejny etap");
+            .log("[R20] zwycięstwo z trenerem po omdleniu obu Pokémonów — kolejny etap");
         return Ok(());
     }
     gb.port
-        .log("[R18] wybór następnego Pokémona (Use next #MON?, menu drużyny) — kolejny etap");
+        .log("[R19] wybór następnego Pokémona (Use next #MON?, menu drużyny) — kolejny etap");
     Ok(())
 }
 
@@ -2296,15 +2309,15 @@ async fn remove_fainted_player_mon(gb: &mut Gb) -> GameResult {
 /// `SET_PAL_BATTLE_BLACK`, `res BIT_ALWAYS_ON_BIKE`, `ClearScreen`).
 ///
 /// # Uproszczenia
-/// Pierwsza walka z rywalem (`OPP_RIVAL1`: tekst rywala, bez porażki w laboratorium) — R19; walka przez kabel nie
-/// istnieje. Paleta SGB — R22 (na DMG bez zmian).
+/// Pierwsza walka z rywalem (`OPP_RIVAL1`: tekst rywala, bez porażki w laboratorium) — R20; walka przez kabel nie
+/// istnieje. Paleta SGB — R23 (na DMG bez zmian).
 ///
 /// # Errors
 /// Soft reset w tekście.
 pub(crate) async fn handle_player_black_out(gb: &mut Gb) -> GameResult {
     if gb.r8(crate::ram::W_CUR_OPPONENT) == crate::engine::battle::consts::OPP_RIVAL1 {
         gb.port
-            .log("[R19] przegrana pierwsza walka z rywalem — kolejny etap");
+            .log("[R20] przegrana pierwsza walka z rywalem — kolejny etap");
     }
     crate::home::palettes::run_palette_command(gb);
     print_far(gb, &["_PlayerBlackedOutText2"]).await?;

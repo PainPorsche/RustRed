@@ -6,6 +6,50 @@
 
 /// `wChannelSoundIDs` ($C026).
 pub const W_CHANNEL_SOUND_IDS: u16 = 0xC026;
+/// `wChannelCommandPointers` ($C006, 8 słów).
+pub const W_CHANNEL_COMMAND_POINTERS: u16 = 0xC006;
+/// `wChannelReturnAddresses` ($C016, 8 słów).
+pub const W_CHANNEL_RETURN_ADDRESSES: u16 = 0xC016;
+/// `wChannelFlags1` ($C02E).
+pub const W_CHANNEL_FLAGS1: u16 = 0xC02E;
+/// `wChannelFlags2` ($C036).
+pub const W_CHANNEL_FLAGS2: u16 = 0xC036;
+/// `wChannelNoteDelayCounters` ($C0B6).
+pub const W_CHANNEL_NOTE_DELAY_COUNTERS: u16 = 0xC0B6;
+/// `wChannelLoopCounters` ($C0BE).
+pub const W_CHANNEL_LOOP_COUNTERS: u16 = 0xC0BE;
+/// `wChannelNoteSpeeds` ($C0C6).
+pub const W_CHANNEL_NOTE_SPEEDS: u16 = 0xC0C6;
+/// `wChannelNoteDelayCountersFractionalPart` ($C0CE).
+pub const W_CHANNEL_NOTE_DELAY_COUNTERS_FRACTIONAL_PART: u16 = 0xC0CE;
+/// `wSfxTempo` ($C0EA, big endian).
+pub const W_SFX_TEMPO: u16 = 0xC0EA;
+/// `wFlashScreenLongCounter` ($D08A; ETAP R17).
+pub const W_FLASH_SCREEN_LONG_COUNTER: u16 = 0xD08A;
+/// `wNumShootingBalls` ($D08A; ETAP R17).
+pub const W_NUM_SHOOTING_BALLS: u16 = 0xD08A;
+/// `wSpiralBallsBaseY` ($D08A; ETAP R17).
+pub const W_SPIRAL_BALLS_BASE_Y: u16 = 0xD08A;
+/// `wSpiralBallsBaseX` ($D08B; ETAP R17).
+pub const W_SPIRAL_BALLS_BASE_X: u16 = 0xD08B;
+/// `wFallingObjectMovementByte` ($D08A; ETAP R17).
+pub const W_FALLING_OBJECT_MOVEMENT_BYTE: u16 = 0xD08A;
+/// `wNumFallingObjects` ($D08B; ETAP R17).
+pub const W_NUM_FALLING_OBJECTS: u16 = 0xD08B;
+/// `wUnusedWaterDropletsByte` ($D08A; ETAP R17).
+pub const W_UNUSED_WATER_DROPLETS_BYTE: u16 = 0xD08A;
+/// `wSlideMonUpBottomRowLeftTile` ($D09F; ETAP R17).
+pub const W_SLIDE_MON_UP_BOTTOM_ROW_LEFT_TILE: u16 = 0xD09F;
+/// `wSquishMonCurrentDirection` ($D09F; ETAP R17).
+pub const W_SQUISH_MON_CURRENT_DIRECTION: u16 = 0xD09F;
+/// `wDropletTile` ($D09F; ETAP R17).
+pub const W_DROPLET_TILE: u16 = 0xD09F;
+/// `wFallingObjectsMovementData` ($CD3D; ETAP R17).
+pub const W_FALLING_OBJECTS_MOVEMENT_DATA: u16 = 0xCD3D;
+/// `wTempSCX` ($CD3D; ETAP R17).
+pub const W_TEMP_SCX: u16 = 0xCD3D;
+/// `wSavedY` ($CD3D; ETAP R17).
+pub const W_SAVED_Y: u16 = 0xCD3D;
 /// `wFrequencyModifier` ($C0F1).
 pub const W_FREQUENCY_MODIFIER: u16 = 0xC0F1;
 /// `wTempoModifier` ($C0F2).
@@ -665,7 +709,35 @@ pub const W_LOADED_MON_HP_EXP: u16 = 0xCFA9;
 pub const W_LOADED_MON_STATS: u16 = 0xCFBA;
 /// Wszystkie etykiety modułu z adresami — do [`crate::mem::Gb::address_of`] (stan startowy, kolumny trace'u).
 pub const LABELS: &[(&str, u16)] = &[
+    ("wFlashScreenLongCounter", W_FLASH_SCREEN_LONG_COUNTER),
+    ("wNumShootingBalls", W_NUM_SHOOTING_BALLS),
+    ("wSpiralBallsBaseY", W_SPIRAL_BALLS_BASE_Y),
+    ("wSpiralBallsBaseX", W_SPIRAL_BALLS_BASE_X),
+    ("wFallingObjectMovementByte", W_FALLING_OBJECT_MOVEMENT_BYTE),
+    ("wNumFallingObjects", W_NUM_FALLING_OBJECTS),
+    ("wUnusedWaterDropletsByte", W_UNUSED_WATER_DROPLETS_BYTE),
+    (
+        "wSlideMonUpBottomRowLeftTile",
+        W_SLIDE_MON_UP_BOTTOM_ROW_LEFT_TILE,
+    ),
+    ("wSquishMonCurrentDirection", W_SQUISH_MON_CURRENT_DIRECTION),
+    ("wDropletTile", W_DROPLET_TILE),
+    ("wFallingObjectsMovementData", W_FALLING_OBJECTS_MOVEMENT_DATA),
+    ("wTempSCX", W_TEMP_SCX),
+    ("wSavedY", W_SAVED_Y),
+    ("wChannelCommandPointers", W_CHANNEL_COMMAND_POINTERS),
+    ("wChannelReturnAddresses", W_CHANNEL_RETURN_ADDRESSES),
     ("wChannelSoundIDs", W_CHANNEL_SOUND_IDS),
+    ("wChannelFlags1", W_CHANNEL_FLAGS1),
+    ("wChannelFlags2", W_CHANNEL_FLAGS2),
+    ("wChannelNoteDelayCounters", W_CHANNEL_NOTE_DELAY_COUNTERS),
+    ("wChannelLoopCounters", W_CHANNEL_LOOP_COUNTERS),
+    ("wChannelNoteSpeeds", W_CHANNEL_NOTE_SPEEDS),
+    (
+        "wChannelNoteDelayCountersFractionalPart",
+        W_CHANNEL_NOTE_DELAY_COUNTERS_FRACTIONAL_PART,
+    ),
+    ("wSfxTempo", W_SFX_TEMPO),
     ("wFrequencyModifier", W_FREQUENCY_MODIFIER),
     ("wTempoModifier", W_TEMPO_MODIFIER),
     ("wTopMenuItemY", W_TOP_MENU_ITEM_Y),

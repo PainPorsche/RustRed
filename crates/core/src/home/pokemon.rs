@@ -68,6 +68,10 @@ pub async fn load_front_sprite_by_mon_index(gb: &mut Gb, hl: u16) {
 /// Dźwięku nie ma; długość krzyku pochodzi z tabeli zmierzonej w emulatorze (D49), dla gatunku spoza niej — z tabeli
 /// pomiaru krzyków przeciwnika w walce (D66).
 pub async fn play_cry(gb: &mut Gb, species: u8) {
+    if gb.r8(crate::ram::W_IS_IN_BATTLE) != 0 {
+        play_cry_audio2(gb, species).await;
+        return;
+    }
     let name = if species == gb.data.oak_speech.nidorina {
         "NIDORINA".to_owned() // `sound_cry_nidorina` w przemowie Oaka
     } else {
@@ -94,6 +98,10 @@ pub async fn play_cry(gb: &mut Gb, species: u8) {
 /// # Uproszczenia
 /// Jak [`play_cry`].
 pub async fn play_cry_in_battle(gb: &mut Gb, species: u8, send_out: bool) {
+    if gb.r8(crate::ram::W_IS_IN_BATTLE) != 0 {
+        play_cry_audio2(gb, species).await;
+        return;
+    }
     let name = gb
         .data
         .intro
@@ -105,6 +113,19 @@ pub async fn play_cry_in_battle(gb: &mut Gb, species: u8, send_out: bool) {
         crate::home::pomiary::ENEMY_CRY_FRAMES
     };
     play_cry_from(gb, &name, table).await;
+}
+
+/// `PlayCry` w walce przez silnik czasu `Audio2` (ETAP R17): `GetCryData`, `PlaySound`, `WaitForSoundToFinish`.
+///
+/// # Źródło asm
+/// `home/pokemon.asm` → `PlayCry`, `GetCryData`.
+///
+/// # Zgodność ze sprzętem
+/// Krzyk zmienia części ułamkowe liczników nut kanałów 5 i 6 — od nich zależy długość kolejnych dźwięków (np. ruchów).
+async fn play_cry_audio2(gb: &mut Gb, species: u8) {
+    let id = crate::audio::engine_2::get_cry_data(gb, species);
+    crate::home::audio::play_sound_id(gb, id);
+    crate::home::audio::wait_for_sound_to_finish(gb).await;
 }
 
 /// Czekanie na koniec krzyku `name` według tabeli `table` (0 dla gatunku spoza tabeli).

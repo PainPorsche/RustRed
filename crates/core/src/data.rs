@@ -131,6 +131,8 @@ pub struct BattleData {
     pub ghost: MonPic,
     /// Animacje walki.
     pub anims: AnimData,
+    /// Efekty dźwiękowe banku walki (czas, ETAP R17).
+    pub sfx: SfxData,
     /// `DownscaledMonTiles_5x5` (`gfx/pokemon/downscaled_5x5.tilemap`).
     pub downscaled_5x5: Vec<u8>,
     /// `DownscaledMonTiles_3x3`.
@@ -172,6 +174,42 @@ pub struct EffectLists {
     pub set_damage: Vec<u8>,
 }
 
+/// Dane czasu efektów dźwiękowych banku walki (`Audio2`, ETAP R17): nagłówki, bajty poleceń, numery efektów,
+/// `MoveSoundTable` i `CryData`.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct SfxData {
+    /// `SFX_Headers_2` (3 bajty na kanał; adresy kanałów = przesunięcia w [`SfxData::code`]).
+    pub headers: Vec<u8>,
+    /// Bajty poleceń efektów sekcji „Sound Effects 2” (adresowane przesunięciem).
+    pub code: Vec<u8>,
+    /// Adres bajtu `sound_ret` w [`SfxData::code`] (`Audio2_CryRet`).
+    pub cry_ret: u16,
+    /// Numery efektów (`SFX_*`, `CRY_SFX_START`, …) z `constants/music_constants.asm`.
+    pub ids: Vec<(String, u8)>,
+    /// `MoveSoundTable` (indeks = numer animacji − 1): efekt, modyfikator wysokości, modyfikator tempa.
+    pub move_sounds: Vec<[u8; 3]>,
+    /// `CryData` (indeks = gatunek − 1): numer krzyku (od `CRY_SFX_START`, co 3), wysokość, długość.
+    pub cries: Vec<[u8; 3]>,
+    /// `CRY_SFX_START`.
+    pub cry_sfx_start: u8,
+    /// `CRY_SFX_END`.
+    pub cry_sfx_end: u8,
+    /// `BATTLE_SFX_START`.
+    pub battle_sfx_start: u8,
+    /// `BATTLE_SFX_END`.
+    pub battle_sfx_end: u8,
+    /// `NOISE_INSTRUMENTS_END`.
+    pub noise_instruments_end: u8,
+}
+
+impl SfxData {
+    /// Numer efektu `name` (np. `SFX_DAMAGE`).
+    #[must_use]
+    pub fn id(&self, name: &str) -> Option<u8> {
+        self.ids.iter().find(|(n, _)| n == name).map(|&(_, id)| id)
+    }
+}
+
 /// Dane animacji walki (ETAP R9a): polecenia, podanimacje, bloki klatek, współrzędne, efekty specjalne, kafelki.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct AnimData {
@@ -196,6 +234,26 @@ pub struct AnimData {
     pub monster_sprite: Vec<Tile>,
     /// `MinimizedMonSprite` (`engine/battle/animations.asm`): 5 wierszy 1bpp (`AnimationMinimizeMon`, ETAP R15).
     pub minimized_mon_sprite: Vec<u8>,
+    /// `SlideDownMonTiles_7x5` (`gfx/pokemon/slide_down_7x5.tilemap`, ETAP R17).
+    pub slide_down_7x5: Vec<u8>,
+    /// `SlideDownMonTiles_7x3`.
+    pub slide_down_7x3: Vec<u8>,
+    /// `SpiralBallAnimationCoordinates`: pary (Y, X) z końcowym $FF.
+    pub spiral_ball_coords: Vec<u8>,
+    /// `FallingObjects_DeltaXs`.
+    pub falling_delta_xs: Vec<u8>,
+    /// `FallingObjects_InitialXCoords`.
+    pub falling_initial_x: Vec<u8>,
+    /// `FallingObjects_InitialMovementData`.
+    pub falling_initial_movement: Vec<u8>,
+    /// `UpwardBallsAnimXCoordinatesPlayerTurn` (z końcowym $FF).
+    pub upward_balls_player: Vec<u8>,
+    /// `UpwardBallsAnimXCoordinatesEnemyTurn` (z końcowym $FF).
+    pub upward_balls_enemy: Vec<u8>,
+    /// `WavyScreenLineOffsets` (z końcowym $80).
+    pub wavy_offsets: Vec<u8>,
+    /// `FlashScreenLongMonochrome` (palety `dc`, koniec = 1).
+    pub flash_screen_long: Vec<u8>,
 }
 
 /// Statystyki bazowe gatunku (`base_stats/*.asm`, nagłówek kopiowany przez `GetMonHeader`).

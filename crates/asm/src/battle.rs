@@ -261,7 +261,10 @@ fn read_flash_palettes(text: &str, file: &str) -> AsmResult<Vec<u8>> {
 /// # Errors
 /// Błąd odczytu albo parsowania z nazwą pliku.
 pub fn load_battle_data(dir: &PokeredDir, consts: &Constants) -> AsmResult<BattleData> {
-    let mut data = BattleData::default();
+    let mut data = BattleData {
+        sfx: crate::audio::load_sfx_data(dir, consts)?,
+        ..BattleData::default()
+    };
     // Dzikie Pokémony: wskaźniki map → etykiety w plikach `data/wild/maps/*.asm`.
     let pointers_file = "data/wild/grass_water.asm";
     let pointers = crate::tables::read_pointer_table(&asm(dir, pointers_file)?, "WildDataPointers", consts)
@@ -540,12 +543,39 @@ pub fn load_anim_data(dir: &PokeredDir, consts: &Constants) -> AsmResult<rustred
         return Err(invalid(monster_file, "oczekiwano co najmniej 8 kafelków"));
     }
     let minimized_file = "engine/battle/animations.asm";
+    let anim_text = asm(dir, minimized_file)?;
     data.minimized_mon_sprite = read_bit_rows(
-        &asm(dir, minimized_file)?,
+        &anim_text,
         "MinimizedMonSprite",
         "MinimizedMonSpriteEnd",
         minimized_file,
     )?;
+    // ETAP R17: tabele efektów specjalnych z `engine/battle/animations.asm` i tilemapy zsuwania obrazka.
+    let table =
+        |label: &str| read_label_bytes(&anim_text, label, consts).map_err(|e| e.in_file(minimized_file));
+    data.spiral_ball_coords = table("SpiralBallAnimationCoordinates")?;
+    data.falling_delta_xs = table("FallingObjects_DeltaXs")?;
+    data.falling_initial_x = table("FallingObjects_InitialXCoords")?;
+    data.falling_initial_movement = table("FallingObjects_InitialMovementData")?;
+    data.upward_balls_player = table("UpwardBallsAnimXCoordinatesPlayerTurn")?;
+    data.upward_balls_enemy = table("UpwardBallsAnimXCoordinatesEnemyTurn")?;
+    data.wavy_offsets = table("WavyScreenLineOffsets")?;
+    data.flash_screen_long = table("FlashScreenLongMonochrome")?;
+    if data.falling_delta_xs.len() != 9
+        || data.falling_initial_x.len() < 20
+        || data.falling_initial_movement.len() < 20
+    {
+        return Err(invalid(minimized_file, "złe tabele spadających obiektów"));
+    }
+    for (file, out) in [
+        ("gfx/pokemon/slide_down_7x5.tilemap", &mut data.slide_down_7x5),
+        ("gfx/pokemon/slide_down_7x3.tilemap", &mut data.slide_down_7x3),
+    ] {
+        *out = dir.read(file, FileKind::Blocks)?;
+        if out.len() != 35 && out.len() != 21 {
+            return Err(invalid(file, "zła długość tilemapy"));
+        }
+    }
     Ok(data)
 }
 

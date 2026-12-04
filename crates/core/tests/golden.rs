@@ -699,6 +699,56 @@ fn dzika_walka_ewolucja_przerwana_klatka_w_klatke() {
     );
 }
 
+/// Animacje ruchów (ETAP R17, animacje włączone — `wOptions` $03): SCRATCH gracza, TAIL WHIP przeciwnika (przesunięcie
+/// obrazka), EMBER gracza z omdleniem RATTATY; podanimacje, dźwięki ruchów, animacje trafienia.
+#[test]
+fn dzika_walka_animacje_klatka_w_klatke() {
+    check(
+        include_str!("golden/dziki_animacje.wej"),
+        include_str!("golden/dziki_animacje.csv"),
+    );
+}
+
+/// Efekty specjalne animacji (ETAP R17, animacje włączone): DOUBLE TEAM (drganie obrazka), FOCUS ENERGY (kule
+/// spiralą, błysk), GROWL (krzyk jako dźwięk ruchu, kopia nut w OAM), MIST (krople wody, paleta), ruchy RATTATY.
+#[test]
+fn dzika_walka_animacje_efekty_klatka_w_klatke() {
+    check(
+        include_str!("golden/dziki_animacje_efekty.wej"),
+        include_str!("golden/dziki_animacje_efekty.csv"),
+    );
+}
+
+/// Efekty obrazka i ekranu (ETAP R17, animacje włączone): SPLASH (podskoki obrazka), ACID ARMOR (zsuwanie
+/// i znikanie), AGILITY (jasna paleta), NIGHT SHADE (długi błysk, falujący ekran), ruchy RATTATY.
+#[test]
+fn dzika_walka_animacje_ekran_klatka_w_klatke() {
+    check(
+        include_str!("golden/dziki_animacje_ekran.wej"),
+        include_str!("golden/dziki_animacje_ekran.csv"),
+    );
+}
+
+/// Efekty po blokach klatek (ETAP R17, animacje włączone): RAZOR LEAF (spadające liście), ROCK SLIDE (potrząsanie
+/// i błysk), THUNDERBOLT (błysk co 8 bloków), SEISMIC TOSS (obrazek przeciwnika znika i mruga) z omdleniem RATTATY.
+#[test]
+fn dzika_walka_animacje_ataki_klatka_w_klatke() {
+    check(
+        include_str!("golden/dziki_animacje_ataki.wej"),
+        include_str!("golden/dziki_animacje_ataki.csv"),
+    );
+}
+
+/// Błyski i palety (ETAP R17, animacje włączone): HAZE (krople, ciemna paleta obrazka), BLIZZARD (błyski co
+/// 4 bloki), HYPER BEAM (błyski, kule spiralą, odpoczynek), MEGA PUNCH (błysk po każdym bloku).
+#[test]
+fn dzika_walka_animacje_blyski_klatka_w_klatke() {
+    check(
+        include_str!("golden/dziki_animacje_blyski.wej"),
+        include_str!("golden/dziki_animacje_blyski.csv"),
+    );
+}
+
 /// Narzędzia launchera #16 i #18 (ETAP R9a): ze stanu trace'u `dziki_ucieczka` (Route 1, CHARMANDER) prośba
 /// „Następny dziki” stawia gracza na trawie, a „Dzika walka” zaczyna walkę bez trace'u (losowość z modelu `rDIV`).
 #[test]

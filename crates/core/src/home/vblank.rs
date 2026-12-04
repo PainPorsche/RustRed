@@ -104,6 +104,7 @@ pub fn vblank(gb: &mut Gb) {
         gb.hram.frame_counter -= 1;
     }
     crate::home::audio::music_do_low_health_alarm(gb);
+    crate::audio::engine_2::audio2_update_music(gb);
     track_play_time(gb);
     if gb.hram.disable_joypad_polling == 0 {
         read_joypad(gb);

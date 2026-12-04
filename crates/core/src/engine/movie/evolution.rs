@@ -105,6 +105,7 @@ pub async fn evolve_mon(gb: &mut Gb) -> GameResult<bool> {
 /// `SFX_STOP_ALL_MUSIC` przez `PlaySound`: koniec bieżącego efektu.
 fn stop_all_sounds(gb: &mut Gb) {
     gb.sound_end = gb.sound_end.min(gb.frame);
+    crate::audio::engine_2::audio2_play_sound(gb, crate::audio::engine_2::SFX_STOP_ALL_MUSIC);
 }
 
 /// `Evolution_LoadPic`: nagłówek gatunku `species` (`wCurPartySpecies`, `wCurSpecies`) i odbity obrazek z przodu

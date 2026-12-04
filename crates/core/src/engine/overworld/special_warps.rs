@@ -19,7 +19,7 @@ use crate::mem::Gb;
 ///
 /// # Uproszczenia
 /// Port zna warp nowej gry, warp ucieczki (porażka) i lotu; loch, `TradeCenter`/`Colosseum` i `PrepareNewGameDebug`
-/// (`BIT_DEBUG_MODE`) przyjdą z etapami lochów, kabla i zapisu (R21–R22).
+/// (`BIT_DEBUG_MODE`) przyjdą z etapami lochów, kabla i zapisu (R22–R23).
 pub async fn prepare_for_special_warp(gb: &mut Gb) {
     load_special_warp_data(gb);
     // ETAP R12: po porażce praca przed `LoadTilesetHeader` bywa dłuższa niż klatka (wyrocznia `# pc`; w grze bez).

@@ -17,6 +17,7 @@
 // W testach arytmetyka bez kontroli jest dozwolona — liczy oczekiwane wyniki, nie dane z pokered.
 #![cfg_attr(test, allow(clippy::arithmetic_side_effects))]
 
+pub mod audio;
 pub mod battle;
 pub mod consts;
 pub mod error;

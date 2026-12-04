@@ -1,6 +1,7 @@
 //! `engine/battle/animations.asm`: `CopyTileIDsFromList`, `CopyTileIDs` (ETAP R7a: Gengar w intro), silnik animacji
 //! walki (`MoveAnimation`, `PlayAnimation`, `DrawFrameBlock`) i `CopyDownscaledMonTiles` (ETAP R9a); obrazek
-//! Pokémona przy Substitute, Minimize i Transform (ETAP R15).
+//! Pokémona przy Substitute, Minimize i Transform (ETAP R15); efekty specjalne (`SpecialEffectPointers`,
+//! `AnimationIdSpecialEffects`) i dźwięki ruchów (`GetMoveSound`) przy włączonych animacjach (ETAP R17).
 
 use crate::mem::Gb;
 
@@ -35,17 +36,23 @@ pub fn write_tile(gb: &mut Gb, address: u16, tile: u8) {
     }
 }
 
-use crate::home::audio::{Sfx, play_sound, wait_for_sound_to_finish};
+use crate::audio::engine_2::get_cry_data;
+use crate::home::audio::{Sfx, play_sound, play_sound_id, wait_for_sound_to_finish};
 use crate::home::clear_sprites::clear_sprites;
-use crate::home::copy2::copy_video_data;
+use crate::home::copy2::{
+    clear_screen, copy_video_data, load_screen_tiles_from_buffer1, load_screen_tiles_from_buffer2,
+    save_screen_tiles_to_buffer1, save_screen_tiles_to_buffer2,
+};
 use crate::home::delay::delay_frames;
 use crate::home::palettes::delay3;
 use crate::home::palettes::run_palette_command;
 use crate::home::pokemon::{get_mon_header, load_front_sprite_by_mon_index};
 use crate::home::text::{clear_screen_area, coord};
 use crate::home::tilemap::fill_memory;
-use crate::home::vblank::delay_frame;
-use crate::hw::{BIT_BATTLE_ANIMATION, FIRST_SE_ID, GROWL, POOF_ANIM, TOSS_ANIM};
+use crate::home::vblank::{delay_frame, vblank_interrupt};
+use crate::hw::{
+    AMNESIA, BIT_BATTLE_ANIMATION, CONF_ANIM, FIRST_SE_ID, GROWL, REST, ROAR, SLP_ANIM, TOSS_ANIM,
+};
 use crate::ram::{
     H_MUTATE_WX, H_MUTATE_WY, H_WHOSE_TURN, W_ANIM_PALETTE, W_ANIM_SOUND_ID, W_ANIMATION_ID,
     W_ANIMATION_TYPE, W_FB_MODE, W_FB_TILE_COUNTER, W_FREQUENCY_MODIFIER, W_NUM_FB_TILES, W_SUB_ANIM_COUNTER,
@@ -53,6 +60,12 @@ use crate::ram::{
     W_TEMPO_MODIFIER, W_UNUSED_MOVE_ANIM_BYTE, W_WHICH_BATTLE_ANIM_TILESET,
 };
 use crate::ram::{W_BATTLE_MON_SPECIES, W_ENEMY_MON_SPECIES, W_SLIDE_MON_DELAY, W_TEMP_PIC};
+use crate::ram::{
+    W_DROPLET_TILE, W_FALLING_OBJECT_MOVEMENT_BYTE, W_FALLING_OBJECTS_MOVEMENT_DATA, W_FB_DEST_ADDR,
+    W_FLASH_SCREEN_LONG_COUNTER, W_NUM_FALLING_OBJECTS, W_NUM_SHOOTING_BALLS, W_SAVED_Y,
+    W_SLIDE_MON_UP_BOTTOM_ROW_LEFT_TILE, W_SPIRAL_BALLS_BASE_X, W_SPIRAL_BALLS_BASE_Y,
+    W_SQUISH_MON_CURRENT_DIRECTION, W_TEMP_SCX, W_UNUSED_WATER_DROPLETS_BYTE,
+};
 
 /// `HAS_SUBSTITUTE_UP` (`w…BattleStatus2`).
 const HAS_SUBSTITUTE_UP: u8 = 4;
@@ -99,8 +112,7 @@ pub async fn play_move_animation(gb: &mut Gb, a: u8) {
 /// `ShareMoveAnimations`.
 ///
 /// # Uproszczenia
-/// Rzut Poké Ballem (`TossBallAnimation`) — ETAP R18; animacja trafienia (`PlayApplyingAttackAnimation`) i Super
-/// Game Boy — ETAP R12/R17 (zapis w konsoli).
+/// Rzut Poké Ballem (`TossBallAnimation`) — ETAP R19 (zapis w konsoli); palety Super Game Boya pominięte.
 pub async fn move_animation(gb: &mut Gb) {
     wait_for_sound_to_finish(gb).await;
     // SetAnimationPalette (DMG)
@@ -110,7 +122,7 @@ pub async fn move_animation(gb: &mut Gb) {
     let id = gb.r8(W_ANIMATION_ID);
     if id != 0 {
         if id == TOSS_ANIM {
-            gb.port.log("[R18] rzut Poké Ballem — kolejny etap");
+            gb.port.log("[R19] rzut Poké Ballem — kolejny etap");
         } else {
             if gb.wram.options & (1 << BIT_BATTLE_ANIMATION) != 0 {
                 delay_frames(gb, 30).await;
@@ -134,11 +146,8 @@ pub async fn move_animation(gb: &mut Gb) {
 /// # Źródło asm
 /// `engine/battle/animations.asm` → `PlayApplyingAttackAnimation`, `AnimationTypePointerTable`,
 /// `ShakeScreenVertically` … `ShakeScreenHorizontallySlow2`, `AnimationShakeScreenHorizontallySlow`,
-/// `PlayApplyingAttackSound`, `AnimationBlinkEnemyMon`, `CallWithTurnFlipped`, `AnimationBlinkMon`;
-/// `engine/gfx/screen_effects.asm` → `PredefShakeScreenVertically`, `PredefShakeScreenHorizontally`.
-///
-/// # Uproszczenia
-/// Dźwięk tylko jako czas (`home::audio`); modyfikatory częstotliwości i tempa zapisywane, bez skutku.
+/// `PlayApplyingAttackSound`, `AnimationBlinkEnemyMon`; `engine/gfx/screen_effects.asm` →
+/// `PredefShakeScreenVertically`, `PredefShakeScreenHorizontally`.
 async fn play_applying_attack_animation(gb: &mut Gb) {
     match gb.r8(W_ANIMATION_TYPE) {
         1 => {
@@ -152,15 +161,9 @@ async fn play_applying_attack_animation(gb: &mut Gb) {
         3 => shake_screen_horizontally_slow(gb, 6, 2).await,
         4 => {
             play_applying_attack_sound(gb).await;
-            let turn = gb.r8(H_WHOSE_TURN);
-            gb.w8(H_WHOSE_TURN, turn ^ 1);
-            for _ in 0..6 {
-                animation_hide_mon_pic(gb);
-                delay_frames(gb, 5).await;
-                animation_show_mon_pic(gb).await;
-                delay_frames(gb, 5).await;
-            }
-            gb.w8(H_WHOSE_TURN, turn);
+            flip_turn(gb);
+            animation_blink_mon(gb).await;
+            flip_turn(gb);
         }
         5 => {
             play_applying_attack_sound(gb).await;
@@ -253,6 +256,12 @@ async fn shake_screen_horizontally_slow(gb: &mut Gb, b: u8, c: u8) {
     }
 }
 
+/// `CallWithTurnFlipped` (połowa): odwraca `hWhoseTurn` (wywołane drugi raz przywraca stronę).
+fn flip_turn(gb: &mut Gb) {
+    let turn = gb.r8(H_WHOSE_TURN);
+    gb.w8(H_WHOSE_TURN, turn ^ 1);
+}
+
 /// `AnimationHideMonPic`: czyści obrazek 7×7 strony `hWhoseTurn` (przeciwnik — (12, 0), gracz — (1, 5)).
 fn animation_hide_mon_pic(gb: &mut Gb) {
     let at = if gb.r8(H_WHOSE_TURN) != 0 {
@@ -269,15 +278,8 @@ fn animation_hide_mon_pic(gb: &mut Gb) {
 /// `engine/battle/animations.asm` → `AnimationShowMonPic`, `GetTileIDList`, `GetMonSpriteTileMapPointerFromRowCount`,
 /// `CopyPicTiles`, `CopyTileIDs_NoBGTransfer`.
 async fn animation_show_mon_pic(gb: &mut Gb) {
-    let enemy = gb.r8(H_WHOSE_TURN) != 0;
-    let (at, base) = if enemy {
-        (coord(12, 0), 0)
-    } else {
-        (coord(1, 5), 0x31)
-    };
-    gb.hram.auto_bg_transfer_enabled = 0;
-    let tiles = gb.data.battle.front_tilemap.clone();
-    copy_tile_ids_from_list(gb, at, base, &tiles, 7, 7);
+    let hl = get_mon_sprite_tile_map_pointer_from_row_count(gb, 7);
+    copy_pic_tiles(gb, hl, 7);
     delay3(gb).await;
 }
 
@@ -285,24 +287,82 @@ async fn animation_show_mon_pic(gb: &mut Gb) {
 ///
 /// # Źródło asm
 /// `engine/battle/animations.asm` → `ShareMoveAnimations`.
-///
-/// # Uproszczenia
-/// Zapis w konsoli zamiast podmiany (ruchy — ETAP R17).
 fn share_move_animations(gb: &mut Gb) {
-    if gb.r8(H_WHOSE_TURN) != 0 && matches!(gb.r8(W_ANIMATION_ID), 0x85 | 0x9C) {
-        gb.port.log("[R17] AMNESIA/REST przeciwnika — kolejny etap");
+    if gb.r8(H_WHOSE_TURN) == 0 {
+        return;
+    }
+    let replaced = match gb.r8(W_ANIMATION_ID) {
+        AMNESIA => CONF_ANIM,
+        REST => SLP_ANIM,
+        _ => return,
+    };
+    gb.w8(W_ANIMATION_ID, replaced);
+}
+
+/// Numer efektu dźwiękowego wpisu `a` `MoveSoundTable` i modyfikatory `wFrequencyModifier`/`wTempoModifier`; przy
+/// animacji GROWL i ROAR — krzyk atakującego z modyfikatorami dodanymi do `CryData`.
+///
+/// # Źródło asm
+/// `engine/battle/animations.asm` → `GetMoveSound`, `IsCryMove`; `home/pokemon.asm` → `GetCryData`.
+fn get_move_sound(gb: &mut Gb, a: u8) -> u8 {
+    let [sfx, pitch, tempo] = gb
+        .data
+        .battle
+        .sfx
+        .move_sounds
+        .get(usize::from(a))
+        .copied()
+        .unwrap_or_default();
+    let anim = gb.r8(W_ANIMATION_ID);
+    if anim == GROWL || anim == ROAR {
+        let species = if gb.r8(H_WHOSE_TURN) != 0 {
+            gb.r8(W_ENEMY_MON_SPECIES)
+        } else {
+            gb.r8(W_BATTLE_MON_SPECIES)
+        };
+        let cry = get_cry_data(gb, species);
+        let freq = gb.r8(W_FREQUENCY_MODIFIER).wrapping_add(pitch);
+        gb.w8(W_FREQUENCY_MODIFIER, freq);
+        let t = gb.r8(W_TEMPO_MODIFIER).wrapping_add(tempo);
+        gb.w8(W_TEMPO_MODIFIER, t);
+        cry
+    } else {
+        gb.w8(W_FREQUENCY_MODIFIER, pitch);
+        gb.w8(W_TEMPO_MODIFIER, tempo);
+        sfx
     }
 }
 
-/// Wykonuje polecenia animacji: podanimacje (kafelki, bloki klatek) i efekty specjalne.
+/// `wAnimSoundID` ≠ `NO_MOVE − 1`: dźwięk ruchu przez `GetMoveSound` i `PlaySound`.
+fn play_anim_sound(gb: &mut Gb) {
+    let sound = gb.r8(W_ANIM_SOUND_ID);
+    if sound != 0xFF {
+        let sfx = get_move_sound(gb, sound);
+        play_sound_id(gb, sfx);
+    }
+}
+
+/// Kafelki animacji zestawu `wWhichBattleAnimTileset` (79, 79 albo 64) do `vSprites` od kafelka $31.
+///
+/// # Źródło asm
+/// `engine/battle/animations.asm` → `LoadMoveAnimationTiles`, `MoveAnimationTilesPointers` (zestaw 2 = początek
+/// zestawu 0).
+async fn load_move_animation_tiles(gb: &mut Gb) {
+    let (count, tiles) = match gb.r8(W_WHICH_BATTLE_ANIM_TILESET) {
+        1 => (79, gb.data.battle.anims.tiles1.clone()),
+        2 => (64, gb.data.battle.anims.tiles0.clone()),
+        _ => (79, gb.data.battle.anims.tiles0.clone()),
+    };
+    gb.w8(W_TEMP_TILESET_NUM_TILES, count);
+    let tiles: Vec<_> = tiles.into_iter().take(usize::from(count)).collect();
+    copy_video_data(gb, 0x31, &tiles).await;
+}
+
+/// Wykonuje polecenia animacji: podanimacje (kafelki, bloki klatek) i efekty specjalne z dźwiękami ruchów.
 ///
 /// # Źródło asm
 /// `engine/battle/animations.asm` → `PlayAnimation` (`.animationLoop`, `.playSubanimation`,
-/// `.nextAnimationCommand`), `LoadMoveAnimationTiles` (`MoveAnimationTilesPointers`: 79, 79, 64 kafelki do
-/// `vSprites` $31).
-///
-/// # Uproszczenia
-/// Efekty specjalne (`SpecialEffectPointers`) i dźwięki ruchów (`GetMoveSound`) — ETAP R17 (zapis w konsoli).
+/// `.nextAnimationCommand`, `SpecialEffectPointers`, `GetMoveSound`, `PlaySound`), `LoadMoveAnimationTiles`.
 async fn play_animation(gb: &mut Gb) {
     gb.w8(W_SUB_ANIM_TRANSFORM, 0);
     let id = gb.r8(W_ANIMATION_ID);
@@ -317,30 +377,24 @@ async fn play_animation(gb: &mut Gb) {
     let mut i = 0;
     while let Some(&first) = commands.get(i) {
         if first >= FIRST_SE_ID {
-            gb.port.log(&format!(
-                "[R17] efekt specjalny animacji ${first:02X} — kolejny etap"
-            ));
+            let sound = commands.get(i + 1).copied().unwrap_or(0xFF);
             i += 2;
+            if sound != 0xFF {
+                gb.w8(W_ANIM_SOUND_ID, sound);
+                play_anim_sound(gb);
+            }
+            special_effect(gb, first).await;
             continue;
         }
         let sound = commands.get(i + 1).copied().unwrap_or(0xFF);
         let sub = commands.get(i + 2).copied().unwrap_or(0);
         i += 3;
         gb.w8(W_SUB_ANIM_FRAME_DELAY, first & 0x3F);
-        let tileset = first >> 6;
-        gb.w8(W_WHICH_BATTLE_ANIM_TILESET, tileset);
+        gb.w8(W_WHICH_BATTLE_ANIM_TILESET, first >> 6);
         gb.w8(W_ANIM_SOUND_ID, sound);
         let saved_obp0 = gb.io.obp0;
         gb.io.obp0 = gb.r8(W_ANIM_PALETTE);
-        // LoadMoveAnimationTiles
-        let (count, tiles) = match tileset {
-            1 => (79, gb.data.battle.anims.tiles1.clone()),
-            2 => (64, gb.data.battle.anims.tiles0.clone()),
-            _ => (79, gb.data.battle.anims.tiles0.clone()),
-        };
-        gb.w8(W_TEMP_TILESET_NUM_TILES, count);
-        let tiles: Vec<_> = tiles.into_iter().take(usize::from(count)).collect();
-        copy_video_data(gb, 0x31, &tiles).await;
+        load_move_animation_tiles(gb).await;
         let entries = load_subanimation(gb, sub);
         play_subanimation(gb, &entries).await;
         gb.io.obp0 = saved_obp0;
@@ -380,20 +434,17 @@ fn load_subanimation(gb: &mut Gb, sub: u8) -> Vec<[u8; 3]> {
     entries
 }
 
-/// Rysuje kolejne bloki klatek podanimacji z efektem specjalnym animacji po każdym.
+/// Dźwięk podanimacji, potem kolejne bloki klatek z efektem animacji po każdym (do zera `wSubAnimCounter`).
 ///
 /// # Źródło asm
-/// `engine/battle/animations.asm` → `PlaySubanimation` (`FrameBlockPointers`, `FrameBlockBaseCoords`,
-/// `wFBMode`, `DoSpecialEffectByAnimationId`).
-///
-/// # Uproszczenia
-/// Dźwięk podanimacji (`GetMoveSound`) — ETAP R17.
+/// `engine/battle/animations.asm` → `PlaySubanimation` (`GetMoveSound`, `PlaySound`, `FrameBlockPointers`,
+/// `FrameBlockBaseCoords`, `wFBMode`, `DoSpecialEffectByAnimationId`).
 async fn play_subanimation(gb: &mut Gb, entries: &[[u8; 3]]) {
-    if gb.r8(W_ANIM_SOUND_ID) != 0xFF {
-        gb.port.log("[R17] dźwięk podanimacji — kolejny etap");
-    }
-    let mut dest = SHADOW_OAM;
-    for &[block, base, mode] in entries {
+    play_anim_sound(gb);
+    set_fb_dest_addr(gb, SHADOW_OAM);
+    let mut index = 0;
+    loop {
+        let [block, base, mode] = entries.get(index).copied().unwrap_or([0, 0, 0]);
         let [y, x] = gb
             .data
             .battle
@@ -405,24 +456,32 @@ async fn play_subanimation(gb: &mut Gb, entries: &[[u8; 3]]) {
         gb.w8(BASE_COORD_Y, y);
         gb.w8(BASE_COORD_X, x);
         gb.w8(W_FB_MODE, mode);
-        dest = draw_frame_block(gb, block, dest).await;
-        do_special_effect_by_animation_id(gb);
+        draw_frame_block(gb, block).await;
+        do_special_effect_by_animation_id(gb).await;
         let left = gb.r8(W_SUB_ANIM_COUNTER).wrapping_sub(1);
         gb.w8(W_SUB_ANIM_COUNTER, left);
-        if left == 0 {
+        if left == 0 || index + 1 >= entries.len() {
             return;
         }
+        index += 1;
     }
 }
 
-/// Wpisuje blok klatki do `wShadowOAM` od `dest` (z przekształceniem `wSubAnimTransform`), czeka
-/// `wSubAnimFrameDelay` klatek i zależnie od `wFBMode` czyści OAM; zwraca następny adres zapisu.
+/// `wFBDestAddr` (big endian: bajt wyższy pod pierwszym adresem).
+fn set_fb_dest_addr(gb: &mut Gb, address: u16) {
+    let [hi, lo] = address.to_be_bytes();
+    gb.w8(W_FB_DEST_ADDR, hi);
+    gb.w8(W_FB_DEST_ADDR + 1, lo);
+}
+
+/// Wpisuje blok klatki do `wShadowOAM` od `wFBDestAddr` (z przekształceniem `wSubAnimTransform`), czeka
+/// `wSubAnimFrameDelay` klatek i zależnie od `wFBMode` czyści OAM i przesuwa adres zapisu.
 ///
 /// # Źródło asm
 /// `engine/battle/animations.asm` → `DrawFrameBlock` (`.flipHorizontalAndVertical`,
 /// `.flipHorizontalTranslateDown`, `.flipBaseCoords`, `.nextTile`, `.resetFrameBlockDestAddr`,
 /// `.advanceFrameBlockDestAddr`), `AnimationCleanOAM` (`DelayFrame`, `ClearSprites`).
-async fn draw_frame_block(gb: &mut Gb, block: u8, dest: u16) -> u16 {
+async fn draw_frame_block(gb: &mut Gb, block: u8) {
     let bytes = gb
         .data
         .battle
@@ -436,7 +495,7 @@ async fn draw_frame_block(gb: &mut Gb, block: u8, dest: u16) -> u16 {
     gb.w8(W_FB_TILE_COUNTER, 0);
     let transform = gb.r8(W_SUB_ANIM_TRANSFORM);
     let (base_y, base_x) = (gb.r8(BASE_COORD_Y), gb.r8(BASE_COORD_X));
-    let mut de = dest;
+    let mut de = u16::from_be_bytes([gb.r8(W_FB_DEST_ADDR), gb.r8(W_FB_DEST_ADDR + 1)]);
     for (n, entry) in bytes
         .get(1..)
         .unwrap_or(&[])
@@ -484,32 +543,42 @@ async fn draw_frame_block(gb: &mut Gb, block: u8, dest: u16) -> u16 {
     }
     let mode = gb.r8(W_FB_MODE);
     if mode == 2 {
-        return de;
+        set_fb_dest_addr(gb, de);
+        return;
     }
     let delay = gb.r8(W_SUB_ANIM_FRAME_DELAY);
     delay_frames(gb, delay).await;
     match mode {
-        3 => de,
-        4 => dest,
+        3 => set_fb_dest_addr(gb, de),
+        4 => {}
         _ => {
             if gb.r8(W_ANIMATION_ID) != GROWL {
-                delay_frame(gb).await;
-                clear_sprites(gb);
+                animation_clean_oam(gb).await;
             }
-            SHADOW_OAM
+            set_fb_dest_addr(gb, SHADOW_OAM);
         }
     }
 }
 
-/// Efekt animacji po każdym bloku klatki (`AnimationIdSpecialEffects`).
+/// `AnimationCleanOAM`: `DelayFrame`, potem `ClearSprites`.
+async fn animation_clean_oam(gb: &mut Gb) {
+    delay_frame(gb).await;
+    clear_sprites(gb);
+}
+
+/// Efekt animacji po każdym bloku klatki (`AnimationIdSpecialEffects`): błyski ekranu, nuty Growl, Rock Slide,
+/// Explosion, Blizzard, Hyper Beam, Thunderbolt, dźwięk Poké Balla.
 ///
 /// # Źródło asm
-/// `engine/battle/animations.asm` → `DoSpecialEffectByAnimationId`, `DoPoofSpecialEffects` (dźwięk
-/// `SFX_BALL_POOF` przy `wSubAnimCounter` = 5).
+/// `engine/battle/animations.asm` → `DoSpecialEffectByAnimationId`, `AnimationIdSpecialEffects`
+/// (`data/battle_anims/special_effects.asm`), `DoGrowlSpecialEffects`, `TailWhipAnimationUnused`,
+/// `DoBlizzardSpecialEffects`, `FlashScreenEveryFourFrameBlocks`, `FlashScreenEveryEightFrameBlocks`,
+/// `DoExplodeSpecialEffects`, `DoRockSlideSpecialEffects`, `DoPoofSpecialEffects`.
 ///
 /// # Uproszczenia
-/// Pozostałe efekty (błyski, Growl, Rock Slide, Poké Balle) — ETAP R17/R18 (zapis w konsoli).
-fn do_special_effect_by_animation_id(gb: &mut Gb) {
+/// Rzut i potrząsanie Poké Ballem (`DoBallTossSpecialEffects`, `DoBallShakeSpecialEffects`) — ETAP R19; animacje
+/// wymiany (`Trade…`) poza zakresem (zapis w konsoli).
+async fn do_special_effect_by_animation_id(gb: &mut Gb) {
     let id = gb.r8(W_ANIMATION_ID);
     let Some((_, routine)) = gb
         .data
@@ -522,13 +591,704 @@ fn do_special_effect_by_animation_id(gb: &mut Gb) {
     else {
         return;
     };
-    if id == POOF_ANIM {
-        if gb.r8(W_SUB_ANIM_COUNTER) == 5 {
-            play_sound(gb, Sfx::BallPoof);
+    let counter = gb.r8(W_SUB_ANIM_COUNTER);
+    match routine.as_str() {
+        "AnimationFlashScreen" => animation_flash_screen(gb).await,
+        "TailWhipAnimationUnused" => {
+            gb.w8(W_SUB_ANIM_COUNTER, 1);
+            delay_frames(gb, 20).await;
         }
-        return;
+        "DoGrowlSpecialEffects" => {
+            // CopyData: nuta z wShadowOAM (4 wpisy) do wShadowOAMSprite04
+            for i in 0..16 {
+                let b = gb.r8(SHADOW_OAM + i);
+                gb.w8(SHADOW_OAM + 16 + i, b);
+            }
+            if counter.wrapping_sub(1) == 0 {
+                animation_clean_oam(gb).await;
+            }
+        }
+        "DoBlizzardSpecialEffects" => {
+            if matches!(counter, 13 | 9 | 5 | 1) {
+                animation_flash_screen(gb).await;
+            }
+        }
+        "FlashScreenEveryFourFrameBlocks" => {
+            if counter.trailing_zeros() >= 2 {
+                animation_flash_screen(gb).await;
+            }
+        }
+        "FlashScreenEveryEightFrameBlocks" => {
+            if counter.trailing_zeros() >= 3 {
+                animation_flash_screen(gb).await;
+            }
+        }
+        "DoExplodeSpecialEffects" => {
+            if counter == 1 {
+                animation_hide_mon_pic(gb);
+            } else if counter.trailing_zeros() >= 2 {
+                animation_flash_screen(gb).await;
+            }
+        }
+        "DoRockSlideSpecialEffects" => {
+            if counter < 12 {
+                if counter >= 8 {
+                    shake_screen_horizontally(gb, 1).await;
+                    shake_screen_vertically(gb, 1).await;
+                } else if counter == 1 {
+                    animation_flash_screen(gb).await;
+                }
+            }
+        }
+        "DoPoofSpecialEffects" => {
+            if counter == 5 {
+                play_sound(gb, Sfx::BallPoof);
+            }
+        }
+        other => gb.port.log(&format!("[R19] {other} — kolejny etap")),
     }
-    gb.port.log(&format!("[R17] {routine} — kolejny etap"));
+}
+
+/// Efekt specjalny `id` polecenia animacji (`SpecialEffectPointers`).
+///
+/// # Źródło asm
+/// `engine/battle/animations.asm` → `PlayAnimation` (`.searchSpecialEffectTableLoop`, `jp hl`),
+/// `data/battle_anims/special_effect_pointers.asm`.
+async fn special_effect(gb: &mut Gb, id: u8) {
+    let routine = gb
+        .data
+        .battle
+        .anims
+        .special_effects
+        .iter()
+        .find(|(e, _)| *e == id)
+        .map_or_else(String::new, |(_, r)| r.clone());
+    match routine.as_str() {
+        "AnimationFlashScreen" => animation_flash_screen(gb).await,
+        "AnimationDarkScreenPalette" => gb.io.bgp = 0x6F,
+        "AnimationResetScreenPalette" => gb.io.bgp = 0xE4,
+        "AnimationDarkenMonPalette" => gb.io.bgp = 0xF9,
+        "AnimationLightScreenPalette" => gb.io.bgp = 0x90,
+        "AnimationShakeScreen" => shake_screen_horizontally(gb, 8).await,
+        "AnimationWaterDropletsEverywhere" => animation_water_droplets_everywhere(gb).await,
+        "AnimationFlashScreenLong" => animation_flash_screen_long(gb).await,
+        "AnimationSlideMonUp" => animation_slide_mon_up(gb).await,
+        "AnimationSlideMonDown" => animation_slide_mon_down(gb).await,
+        "AnimationFlashMonPic" => animation_flash_mon_pic(gb).await,
+        "AnimationSlideMonOff" => animation_slide_mon_off(gb).await,
+        "AnimationBlinkMon" => animation_blink_mon(gb).await,
+        "AnimationMoveMonHorizontally" => animation_move_mon_horizontally(gb).await,
+        "AnimationResetMonPosition" => animation_reset_mon_position(gb).await,
+        "AnimationHideMonPic" => animation_hide_mon_pic(gb),
+        "AnimationSquishMonPic" => animation_squish_mon_pic(gb).await,
+        "AnimationShootBallsUpward" => animation_shoot_balls_upward(gb).await,
+        "AnimationShootManyBallsUpward" => animation_shoot_many_balls_upward(gb).await,
+        "AnimationBoundUpAndDown" => {
+            for _ in 0..5 {
+                animation_slide_mon_down(gb).await;
+            }
+            animation_show_mon_pic(gb).await;
+        }
+        "AnimationMinimizeMon" => animation_minimize_mon(gb).await,
+        "AnimationSlideMonDownAndHide" => animation_slide_mon_down_and_hide(gb).await,
+        "AnimationTransformMon" => animation_transform_mon(gb).await,
+        "AnimationLeavesFalling" => {
+            let saved = gb.io.obp0;
+            gb.io.obp0 = gb.r8(W_ANIM_PALETTE);
+            animation_falling_objects(gb, 0x37, 3).await;
+            gb.io.obp0 = saved;
+        }
+        "AnimationPetalsFalling" => {
+            animation_falling_objects(gb, 0x71, 20).await;
+            clear_sprites(gb);
+        }
+        "AnimationSlideMonHalfOff" => {
+            slide_mon_off(gb, 4, 4).await;
+            delay3(gb).await;
+        }
+        "AnimationShakeEnemyHUD" => animation_shake_enemy_hud(gb).await,
+        "AnimationSpiralBallsInward" => animation_spiral_balls_inward(gb).await,
+        "AnimationDelay10" => delay_frames(gb, 10).await,
+        "AnimationFlashEnemyMonPic" => {
+            flip_turn(gb);
+            animation_flash_mon_pic(gb).await;
+            flip_turn(gb);
+        }
+        "AnimationHideEnemyMonPic" => {
+            gb.hram.auto_bg_transfer_enabled = 0;
+            flip_turn(gb);
+            animation_hide_mon_pic(gb);
+            flip_turn(gb);
+            gb.hram.auto_bg_transfer_enabled = 1;
+            delay3(gb).await;
+        }
+        "AnimationBlinkEnemyMon" => {
+            flip_turn(gb);
+            animation_blink_mon(gb).await;
+            flip_turn(gb);
+        }
+        "AnimationShowMonPic" => animation_show_mon_pic(gb).await,
+        "AnimationShowEnemyMonPic" => {
+            flip_turn(gb);
+            animation_show_mon_pic(gb).await;
+            flip_turn(gb);
+        }
+        "AnimationSlideEnemyMonOff" => {
+            flip_turn(gb);
+            animation_slide_mon_off(gb).await;
+            flip_turn(gb);
+        }
+        "AnimationShakeBackAndForth" => animation_shake_back_and_forth(gb).await,
+        "AnimationSubstitute" => animation_substitute(gb).await,
+        "AnimationWavyScreen" => animation_wavy_screen(gb).await,
+        other => gb.port.log(&format!("nieznany efekt animacji {other}")),
+    }
+}
+
+/// `AnimationFlashScreen`: tło w odwróconych kolorach (2 klatki), białe (2 klatki), potem poprzednia paleta.
+async fn animation_flash_screen(gb: &mut Gb) {
+    let saved = gb.io.bgp;
+    gb.io.bgp = 0x1B;
+    delay_frames(gb, 2).await;
+    gb.io.bgp = 0;
+    delay_frames(gb, 2).await;
+    gb.io.bgp = saved;
+}
+
+/// Miga paletami tła `FlashScreenLongMonochrome` trzy razy (pierwszy obieg po 2 klatki, następne po 1).
+///
+/// # Źródło asm
+/// `engine/battle/animations.asm` → `AnimationFlashScreenLong`, `FlashScreenLongDelay`.
+async fn animation_flash_screen_long(gb: &mut Gb) {
+    gb.w8(W_FLASH_SCREEN_LONG_COUNTER, 3);
+    let palettes = gb.data.battle.anims.flash_screen_long.clone();
+    loop {
+        for &p in palettes.iter().take_while(|&&p| p != 1) {
+            gb.io.bgp = p;
+            let delay = if gb.r8(W_FLASH_SCREEN_LONG_COUNTER) == 3 {
+                2
+            } else {
+                1
+            };
+            delay_frames(gb, delay).await;
+        }
+        let left = gb.r8(W_FLASH_SCREEN_LONG_COUNTER).wrapping_sub(1);
+        gb.w8(W_FLASH_SCREEN_LONG_COUNTER, left);
+        if left == 0 {
+            return;
+        }
+    }
+}
+
+/// `BattleAnimWriteOAMEntry`: `e` += 8, wpis (Y = `e`, X = `wBaseCoordX`, kafelek `d`, atrybuty 0) pod `hl`;
+/// zwraca nowe (`hl`, `e`).
+fn battle_anim_write_oam_entry(gb: &mut Gb, hl: u16, e: u8, d: u8) -> (u16, u8) {
+    let e = e.wrapping_add(8);
+    let x = gb.r8(BASE_COORD_X);
+    for (i, value) in (0_u16..).zip([e, x, d, 0]) {
+        gb.w8(hl.wrapping_add(i), value);
+    }
+    (hl.wrapping_add(4), e)
+}
+
+/// Krople wody na całym ekranie przesuwane w 32 krokach (Surf, Mist, Toxic).
+///
+/// # Źródło asm
+/// `engine/battle/animations.asm` → `AnimationWaterDropletsEverywhere`, `_AnimationWaterDroplets`.
+async fn animation_water_droplets_everywhere(gb: &mut Gb) {
+    gb.w8(W_WHICH_BATTLE_ANIM_TILESET, 0);
+    load_move_animation_tiles(gb).await;
+    gb.w8(BASE_COORD_X, 0xF0); // -16
+    gb.w8(W_DROPLET_TILE, 0x71);
+    for _ in 0..32 {
+        for (y, unused) in [(16, 0), (24, 32)] {
+            gb.w8(BASE_COORD_Y, y);
+            gb.w8(W_UNUSED_WATER_DROPLETS_BYTE, unused);
+            let mut hl = SHADOW_OAM;
+            loop {
+                let y = gb.r8(BASE_COORD_Y);
+                let x = gb.r8(BASE_COORD_X).wrapping_add(27);
+                gb.w8(BASE_COORD_X, x);
+                let tile = gb.r8(W_DROPLET_TILE);
+                for (i, value) in (0_u16..).zip([y, x, tile, 0]) {
+                    gb.w8(hl.wrapping_add(i), value);
+                }
+                hl = hl.wrapping_add(4);
+                if x < 144 {
+                    continue;
+                }
+                gb.w8(BASE_COORD_X, x.wrapping_sub(168));
+                let y = y.wrapping_add(16);
+                gb.w8(BASE_COORD_Y, y);
+                if y >= 112 {
+                    break;
+                }
+            }
+            animation_clean_oam(gb).await;
+            delay_frame(gb).await;
+        }
+    }
+}
+
+/// Przesuwa obrazek strony `hWhoseTurn` w górę 7 razy (po 2 klatki), dokładając od dołu kolejne wiersze kafelków.
+///
+/// # Źródło asm
+/// `engine/battle/animations.asm` → `AnimationSlideMonUp`, `_AnimationSlideMonUp` (`CopyData` wierszy,
+/// `wSlideMonUpBottomRowLeftTile`).
+async fn animation_slide_mon_up(gb: &mut Gb) {
+    let enemy = gb.r8(H_WHOSE_TURN) != 0;
+    let (hl, de, first, bottom) = if enemy {
+        (coord(12, 1), coord(12, 0), 0xFF, coord(12, 6))
+    } else {
+        (coord(1, 6), coord(1, 5), 0x30, coord(1, 11))
+    };
+    gb.w8(W_SLIDE_MON_UP_BOTTOM_ROW_LEFT_TILE, first);
+    for _ in 0..7 {
+        let (mut from, mut to) = (hl, de);
+        for _ in 0..6 {
+            for i in 0..7 {
+                let b = gb.r8(from.wrapping_add(i));
+                gb.w8(to.wrapping_add(i), b);
+            }
+            (from, to) = (to.wrapping_add(40), from);
+        }
+        let mut a = gb.r8(W_SLIDE_MON_UP_BOTTOM_ROW_LEFT_TILE).wrapping_add(1);
+        gb.w8(W_SLIDE_MON_UP_BOTTOM_ROW_LEFT_TILE, a);
+        for i in 0..7 {
+            gb.w8(bottom.wrapping_add(i), a);
+            a = a.wrapping_add(7);
+        }
+        delay_frames(gb, 2).await;
+    }
+}
+
+/// `AnimationBlinkMon`: obrazek strony `hWhoseTurn` znika i wraca 6 razy (po 5 klatek).
+async fn animation_blink_mon(gb: &mut Gb) {
+    for _ in 0..6 {
+        animation_hide_mon_pic(gb);
+        delay_frames(gb, 5).await;
+        animation_show_mon_pic(gb).await;
+        delay_frames(gb, 5).await;
+    }
+}
+
+/// `AnimationMoveMonHorizontally`: obrazek przesunięty o kafelek do środka ekranu (gracz (2, 5), przeciwnik
+/// (11, 0)), 3 klatki.
+async fn animation_move_mon_horizontally(gb: &mut Gb) {
+    animation_hide_mon_pic(gb);
+    let hl = if gb.r8(H_WHOSE_TURN) != 0 {
+        coord(11, 0)
+    } else {
+        coord(2, 5)
+    };
+    copy_pic_tiles(gb, hl, 7);
+    delay_frames(gb, 3).await;
+}
+
+/// `AnimationResetMonPosition`: czyści obrazek przesunięty przez [`animation_move_mon_horizontally`] i rysuje go na
+/// zwykłym miejscu.
+async fn animation_reset_mon_position(gb: &mut Gb) {
+    let at = if gb.r8(H_WHOSE_TURN) != 0 {
+        coord(11, 0)
+    } else {
+        coord(2, 5)
+    };
+    clear_screen_area(gb, at, 7, 7);
+    animation_show_mon_pic(gb).await;
+}
+
+/// Ściska obrazek w poziomie aż zniknie (Teleport, Sky Attack).
+///
+/// # Źródło asm
+/// `engine/battle/animations.asm` → `AnimationSquishMonPic`, `_AnimationSquishMonPic`, `AnimCopyRowLeft`,
+/// `AnimCopyRowRight` (`ld c, 2` / `jp DelayFrame` — jedna klatka).
+async fn animation_squish_mon_pic(gb: &mut Gb) {
+    for _ in 0..4 {
+        let (hl, de) = if gb.r8(H_WHOSE_TURN) != 0 {
+            (coord(16, 0), coord(14, 0))
+        } else {
+            (coord(5, 5), coord(3, 5))
+        };
+        gb.w8(W_SQUISH_MON_CURRENT_DIRECTION, 0);
+        squish_rows(gb, hl, false).await;
+        gb.w8(W_SQUISH_MON_CURRENT_DIRECTION, 1);
+        squish_rows(gb, de, true).await;
+    }
+    animation_hide_mon_pic(gb);
+    delay_frame(gb).await;
+}
+
+/// `_AnimationSquishMonPic`: 7 wierszy od `hl` — 3 kafelki o jeden w lewo (albo w prawo), zwolniony kafelek pusty;
+/// `Delay3`.
+async fn squish_rows(gb: &mut Gb, hl: u16, right: bool) {
+    let mut row = hl;
+    for _ in 0..7 {
+        let mut at = row;
+        for _ in 0..3 {
+            let b = gb.r8(at);
+            if right {
+                gb.w8(at.wrapping_add(1), b);
+                at = at.wrapping_sub(1);
+            } else {
+                gb.w8(at.wrapping_sub(1), b);
+                at = at.wrapping_add(1);
+            }
+        }
+        let blank = if right {
+            at.wrapping_add(1)
+        } else {
+            at.wrapping_sub(1)
+        };
+        gb.w8(blank, 0x7F);
+        row = row.wrapping_add(20);
+    }
+    delay3(gb).await;
+}
+
+/// Jedna kolumna 5 „kul energii” wylatujących w górę (Teleport, Sky Attack).
+///
+/// # Źródło asm
+/// `engine/battle/animations.asm` → `AnimationShootBallsUpward`.
+async fn animation_shoot_balls_upward(gb: &mut Gb) {
+    let (y, x) = if gb.r8(H_WHOSE_TURN) != 0 {
+        (0, 16 * 8)
+    } else {
+        (6 * 8, 5 * 8)
+    };
+    gb.w8(BASE_COORD_Y, y);
+    gb.w8(BASE_COORD_X, x);
+    shoot_balls_upward(gb, 5, 1).await;
+    animation_clean_oam(gb).await;
+}
+
+/// `_AnimationShootBallsUpward`: `b` kul nad sobą, przesuwanych o 4 piksele w górę co `c` klatek, aż każda dojdzie
+/// do `wBaseCoordY` + 8.
+async fn shoot_balls_upward(gb: &mut Gb, b: u8, c: u8) {
+    gb.w8(W_WHICH_BATTLE_ANIM_TILESET, 0);
+    load_move_animation_tiles(gb).await;
+    let (mut hl, mut e) = (SHADOW_OAM, gb.r8(BASE_COORD_Y));
+    for _ in 0..b {
+        (hl, e) = battle_anim_write_oam_entry(gb, hl, e, 0x7A);
+    }
+    delay_frame(gb).await;
+    gb.w8(W_NUM_SHOOTING_BALLS, b);
+    loop {
+        let mut hl = SHADOW_OAM;
+        for _ in 0..b {
+            let top = gb.r8(BASE_COORD_Y).wrapping_add(8);
+            let y = gb.r8(hl);
+            if y == top {
+                gb.w8(hl, 0);
+                let left = gb.r8(W_NUM_SHOOTING_BALLS).wrapping_sub(1);
+                gb.w8(W_NUM_SHOOTING_BALLS, left);
+            } else {
+                gb.w8(hl, y.wrapping_sub(4));
+            }
+            hl = hl.wrapping_add(4);
+        }
+        delay_frames(gb, c).await;
+        if gb.r8(W_NUM_SHOOTING_BALLS) == 0 {
+            return;
+        }
+    }
+}
+
+/// Kilka kolumn kul energii (`UpwardBallsAnimXCoordinates…`).
+///
+/// # Źródło asm
+/// `engine/battle/animations.asm` → `AnimationShootManyBallsUpward`.
+async fn animation_shoot_many_balls_upward(gb: &mut Gb) {
+    let (xs, y) = if gb.r8(H_WHOSE_TURN) != 0 {
+        (gb.data.battle.anims.upward_balls_enemy.clone(), 0x28)
+    } else {
+        (gb.data.battle.anims.upward_balls_player.clone(), 0x50)
+    };
+    gb.w8(W_SAVED_Y, y);
+    for x in xs {
+        let saved = gb.r8(W_SAVED_Y);
+        gb.w8(BASE_COORD_Y, saved);
+        if x == 0xFF {
+            break;
+        }
+        gb.w8(BASE_COORD_X, x);
+        shoot_balls_upward(gb, 4, 1).await;
+    }
+    animation_clean_oam(gb).await;
+}
+
+/// Obrazek zsuwa się o 2 i 4 wiersze (po 8 klatek) i znika; `wTempPic` wyzerowany do obrazka strony (Acid Armor).
+///
+/// # Źródło asm
+/// `engine/battle/animations.asm` → `AnimationSlideMonDownAndHide` (`TILEMAP_SLIDE_DOWN_MON_PIC_7X5`, `_7X3`).
+async fn animation_slide_mon_down_and_hide(gb: &mut Gb) {
+    for (tiles, rows) in [
+        (gb.data.battle.anims.slide_down_7x5.clone(), 5),
+        (gb.data.battle.anims.slide_down_7x3.clone(), 3),
+    ] {
+        animation_hide_mon_pic(gb);
+        let hl = get_mon_sprite_tile_map_pointer_from_row_count(gb, rows);
+        let base = if gb.r8(H_WHOSE_TURN) != 0 { 0 } else { 0x31 };
+        gb.hram.auto_bg_transfer_enabled = 0;
+        copy_tile_ids_from_list(gb, hl, base, &tiles, rows, 7);
+        delay_frames(gb, 8).await;
+    }
+    animation_hide_mon_pic(gb);
+    clear_temp_pic(gb);
+    copy_temp_pic_to_mon_pic(gb).await;
+}
+
+/// Spadające liście (`d` = $37, 3 obiekty) albo płatki ($71, 20 obiektów) aż pierwszy dojdzie do Y = 104.
+///
+/// # Źródło asm
+/// `engine/battle/animations.asm` → `AnimationFallingObjects`, `InitMultipleObjectsOAM`,
+/// `FallingObjects_InitXCoords`, `FallingObjects_InitMovementData`, `FallingObjects_UpdateMovementByte`,
+/// `FallingObjects_UpdateOAMEntry`.
+async fn animation_falling_objects(gb: &mut Gb, d: u8, count: u8) {
+    gb.w8(W_NUM_FALLING_OBJECTS, count);
+    init_multiple_objects_oam(gb, 1, count, d).await;
+    let initial_x = gb.data.battle.anims.falling_initial_x.clone();
+    let initial_movement = gb.data.battle.anims.falling_initial_movement.clone();
+    for i in 0..count {
+        let x = initial_x.get(usize::from(i)).copied().unwrap_or(0);
+        gb.w8(SHADOW_OAM + 1 + 4 * u16::from(i), x);
+        let m = initial_movement.get(usize::from(i)).copied().unwrap_or(0);
+        gb.w8(W_FALLING_OBJECTS_MOVEMENT_DATA + u16::from(i), m);
+    }
+    gb.w8(SHADOW_OAM, 0);
+    let deltas = gb.data.battle.anims.falling_delta_xs.clone();
+    loop {
+        for i in 0..gb.r8(W_NUM_FALLING_OBJECTS) {
+            let slot = W_FALLING_OBJECTS_MOVEMENT_DATA + u16::from(i);
+            // FallingObjects_UpdateMovementByte
+            let mut m = gb.r8(slot).wrapping_add(1);
+            if m & 0x7F == 9 {
+                m = (m & 0x80) ^ 0x80;
+            }
+            gb.w8(W_FALLING_OBJECT_MOVEMENT_BYTE, m);
+            // FallingObjects_UpdateOAMEntry
+            let entry = SHADOW_OAM + 4 * u16::from(i);
+            let y = gb.r8(entry).wrapping_add(2);
+            gb.w8(entry, if y < 112 { y } else { 160 });
+            let delta = deltas.get(usize::from(m & 0x7F)).copied().unwrap_or(0);
+            let x = gb.r8(entry + 1);
+            let (x, attr) = if m & 0x80 != 0 {
+                (x.wrapping_sub(delta), OAM_XFLIP)
+            } else {
+                (x.wrapping_add(delta), 0)
+            };
+            gb.w8(entry + 1, x);
+            gb.w8(entry + 3, attr);
+            gb.w8(slot, m);
+        }
+        delay3(gb).await;
+        if gb.r8(SHADOW_OAM) == 104 {
+            return;
+        }
+    }
+}
+
+/// `InitMultipleObjectsOAM`: kafelki zestawu `tileset`, potem `c` wpisów OAM z kafelkiem `d` (Y co 8 od 8, X = 0).
+async fn init_multiple_objects_oam(gb: &mut Gb, tileset: u8, c: u8, d: u8) {
+    gb.w8(W_WHICH_BATTLE_ANIM_TILESET, tileset);
+    load_move_animation_tiles(gb).await;
+    gb.w8(BASE_COORD_X, 0);
+    let (mut hl, mut e) = (SHADOW_OAM, 0);
+    for _ in 0..c {
+        (hl, e) = battle_anim_write_oam_entry(gb, hl, e, d);
+    }
+}
+
+/// Trzy kule wkręcające się spiralą w obrazek (Focus Energy), potem błysk ekranu.
+///
+/// # Źródło asm
+/// `engine/battle/animations.asm` → `AnimationSpiralBallsInward`, `SpiralBallAnimationCoordinates`.
+async fn animation_spiral_balls_inward(gb: &mut Gb) {
+    let (base_y, base_x) = if gb.r8(H_WHOSE_TURN) != 0 {
+        (0xD8, 80)
+    } else {
+        (0, 0)
+    };
+    gb.w8(W_SPIRAL_BALLS_BASE_Y, base_y);
+    gb.w8(W_SPIRAL_BALLS_BASE_X, base_x);
+    init_multiple_objects_oam(gb, 0, 3, 0x7A).await;
+    let coords = gb.data.battle.anims.spiral_ball_coords.clone();
+    let mut start = 0;
+    'frames: loop {
+        let mut hl = start;
+        let mut de = SHADOW_OAM;
+        for _ in 0..3 {
+            let y = coords.get(hl).copied().unwrap_or(0xFF);
+            if y == 0xFF {
+                break 'frames;
+            }
+            let x = coords.get(hl + 1).copied().unwrap_or(0);
+            let by = gb.r8(W_SPIRAL_BALLS_BASE_Y);
+            gb.w8(de, by.wrapping_add(y));
+            let bx = gb.r8(W_SPIRAL_BALLS_BASE_X);
+            gb.w8(de + 1, bx.wrapping_add(x));
+            de = de.wrapping_add(4);
+            hl += 2;
+        }
+        delay_frames(gb, 5).await;
+        start += 2;
+    }
+    animation_clean_oam(gb).await;
+    animation_flash_screen(gb).await;
+}
+
+/// Potrząsanie HUD-em przeciwnika: kopia obrazka gracza w sprite'ach, tło w `vBGMap0` przewijane `hSCX`, okno
+/// zasłania dół ekranu.
+///
+/// # Źródło asm
+/// `engine/battle/animations.asm` → `AnimationShakeEnemyHUD`, `ShakeEnemyHUD_WritePlayerMonPicOAM`,
+/// `ShakeEnemyHUD_ShakeBG`, `BattleAnimCopyTileMapToVRAM`.
+async fn animation_shake_enemy_hud(gb: &mut Gb) {
+    use crate::engine::battle::core::V_BACK_PIC;
+    let tiles: Vec<_> = (0..PIC_TILES)
+        .map(|i| {
+            gb.vram
+                .tiles
+                .get(usize::from(V_BACK_PIC + i))
+                .copied()
+                .unwrap_or([0; 64])
+        })
+        .collect();
+    copy_video_data(gb, 0, &tiles).await;
+    gb.hram.scx = 0;
+    battle_anim_copy_tile_map_to_vram(gb, 0x9800).await;
+    gb.hram.wy = 144;
+    battle_anim_copy_tile_map_to_vram(gb, 0x9C00 - 0x20 * 7).await;
+    gb.hram.wy = 7 * 8;
+    // ShakeEnemyHUD_WritePlayerMonPicOAM
+    gb.w8(BASE_COORD_X, 0x10);
+    gb.w8(BASE_COORD_Y, 0x30);
+    let (mut hl, mut d) = (SHADOW_OAM, 0_u8);
+    for column in 0..7 {
+        let mut e = gb.r8(BASE_COORD_Y);
+        for _ in 0..5 {
+            (hl, e) = battle_anim_write_oam_entry(gb, hl, e, d);
+            d = d.wrapping_add(1);
+        }
+        if column == 6 {
+            break;
+        }
+        d = d.wrapping_add(2);
+        let x = gb.r8(BASE_COORD_X).wrapping_add(8);
+        gb.w8(BASE_COORD_X, x);
+    }
+    battle_anim_copy_tile_map_to_vram(gb, 0x9800).await;
+    animation_hide_mon_pic(gb);
+    delay3(gb).await;
+    // ShakeEnemyHUD_ShakeBG (d = 2, e = 8)
+    let temp = gb.hram.scx;
+    gb.w8(W_TEMP_SCX, temp);
+    for _ in 0..8 {
+        gb.hram.scx = gb.r8(W_TEMP_SCX).wrapping_add(2);
+        delay_frames(gb, 2).await;
+        gb.hram.scx = gb.r8(W_TEMP_SCX).wrapping_sub(2);
+        delay_frames(gb, 2).await;
+    }
+    gb.hram.scx = gb.r8(W_TEMP_SCX);
+    animation_show_mon_pic(gb).await;
+    clear_sprites(gb);
+    gb.hram.wy = 144;
+    battle_anim_copy_tile_map_to_vram(gb, 0x9C00).await;
+    gb.hram.wy = 0;
+    save_screen_tiles_to_buffer1(gb);
+    battle_anim_copy_tile_map_to_vram(gb, 0x9800).await;
+    clear_screen(gb).await;
+    delay3(gb).await;
+    load_screen_tiles_from_buffer1(gb);
+    battle_anim_copy_tile_map_to_vram(gb, 0x9C00).await;
+}
+
+/// `BattleAnimCopyTileMapToVRAM`: `hAutoBGTransferDest` = `hl`, `Delay3`.
+async fn battle_anim_copy_tile_map_to_vram(gb: &mut Gb, hl: u16) {
+    gb.hram.auto_bg_transfer_dest = hl;
+    delay3(gb).await;
+}
+
+/// Obrazek drga szybko w lewo i w prawo 16 razy (Double Team; obrazek znika na końcu).
+///
+/// # Źródło asm
+/// `engine/battle/animations.asm` → `AnimationShakeBackAndForth` (drugie `ClearScreenArea` czyści od lewej pozycji —
+/// 9 kolumn obejmuje obie).
+async fn animation_shake_back_and_forth(gb: &mut Gb) {
+    let (hl, de) = if gb.r8(H_WHOSE_TURN) != 0 {
+        (coord(11, 0), coord(13, 0))
+    } else {
+        (coord(0, 5), coord(2, 5))
+    };
+    for _ in 0..16 {
+        copy_pic_tiles(gb, hl, 7);
+        delay3(gb).await;
+        clear_screen_area(gb, hl, 7, 9);
+        copy_pic_tiles(gb, de, 7);
+        delay3(gb).await;
+        clear_screen_area(gb, hl, 7, 9);
+    }
+}
+
+/// Liczba obiegów pętli `AnimationWavyScreen` przypadających na klatkę (pętla czeka na linię 143 i H-blank bez
+/// `DelayFrame`; zmierzone w trace'ie `dziki_animacje_ekran`).
+const WAVY_SCREEN_ITERATIONS_PER_FRAME: u16 = 2;
+
+/// Falujący ekran (Psywave, Psychic): `rSCX` zmieniany co linię według `WavyScreenLineOffsets` przez 255 obiegów.
+///
+/// # Źródło asm
+/// `engine/battle/animations.asm` → `AnimationWavyScreen`, `WavyScreen_SetSCX`.
+///
+/// # Zgodność ze sprzętem
+/// Pętla na `rLY`/`rSTAT` bez `DelayFrame` robi 2 obiegi na klatkę (trace `dziki_animacje_ekran`: BC maleje o 2,
+/// 127 klatek); `rSCX` w chwili VBlank jak w emulatorze.
+///
+/// # Uproszczenia
+/// Przesunięcia linii w obrazie jako efekt rastrowy (`raster_scx`), bez liczenia cykli H-blank.
+async fn animation_wavy_screen(gb: &mut Gb) {
+    battle_anim_copy_tile_map_to_vram(gb, 0x9800).await;
+    delay3(gb).await;
+    gb.hram.auto_bg_transfer_enabled = 0;
+    gb.hram.wy = 144;
+    let offsets = gb.data.battle.anims.wavy_offsets.clone();
+    let len = offsets
+        .iter()
+        .position(|&o| o == 0x80)
+        .unwrap_or(offsets.len())
+        .max(1);
+    let mut start = 0;
+    let mut iterations = 0_u16;
+    for _ in 0..255 {
+        start = (start + 1) % len;
+        iterations += 1;
+        gb.io.scx = offsets.get((start + len - 1) % len).copied().unwrap_or(0);
+        if iterations.is_multiple_of(WAVY_SCREEN_ITERATIONS_PER_FRAME) {
+            // Linie 0–143 z kolejnymi przesunięciami; w chwili VBlank `rSCX` ma ostatnią zapisaną wartość (z emulatora:
+            // wpis o jeden przed początkiem następnego obiegu).
+            gb.io.raster_scx = (0..144_u8)
+                .map(|line| {
+                    (
+                        line,
+                        offsets
+                            .get((start + usize::from(line)) % len)
+                            .copied()
+                            .unwrap_or(0),
+                    )
+                })
+                .collect();
+            vblank_interrupt(gb).await;
+        }
+    }
+    gb.hram.wy = 0;
+    // Nieparzysty ostatni obieg kończy się na linii 143 — VBlank wypada w `CopyData` `SaveScreenTilesToBuffer2`.
+    if !iterations.is_multiple_of(WAVY_SCREEN_ITERATIONS_PER_FRAME) {
+        vblank_interrupt(gb).await;
+    }
+    save_screen_tiles_to_buffer2(gb);
+    clear_screen(gb).await;
+    gb.hram.auto_bg_transfer_enabled = 1;
+    delay3(gb).await;
+    load_screen_tiles_from_buffer2(gb);
+    battle_anim_copy_tile_map_to_vram(gb, 0x9C00).await;
 }
 
 /// Wpisuje do `wTileMap` od `hl` pomniejszony obrazek (5×5 przy `wDownscaledMonSize` = 0, inaczej 3×3) z tilemapy
@@ -725,10 +1485,15 @@ pub(crate) async fn animation_slide_mon_down(gb: &mut Gb) {
 /// Błąd oryginału zachowany: `.PlayerNextTile` porównuje z $61 zamiast $62, więc prawy dolny kafelek obrazka
 /// gracza znika już w pierwszym kroku.
 pub(crate) async fn animation_slide_mon_off(gb: &mut Gb) {
-    gb.w8(W_SLIDE_MON_DELAY, 3);
+    slide_mon_off(gb, 8, 3).await;
+}
+
+/// `_AnimationSlideMonOff`: `e` kroków po kafelku, po każdym `wSlideMonDelay` (= `delay`) klatek.
+async fn slide_mon_off(gb: &mut Gb, e: u8, delay: u8) {
+    gb.w8(W_SLIDE_MON_DELAY, delay);
     let enemy = gb.r8(H_WHOSE_TURN) != 0;
     let start = if enemy { coord(12, 0) } else { coord(0, 5) };
-    for _ in 0..8 {
+    for _ in 0..e {
         let mut hl = start;
         for _ in 0..7 {
             for _ in 0..8 {

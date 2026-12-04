@@ -33,7 +33,7 @@ fn to_byte(value: i32, what: &str) -> AsmResult<u8> {
     }
 }
 
-/// Bajty z linii `db` i `coll_tiles` po etykiecie `label`.
+/// Bajty z linii `db`, `dc` i `coll_tiles` po etykiecie `label`.
 ///
 /// `coll_tiles a, b, …` daje bajty argumentów i końcowe $FF (makro z `collision_tile_ids.asm`).
 ///
@@ -75,6 +75,21 @@ pub fn read_label_bytes(text: &str, label: &str, consts: &Constants) -> AsmResul
                 let value =
                     value.ok_or_else(|| ErrorKind::Invalid(format!("{label}: dbsprite poza zakresem")))?;
                 bytes.push(to_byte(value, label)?);
+            }
+            continue;
+        }
+        if word == "dc" {
+            // `dc a, b, c, d, …` (`macros/data.asm`, „crumbs”): po 4 wartości 2-bitowe na bajt, od najstarszych bitów.
+            let values = split_args(args)
+                .into_iter()
+                .map(|v| consts.eval(v))
+                .collect::<AsmResult<Vec<i32>>>()?;
+            for group in values.chunks(4) {
+                let mut byte = 0_u8;
+                for v in group {
+                    byte = byte.wrapping_shl(2) | to_byte(*v, label)? & 3;
+                }
+                bytes.push(byte);
             }
             continue;
         }

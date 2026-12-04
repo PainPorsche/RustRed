@@ -1,12 +1,13 @@
-//! `home/audio.asm`, `home/delay.asm`: efekty dźwiękowe jako czas (ETAP R9a).
+//! `home/audio.asm`, `home/delay.asm`: efekty dźwiękowe jako czas (ETAP R9a, R17).
 //!
 //! Dźwięk nie jest przeniesiony. Procedury czekające na koniec efektu (`WaitForSoundToFinish`) potrzebują jednak
-//! jego długości: [`play_sound`] zapamiętuje klatkę końca z tabeli zmierzonej w emulatorze (jak D49), a
-//! [`wait_for_sound_to_finish`] czeka do niej przerwaniami VBlank.
+//! jego długości: w walce [`play_sound`] uruchamia efekt w silniku czasu `Audio2` ([`crate::audio::engine_2`], ETAP R17
+//! — liczniki nut z danych pokered, jak na sprzęcie), poza walką zapamiętuje klatkę końca z tabeli zmierzonej
+//! w emulatorze (jak D49); [`wait_for_sound_to_finish`] czeka przerwaniami VBlank na oba.
 
 use crate::home::vblank::vblank_interrupt;
 use crate::mem::Gb;
-use crate::ram::W_LOW_HEALTH_ALARM;
+use crate::ram::{W_IS_IN_BATTLE, W_LOW_HEALTH_ALARM};
 
 /// Efekt dźwiękowy z długością w klatkach (od `PlaySound` do zera w `wChannelSoundIDs` kanałów 5, 6 i 8).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -38,6 +39,25 @@ pub enum Sfx {
 }
 
 impl Sfx {
+    /// Nazwa stałej efektu w pokered (`constants/music_constants.asm`).
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Run => "SFX_RUN",
+            Self::BallPoof => "SFX_BALL_POOF",
+            Self::PressAb => "SFX_PRESS_AB",
+            Self::Damage => "SFX_DAMAGE",
+            Self::SuperEffective => "SFX_SUPER_EFFECTIVE",
+            Self::NotVeryEffective => "SFX_NOT_VERY_EFFECTIVE",
+            Self::Poisoned => "SFX_POISONED",
+            Self::LevelUp => "SFX_LEVEL_UP",
+            Self::GetItem1 => "SFX_GET_ITEM_1",
+            Self::GetItem2 => "SFX_GET_ITEM_2",
+            Self::Swap => "SFX_SWAP",
+            Self::Tink => "SFX_TINK",
+        }
+    }
+
     /// Długość efektu w klatkach (golden trace'y walki, ETAP R9a; dźwięki trafienia z modyfikatorami częstotliwości
     /// i tempa z `PlayApplyingAttackSound` — ETAP R12; `SFX_LEVEL_UP` 133 i `SFX_GET_ITEM_2` 181 z trace'ów
     /// `dziki_nauka` i `dziki_ewolucja` — ETAP R16). `SFX_RUN`, `SFX_BALL_POOF`, `SFX_POISONED`, `SFX_SWAP`
@@ -57,15 +77,33 @@ impl Sfx {
     }
 }
 
-/// Uruchamia efekt dźwiękowy: koniec za [`Sfx::frames`] klatek.
+/// Uruchamia efekt dźwiękowy: w walce przez silnik czasu `Audio2` ([`crate::audio::engine_2`], ETAP R17), poza
+/// walką — koniec za [`Sfx::frames`] klatek.
 ///
 /// # Źródło asm
-/// `home/audio.asm` → `PlaySound` (efekt na kanałach 5–8).
+/// `home/audio.asm` → `PlaySound` (efekt na kanałach 5–8; przy `wAudioFadeOutControl` ≠ 0 efekt nie gra).
 ///
 /// # Uproszczenia
-/// Dźwięk nie gra; zapamiętany jest tylko czas trwania.
+/// Dźwięk nie gra; poza walką (banki `Audio1`/`Audio3`) czas z tabeli zmierzonej w emulatorze.
 pub fn play_sound(gb: &mut Gb, sfx: Sfx) {
+    if gb.r8(W_IS_IN_BATTLE) != 0 {
+        if let Some(id) = gb.data.battle.sfx.id(sfx.name()) {
+            play_sound_id(gb, id);
+        }
+        return;
+    }
     gb.sound_end = gb.frame.saturating_add(u64::from(sfx.frames()));
+}
+
+/// `PlaySound` z numerem efektu banku walki (`Audio2_PlaySound`; np. dźwięki ruchów z `GetMoveSound`).
+///
+/// # Źródło asm
+/// `home/audio.asm` → `PlaySound` (`.noFadeOut`, `Audio2_PlaySound`).
+pub fn play_sound_id(gb: &mut Gb, id: u8) {
+    if gb.r8(crate::ram::W_AUDIO_FADE_OUT_CONTROL) != 0 {
+        return;
+    }
+    crate::audio::engine_2::audio2_play_sound(gb, id);
 }
 
 /// Czeka, aż skończy się efekt dźwiękowy (przy włączonym alarmie niskiego HP — od razu).
@@ -82,7 +120,7 @@ pub async fn wait_for_sound_to_finish(gb: &mut Gb) {
     if gb.r8(W_LOW_HEALTH_ALARM) & 0x80 != 0 {
         return;
     }
-    while gb.frame < gb.sound_end {
+    while gb.frame < gb.sound_end || crate::audio::engine_2::sfx_playing(gb) {
         vblank_interrupt(gb).await;
     }
 }

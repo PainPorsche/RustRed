@@ -14,6 +14,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod audio;
 pub mod clock;
 pub mod data;
 pub mod engine;
