@@ -6,6 +6,16 @@
 
 ### [Unreleased]
 
+#### Dodano
+- ETAP R17: animacje ataków przy włączonych animacjach (OPTION „BATTLE SCENE ON”) — wszystkie efekty specjalne
+  oryginału (błyski i palety ekranu, potrząsanie, krople wody, przesuwanie, zsuwanie i drganie obrazka, kule energii,
+  spadające liście, falujący ekran i inne) oraz dźwięki ruchów, których czas liczy nowy silnik efektów dźwiękowych
+  z danych pokered (także krzyki w walce). Klatka w klatkę: pięć nowych golden trace'ów. Opis:
+  [docs/etapy/ETAP-R17.md](docs/etapy/ETAP-R17.md).
+
+#### Zmieniono
+- Plan (D81): przyspieszacze PORSCHE w walce to osobny krok R18, dalsze kroki o jeden numer wyżej (R19–R23).
+
 ### [0.10.0] - 2026-12-03
 
 #### Dodano
@@ -300,6 +310,16 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 ## Wersja ENG
 
 ### [Unreleased]
+
+#### Added
+- Stage R17: attack animations with animations enabled (OPTION “BATTLE SCENE ON”) — all of the original's special
+  effects (screen flashes and palettes, shaking, water droplets, sliding, slipping and shaking pictures, energy balls,
+  falling leaves, wavy screen and more) and move sounds, timed by a new sound-effect engine driven by pokered data
+  (also cries in battle). Frame-perfect: five new golden traces. Details (Polish):
+  [docs/etapy/ETAP-R17.md](docs/etapy/ETAP-R17.md).
+
+#### Changed
+- Plan (D81): PORSCHE battle speed-ups are a separate step R18, later steps shifted by one (R19–R23).
 
 ### [0.10.0] - 2026-12-03
 
