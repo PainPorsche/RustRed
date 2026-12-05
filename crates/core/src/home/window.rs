@@ -8,6 +8,11 @@ use crate::home::vblank::delay_frame;
 use crate::hw::{BIT_DOUBLE_SPACED_MENU, BIT_NO_AUTO_TEXT_BOX, PAD_A, PAD_B, PAD_DOWN, PAD_UP, ch};
 use crate::mem::Gb;
 
+/// Obroty pętli `HandleMenuInput_.loop2` na klatkę w walce (ETAP R20, D84): VBlank w walce nie przegląda sprite'ów
+/// mapy, a pętla menu jest krótsza niż czekanie na tekst — w emulatorze `hDownArrowBlinkCount1` maleje o 76 na
+/// klatkę (lista torby z ▼ w (18, 11)).
+const BATTLE_MENU_LOOP_ITERATIONS: u8 = 76;
+
 /// Odległość między pozycjami menu w `wTileMap` (2 wiersze, 1 przy `BIT_DOUBLE_SPACED_MENU`).
 fn item_stride(gb: &Gb) -> u16 {
     if gb.hram.ui_layout_flags & (1 << BIT_DOUBLE_SPACED_MENU) != 0 {
@@ -152,7 +157,12 @@ pub async fn handle_menu_input_(gb: &mut Gb) -> GameResult<u8> {
                     restore(gb);
                     return Ok(0);
                 }
-                for _ in 1..loop_iterations_per_frame(gb) {
+                let per_frame = if gb.r8(crate::ram::W_IS_IN_BATTLE) == 0 {
+                    loop_iterations_per_frame(gb)
+                } else {
+                    BATTLE_MENU_LOOP_ITERATIONS
+                };
+                for _ in 1..per_frame {
                     handle_down_arrow_blink_timing(gb, coord(18, 11));
                 }
                 joypad_low_sensitivity(gb).await?; // kolejne obroty w tej samej klatce

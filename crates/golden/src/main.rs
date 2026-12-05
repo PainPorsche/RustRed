@@ -273,6 +273,18 @@ const BATTLE_COLUMNS: &[&str] = &[
     "#wBattleStatusData:24",
     "#wPlayerMoveNum:6",
     "#wEnemyMoveNum:6",
+    // ETAP R20: torba, menu listy i użycie przedmiotu (mikstury w menu drużyny).
+    "#wBagItems:41",
+    "wListScrollOffset",
+    "wMenuItemToSwap",
+    "wBagSavedMenuItem",
+    "wListCount",
+    "wMaxItemQuantity",
+    "wUsedItemOnWhichPokemon",
+    "wPartyMenuTypeOrMessageID",
+    "#wHPBarMaxHP:8",
+    "wHPBarHPDifference+1",
+    "hUILayoutFlags",
 ];
 
 /// Bajty nagłówków połączeń porównywane w każdej klatce (bez `…ConnectionStripSrc` — adres ROM, którego port nie ma).

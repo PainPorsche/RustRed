@@ -155,6 +155,21 @@ pub struct BattleData {
     pub front_tilemap: Vec<u8>,
     /// Listy efektów ruchów (`data/battle/*.asm`).
     pub effect_lists: EffectLists,
+    /// Nazwy, flagi i ceny przedmiotów (ETAP R20).
+    pub items: ItemData,
+}
+
+/// Dane przedmiotów (ETAP R20): `ItemNames`, `KeyItemFlags`, `ItemPrices`.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct ItemData {
+    /// `ItemNames` (indeks = numer przedmiotu − 1, z piętrami windy), bez `@`.
+    pub names: Vec<String>,
+    /// `BANK(ItemNames)` (`wPredefBank` w `GetName`).
+    pub names_bank: u8,
+    /// `KeyItemFlags` jako tablica bitów (`bit_array`: bit `n % 8` bajtu `n / 8` = przedmiot `n + 1`).
+    pub key_item_flags: Vec<u8>,
+    /// `ItemPrices`: cena BCD (3 bajty) przedmiotu (indeks = numer − 1).
+    pub prices: Vec<[u8; 3]>,
 }
 
 /// Listy efektów ruchów sterujące `ExecutePlayerMove`/`ExecuteEnemyMove` (ETAP R9b1).

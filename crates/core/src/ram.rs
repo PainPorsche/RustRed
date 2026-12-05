@@ -723,6 +723,40 @@ pub const W_MOVE_NUM: u16 = 0xD0E0;
 pub const W_LOADED_MON_HP_EXP: u16 = 0xCFA9;
 /// `wLoadedMonStats` ($CFBA; ETAP R16).
 pub const W_LOADED_MON_STATS: u16 = 0xCFBA;
+/// `wBagSavedMenuItem` ($CC2C; ETAP R20).
+pub const W_BAG_SAVED_MENU_ITEM: u16 = 0xCC2C;
+/// `wListCount` ($D12A; ETAP R20).
+pub const W_LIST_COUNT: u16 = 0xD12A;
+/// `wUsedItemOnWhichPokemon` ($CF06; ETAP R20).
+pub const W_USED_ITEM_ON_WHICH_POKEMON: u16 = 0xCF06;
+/// `wListPointer` ($CF8B; ETAP R20).
+pub const W_LIST_POINTER: u16 = 0xCF8B;
+/// `wPrintItemPrices` ($CF93; ETAP R20).
+pub const W_PRINT_ITEM_PRICES: u16 = 0xCF93;
+/// `wMaxItemQuantity` ($CF97; ETAP R20).
+pub const W_MAX_ITEM_QUANTITY: u16 = 0xCF97;
+/// `wIsKeyItem` ($D124; ETAP R20).
+pub const W_IS_KEY_ITEM: u16 = 0xD124;
+/// `wCurItem` ($CF91; ETAP R20).
+pub const W_CUR_ITEM: u16 = 0xCF91;
+/// `wPseudoItemID` ($D152; ETAP R20).
+pub const W_PSEUDO_ITEM_ID: u16 = 0xD152;
+/// `wCapturedMonSpecies` ($D11C; ETAP R20).
+pub const W_CAPTURED_MON_SPECIES: u16 = 0xD11C;
+/// `hItemPrice` ($FF8B; ETAP R20).
+pub const H_ITEM_PRICE: u16 = 0xFF8B;
+/// `hSwapItemID` ($FF95; ETAP R20).
+pub const H_SWAP_ITEM_ID: u16 = 0xFF95;
+/// `hSwapItemQuantity` ($FF96; ETAP R20).
+pub const H_SWAP_ITEM_QUANTITY: u16 = 0xFF96;
+/// `wItemPrices` ($CF8F; ETAP R20).
+pub const W_ITEM_PRICES: u16 = 0xCF8F;
+/// `wBoxCount` ($DA80; ETAP R20).
+pub const W_BOX_COUNT: u16 = 0xDA80;
+/// `hUILayoutFlags` ($FFF6; ETAP R20).
+pub const H_UI_LAYOUT_FLAGS: u16 = 0xFFF6;
+/// `wSavedListScrollOffset` ($D07E; ETAP R20).
+pub const W_SAVED_LIST_SCROLL_OFFSET: u16 = 0xD07E;
 /// Wszystkie etykiety modułu z adresami — do [`crate::mem::Gb::address_of`] (stan startowy, kolumny trace'u).
 pub const LABELS: &[(&str, u16)] = &[
     ("wFlashScreenLongCounter", W_FLASH_SCREEN_LONG_COUNTER),
@@ -1136,4 +1170,19 @@ pub const LABELS: &[(&str, u16)] = &[
     ("wMoveNum", W_MOVE_NUM),
     ("wLoadedMonHPExp", W_LOADED_MON_HP_EXP),
     ("wLoadedMonStats", W_LOADED_MON_STATS),
+    ("wBagSavedMenuItem", W_BAG_SAVED_MENU_ITEM),
+    ("wListCount", W_LIST_COUNT),
+    ("wUsedItemOnWhichPokemon", W_USED_ITEM_ON_WHICH_POKEMON),
+    ("wListPointer", W_LIST_POINTER),
+    ("wPrintItemPrices", W_PRINT_ITEM_PRICES),
+    ("wMaxItemQuantity", W_MAX_ITEM_QUANTITY),
+    ("wIsKeyItem", W_IS_KEY_ITEM),
+    ("wPseudoItemID", W_PSEUDO_ITEM_ID),
+    ("wCapturedMonSpecies", W_CAPTURED_MON_SPECIES),
+    ("hItemPrice", H_ITEM_PRICE),
+    ("hSwapItemID", H_SWAP_ITEM_ID),
+    ("hSwapItemQuantity", H_SWAP_ITEM_QUANTITY),
+    ("wItemPrices", W_ITEM_PRICES),
+    ("wBoxCount", W_BOX_COUNT),
+    ("wSavedListScrollOffset", W_SAVED_LIST_SCROLL_OFFSET),
 ];

@@ -1,4 +1,4 @@
-//! `engine/items/inventory.asm`: `AddItemToInventory_` (ETAP R7b).
+//! `engine/items/inventory.asm`: `AddItemToInventory_` (ETAP R7b), `RemoveItemFromInventory_` (ETAP R20).
 
 use crate::hw::{BAG_ITEM_CAPACITY, PC_ITEM_CAPACITY};
 use crate::mem::Gb;
@@ -84,6 +84,54 @@ pub fn add_item_to_inventory(gb: &mut Gb, inventory: Inventory) -> bool {
     success
 }
 
+/// Zabiera `wItemQuantity` sztuk przedmiotu z pozycji `wWhichPokemon` listy pod `list` (`wNumBagItems` albo
+/// `wNumBoxItems`); przy zerowej ilości pozycja znika, a pozycja menu listy wraca na początek.
+///
+/// # Źródło asm
+/// `home/inventory.asm` → `RemoveItemFromInventory`; `engine/items/inventory.asm` → `RemoveItemFromInventory_`
+/// (`wMaxItemQuantity` = nowa ilość, `.loop` przesuwa pary do `$FF`, zerowanie `wListScrollOffset`,
+/// `wCurrentMenuItem`, `wBagSavedMenuItem`, `wSavedListScrollOffset`, `wListCount`, `wMaxMenuItem` przy ≥ 2).
+///
+/// # Zgodność ze sprzętem
+/// Ilość odejmowana bez sprawdzenia (jak w asm: bajt się zawija).
+pub fn remove_item_from_inventory(gb: &mut Gb, list: u16) {
+    use crate::ram::{
+        W_BAG_SAVED_MENU_ITEM, W_LIST_COUNT, W_LIST_SCROLL_OFFSET, W_MAX_ITEM_QUANTITY,
+        W_SAVED_LIST_SCROLL_OFFSET,
+    };
+    let quantity_at = list
+        .wrapping_add(2)
+        .wrapping_add(u16::from(gb.wram.which_pokemon) * 2);
+    let left = gb.r8(quantity_at).wrapping_sub(gb.wram.item_quantity);
+    gb.w8(quantity_at, left);
+    gb.w8(W_MAX_ITEM_QUANTITY, left);
+    if left != 0 {
+        return;
+    }
+    let mut hl = quantity_at.wrapping_sub(1);
+    let mut de = hl.wrapping_add(2);
+    // `.loop`: ograniczenie do długości torby/PC na wypadek braku `$FF`.
+    for _ in 0..100 {
+        let byte = gb.r8(de);
+        de = de.wrapping_add(1);
+        gb.w8(hl, byte);
+        hl = hl.wrapping_add(1);
+        if byte == 0xFF {
+            break;
+        }
+    }
+    gb.w8(W_LIST_SCROLL_OFFSET, 0);
+    gb.wram.current_menu_item = 0;
+    gb.w8(W_BAG_SAVED_MENU_ITEM, 0);
+    gb.w8(W_SAVED_LIST_SCROLL_OFFSET, 0);
+    let count = gb.r8(list).wrapping_sub(1);
+    gb.w8(list, count);
+    gb.w8(W_LIST_COUNT, count);
+    if count >= 2 {
+        gb.wram.max_menu_item = count;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -114,5 +162,21 @@ mod tests {
         assert_eq!(gb.wram.num_box_items, 2);
         assert_eq!(gb.wram.box_items[..5], [20, 99, 20, 5, 0xFF]);
         assert_eq!(gb.wram.item_quantity, 5);
+    }
+
+    #[test]
+    fn zabranie_ostatniej_sztuki_przesuwa_liste() {
+        let mut gb = gb();
+        gb.wram.num_bag_items = 3;
+        gb.wram.bag_items[..7].copy_from_slice(&[20, 1, 11, 2, 4, 5, 0xFF]);
+        gb.wram.which_pokemon = 1;
+        gb.wram.item_quantity = 1;
+        remove_item_from_inventory(&mut gb, crate::ram::W_NUM_BAG_ITEMS);
+        assert_eq!(gb.wram.bag_items[..7], [20, 1, 11, 1, 4, 5, 0xFF]);
+        remove_item_from_inventory(&mut gb, crate::ram::W_NUM_BAG_ITEMS);
+        assert_eq!(gb.wram.num_bag_items, 2);
+        assert_eq!(gb.wram.bag_items[..5], [20, 1, 4, 5, 0xFF]);
+        assert_eq!(gb.r8(crate::ram::W_LIST_COUNT), 2);
+        assert_eq!(gb.wram.max_menu_item, 2);
     }
 }

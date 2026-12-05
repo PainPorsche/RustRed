@@ -12,7 +12,7 @@ use crate::fs::{FileKind, PokeredDir};
 use crate::intro::image;
 use crate::tables::{read_label_bytes, read_terminated, rows};
 use crate::text::{keyword, split_args, strip_comment};
-use rustred_core::data::{BattleData, HalfCircle, WildMap};
+use rustred_core::data::{BattleData, HalfCircle, ItemData, WildMap};
 
 /// Największa liczba map w `WildDataPointers`.
 const MAX_WILD_MAPS: usize = 256;
@@ -717,12 +717,104 @@ fn read_type_names(text: &str, file: &str, consts: &Constants) -> AsmResult<Vec<
         .collect()
 }
 
+/// Liczba przedmiotów (`NUM_ITEMS`, `constants/item_constants.asm`).
+const NUM_ITEMS: usize = 83;
+
+/// Dane przedmiotów (ETAP R20): `ItemNames` (`data/items/names.asm`), `KeyItemFlags` (`data/items/key_items.asm`,
+/// `dbit` jak makro `bit_array`) i `ItemPrices` (`data/items/prices.asm`, `bcd3` jako 3 bajty BCD).
+///
+/// # Errors
+/// Błąd odczytu, wartość spoza zakresu albo mniej wpisów niż `NUM_ITEMS`.
+pub fn load_item_data(dir: &PokeredDir) -> AsmResult<ItemData> {
+    let names_file = "data/items/names.asm";
+    let names = read_li_strings(&asm(dir, names_file)?, names_file)?;
+    let key_file = "data/items/key_items.asm";
+    let (key_item_flags, bits) = read_key_item_flags(&asm(dir, key_file)?, key_file)?;
+    let prices_file = "data/items/prices.asm";
+    let prices = read_item_prices(&asm(dir, prices_file)?, prices_file)?;
+    if names.len() < NUM_ITEMS || bits != NUM_ITEMS || prices.len() < NUM_ITEMS {
+        return Err(invalid(names_file, "za mało przedmiotów"));
+    }
+    Ok(ItemData {
+        names,
+        names_bank: crate::symbole::bank("ItemNames").unwrap_or(0),
+        key_item_flags,
+        prices,
+    })
+}
+
+/// `KeyItemFlags`: linie `dbit TRUE|FALSE` jako tablica bitów (bit `n % 8` bajtu `n / 8`) i liczba bitów.
+///
+/// # Errors
+/// Wartość inna niż `TRUE`/`FALSE`/`1`/`0` albo więcej niż 256 bitów.
+fn read_key_item_flags(text: &str, file: &str) -> AsmResult<(Vec<u8>, usize)> {
+    let mut flags = Vec::new();
+    let mut bits = 0_usize;
+    for raw in text.lines() {
+        let (word, args) = keyword(strip_comment(raw));
+        if word != "dbit" {
+            continue;
+        }
+        let bit = match args.trim() {
+            "TRUE" | "1" => 1_u8,
+            "FALSE" | "0" => 0,
+            other => return Err(invalid(file, format!("dbit {other}"))),
+        };
+        if bits >= 256 {
+            return Err(invalid(file, "za dużo bitów"));
+        }
+        let shift = bits & 7;
+        if shift == 0 {
+            flags.push(0);
+        }
+        if let Some(byte) = flags.last_mut() {
+            *byte |= bit << shift;
+        }
+        bits = bits.wrapping_add(1);
+    }
+    Ok((flags, bits))
+}
+
+/// `ItemPrices`: linie `bcd3 N` jako 3 bajty BCD.
+///
+/// # Errors
+/// Liczba spoza 0–999999, zły zapis albo więcej niż 256 cen.
+fn read_item_prices(text: &str, file: &str) -> AsmResult<Vec<[u8; 3]>> {
+    let mut prices = Vec::new();
+    for raw in text.lines() {
+        let (word, args) = keyword(strip_comment(raw));
+        if word != "bcd3" {
+            continue;
+        }
+        let value: u32 = args
+            .trim()
+            .parse()
+            .map_err(|_| invalid(file, format!("bcd3 {}", args.trim())))?;
+        if value > 999_999 || prices.len() >= 256 {
+            return Err(invalid(file, "cena albo liczba cen poza zakresem"));
+        }
+        let digits: Vec<u8> = format!("{value:06}")
+            .chars()
+            .map(|c| c.to_digit(10).and_then(|d| u8::try_from(d).ok()).unwrap_or(0))
+            .collect();
+        let mut bcd = [0_u8; 3];
+        for (byte, pair) in bcd.iter_mut().zip(digits.chunks(2)) {
+            let hi = pair.first().copied().unwrap_or(0);
+            let lo = pair.get(1).copied().unwrap_or(0);
+            *byte = hi << 4 | lo;
+        }
+        prices.push(bcd);
+    }
+    Ok(prices)
+}
+
 /// Dane tury walki (ETAP R9b1): nazwy ruchów i typów, skuteczność typów, modyfikatory statystyk, ruchy z wysokim
 /// krytykiem, gramatyka „used”, tilemapa obrazka, listy efektów.
 ///
 /// # Errors
 /// Błąd odczytu albo parsowania z nazwą pliku.
 pub fn load_turn_data(dir: &PokeredDir, consts: &Constants, data: &mut BattleData) -> AsmResult<()> {
+    data.items = load_item_data(dir)?;
     data.move_names_bank = crate::symbole::bank("MoveNames").unwrap_or(0);
     let names_file = "data/moves/names.asm";
     data.move_names = read_li_strings(&asm(dir, names_file)?, names_file)?;
@@ -784,6 +876,35 @@ pub fn load_turn_data(dir: &PokeredDir, consts: &Constants, data: &mut BattleDat
 mod tests {
     use super::*;
     use proptest::prelude::*;
+
+    #[test]
+    fn flagi_przedmiotow_kluczowych_jak_bit_array() {
+        let text = "KeyItemFlags:\n\tbit_array\n\tdbit FALSE ; A\n\tdbit TRUE ; B\n".to_owned()
+            + &"\tdbit FALSE\n".repeat(6)
+            + "\tdbit TRUE\n\tend_bit_array 9\n";
+        let (flags, bits) = read_key_item_flags(&text, "t").unwrap();
+        assert_eq!((flags, bits), (vec![0b10, 0b1], 9));
+        assert!(read_key_item_flags("\tdbit 2\n", "t").is_err());
+    }
+
+    #[test]
+    fn ceny_jako_bcd() {
+        let text = "ItemPrices::\n\ttable_width 3\n\tbcd3 0 ; X\n\tbcd3 1200\n\tbcd3 999999\n";
+        assert_eq!(
+            read_item_prices(text, "t").unwrap(),
+            vec![[0, 0, 0], [0, 0x12, 0], [0x99, 0x99, 0x99]]
+        );
+        assert!(read_item_prices("\tbcd3 1000000\n", "t").is_err());
+        assert!(read_item_prices("\tbcd3 -1\n", "t").is_err());
+    }
+
+    proptest! {
+        #[test]
+        fn parsery_przedmiotow_bez_paniki(text in "(\\tdbit [A-Z01]{0,6}\n|\\tbcd3 [0-9-]{0,8}\n|.{0,20}\n){0,40}") {
+            let _ = read_key_item_flags(&text, "t");
+            let _ = read_item_prices(&text, "t");
+        }
+    }
 
     #[test]
     fn wiersze_bitow_z_opcja_pusho() {

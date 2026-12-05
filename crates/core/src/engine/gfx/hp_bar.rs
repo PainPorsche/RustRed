@@ -134,8 +134,7 @@ fn write_le(gb: &mut Gb, address: u16, value: u16) {
 /// Rejestr `c` przekazywany do `DrawHPBar` jest odtworzony (młodszy bajt HP albo 3 po `PrintNumber`), bo decyduje
 /// o jednym pikselu paska przy zerowej długości.
 ///
-/// # Uproszczenia
-/// Pasek w menu drużyny (`BIT_PARTY_MENU_HP_BAR`) — R20 (mikstury).
+/// W menu drużyny (`BIT_PARTY_MENU_HP_BAR` w `hUILayoutFlags`, ETAP R20) liczba HP stoi na prawo od paska.
 pub async fn update_hp_bar2(gb: &mut Gb, hl: u16) {
     use crate::ram::{
         W_HP_BAR_DELTA, W_HP_BAR_HP_DIFFERENCE, W_HP_BAR_MAX_HP, W_HP_BAR_NEW_HP, W_HP_BAR_OLD_HP,
@@ -241,7 +240,12 @@ async fn print_hp_number(gb: &mut Gb, hl: u16) -> bool {
         return false;
     }
     let value = read_le(gb, crate::ram::W_HP_BAR_OLD_HP);
-    let at = hl.wrapping_add(0x15);
+    // ETAP R20: `wHPBarTempHP` = stare HP big-endian (dla `PrintNumber`).
+    gb.w16be(crate::ram::W_HP_BAR_TEMP_HP, value);
+    let party_menu = gb.r8(crate::ram::H_UI_LAYOUT_FLAGS)
+        & (1 << crate::engine::items::item_effects::BIT_PARTY_MENU_HP_BAR)
+        != 0;
+    let at = hl.wrapping_add(if party_menu { 9 } else { 0x15 });
     for i in 0..3 {
         // ETAP R13: VBlank bywa w czyszczeniu pola (`.next`, HL = następny bajt; wyrocznia `# pc`; w grze bez).
         crate::home::update_sprites::work_vblank_at_hl(

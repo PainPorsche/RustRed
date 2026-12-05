@@ -1,0 +1,221 @@
+//! `home/list_menu.asm`: menu listy (`DisplayListMenuID`, `PrintListMenuEntries`, `ExitListMenu`; ETAP R20).
+
+use crate::engine::menus::text_box::display_text_box_id;
+use crate::exec::GameResult;
+use crate::home::delay::delay_frames;
+use crate::home::palettes::delay3;
+use crate::home::text::{Src, clear_screen_area, coord, place_string, poke};
+use crate::home::window::{handle_menu_input, place_menu_cursor, place_unfilled_arrow_menu_cursor};
+use crate::hw::{BIT_NO_TEXT_DELAY, PAD_A, PAD_B, PAD_DOWN, PAD_SELECT, ch};
+use crate::mem::Gb;
+use crate::ram::{
+    W_CUR_ITEM, W_LIST_COUNT, W_LIST_POINTER, W_LIST_SCROLL_OFFSET, W_MAX_ITEM_QUANTITY, W_MENU_ITEM_TO_SWAP,
+    W_NAME_BUFFER, W_NAMED_OBJECT_INDEX, W_PRINT_ITEM_PRICES, W_STRING_BUFFER,
+};
+
+/// `ITEMLISTMENU` (`wListMenuID`: torba i sprzedaż w sklepie).
+pub const ITEMLISTMENU: u8 = 3;
+/// `LIST_MENU_BOX` (`wTextBoxID`).
+const LIST_MENU_BOX: u8 = 0x0D;
+/// `CHOSE_MENU_ITEM` (`wMenuExitMethod`).
+const CHOSE_MENU_ITEM: u8 = 1;
+/// `CANCELLED_MENU` (`wMenuExitMethod`).
+const CANCELLED_MENU: u8 = 2;
+/// `wChosenMenuItem` ($D12D).
+const W_CHOSEN_MENU_ITEM: u16 = 0xD12D;
+/// `wTempByteValue` ($D11E; ilość przedmiotu dla `PrintNumber`).
+const W_TEMP_BYTE_VALUE: u16 = 0xD11E;
+
+/// Adres listy z `wListPointer` (little endian).
+fn list_pointer(gb: &Gb) -> u16 {
+    u16::from_le_bytes([gb.r8(W_LIST_POINTER), gb.r8(W_LIST_POINTER + 1)])
+}
+
+/// Menu listy `wListMenuID` z `wListPointer`; `true` = wybrana pozycja (`wCurItem`, `wWhichPokemon` = indeks,
+/// `wMaxItemQuantity`, nazwa w `wStringBuffer`), `false` = B albo CANCEL (w asm ustawiony carry).
+///
+/// # Źródło asm
+/// `home/list_menu.asm` → `DisplayListMenuID` (`hJoy7 = 1`, `BIT_NO_TEXT_DELAY`, `LIST_MENU_BOX`,
+/// `.setMenuVariables`, `DelayFrames 10`), `DisplayListMenuIDLoop` (`PrintListMenuEntries`, `Delay3`,
+/// `LoadGBPal`, `HandleMenuInput`, `PlaceMenuCursor`, `.buttonAPressed`, `.storeChosenEntry`, `.checkOtherKeys`),
+/// `ExitListMenu`; `engine/menus/swap_items.asm` → `HandleItemListSwapping`; `home/item_price.asm` → `GetItemPrice`.
+///
+/// # Uproszczenia
+/// Tylko listy przedmiotów (`ITEMLISTMENU`); listy Pokémonów w PC, ruchów i sklepu (`PCPOKEMONLISTMENU`,
+/// `MOVESLISTMENU`, `PRICEDITEMLISTMENU`) i pokaz starca — kolejne etapy. Przełączanie banków ROM pominięte.
+///
+/// # Errors
+/// Soft reset w menu.
+pub async fn display_list_menu_id(gb: &mut Gb) -> GameResult<bool> {
+    gb.hram.auto_bg_transfer_enabled = 0;
+    gb.hram.joy7 = 1;
+    gb.wram.status_flags5 |= 1 << BIT_NO_TEXT_DELAY;
+    gb.w8(W_MENU_ITEM_TO_SWAP, 0);
+    gb.w8(W_LIST_COUNT, 0);
+    let count = gb.r8(list_pointer(gb));
+    gb.w8(W_LIST_COUNT, count);
+    gb.wram.text_box_id = LIST_MENU_BOX;
+    display_text_box_id(gb).await?;
+    crate::home::update_sprites::update_sprites(gb);
+    gb.wram.menu_watch_moving_out_of_bounds = 1;
+    gb.wram.max_menu_item = if count < 2 { count } else { 2 };
+    gb.wram.top_menu_item_y = 4;
+    gb.wram.top_menu_item_x = 5;
+    gb.wram.menu_watched_keys = PAD_A | PAD_B | PAD_SELECT;
+    delay_frames(gb, 10).await;
+    loop {
+        gb.hram.auto_bg_transfer_enabled = 0;
+        print_list_menu_entries(gb).await?;
+        gb.hram.auto_bg_transfer_enabled = 1;
+        // ETAP R20: VBlank bywa po wydruku, przed `Delay3` (`DisplayListMenuIDLoop` +10; wyrocznia `# pc`; w grze
+        // bez).
+        let after_print = crate::home::update_sprites::oracle(gb).is_some_and(|(label, _, regs)| {
+            label == "DisplayListMenuIDLoop" && regs.is_none_or(|(_, _, offset)| offset >= 8)
+        });
+        if after_print {
+            crate::home::update_sprites::work_vblank(gb, false).await;
+        }
+        delay3(gb).await;
+        crate::home::fade::load_gb_pal(gb);
+        let keys = handle_menu_input(gb).await?;
+        place_menu_cursor(gb);
+        if keys & PAD_A != 0 {
+            return Ok(button_a_pressed(gb));
+        }
+        if keys & PAD_B != 0 {
+            exit_list_menu(gb);
+            return Ok(false);
+        }
+        if keys & PAD_SELECT != 0 {
+            crate::engine::menus::swap_items::handle_item_list_swapping(gb).await;
+            continue;
+        }
+        let scroll = gb.r8(W_LIST_SCROLL_OFFSET);
+        if keys & PAD_DOWN != 0 {
+            if gb.r8(W_LIST_COUNT) >= scroll.wrapping_add(3) {
+                gb.w8(W_LIST_SCROLL_OFFSET, scroll.wrapping_add(1));
+            }
+        } else if scroll != 0 {
+            gb.w8(W_LIST_SCROLL_OFFSET, scroll - 1);
+        }
+    }
+}
+
+/// `DisplayListMenuIDLoop.buttonAPressed`: CANCEL albo pusta lista → [`exit_list_menu`], inaczej wybrany przedmiot.
+fn button_a_pressed(gb: &mut Gb) -> bool {
+    place_unfilled_arrow_menu_cursor(gb);
+    gb.wram.menu_exit_method = 1;
+    gb.w8(W_CHOSEN_MENU_ITEM, 1);
+    gb.wram.menu_watch_moving_out_of_bounds = 0;
+    let index = gb
+        .wram
+        .current_menu_item
+        .wrapping_add(gb.r8(W_LIST_SCROLL_OFFSET));
+    let count = gb.r8(W_LIST_COUNT);
+    if count == 0 || count.wrapping_sub(1) < index {
+        exit_list_menu(gb);
+        return false;
+    }
+    gb.wram.which_pokemon = index;
+    let entry = list_pointer(gb)
+        .wrapping_add(1)
+        .wrapping_add(u16::from(index) * 2);
+    let item = gb.r8(entry);
+    gb.w8(W_CUR_ITEM, item);
+    crate::home::item::get_item_price(gb);
+    let quantity = gb.r8(entry.wrapping_add(1));
+    gb.w8(W_MAX_ITEM_QUANTITY, quantity);
+    gb.w8(W_NAMED_OBJECT_INDEX, item);
+    crate::home::names::get_item_name(gb);
+    // .storeChosenEntry: `CopyToStringBuffer` (do `@` włącznie).
+    for i in 0..20_u16 {
+        let byte = gb.r8(W_NAME_BUFFER + i);
+        gb.w8(W_STRING_BUFFER + i, byte);
+        if byte == ch::TERMINATOR {
+            break;
+        }
+    }
+    gb.wram.menu_exit_method = CHOSE_MENU_ITEM;
+    gb.w8(W_CHOSEN_MENU_ITEM, gb.wram.current_menu_item);
+    gb.hram.joy7 = 0;
+    gb.wram.status_flags5 &= !(1 << BIT_NO_TEXT_DELAY);
+    true
+}
+
+/// Wyjście z menu listy bez wyboru (B albo CANCEL).
+///
+/// # Źródło asm
+/// `home/list_menu.asm` → `ExitListMenu` (`wMenuWatchMovingOutOfBounds = CANCELLED_MENU` — rejestr `a` z poprzedniego
+/// zapisu, jak w asm).
+pub fn exit_list_menu(gb: &mut Gb) {
+    gb.w8(W_CHOSEN_MENU_ITEM, gb.wram.current_menu_item);
+    gb.wram.menu_exit_method = CANCELLED_MENU;
+    gb.wram.menu_watch_moving_out_of_bounds = CANCELLED_MENU;
+    gb.hram.joy7 = 0;
+    gb.wram.status_flags5 &= !(1 << BIT_NO_TEXT_DELAY);
+    gb.w8(W_MENU_ITEM_TO_SWAP, 0);
+}
+
+/// Rysuje do 4 pozycji listy od `wListScrollOffset` (nazwa, ilość „×NN” poza przedmiotami kluczowymi, ▷ przy
+/// przedmiocie do zamiany), CANCEL na końcu listy albo ▼ pod czwartą pozycją.
+///
+/// # Źródło asm
+/// `home/list_menu.asm` → `PrintListMenuEntries` (`ClearScreenArea` 9 × 14, `.loop`, `.placeNameString`,
+/// `.skipPrintingItemQuantity`, `.nextListEntry`, `.printCancelMenuItem`), `ListMenuCancelText`; `home/item.asm` →
+/// `IsKeyItem`.
+///
+/// # Uproszczenia
+/// Ceny (`wPrintItemPrices`, sklep) i listy Pokémonów oraz ruchów — kolejne etapy (zapis w konsoli).
+///
+/// # Errors
+/// Soft reset z `PlaceString`.
+pub async fn print_list_menu_entries(gb: &mut Gb) -> GameResult {
+    clear_screen_area(gb, coord(5, 3), 9, 14);
+    if gb.r8(W_PRINT_ITEM_PRICES) != 0 {
+        gb.port.log("[R24] ceny w menu listy (sklep) — kolejny etap");
+    }
+    let scroll = gb.r8(W_LIST_SCROLL_OFFSET);
+    let mut de = list_pointer(gb)
+        .wrapping_add(1)
+        .wrapping_add(u16::from(scroll) * 2);
+    let mut hl = coord(6, 4);
+    let mut c = scroll.wrapping_mul(2);
+    for b in (1..=4_u8).rev() {
+        gb.wram.which_pokemon = b;
+        let item = gb.r8(de);
+        gb.w8(W_NAMED_OBJECT_INDEX, item);
+        if item == 0xFF {
+            let mut cancel = gb.data.text.encode("CANCEL").unwrap_or_default();
+            cancel.push(ch::TERMINATOR);
+            place_string(gb, Src::Bytes(std::rc::Rc::from(cancel), 0), hl).await?;
+            return Ok(());
+        }
+        // Wyrocznie VBlank w pracy jednego wpisu: rozstrzyga `wWhichPokemon` (= `b`) z trace'u.
+        let allow = crate::home::update_sprites::expected_column(gb, "wWhichPokemon")
+            .is_none_or(|want| want == u32::from(b));
+        crate::home::names::get_item_name_split(gb, allow).await;
+        place_string(gb, Src::Ram(W_NAME_BUFFER), hl).await?;
+        de = de.wrapping_add(1);
+        gb.w8(W_CUR_ITEM, item);
+        crate::home::item::is_key_item_split(gb, allow).await;
+        if gb.r8(crate::ram::W_IS_KEY_ITEM) == 0 {
+            let at = hl.wrapping_add(20 + 8);
+            poke(gb, at, ch::TIMES);
+            let quantity = gb.r8(de);
+            gb.w8(W_MAX_ITEM_QUANTITY, quantity);
+            gb.w8(W_TEMP_BYTE_VALUE, quantity);
+            crate::home::print_num::print_number_oracle(gb, at.wrapping_add(1), u32::from(quantity), 2, 0)
+                .await;
+            gb.w8(W_NAMED_OBJECT_INDEX, item);
+        }
+        de = de.wrapping_add(1);
+        c = c.wrapping_add(2);
+        let swap = gb.r8(W_MENU_ITEM_TO_SWAP);
+        if swap != 0 && swap.wrapping_mul(2) == c {
+            poke(gb, hl.wrapping_sub(1), ch::UNFILLED_ARROW);
+        }
+        hl = hl.wrapping_add(40);
+    }
+    poke(gb, hl.wrapping_sub(8), ch::DOWN_ARROW);
+    Ok(())
+}

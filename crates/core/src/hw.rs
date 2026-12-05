@@ -319,6 +319,8 @@ pub mod ch {
     pub const ARROW: u8 = 0xED;
     /// `▼`.
     pub const DOWN_ARROW: u8 = 0xEE;
+    /// `×` (ilość przedmiotu; ETAP R20).
+    pub const TIMES: u8 = 0xF1;
 }
 
 /// `wStatusFlags5`, bit `BIT_NO_TEXT_DELAY` — litery bez opóźnienia.

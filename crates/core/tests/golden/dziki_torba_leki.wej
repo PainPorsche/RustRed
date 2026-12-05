@@ -1,0 +1,191 @@
+# Golden trace: leki w walce (ETAP R20) — jak dziki_druzyna.wej (drugi Pokémon PIDGEY z `poke`, tu omdlały);
+# CHARMANDER zatruty, 15 HP; torba: ANTIDOTE ×2, POTION, REVIVE, ANTIDOTE. SELECT: zamiana ANTIDOTE ↔ POTION, potem
+# połączenie dwóch ANTIDOTE; ANTIDOTE na CHARMANDERA („was cured of poison!”), REVIVE na PIDGEYA (pasek od 0).
+# Nagranie: rustred-golden nagraj --skrypt crates/core/tests/golden/dziki_torba_leki.wej --out crates/core/tests/golden/dziki_torba_leki.csv
+- 330
+A 2, - 45
+A 2, - 300
+START 2, - 200
+A 2, - 15
+A 2, - 58 x 28
+DOWN 2, - 18
+A 2, - 58
+A 2, - 58 x 11
+DOWN 2, - 8
+DOWN 2, - 8
+A 2, - 58
+A 2, - 58 x 9
+- 1
+A 2, - 57
+A 2, - 58 x 2
+- 250
+- 20
+RIGHT 32, - 10
+UP 80, - 10
+RIGHT 32, - 120
+DOWN 16, - 10
+LEFT 96, - 10
+DOWN 64, - 10
+RIGHT 16, - 10
+DOWN 48, - 150
+RIGHT 64, - 10
+UP 64, - 10
+RIGHT 16, - 10
+UP 16, - 30
+A 2, - 58 x 7
+- 1
+A 2, - 57
+A 2, - 58 x 21
+- 1
+A 2, - 57
+A 2, - 58 x 13
+- 1
+A 2, - 57
+A 2, - 58 x 3
+- 1
+A 2, - 57
+A 2, - 58 x 2
+- 1
+A 2, - 57
+- 1
+A 2, - 57
+A 2, - 58 x 2
+- 40
+DOWN 16, - 10
+RIGHT 16, - 10
+UP 4, - 30
+A 2, - 58 x 5
+- 1
+A 2, - 57
+A 2, - 58 x 4
+- 1
+A 2, - 57
+A 2, - 58 x 4
+DOWN 2, - 8
+A 2, - 48
+A 2, - 58 x 11
+- 40
+DOWN 24, - 10
+LEFT 20, - 10
+DOWN 20, - 30
+A 2, - 58 x 6
+- 98
+A 2, - 30 x 175
+DOWN 100, - 120
+LEFT 48, - 10
+UP 160, - 10
+RIGHT 16, - 10
+UP 48, - 60
+poke wOptions $83
+poke wPartyCount 2
+poke wPartySpecies+1 $24
+poke wPartySpecies+2 $FF
+poke wPartyMon2+0 36
+poke wPartyMon2+1 0
+poke wPartyMon2+2 0
+poke wPartyMon2+3 5
+poke wPartyMon2+4 0
+poke wPartyMon2+5 0
+poke wPartyMon2+6 2
+poke wPartyMon2+7 255
+poke wPartyMon2+8 16
+poke wPartyMon2+9 28
+poke wPartyMon2+10 0
+poke wPartyMon2+11 0
+poke wPartyMon2+14 0
+poke wPartyMon2+15 0
+poke wPartyMon2+16 135
+poke wPartyMon2+17 0
+poke wPartyMon2+18 0
+poke wPartyMon2+19 0
+poke wPartyMon2+20 0
+poke wPartyMon2+21 0
+poke wPartyMon2+22 0
+poke wPartyMon2+23 0
+poke wPartyMon2+24 0
+poke wPartyMon2+25 0
+poke wPartyMon2+26 0
+poke wPartyMon2+27 137
+poke wPartyMon2+28 171
+poke wPartyMon2+29 35
+poke wPartyMon2+30 15
+poke wPartyMon2+31 0
+poke wPartyMon2+32 0
+poke wPartyMon2+33 5
+poke wPartyMon2+34 0
+poke wPartyMon2+35 19
+poke wPartyMon2+36 0
+poke wPartyMon2+37 10
+poke wPartyMon2+38 0
+poke wPartyMon2+39 9
+poke wPartyMon2+40 0
+poke wPartyMon2+41 11
+poke wPartyMon2+42 0
+poke wPartyMon2+43 9
+poke wPartyMonNicks+11 143
+poke wPartyMonNicks+12 136
+poke wPartyMonNicks+13 131
+poke wPartyMonNicks+14 134
+poke wPartyMonNicks+15 132
+poke wPartyMonNicks+16 152
+poke wPartyMonNicks+17 80
+poke wPartyMonOT+11 145
+poke wPartyMonOT+12 132
+poke wPartyMonOT+13 131
+poke wPartyMonOT+14 80
+poke wPartyMon1HP+1 15
+poke wPartyMon1Status 8
+poke wNumBagItems 4
+poke wBagItems+0 $0B
+poke wBagItems+1 2
+poke wBagItems+2 $14
+poke wBagItems+3 1
+poke wBagItems+4 $35
+poke wBagItems+5 1
+poke wBagItems+6 $0B
+poke wBagItems+7 1
+poke wBagItems+8 $FF
+start walka
+UP 16, - 8
+DOWN 16, - 8
+UP 16, - 8
+DOWN 16, - 8
+UP 16, - 8
+DOWN 16, - 8
+UP 16, - 8
+DOWN 16, - 8
+UP 16, - 8
+DOWN 16, - 8
+UP 16, - 8
+DOWN 16, - 8
+UP 16, - 8
+DOWN 16, - 8
+UP 16, - 8
+DOWN 16, - 8
+UP 16, - 8
+DOWN 2, - 300
+- 56
+A 2, - 253
+DOWN 2, - 10
+A 2, - 25
+SELECT 2, - 28
+DOWN 2, - 8
+SELECT 2, - 28 x 2
+DOWN 2, - 8 x 2
+SELECT 2, - 28
+DOWN 2, - 8
+A 2, - 27
+A 2, - 72
+A 2, - 27 x 2
+DOWN 2, - 8
+A 2, - 148
+A 2, - 87
+A 2, - 231
+A 2, - 16
+A 2, - 24
+DOWN 2, - 8
+A 2, - 27
+UP 2, - 8
+A 2, - 148
+A 2, - 280
+A 2, - 50

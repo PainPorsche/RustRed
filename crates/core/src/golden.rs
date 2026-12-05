@@ -31,7 +31,7 @@ pub const MAX_LINES: usize = 200_000;
 /// Największa łączna liczba klatek w skrypcie.
 pub const MAX_FRAMES: u64 = 1_000_000;
 /// Największa liczba kolumn trace'u.
-pub const MAX_COLUMNS: usize = 256;
+pub const MAX_COLUMNS: usize = 320;
 /// Największa długość linii w bajtach.
 pub const MAX_LINE_LEN: usize = 65_536;
 /// Największa łączna liczba bajtów pamięci startowej (`# pamiec`).

@@ -55,6 +55,7 @@ pub const BANKS: &[(&str, u8)] = &[
     ("GymTrashScript", 0x17),
     ("HiddenCoins", 0x1D),
     ("HiddenItems", 0x1D),
+    ("ItemNames", 0x01),
     ("KabutopsFossil", 0x17),
     ("Mansion1Script_Switches", 0x11),
     ("Mansion2Script_Switches", 0x14),

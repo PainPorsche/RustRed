@@ -595,6 +595,26 @@ fn dzika_walka_ucieczka_po_omdleniu_klatka_w_klatke() {
     );
 }
 
+/// Torba w walce (ETAP R20): ITEM → B, przewijanie listy do CANCEL, B w menu drużyny, mikstura bez efektu
+/// („It won't have any effect.”), mikstura na Pokémona w walce (pasek HP w menu drużyny), tura przeciwnika.
+#[test]
+fn dzika_walka_torba_klatka_w_klatke() {
+    check(
+        include_str!("golden/dziki_torba.wej"),
+        include_str!("golden/dziki_torba.csv"),
+    );
+}
+
+/// Leki w walce (ETAP R20): zamiana pozycji torby (SELECT) i połączenie dwóch ANTIDOTE, REVIVE bez efektu, REVIVE na
+/// omdłego PIDGEYA (pasek od 0), ANTIDOTE na zatrutego Pokémona w walce, trucizna i tura przeciwnika.
+#[test]
+fn dzika_walka_torba_leki_klatka_w_klatke() {
+    check(
+        include_str!("golden/dziki_torba_leki.wej"),
+        include_str!("golden/dziki_torba_leki.csv"),
+    );
+}
+
 /// Statusy w dzikiej walce (ETAP R11): oparzenie gracza, dezorientacja z raną w siebie, Leech Seed, Toxic,
 /// omdlenie przeciwnika od Leech Seed.
 #[test]

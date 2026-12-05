@@ -21,6 +21,8 @@ use crate::ram::{
 
 /// `NORMAL_PARTY_MENU`: „Choose a #MON.”.
 pub const NORMAL_PARTY_MENU: u8 = 0;
+/// `USE_ITEM_PARTY_MENU`: „Use item on which #MON?” (ETAP R20).
+pub const USE_ITEM_PARTY_MENU: u8 = 1;
 /// `BATTLE_PARTY_MENU`: „Bring out which #MON?” (wybór po omdleniu).
 pub const BATTLE_PARTY_MENU: u8 = 2;
 /// `TMHM_PARTY_MENU`.
@@ -30,7 +32,19 @@ const SWAP_MONS_PARTY_MENU: u8 = 4;
 /// `EVO_STONE_PARTY_MENU`.
 const EVO_STONE_PARTY_MENU: u8 = 5;
 /// `FIRST_PARTY_MENU_TEXT_ID`: od tej wartości `wPartyMenuTypeOrMessageID` to komunikat użycia przedmiotu.
-const FIRST_PARTY_MENU_TEXT_ID: u8 = 0xF8;
+const FIRST_PARTY_MENU_TEXT_ID: u8 = 0xF0;
+/// `PartyMenuItemUseMessagePointers` (indeks = komunikat & $0F).
+const ITEM_USE_MESSAGES: [&str; 9] = [
+    "_AntidoteText",
+    "_BurnHealText",
+    "_IceHealText",
+    "_AwakeningText",
+    "_ParlyzHealText",
+    "_PotionText",
+    "_FullHealText",
+    "_ReviveText",
+    "_RareCandyText",
+];
 /// `PartyMenuMessagePointers` (teksty `text_far`).
 const PARTY_MENU_MESSAGES: [&str; 6] = [
     "_PartyMenuNormalText",
@@ -70,8 +84,7 @@ pub async fn draw_party_menu_(gb: &mut Gb) -> GameResult {
 /// wpisów jej nie mieści: VBlank w dzieleniu paska HP (w testach z wyroczni `# pc`, w grze przy drugim wpisie).
 ///
 /// # Uproszczenia
-/// Menu TM/HM (`CanLearnTM`) i kamieni ewolucyjnych oraz komunikaty użycia przedmiotu (`PartyMenuItemUseMessagePointers`)
-/// — etap R20 (zapis w konsoli); paleta Super Game Boya (`InitPartyMenuBlkPacket`, `RunPaletteCommand`) pominięta.
+/// Menu TM/HM (`CanLearnTM`), kamieni ewolucyjnych i komunikat Rare Candy — kolejne etapy (zapis w konsoli); paleta Super Game Boya (`InitPartyMenuBlkPacket`, `RunPaletteCommand`) pominięta.
 ///
 /// # Errors
 /// Soft reset w tekście.
@@ -100,10 +113,14 @@ pub async fn redraw_party_menu_(gb: &mut Gb) -> GameResult {
             }
             if menu_type == TMHM_PARTY_MENU || menu_type == EVO_STONE_PARTY_MENU {
                 gb.port
-                    .log("[R20] menu drużyny dla TM/HM i kamieni ewolucyjnych — kolejny etap");
+                    .log("[R26] menu drużyny dla TM/HM i kamieni ewolucyjnych — kolejny etap");
             } else {
                 print_status_condition(gb, hl.wrapping_add(14));
+                // ETAP R20: `BIT_PARTY_MENU_HP_BAR` w `hUILayoutFlags` na czas `DrawHP2` (widoczny w VBlank).
+                let bit = 1 << crate::engine::items::item_effects::BIT_PARTY_MENU_HP_BAR;
+                gb.hram.ui_layout_flags |= bit;
                 let e = draw_hp2(gb, hl.wrapping_add(21), c == 1).await;
+                gb.hram.ui_layout_flags &= !bit;
                 set_party_menu_hp_bar_color(gb, e);
             }
             let level = gb.r8(W_LOADED_MON_LEVEL);
@@ -115,8 +132,19 @@ pub async fn redraw_party_menu_(gb: &mut Gb) -> GameResult {
     let saved = gb.wram.status_flags5;
     gb.wram.status_flags5 |= 1 << BIT_NO_TEXT_DELAY;
     if menu_type >= FIRST_PARTY_MENU_TEXT_ID {
-        gb.port
-            .log("[R20] komunikat użycia przedmiotu w menu drużyny — kolejny etap");
+        // .printItemUseMessage: imię Pokémona z `wUsedItemOnWhichPokemon` do `wNameBuffer`.
+        let used = gb.r8(crate::ram::W_USED_ITEM_ON_WHICH_POKEMON);
+        crate::home::names::get_party_mon_name(gb, used);
+        match ITEM_USE_MESSAGES.get(usize::from(menu_type & 0x0F)) {
+            Some(&"_RareCandyText") | None => {
+                gb.port
+                    .log("[R22] komunikat Rare Candy w menu drużyny — kolejny etap");
+            }
+            Some(label) => {
+                let src = far_text(gb, &[label]);
+                print_text(gb, src).await?;
+            }
+        }
     } else if let Some(label) = PARTY_MENU_MESSAGES.get(usize::from(menu_type)) {
         let src = far_text(gb, &[label]);
         print_text(gb, src).await?;
@@ -162,8 +190,8 @@ fn set_party_menu_hp_bar_color(gb: &mut Gb, e: u8) {
     gb.w8(W_WHICH_PARTY_MENU_HP_BAR, which.wrapping_add(1));
 }
 
-/// `LoadMonData` Pokémona `which` z drużyny z możliwym VBlank w kopii struktury do `wLoadedMon` (w testach z wyroczni
-/// `# pc` `CopyData`, w grze bez).
+/// `LoadMonData` Pokémona `which` z drużyny z możliwym VBlank w `GetMonHeader` albo w kopii struktury do `wLoadedMon`
+/// (w testach z wyroczni `# pc` `CopyData`, w grze bez).
 ///
 /// # Źródło asm
 /// `engine/pokemon/load_mon_data.asm` → `LoadMonData_` (`GetMonSpecies`, `GetMonHeader`, `.copyMonData`).
@@ -172,6 +200,14 @@ async fn load_mon_data_split(gb: &mut Gb, which: u8) {
     let species = gb.r8(W_PARTY_SPECIES.wrapping_add(u16::from(which)));
     gb.w8(W_CUR_PARTY_SPECIES, species);
     gb.w8(W_CUR_SPECIES, species);
+    // ETAP R20: VBlank bywa w `GetMonHeader` (HL = `wPartySpecies` + numer; wyrocznia `# pc`; w grze bez).
+    crate::home::update_sprites::work_vblank_at_hl(
+        gb,
+        "GetMonHeader",
+        W_PARTY_SPECIES.wrapping_add(u16::from(which)),
+        false,
+    )
+    .await;
     crate::home::pokemon::get_mon_header(gb);
     let src = W_PARTY_MONS.wrapping_add(u16::from(which) * 44);
     let bytes: Vec<u8> = (0..44).map(|i| gb.r8(src.wrapping_add(i))).collect();

@@ -256,7 +256,7 @@ async fn party_menu_init(gb: &mut Gb) {
 /// `HandleMenuInput_`, `PlaceUnfilledArrowMenuCursor`, `wPartyAndBillsPCSavedMenuItem`, `.noPokemonChosen`).
 ///
 /// # Uproszczenia
-/// Zamiana kolejności Pokémonów (`wMenuItemToSwap` ≠ 0, `.swappingPokemon`) — menu START, etap R21 (zapis
+/// Zamiana kolejności Pokémonów (`wMenuItemToSwap` ≠ 0, `.swappingPokemon`) — menu START, etap R22 (zapis
 /// w konsoli, wybór jak bez zamiany).
 ///
 /// # Errors
@@ -271,7 +271,7 @@ async fn handle_party_menu_input(gb: &mut Gb, tile_animations: u8) -> GameResult
     gb.wram.status_flags5 &= !(1 << crate::hw::BIT_NO_TEXT_DELAY);
     if gb.r8(crate::ram::W_MENU_ITEM_TO_SWAP) != 0 {
         gb.port
-            .log("[R21] zamiana kolejności Pokémonów w menu drużyny — kolejny etap");
+            .log("[R22] zamiana kolejności Pokémonów w menu drużyny — kolejny etap");
     }
     gb.hram.tile_animations = tile_animations;
     if keys & crate::hw::PAD_B != 0 || gb.wram.party_count == 0 {

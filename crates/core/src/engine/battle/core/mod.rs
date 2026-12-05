@@ -145,7 +145,7 @@ pub fn battle_random(gb: &mut Gb) -> u8 {
 /// (`wMapPalOffset` i `wLetterPrintingDelayFlags` zapamiętane, bez opóźnienia liter), `_InitBattleCommon` (koniec).
 ///
 /// # Uproszczenia
-/// Walka z trenerem — ETAP R22 (zapis w konsoli, bez walki).
+/// Walka z trenerem — ETAP R23 (zapis w konsoli, bez walki).
 ///
 /// # Errors
 /// Soft reset w tekstach i menu walki.
@@ -174,7 +174,7 @@ pub async fn init_battle(gb: &mut Gb) -> GameResult<bool> {
 /// `engine/battle/core.asm` → `InitBattleCommon` (do `jp c, InitWildBattle`), koniec `_InitBattleCommon`.
 ///
 /// # Uproszczenia
-/// Walka z trenerem — ETAP R22 (zapis w konsoli, bez walki).
+/// Walka z trenerem — ETAP R23 (zapis w konsoli, bez walki).
 ///
 /// # Errors
 /// Soft reset w tekstach i menu walki.
@@ -184,7 +184,7 @@ pub async fn init_battle_common(gb: &mut Gb) -> GameResult<bool> {
     gb.wram.letter_printing_delay_flags &= !(1 << BIT_TEXT_DELAY);
     init_battle_variables(gb).await;
     if gb.r8(W_ENEMY_MON_SPECIES2) >= OPP_ID_OFFSET {
-        gb.port.log("[R22] walka z trenerem — kolejny etap");
+        gb.port.log("[R23] walka z trenerem — kolejny etap");
         gb.wram.letter_printing_delay_flags = letter_flags;
         gb.w8(W_MAP_PAL_OFFSET, map_pal_offset);
         return Ok(false);
@@ -300,7 +300,7 @@ async fn init_battle_common_(gb: &mut Gb) -> GameResult {
 /// w środku `CalcStat` (mnożenie i dzielenie) w testach z golden trace'u (D60), w grze bez przerwania.
 ///
 /// # Uproszczenia
-/// Walka przez kabel i Pokémony trenera (z drużyny przeciwnika) — ETAP R22.
+/// Walka przez kabel i Pokémony trenera (z drużyny przeciwnika) — ETAP R23.
 pub async fn load_enemy_mon_data(gb: &mut Gb) {
     let species = gb.r8(W_ENEMY_MON_SPECIES2);
     gb.w8(W_ENEMY_MON_SPECIES, species);
@@ -393,10 +393,14 @@ async fn load_move_pps(gb: &mut Gb, moves: u16, pp: u16) {
         let value = if id == 0 {
             0
         } else {
-            if i == 0 {
-                // `AddNTimes` (pozycja ruchu w `Moves`) pierwszego ruchu: w trace'ach dzikich walk tu kończy się
-                // klatka pracy `LoadEnemyMonData` (statystyki, ruchy).
-                // ETAP R12: w testach tylko przy wyroczni `AddNTimes` (gdy praca jest krótsza, VBlank wypada dalej).
+            // `AddNTimes` (pozycja ruchu w `Moves`): w trace'ach dzikich walk tu kończy się klatka pracy
+            // `LoadEnemyMonData` (statystyki, ruchy) — w grze przy pierwszym ruchu.
+            // ETAP R12: w testach tylko przy wyroczni `AddNTimes` (gdy praca jest krótsza, VBlank wypada dalej);
+            // ETAP R20: ruch rozstrzyga DE (`wEnemyMonPP` − 1 + numer ruchu), np. drugi ruch przy krótszej pracy.
+            let this_move = crate::home::update_sprites::oracle(gb).map_or(i == 0, |(_, _, regs)| {
+                regs.map_or(i == 0, |(_, de, _)| de == pp.wrapping_sub(1).wrapping_add(i))
+            });
+            if this_move {
                 crate::home::update_sprites::work_vblank_at(gb, "AddNTimes", true).await;
             }
             let data = gb
@@ -653,7 +657,7 @@ pub(crate) async fn load_mon_back_pic(gb: &mut Gb) {
 /// `.playerSendOutFirstMon`, `.findFirstAliveMonLoop`, `.foundFirstAliveMon`), potem `MainInBattleLoop`.
 ///
 /// # Uproszczenia
-/// Walka z trenerem (`EnemySendOutFirstMon`), Safari Zone — etapy R22, R25 (zapis w konsoli).
+/// Walka z trenerem (`EnemySendOutFirstMon`), Safari Zone — etapy R23, R26 (zapis w konsoli).
 ///
 /// # Errors
 /// Soft reset w tekstach i menu walki.
@@ -673,7 +677,7 @@ async fn start_battle(gb: &mut Gb) -> GameResult {
     }
     gb.w8(W_SERIAL_NYBBLE, d);
     if gb.r8(W_IS_IN_BATTLE) != 1 {
-        gb.port.log("[R22] przeciwnik wypuszcza Pokémona — kolejny etap");
+        gb.port.log("[R23] przeciwnik wypuszcza Pokémona — kolejny etap");
     }
     delay_frames(gb, 40).await;
     save_screen_tiles_to_buffer1(gb);
@@ -683,7 +687,7 @@ async fn start_battle(gb: &mut Gb) -> GameResult {
     load_screen_tiles_from_buffer1(gb);
     if gb.r8(W_BATTLE_TYPE) != 0 {
         gb.port
-            .log("[R25] walka w Safari Zone / pokaz starca — kolejny etap");
+            .log("[R26] walka w Safari Zone / pokaz starca — kolejny etap");
         return Ok(());
     }
     // .playerSendOutFirstMon
@@ -1425,12 +1429,13 @@ pub(crate) fn print_level(gb: &mut Gb, hl: u16, level: u8) {
 /// `BattleMenu_RunWasSelected`.
 ///
 /// # Uproszczenia
-/// Safari Zone, pokaz starca i torba (`ITEM`) — etapy R20 i R25: zapis w konsoli i menu od nowa; drużyna (`PkMn`) —
-/// [`party_menu_or_rock_or_run`].
+/// Safari Zone, pokaz starca i walka przez kabel — kolejne etapy: zapis w konsoli i menu od nowa; drużyna (`PkMn`) —
+/// [`party_menu_or_rock_or_run`], torba (`ITEM`) — [`bag_was_selected`].
 ///
 /// # Errors
 /// Soft reset w menu.
 pub(crate) async fn display_battle_menu(gb: &mut Gb, vblank: HudVblank) -> GameResult<bool> {
+    let mut vblank = vblank;
     loop {
         crate::home::copy2::load_screen_tiles_from_buffer1_split(gb).await;
         let battle_type = gb.r8(W_BATTLE_TYPE);
@@ -1446,7 +1451,7 @@ pub(crate) async fn display_battle_menu(gb: &mut Gb, vblank: HudVblank) -> GameR
         };
         display_text_box_id(gb).await?;
         if battle_type == BATTLE_TYPE_OLD_MAN {
-            gb.port.log("[R25] pokaz łapania przez starca — kolejny etap");
+            gb.port.log("[R26] pokaz łapania przez starca — kolejny etap");
             return Ok(true);
         }
         let saved = gb.wram.battle_and_start_saved_menu_item;
@@ -1493,7 +1498,7 @@ pub(crate) async fn display_battle_menu(gb: &mut Gb, vblank: HudVblank) -> GameR
         match item {
             0 => {
                 if battle_type == BATTLE_TYPE_SAFARI {
-                    gb.port.log("[R25] Safari Ball — kolejny etap");
+                    gb.port.log("[R26] Safari Ball — kolejny etap");
                     continue;
                 }
                 gb.w8(W_NUM_RUN_ATTEMPTS, 0);
@@ -1501,7 +1506,11 @@ pub(crate) async fn display_battle_menu(gb: &mut Gb, vblank: HudVblank) -> GameR
                 return Ok(false);
             }
             2 => {
-                gb.port.log("[R20] torba w walce — kolejny etap");
+                if item_was_selected(gb, battle_type).await? {
+                    return Ok(false);
+                }
+                // ETAP R20: po torbie HUD-y rysowane od nowa z VBlank z wyroczni `# pc` (w grze — jak `Labels`).
+                vblank = HudVblank::Labels;
             }
             1 => {
                 if party_menu_or_rock_or_run(gb).await? {
@@ -1525,6 +1534,94 @@ pub(crate) async fn display_battle_menu(gb: &mut Gb, vblank: HudVblank) -> GameR
     }
 }
 
+/// `ITEM` w menu walki (`.upperLeftMenuItemWasNotSelected` z `a` = 2): walka przez kabel i Safari Zone — kolejne
+/// etapy (zapis w konsoli), inaczej [`bag_was_selected`]; `true` = przedmiot użyty.
+///
+/// # Źródło asm
+/// `engine/battle/core.asm` → `DisplayBattleMenu` (`.notLinkBattle`: `SaveScreenTilesToBuffer2`).
+///
+/// # Errors
+/// Soft reset w menu i tekstach.
+async fn item_was_selected(gb: &mut Gb, battle_type: u8) -> GameResult<bool> {
+    if gb.r8(crate::ram::W_LINK_STATE) == LINK_STATE_BATTLING {
+        gb.port.log("[R26] torba w walce przez kabel — kolejny etap");
+        return Ok(false);
+    }
+    crate::home::copy2::save_screen_tiles_to_buffer2(gb);
+    if battle_type == BATTLE_TYPE_SAFARI {
+        gb.port.log("[R26] przynęta w Safari Zone — kolejny etap");
+        return Ok(false);
+    }
+    bag_was_selected(gb).await
+}
+
+/// `ITEM` w menu walki: torba i użycie przedmiotu; `true` = przedmiot użyty (tura zużyta,
+/// `wActionResultOrTookBattleTurn` = 1), `false` = B albo CANCEL (powrót do menu walki).
+///
+/// # Źródło asm
+/// `engine/battle/core.asm` → `BagWasSelected`, `DisplayPlayerBag`, `DisplayBagMenu` (`wPrintItemPrices`,
+/// `ITEMLISTMENU`, `wBagSavedMenuItem`), `UseBagItem` (`GetItemName`, `CopyToStringBuffer`, `wPseudoItemID`,
+/// `UseItem`, `LoadHudTilePatterns`, `ClearSprites`, nieudane użycie → `BagWasSelected`, licznik ruchu wiążącego,
+/// `.checkIfMonCaptured`, `.returnAfterUsingItem_NoCapture`).
+///
+/// # Uproszczenia
+/// Pokaz starca (`OldManItemList`) i złapanie Pokémona (`wCapturedMonSpecies`, `.returnAfterCapturingMon`) — etapy
+/// R21 i R26.
+///
+/// # Errors
+/// Soft reset w menu i tekstach.
+async fn bag_was_selected(gb: &mut Gb) -> GameResult<bool> {
+    use crate::ram::{
+        W_BAG_SAVED_MENU_ITEM, W_CUR_ITEM, W_LIST_POINTER, W_MENU_ITEM_TO_SWAP, W_NAMED_OBJECT_INDEX,
+        W_NUM_BAG_ITEMS, W_PLAYER_BATTLE_STATUS1, W_PLAYER_NUM_ATTACKS_LEFT, W_PRINT_ITEM_PRICES,
+        W_PSEUDO_ITEM_ID,
+    };
+    loop {
+        load_screen_tiles_from_buffer1(gb);
+        if gb.r8(W_BATTLE_TYPE) == 0 {
+            draw_huds_and_hp_bars_at(gb, HudVblank::Labels).await;
+        }
+        let [lo, hi] = W_NUM_BAG_ITEMS.to_le_bytes();
+        gb.w8(W_LIST_POINTER, lo);
+        gb.w8(W_LIST_POINTER + 1, hi);
+        gb.w8(W_PRINT_ITEM_PRICES, 0);
+        gb.wram.list_menu_id = crate::home::list_menu::ITEMLISTMENU;
+        gb.wram.current_menu_item = gb.r8(W_BAG_SAVED_MENU_ITEM);
+        let chosen = crate::home::list_menu::display_list_menu_id(gb).await?;
+        gb.w8(W_BAG_SAVED_MENU_ITEM, gb.wram.current_menu_item);
+        gb.wram.menu_watch_moving_out_of_bounds = 0;
+        gb.w8(W_MENU_ITEM_TO_SWAP, 0);
+        if !chosen {
+            return Ok(false);
+        }
+        // UseBagItem
+        gb.w8(W_NAMED_OBJECT_INDEX, gb.r8(W_CUR_ITEM));
+        crate::home::names::get_item_name(gb);
+        crate::engine::battle::core::turn::copy_to_string_buffer_vblank(gb).await;
+        gb.w8(W_PSEUDO_ITEM_ID, 0);
+        crate::engine::items::item_effects::use_item_(gb).await?;
+        load_hud_tile_patterns(gb).await;
+        clear_sprites(gb);
+        gb.wram.current_menu_item = 0;
+        if gb.r8(W_ACTION_RESULT_OR_TOOK_BATTLE_TURN) == 0 {
+            continue;
+        }
+        let status1 = gb.r8(W_PLAYER_BATTLE_STATUS1);
+        if status1 & (1 << USING_TRAPPING_MOVE) != 0 {
+            let left = gb.r8(W_PLAYER_NUM_ATTACKS_LEFT).wrapping_sub(1);
+            gb.w8(W_PLAYER_NUM_ATTACKS_LEFT, left);
+            if left == 0 {
+                gb.w8(W_PLAYER_BATTLE_STATUS1, status1 & !(1 << USING_TRAPPING_MOVE));
+            }
+        }
+        load_screen_tiles_from_buffer1(gb);
+        draw_huds_and_hp_bars_at(gb, HudVblank::Labels).await;
+        delay3(gb).await;
+        crate::home::palettes::gb_pal_normal(gb);
+        return Ok(true);
+    }
+}
+
 /// `PkMn` w menu walki: menu drużyny, podmenu SWITCH / STATS / CANCEL i zmiana Pokémona; `true` = Pokémon
 /// zmieniony (tura zużyta, `wActionResultOrTookBattleTurn` = 1), `false` = powrót do menu walki.
 ///
@@ -1534,15 +1631,15 @@ pub(crate) async fn display_battle_menu(gb: &mut Gb, vblank: HudVblank) -> GameR
 /// `.switchMon`, `.notAlreadyOut`), `AlreadyOutText`, `HasMonFainted`, dalej [`switch_player_mon`].
 ///
 /// # Uproszczenia
-/// Kamień w Safari Zone (`SAFARI_ROCK`) — etap R25; ekran statusu (STATS: `StatusScreen`, `StatusScreen2`, odświeżenie
-/// obrazka przeciwnika) — etap R21: zapis w konsoli i menu drużyny od nowa, jak po powrocie z ekranu statusu.
+/// Kamień w Safari Zone (`SAFARI_ROCK`) — etap R26; ekran statusu (STATS: `StatusScreen`, `StatusScreen2`, odświeżenie
+/// obrazka przeciwnika) — etap R22: zapis w konsoli i menu drużyny od nowa, jak po powrocie z ekranu statusu.
 ///
 /// # Errors
 /// Soft reset w menu i tekstach.
 async fn party_menu_or_rock_or_run(gb: &mut Gb) -> GameResult<bool> {
     crate::home::copy2::save_screen_tiles_to_buffer2(gb);
     if gb.r8(W_BATTLE_TYPE) == BATTLE_TYPE_SAFARI {
-        gb.port.log("[R25] kamień w Safari Zone — kolejny etap");
+        gb.port.log("[R26] kamień w Safari Zone — kolejny etap");
         return Ok(false);
     }
     'party_menu_was_selected: loop {
@@ -1597,7 +1694,7 @@ async fn party_menu_or_rock_or_run(gb: &mut Gb) -> GameResult<bool> {
                         }
                     }
                     _ => {
-                        gb.port.log("[R21] ekran statusu (STATS) w walce — kolejny etap");
+                        gb.port.log("[R22] ekran statusu (STATS) w walce — kolejny etap");
                         continue 'party_menu_was_selected;
                     }
                 }

@@ -36,6 +36,10 @@ pub enum Sfx {
     Swap,
     /// `SFX_TINK` (początek ewolucji; ETAP R16).
     Tink,
+    /// `SFX_HEAL_HP` (mikstury; ETAP R20).
+    HealHp,
+    /// `SFX_HEAL_AILMENT` (leki na statusy; ETAP R20).
+    HealAilment,
 }
 
 impl Sfx {
@@ -55,18 +59,28 @@ impl Sfx {
             Self::GetItem2 => "SFX_GET_ITEM_2",
             Self::Swap => "SFX_SWAP",
             Self::Tink => "SFX_TINK",
+            Self::HealHp => "SFX_HEAL_HP",
+            Self::HealAilment => "SFX_HEAL_AILMENT",
         }
     }
 
     /// Długość efektu w klatkach (golden trace'y walki, ETAP R9a; dźwięki trafienia z modyfikatorami częstotliwości
     /// i tempa z `PlayApplyingAttackSound` — ETAP R12; `SFX_LEVEL_UP` 133 i `SFX_GET_ITEM_2` 181 z trace'ów
     /// `dziki_nauka` i `dziki_ewolucja` — ETAP R16). `SFX_RUN`, `SFX_BALL_POOF`, `SFX_POISONED`, `SFX_SWAP`
-    /// i `SFX_TINK` kończą się w trace'ach przed następnym `WaitForSoundToFinish`, a `SFX_GET_ITEM_1` poza walką nie
+    /// `SFX_TINK`, `SFX_HEAL_HP` i `SFX_HEAL_AILMENT` (poza walką — ETAP R20)
+    /// kończą się w trace'ach przed następnym `WaitForSoundToFinish`, a `SFX_GET_ITEM_1` poza walką nie
     /// występuje w trace'ach — długość niezmierzona, 0.
     #[must_use]
     pub const fn frames(self) -> u8 {
         match self {
-            Self::Run | Self::BallPoof | Self::Poisoned | Self::GetItem1 | Self::Swap | Self::Tink => 0,
+            Self::Run
+            | Self::BallPoof
+            | Self::Poisoned
+            | Self::GetItem1
+            | Self::Swap
+            | Self::Tink
+            | Self::HealHp
+            | Self::HealAilment => 0,
             Self::LevelUp => 133,
             Self::GetItem2 => 181,
             Self::Damage => 23,

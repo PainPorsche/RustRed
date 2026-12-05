@@ -7,4 +7,5 @@ pub mod naming_screen;
 pub mod party_menu;
 pub mod pokedex;
 pub mod start_sub_menus;
+pub mod swap_items;
 pub mod text_box;
