@@ -1,6 +1,6 @@
 # RustRed — postęp i zasady pracy (przekazanie do nowej sesji)
 
-Stan na 2026-12-05 (po R20, niewydany; ostatnie wydanie v0.13.0 z R19; wcześniej v0.12.0 — R18, v0.11.0 — R17, v0.10.0 — R16, v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13,
+Stan na 2026-12-05 (po R20, wydanie v0.14.0 z R20; wcześniej v0.13.0 — R19, v0.12.0 — R18, v0.11.0 — R17, v0.10.0 — R16, v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13,
 v0.6.0 — R12, v0.5.0 — R11, v0.4.x — R9, R10, procesy D71 i D72). Plan kroków ze statusami: [PLAN.md](PLAN.md).
 Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered → 259 testów, 0 nieudanych; clippy
 (z cechami i bez), rustdoc, fmt, `cargo deny`, `cargo audit`, gitleaks bez uwag.
@@ -10,7 +10,7 @@ Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered
 **ETAP R20 (torba i leki w walce) jest UKOŃCZONY**: kod `617be95`, raport [etapy/ETAP-R20.md](etapy/ETAP-R20.md);
 259 testów, 49 golden (nowe `dziki_torba` 2015, `dziki_torba_leki` 2439 klatek); D84 (podział: R21 Poké Ball
 i łapanie, R22 ekran statusu, drużyna i torba z menu START, R23–R26 dalsze kroki; pętla menu w walce 76 obrotów na
-klatkę). Następny krok: **R21 — Poké Ball i łapanie**.
+klatkę). Wydane jako v0.14.0. Następny krok: **R21 — Poké Ball i łapanie**.
 
 **ETAP R19 (drużyna w walce) jest UKOŃCZONY**: kod `c606ad9`, raport [etapy/ETAP-R19.md](etapy/ETAP-R19.md);
 253 testy, 47 golden (nowe `dziki_druzyna` 4695, `dziki_nastepny` 3840, `dziki_nastepny_ucieczka` 2418 klatek); D83

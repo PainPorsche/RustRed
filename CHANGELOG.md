@@ -6,6 +6,8 @@
 
 ### [Unreleased]
 
+### [0.14.0] - 2026-12-05
+
 #### Dodano
 - ETAP R20: torba w walce — `ITEM` otwiera listę przedmiotów (ilości „×NN”, przedmioty kluczowe bez ilości,
   przewijanie ze strzałką ▼, CANCEL, zamiana i łączenie pozycji klawiszem SELECT), a leki działają jak w oryginale:
@@ -347,6 +349,8 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 ## Wersja ENG
 
 ### [Unreleased]
+
+### [0.14.0] - 2026-12-05
 
 #### Added
 - STAGE R20: the bag in battle — `ITEM` opens the item list (“×NN” quantities, key items without one, scrolling with
