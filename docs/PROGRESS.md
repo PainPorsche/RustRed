@@ -2,13 +2,13 @@
 
 Stan na 2026-12-05 (po R18, niewydany; ostatnie wydanie v0.11.0 z R17; wcześniej v0.10.0 — R16, v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13,
 v0.6.0 — R12, v0.5.0 — R11, v0.4.x — R9, R10, procesy D71 i D72). Plan kroków ze statusami: [PLAN.md](PLAN.md).
-Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered → 249 testów, 0 nieudanych; clippy
+Sprawdzone: `cargo test --workspace` z `POKERED_DIR` → 250 testów, 0 nieudanych (czysty klon pokered: 249 przed poprawką pauzy po pudle); clippy
 (z cechami i bez), rustdoc, fmt, `cargo deny`, `cargo audit`, gitleaks bez uwag.
 
 ## Stan
 
 **ETAP R18 (przyspieszacze PORSCHE) jest UKOŃCZONY**: kod `89291fb`, raport [etapy/ETAP-R18.md](etapy/ETAP-R18.md);
-249 testów, 44 golden bez zmian; D82 (przyspieszacz zmienia czas rzeczywisty, nie liczbę klatek: silnik oznacza
+250 testów, 44 golden bez zmian; D82 (przyspieszacz zmienia czas rzeczywisty, nie liczbę klatek: silnik oznacza
 odcinki w `HostPort`, host `porsche::Przyspieszacz` liczy 2×/4×/64× i podaje przyciski). Niewydany (lokalnie).
 Następny krok: **R19 — PKMN, ITEM, łapanie** (czeka na „dalej”).
 

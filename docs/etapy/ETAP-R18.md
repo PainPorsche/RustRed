@@ -7,6 +7,7 @@ Data: 2026-12-05. Decyzja: D82.
 | Hash | Tytuł |
 |---|---|
 | `89291fb` | ETAP R18: przyspieszacze PORSCHE (szybkie walki, animacje 4×, A pomija) |
+| `d802f59` | ETAP R18: A pomija pauzę po „X used Y!” przy chybionym ruchu (poprawka po raporcie) |
 | (ten commit) | ETAP R18 — dokumentacja |
 
 ## Co zrobiono
@@ -31,13 +32,13 @@ Data: 2026-12-05. Decyzja: D82.
 
 | Kontrola | Wynik | Gdzie sprawdzono |
 |---|---|---|
-| `cargo test --workspace` z `POKERED_DIR` | **249 testów, 0 nieudanych** | lokalnie |
-| `cargo test --workspace` na czystym klonie pokered (`3c81434`) | 249 testów, 0 nieudanych | lokalnie |
+| `cargo test --workspace` z `POKERED_DIR` | **250 testów, 0 nieudanych** | lokalnie |
+| `cargo test --workspace` na czystym klonie pokered (`3c81434`) | 249 testów, 0 nieudanych (przed poprawką pauzy; po niej nie powtórzono) | lokalnie |
 | 44 golden trace'y (PAIN, domyślne `Porsche::PAIN`) | zgodne bez zmian | lokalnie |
 | `porsche_animacje_4x_ta_sama_pamiec_krotszy_czas` — `dziki_animacje_ekran` przez przyspieszacz (#28 4×, #29) | pamięć klatka w klatkę jak w emulatorze; 3275 klatek w czasie 2790 (646 klatek animacji × 1/4) | lokalnie |
-| `porsche_a_pomija_animacje_i_pasek_bez_zmiany_pamieci` — `dziki_animacje` z A trzymanym w animacjach i przy pasku | pamięć jak w emulatorze; 467 klatek pominiętych (64×), 2081 klatek w czasie 1621 | lokalnie |
+| `porsche_a_pomija_animacje_i_pasek_bez_zmiany_pamieci` — `dziki_animacje` z A trzymanym w animacjach, przy pasku i w pauzie po pudle | pamięć jak w emulatorze; 497 klatek pominiętych (64×, w tym 30 pauzy po chybionym ruchu) | lokalnie |
 | `porsche_szybkie_walki_same_przewijaja_tekst` — dzika walka bez przycisków | PAIN stoi na „Wild … appeared!”, PORSCHE dochodzi do menu FIGHT; przejście liczone 2× | lokalnie |
-| Testy jednostkowe `porsche`, `port`, `clock` (8 nowych) | zgodne | lokalnie |
+| Testy jednostkowe `porsche`, `port`, `clock` (9 nowych) | zgodne | lokalnie |
 | clippy (z cechami i bez), rustdoc `-D warnings`, fmt, `cargo deny`, `cargo audit`, gitleaks | bez uwag | lokalnie |
 | Zrzuty okna Ustawień i głównego (jasny/ciemny, PL/EN) | układ jak karta Ustawień `DESIGN_SPEC.md` §P5, mieści się w 560×460 | lokalnie (`zrzuty/r18_*`, poza gitem) |
 | Gra w oknie z przyspieszaczami (walka wzrokowo) | — | nie uruchomiono |
@@ -49,7 +50,8 @@ Data: 2026-12-05. Decyzja: D82.
   pokazuje co czwartą klatkę.
 - „Szybki tekst” (#24) i litery w walce przy #27 nadal skracają klatki (`PrintLetterDelay`) — jak przed R18.
 - Wirtualne A tylko w `WaitForTextScrollButtonPress` w walce; menu (YES/NO, nauka ruchu) czekają na gracza.
-- PyRed pomijał A także pauzę po „X used Y!”; port nie oznacza jej jako odcinka (tylko #24/#27 skracają tekst).
+- Pauza po „X used Y!” (30 klatek przy chybionym ruchu) — odcinek `PauzaPoRuchu`, A pomija jak w PyRed (decyzja
+  właściciela 2026-12-05, poprawka po raporcie).
 
 ## Bezpieczeństwo
 

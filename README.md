@@ -35,7 +35,7 @@ Planowane (zakres = to, co miał PyRed po ETAPIE 5, decyzje w [docs/DECYZJE-MENU
 
 - gra od ekranu copyright przez intro, chodzenie, warpy, NPC, tekst, menu START, dzikie walki i trenerów do fabuły w laboratorium Oaka,
 - tryby **PAIN** (najwierniej oryginałowi, bez przyspieszeń) i **PORSCHE** (domyślny: szybkie walki, szybki tekst, animacje 4×,
-  A pomija przejście, animacje i pasek HP; każdy przyspieszacz osobno w Ustawieniach),
+  A pomija przejście, animacje, pasek HP i pauzę po pudle; każdy przyspieszacz osobno w Ustawieniach),
 - launcher z grą na środku, konsolą, listą lokacji, kolejką kroków gry, nakładką debugowania i podglądem save'ów `.sav`,
 - dowód zgodności: testy porównujące zmienne RAM klatka po klatce z emulatorem („golden trace”).
 
@@ -252,7 +252,7 @@ Planned (scope = what PyRed had after its stage 5, decisions in [docs/DECYZJE-ME
 
 - the game from the copyright screen through the intro, walking, warps, NPCs, text, START menu, wild and trainer battles up to the story in Oak's lab,
 - **PAIN** (most faithful to the original, no speed-ups) and **PORSCHE** (default: quick battles, instant text, 4× animations,
-  A skips the transition, animations and HP bar; each speed-up can be toggled in Settings) modes,
+  A skips the transition, animations, HP bar and the pause after a miss; each speed-up can be toggled in Settings) modes,
 - a launcher with the game in the middle, a console, a location list, a game-steps queue, a debug overlay and a `.sav` viewer,
 - proof of accuracy: tests that compare RAM variables frame by frame with an emulator (“golden trace”).
 
