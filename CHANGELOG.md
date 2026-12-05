@@ -6,6 +6,14 @@
 
 ### [Unreleased]
 
+#### Dodano
+- ETAP R18: przyspieszacze trybu PORSCHE w walce, każdy osobno w Ustawieniach — **Szybkie walki** (tekst w walce bez
+  opóźnienia i sam przechodzi dalej po krótkiej pauzie, przejście do walki 2×, pasek HP 4×), **przyspieszenie
+  animacji ataków** 1×/2×/4× (domyślnie 4×; wł./wył. animacji w OPTION gry) i **A pomija** przejście do walki,
+  animację i ruch paska HP. Przyspieszany jest tylko czas — gra liczy te same klatki, więc losowość i pamięć gry są
+  jak w trybie PAIN (D82). Przełącznik PAIN | PORSCHE ustawia wszystkie naraz. Opis:
+  [docs/etapy/ETAP-R18.md](docs/etapy/ETAP-R18.md).
+
 ### [0.11.0] - 2026-12-04
 
 #### Dodano
@@ -312,6 +320,14 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 ## Wersja ENG
 
 ### [Unreleased]
+
+#### Added
+- Stage R18: PORSCHE battle speed-ups, each toggled separately in Settings — **Quick battles** (battle text without
+  letter delay that advances by itself after a short pause, 2× battle transition, 4× HP bar), **attack animation
+  speed-up** 1×/2×/4× (4× by default; animations on/off stays in the game's OPTION menu) and **A skips** the battle
+  transition, the animation and the HP bar movement. Only time is sped up — the game runs the same frames, so
+  randomness and game memory are the same as in PAIN mode (D82). The PAIN | PORSCHE switch sets them all at once.
+  Details (Polish): [docs/etapy/ETAP-R18.md](docs/etapy/ETAP-R18.md).
 
 ### [0.11.0] - 2026-12-04
 

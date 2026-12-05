@@ -117,8 +117,9 @@ kolejności z raportu po R3 (R4–R12); właściciel nie zatwierdził jej formal
     (`AnimationIdSpecialEffects`), `ShareMoveAnimations`, dźwięki ruchów (`GetMoveSound`, krzyki GROWL/ROAR) liczone
     silnikiem czasu `Audio2` z danych pokered (także krzyki i wszystkie efekty w walce). — commit (ETAP R17) +
     dokumentacja, raport [etapy/ETAP-R17.md](etapy/ETAP-R17.md).
-18. [ ] **R18 — Przyspieszacze PORSCHE** (D81; część dawnego R17). **#27 Szybkie walki**, **#28 animacje ataków 4×**
-    (wł./wył. tylko w OPTION gry), **#29 A pomija** przejście, animacje i pasek HP — tylko w trybie PORSCHE, w PAIN 1:1.
+18. [x] **R18 — Przyspieszacze PORSCHE** (D81, D82; część dawnego R17). **#27 Szybkie walki**, **#28 animacje ataków 4×**
+    (wł./wył. tylko w OPTION gry), **#29 A pomija** przejście, animacje i pasek HP — tylko w trybie PORSCHE, w PAIN 1:1;
+    przyspieszany jest czas, nie liczba klatek. — commit `89291fb` + dokumentacja, raport [etapy/ETAP-R18.md](etapy/ETAP-R18.md).
 19. [ ] **R19 — PKMN, ITEM, łapanie** (D68: R12; dawniej R9d). Ekran drużyny i torba (wspólne z menu START), zmiana Pokémona,
     Poké Ball (`ItemUseBall`, `TossBallAnimation`), przezwisko, Pokédex, mikstury; trace z Poké Ballami w torbie;
     wybór następnego Pokémona po omdleniu (`DoUseNextMonDialogue`, `ChooseNextMon`, D70).

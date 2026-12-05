@@ -24,7 +24,9 @@ RustRed zastępuje projekt PyRed [Hardware] (Python), który służy tylko jako 
 > ruchy kopiujące (Mirror Move, Metronome, MIMIC) i nieposłuszeństwo (R14), Transform i Substitute z obrazkiem
 > zastępcy (R15), nauka ruchu po awansie i ewolucja po walce (R16), animacje ataków przy BATTLE ANIMATION ON
 > z efektami specjalnymi i czasem dźwięków liczonym z danych pokered (R17), a przegrana kończy się jak w oryginale
-> (R10); przyspieszacze PORSCHE w walce, łapanie i trenerzy to kolejne etapy. Plan:
+> (R10). W trybie PORSCHE walki przyspieszają (R18): tekst sam przechodzi dalej, animacje 4×, A pomija przejście,
+> animacje i pasek HP — przyspieszany jest tylko czas, więc pamięć gry zostaje jak w PAIN; łapanie i trenerzy to
+> kolejne etapy. Plan:
 > [docs/PLAN.md](docs/PLAN.md).
 
 ### Funkcje
@@ -32,7 +34,8 @@ RustRed zastępuje projekt PyRed [Hardware] (Python), który służy tylko jako 
 Planowane (zakres = to, co miał PyRed po ETAPIE 5, decyzje w [docs/DECYZJE-MENU.md](docs/DECYZJE-MENU.md)):
 
 - gra od ekranu copyright przez intro, chodzenie, warpy, NPC, tekst, menu START, dzikie walki i trenerów do fabuły w laboratorium Oaka,
-- tryby **PAIN** (najwierniej oryginałowi, bez przyspieszeń) i **PORSCHE** (domyślny: szybkie walki, szybki tekst, animacje 4×),
+- tryby **PAIN** (najwierniej oryginałowi, bez przyspieszeń) i **PORSCHE** (domyślny: szybkie walki, szybki tekst, animacje 4×,
+  A pomija przejście, animacje i pasek HP; każdy przyspieszacz osobno w Ustawieniach),
 - launcher z grą na środku, konsolą, listą lokacji, kolejką kroków gry, nakładką debugowania i podglądem save'ów `.sav`,
 - dowód zgodności: testy porównujące zmienne RAM klatka po klatce z emulatorem („golden trace”).
 
@@ -54,7 +57,7 @@ Działa teraz (szczegóły: [docs/etapy/ETAP-R3.md](docs/etapy/ETAP-R3.md)):
 - **launcher** w wyglądzie Strings Finder / PyRed [Hardware] (panel boczny z falami, karty, akcent `#ed458c`, tryb jasny
   i ciemny, PL/EN w prawym górnym rogu, fonty systemowe SF Pro): gra na środku, karta stanu gry (mapa, pozycja,
   `wLastMap`), Odpal grę / Zatrzymaj grę, Pauza, przełącznik PAIN | PORSCHE, Ustawienia (prędkość 1×/2×/4×, powiększenie,
-  Szybki tekst), konsola, LOKACJE;
+  Szybki tekst, Szybkie walki, przyspieszenie animacji 1×/2×/4×, A pomija), konsola, LOKACJE;
   trzymana spacja = 4×,
 - wczytanie danych z pokered (stałe, palety, 223 mapy, 24 tilesety, tabele ruchu, grafika gracza) w ok. 40 ms.
 
@@ -105,7 +108,7 @@ porównującymi pamięć z emulatorem klatka po klatce.
 | R15 | Transform i Substitute (obrazek Pokémona) | ✅ 2026-12-02 (v0.9.0) |
 | R16 | Nauka ruchu przy awansie i ewolucja | ✅ 2026-12-03 (v0.10.0) |
 | R17 | Animacje ataków 1:1: efekty specjalne (błyski, potrząsanie, przesuwanie obrazka, falujący ekran), dźwięki ruchów jako czas | ✅ 2026-12-04 (v0.11.0) |
-| R18 | Przyspieszacze PORSCHE: szybkie walki, animacje 4×, A pomija przejście, animacje i pasek HP | planowany |
+| R18 | Przyspieszacze PORSCHE: szybkie walki, animacje 4×, A pomija przejście, animacje i pasek HP | ✅ 2026-12-05 |
 | R19 | Drużyna, torba i łapanie w walce | planowany |
 | R20 | Trenerzy i rywal (`CheckTrainerSight`); w launcherze „Następny przeciwnik” | planowany |
 | R21 | Paczka z Viridian, Pokédex, leczenie u mamy | planowany |
@@ -238,7 +241,9 @@ RustRed replaces the PyRed [Hardware] project (Python), which serves only as an 
 > R13), copying moves (Mirror Move, Metronome, MIMIC) and disobedience (R14), Transform and Substitute with the
 > substitute picture (R15), learning moves after a level-up and evolution after battle (R16), attack animations with
 > BATTLE ANIMATION ON, including special effects and sound timing computed from pokered data (R17), and losing ends as
-> in the original (R10); PORSCHE battle speed-ups, catching and trainers are the next stages.
+> in the original (R10). In PORSCHE mode battles are faster (R18): text advances by itself, animations run 4×, A skips
+> the transition, animations and the HP bar — only time is sped up, so game memory stays as in PAIN; catching and
+> trainers are the next stages.
 > Plan (Polish): [docs/PLAN.md](docs/PLAN.md).
 
 ### Features
@@ -246,7 +251,8 @@ RustRed replaces the PyRed [Hardware] project (Python), which serves only as an 
 Planned (scope = what PyRed had after its stage 5, decisions in [docs/DECYZJE-MENU.md](docs/DECYZJE-MENU.md)):
 
 - the game from the copyright screen through the intro, walking, warps, NPCs, text, START menu, wild and trainer battles up to the story in Oak's lab,
-- **PAIN** (most faithful to the original, no speed-ups) and **PORSCHE** (default: quick battles, instant text, 4× animations) modes,
+- **PAIN** (most faithful to the original, no speed-ups) and **PORSCHE** (default: quick battles, instant text, 4× animations,
+  A skips the transition, animations and HP bar; each speed-up can be toggled in Settings) modes,
 - a launcher with the game in the middle, a console, a location list, a game-steps queue, a debug overlay and a `.sav` viewer,
 - proof of accuracy: tests that compare RAM variables frame by frame with an emulator (“golden trace”).
 
@@ -266,7 +272,8 @@ Working now (details in Polish: [docs/etapy/ETAP-R3.md](docs/etapy/ETAP-R3.md)):
   (alphabet, upper and lower case, ED), Red shrinking and Red's room — frame for frame with the emulator,
 - a **launcher** styled like Strings Finder / PyRed [Hardware] (sidebar with waves, cards, `#ed458c` accent, light and
   dark mode, PL/EN in the top-right corner, SF Pro system fonts): the game in the middle, a game-state card (map,
-  position, `wLastMap`), Run game / Stop game, Pause, PAIN | PORSCHE switch, Settings (speed 1×/2×/4×, zoom, Instant text), a
+  position, `wLastMap`), Run game / Stop game, Pause, PAIN | PORSCHE switch, Settings (speed 1×/2×/4×, zoom, Instant text, Quick battles,
+  attack animation speed-up 1×/2×/4×, A skips), a
   console, LOCATIONS;
   holding Space = 4×,
 - loading pokered data (constants, palettes, 223 maps, 24 tilesets, movement tables, player graphics) in about 40 ms.
@@ -318,7 +325,7 @@ compare memory with an emulator frame by frame.
 | R15 | Transform and Substitute (Pokémon picture) | ✅ 2026-12-02 (v0.9.0) |
 | R16 | Learning moves on level-up and evolution | ✅ 2026-12-03 (v0.10.0) |
 | R17 | 1:1 attack animations: special effects (flashes, shaking, sliding pictures, wavy screen), move sounds as timing | ✅ 2026-12-04 (v0.11.0) |
-| R18 | PORSCHE speed-ups: quick battles, 4× animations, A skips transitions, animations and the HP bar | planned |
+| R18 | PORSCHE speed-ups: quick battles, 4× animations, A skips transitions, animations and the HP bar | ✅ 2026-12-05 |
 | R19 | Party, bag and catching in battle | planned |
 | R20 | Trainers and the rival (`CheckTrainerSight`); “Next opponent” in the launcher | planned |
 | R21 | The Viridian parcel, Pokédex, healing at mom's | planned |

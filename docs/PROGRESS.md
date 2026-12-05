@@ -1,17 +1,22 @@
 # RustRed — postęp i zasady pracy (przekazanie do nowej sesji)
 
-Stan na 2026-12-04 (po R17, wydanie v0.11.0 z R17; wcześniej v0.10.0 — R16, v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13,
+Stan na 2026-12-05 (po R18, niewydany; ostatnie wydanie v0.11.0 z R17; wcześniej v0.10.0 — R16, v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13,
 v0.6.0 — R12, v0.5.0 — R11, v0.4.x — R9, R10, procesy D71 i D72). Plan kroków ze statusami: [PLAN.md](PLAN.md).
-Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered → 238 testów, 0 nieudanych; clippy
+Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered → 249 testów, 0 nieudanych; clippy
 (z cechami i bez), rustdoc, fmt, `cargo deny`, `cargo audit`, gitleaks bez uwag.
 
 ## Stan
+
+**ETAP R18 (przyspieszacze PORSCHE) jest UKOŃCZONY**: kod `89291fb`, raport [etapy/ETAP-R18.md](etapy/ETAP-R18.md);
+249 testów, 44 golden bez zmian; D82 (przyspieszacz zmienia czas rzeczywisty, nie liczbę klatek: silnik oznacza
+odcinki w `HostPort`, host `porsche::Przyspieszacz` liczy 2×/4×/64× i podaje przyciski). Niewydany (lokalnie).
+Następny krok: **R19 — PKMN, ITEM, łapanie** (czeka na „dalej”).
 
 **ETAP R17 (animacje ataków) jest UKOŃCZONY**: kod `7d86145`, raport [etapy/ETAP-R17.md](etapy/ETAP-R17.md);
 238 testów, 44 golden (nowe `dziki_animacje` 2081, `dziki_animacje_efekty` 3502, `dziki_animacje_ekran` 3275,
 `dziki_animacje_ataki` 3864, `dziki_animacje_blyski` 3151 klatek); D81 (przyspieszacze PORSCHE → R18, dalsze kroki +1;
 silnik czasu `Audio2` dla efektów i krzyków w walce; falujący ekran; nowe miejsca VBlank). Wydane jako v0.11.0. Następny krok:
-**R18 — przyspieszacze PORSCHE** (czeka na „dalej”).
+R18.
 
 **ETAP R16 (nauka ruchu i ewolucja) jest UKOŃCZONY**: kod `da93b6d`, raport [etapy/ETAP-R16.md](etapy/ETAP-R16.md);
 231 testów, 39 golden (nowe `dziki_nauka` 4133, `dziki_ewolucja` 2884, `dziki_ewolucja_stop` 2408 klatek); D80
@@ -85,9 +90,9 @@ Windows/Linux.
 | 23 | konsola + Wyczyść, limit linii, czyszczenie znaków sterujących | ✅ limit 500, CWE-150 | — |
 | 24 | Szybki tekst (sam wył., włączany przez PORSCHE) | ✅ Ustawienia → Szybki tekst (`HostPort::set_porsche`) | — |
 | 25 | Jakość PAIN / BEST (dawniej OG / BEST) | ❌ brak | R23 |
-| 27, 28, 29 | Szybkie walki, animacje 4×, A pomija — część PORSCHE | ❌ brak (tura i animacje gotowe — R9–R17) | R18 |
+| 27, 28, 29 | Szybkie walki, animacje 4×, A pomija — część PORSCHE | ✅ Ustawienia: Szybkie walki, przyspieszenie animacji 1×/2×/4×, A pomija (`porsche::Przyspieszacz`, D82) | — |
 | 30 | Wersja Red / Blue (D62, zadanie dodatkowe) | ❌ brak (dziś tylko Red) | RB (przy R9) |
-| — | **przełącznik PAIN \| PORSCHE** (domyślnie PORSCHE) | ✅ okno główne pod opisem (D44); kolejne przyspieszacze w R9 | — |
+| — | **przełącznik PAIN \| PORSCHE** (domyślnie PORSCHE) | ✅ okno główne pod opisem (D44); ustawia #24, #27–#29 naraz, przy mieszanych żaden segment (R18) | — |
 | — | zatrzask klawiszy: stuknięcie krótsze niż klatka = jedna klatka | ✅ `HostPort::tapped` | — |
 | — | tryb ciemny, PL/EN, O projekcie, Zakończ | ✅ (etap W) | — |
 | — | zapamiętywanie ustawień | ❌ brak (wszystko do zamknięcia okna) | R22 |
@@ -245,6 +250,10 @@ Pełna lista z uzasadnieniami: [DECYZJE.md](DECYZJE.md) (D1–D51) i [DECYZJE-ME
   z wyroczni tylko w testach. Falujący ekran: 2 obiegi pętli na klatkę z trace'u. Bez trace'u: `AnimationShakeEnemyHUD`,
   `AnimationSlideMonUp`, `AnimationSlideMonHalfOff`, `AnimationSquishMonPic`, `AnimationShootBallsUpward`,
   `AnimationSlideEnemyMonOff`, `AnimationPetalsFalling`, Explosion, AMNESIA/REST przeciwnika.
+- R18: przyspieszacze PORSCHE działają w launcherze przez tempo zegara (D82) — obraz przy 4× i 64× pokazuje co
+  któryś klatkę; launcher z przyspieszaczami nie był oglądany wzrokowo w walce (tylko testy i zrzuty Ustawień).
+  „Sam przechodzi dalej” (#27) naciska A tylko w `WaitForTextScrollButtonPress` w walce — menu YES/NO i nauka
+  ruchu dalej czekają na gracza; pauza 14 klatek jak w PyRed. Litery w walce przy #27 skracają klatki (jak #24).
 - Nieprzeniesione: skrypty map poza pokojem Reda, Pallet Town i laboratorium (R21: paczka, Pokédex, mama), trenerzy (R20, w tym walka z rywalem w laboratorium), dźwięk, rower, Surf, lot, czas pracy przy wyłączonym LCD.
 - Tylko wersja Red: `_RED` na stałe w parserze; wybór Red/Blue — zadanie dodatkowe RB (D62, z R9).
 - Tryb PAIN/PORSCHE, zapis/odczyt `.sav`, Walkthrough, nakładka F1, kolejka kroków, edytor save'ów, osobne okno —
