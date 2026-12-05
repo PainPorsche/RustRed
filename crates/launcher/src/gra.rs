@@ -20,6 +20,7 @@ use rustred_core::exec::{Interrupt, Step, Task};
 use rustred_core::home::init::{init, soft_reset};
 use rustred_core::home::overworld::overworld_loop;
 use rustred_core::mem::{DivModel, Gb};
+use rustred_core::porsche::{POMIJANIE, Przyspieszacz};
 use rustred_core::port::{HostPort, HostRequest, MapStatus, Porsche};
 use rustred_core::render::Frame;
 use rustred_core::tools::{
@@ -47,9 +48,15 @@ pub struct Wspolne {
     /// Prędkość z Ustawień: 1, 2 albo 4.
     pub predkosc: AtomicU8,
     /// Trzymana spacja: 4× niezależnie od Ustawień (#9; nie należy do przełącznika PAIN/PORSCHE).
-    pub porsche: AtomicBool,
+    pub spacja: AtomicBool,
     /// #24 Szybki tekst (przyspieszacz trybu PORSCHE): litery bez opóźnienia.
     pub szybki_tekst: AtomicBool,
+    /// #27 Szybkie walki (przyspieszacz trybu PORSCHE).
+    pub szybkie_walki: AtomicBool,
+    /// #28 Przyspieszenie animacji ataków: 1, 2 albo 4.
+    pub animacje: AtomicU8,
+    /// #29 A pomija przejście, animacje i pasek HP.
+    pub a_pomija: AtomicBool,
     /// Liczba policzonych klatek.
     pub klatki: AtomicU64,
     /// Ostatnia klatka obrazu.
@@ -82,6 +89,24 @@ pub struct StanMapy {
 }
 
 impl Wspolne {
+    /// Bieżące przyspieszacze PORSCHE (zmieniane przez okno w dowolnej chwili).
+    pub fn porsche(&self) -> Porsche {
+        Porsche {
+            szybki_tekst: self.szybki_tekst.load(Ordering::Relaxed),
+            szybkie_walki: self.szybkie_walki.load(Ordering::Relaxed),
+            animacje: self.animacje.load(Ordering::Relaxed),
+            a_pomija: self.a_pomija.load(Ordering::Relaxed),
+        }
+    }
+
+    /// Zapisuje przyspieszacze PORSCHE z okna.
+    pub fn ustaw_porsche(&self, porsche: Porsche) {
+        self.szybki_tekst.store(porsche.szybki_tekst, Ordering::Relaxed);
+        self.szybkie_walki.store(porsche.szybkie_walki, Ordering::Relaxed);
+        self.animacje.store(porsche.animacje, Ordering::Relaxed);
+        self.a_pomija.store(porsche.a_pomija, Ordering::Relaxed);
+    }
+
     /// Dopisuje linię do konsoli; znaki sterujące są zamieniane (CWE-150), najstarsze linie usuwane.
     pub fn loguj(&self, tekst: &str) {
         let czysty: String = tekst
@@ -107,12 +132,12 @@ pub struct Gra {
 
 impl Gra {
     /// Uruchamia wątek gry. `odswiez` budzi okno po nowej klatce.
-    pub fn uruchom(predkosc: u8, szybki_tekst: bool, odswiez: impl Fn() + Send + 'static) -> Self {
+    pub fn uruchom(predkosc: u8, porsche: Porsche, odswiez: impl Fn() + Send + 'static) -> Self {
         let wspolne = Arc::new(Wspolne {
             predkosc: AtomicU8::new(predkosc),
-            szybki_tekst: AtomicBool::new(szybki_tekst),
             ..Wspolne::default()
         });
+        wspolne.ustaw_porsche(porsche);
         let w = Arc::clone(&wspolne);
         let watek = std::thread::Builder::new()
             .name("rustred-gra".into())
@@ -271,6 +296,7 @@ fn sesja(wspolne: &Wspolne, dane: &Rc<GameData>, start: &Start, odswiez: &dyn Fn
         Start::Mapa(..) | Start::Warp(..) => Task::new(overworld_loop(&mut gb)),
     };
     let mut zegar = FrameClock::new();
+    let mut przyspieszacz = Przyspieszacz::new();
     let mut ostatnio = Instant::now();
     loop {
         if wspolne.stop.load(Ordering::Relaxed) {
@@ -287,22 +313,25 @@ fn sesja(wspolne: &Wspolne, dane: &Rc<GameData>, start: &Start, odswiez: &dyn Fn
             std::thread::sleep(DRZEMKA * 5);
             continue;
         }
-        let predkosc = if wspolne.porsche.load(Ordering::Relaxed) {
+        let predkosc = if wspolne.spacja.load(Ordering::Relaxed) {
             4
         } else {
             wspolne.predkosc.load(Ordering::Relaxed)
         };
-        zegar.set_speed(predkosc);
-        let do_policzenia = zegar.advance(uplynelo);
+        // PORSCHE (D82): odcinek oznaczony przez silnik liczy więcej klatek w tym samym czasie rzeczywistym.
+        let mnoznik = przyspieszacz.mnoznik(&port, wspolne.porsche());
+        zegar.set_speed(tempo(predkosc, mnoznik));
+        let mut do_policzenia = zegar.advance(uplynelo);
         if let Some(prosba) = wspolne.prosba.lock().ok().and_then(|mut p| p.take()) {
             port.request(prosba);
         }
-        for _ in 0..do_policzenia {
-            port.set_porsche(Porsche {
-                szybki_tekst: wspolne.szybki_tekst.load(Ordering::Relaxed),
-            });
+        while do_policzenia > 0 {
+            do_policzenia -= 1;
+            let porsche = wspolne.porsche();
+            port.set_porsche(porsche);
             let stukniete = wspolne.stukniete.swap(0, Ordering::Relaxed);
-            port.set_exact(wspolne.trzymane.load(Ordering::Relaxed) | stukniete);
+            let fizyczne = wspolne.trzymane.load(Ordering::Relaxed) | stukniete;
+            port.set_exact(przyspieszacz.przyciski(&port, porsche, fizyczne));
             if let Step::Finished(wynik) = zadanie.step() {
                 return if wynik == Err(Interrupt::SoftReset) {
                     Koniec::SoftReset
@@ -311,6 +340,11 @@ fn sesja(wspolne: &Wspolne, dane: &Rc<GameData>, start: &Start, odswiez: &dyn Fn
                 };
             }
             wspolne.klatki.fetch_add(1, Ordering::Relaxed);
+            // Nowe tempo (początek albo koniec odcinka, A pomija): reszta partii wraca do zegara.
+            if przyspieszacz.mnoznik(&port, porsche) != mnoznik {
+                zegar.give_back(do_policzenia);
+                break;
+            }
         }
         for komunikat in port.take_messages() {
             wspolne.loguj(&komunikat);
@@ -332,6 +366,12 @@ fn sesja(wspolne: &Wspolne, dane: &Rc<GameData>, start: &Start, odswiez: &dyn Fn
         }
         std::thread::sleep(DRZEMKA);
     }
+}
+
+/// Tempo zegara: prędkość z Ustawień (albo spacji) razy mnożnik odcinka PORSCHE, najwyżej [`POMIJANIE`].
+fn tempo(predkosc: u8, mnoznik: u8) -> u8 {
+    u8::try_from(u16::from(predkosc).saturating_mul(u16::from(mnoznik)))
+        .map_or(POMIJANIE, |t| t.min(POMIJANIE))
 }
 
 /// Etykiety map dla karty stanu gry (numer spoza listy map → brak).
@@ -366,7 +406,7 @@ mod tests {
             eprintln!("pomijam: ustaw POKERED_DIR, żeby uruchomić test wątku gry");
             return;
         }
-        let mut gra = Gra::uruchom(1, true, || {});
+        let mut gra = Gra::uruchom(1, Porsche::PORSCHE, || {});
         // Wczytanie danych pokered (w buildzie debug kilka sekund) — czekamy na pierwszą klatkę.
         let start = std::time::Instant::now();
         while gra.wspolne.klatki.load(Ordering::Relaxed) == 0 && start.elapsed() < Duration::from_secs(30) {

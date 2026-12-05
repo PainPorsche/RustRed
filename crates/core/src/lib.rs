@@ -23,6 +23,7 @@ pub mod golden;
 pub mod home;
 pub mod hw;
 pub mod mem;
+pub mod porsche;
 pub mod port;
 pub mod ram;
 pub mod render;

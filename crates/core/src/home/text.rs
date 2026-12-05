@@ -284,12 +284,15 @@ pub fn clear_screen_area(gb: &mut Gb, hl: u16, b: u8, c: u8) {
 /// odczyty w tej samej klatce zerują `hJoyPressed`/`hJoyReleased`, jak w oryginale). Gdy A albo B przychodzi
 /// w klatce, w której licznik doszedł do zera, wynik zależy od miejsca przerwania w pętli (cykle procesora) —
 /// golden trace'y omijają takie klatki (D54). Przyspieszacz PORSCHE „Szybki tekst” (`HostPort::porsche`) działa jak
-/// `BIT_NO_TEXT_DELAY`; w trybie PAIN jest wyłączony.
+/// `BIT_NO_TEXT_DELAY`, „Szybkie walki” tak samo, ale tylko w walce (`wIsInBattle` ≠ 0, D82); w trybie PAIN oba
+/// są wyłączone.
 ///
 /// # Errors
 /// Soft reset z `Joypad`.
 pub async fn print_letter_delay(gb: &mut Gb) -> GameResult {
-    if gb.port.porsche().szybki_tekst
+    let porsche = gb.port.porsche();
+    if porsche.szybki_tekst
+        || (porsche.szybkie_walki && gb.wram.is_in_battle != 0)
         || gb.wram.status_flags5 & (1 << BIT_NO_TEXT_DELAY) != 0
         || gb.wram.letter_printing_delay_flags & (1 << BIT_TEXT_DELAY) == 0
     {
@@ -849,6 +852,9 @@ pub async fn wait_for_text_scroll_button_press(gb: &mut Gb) -> GameResult {
     );
     *gb.hram.down_arrow_blink_count1() = 0;
     *gb.hram.down_arrow_blink_count2() = 6;
+    // PORSCHE #27 (D82): w walce znacznik dla przyspieszacza hosta, który po pauzie naciska A — pamięci nie zmienia.
+    let poprzedni = (gb.wram.is_in_battle != 0)
+        .then(|| gb.port.zacznij_odcinek(crate::port::Odcinek::CzekanieNaPrzycisk));
     loop {
         handle_down_arrow_blink_timing(gb, coord(18, 16));
         joypad_low_sensitivity(gb).await?;
@@ -860,6 +866,9 @@ pub async fn wait_for_text_scroll_button_press(gb: &mut Gb) -> GameResult {
         }
         joypad_low_sensitivity(gb).await?; // kolejne obroty w tej samej klatce
         delay_frame(gb).await;
+    }
+    if let Some(poprzedni) = poprzedni {
+        gb.port.zakoncz_odcinek(poprzedni);
     }
     *gb.hram.down_arrow_blink_count2() = saved.1;
     *gb.hram.down_arrow_blink_count1() = saved.0;
@@ -920,7 +929,10 @@ mod tests {
             }
         }
         assert_eq!(frames, 3);
-        gb.port.set_porsche(crate::port::Porsche { szybki_tekst: true });
+        gb.port.set_porsche(crate::port::Porsche {
+            szybki_tekst: true,
+            ..crate::port::Porsche::PAIN
+        });
         let mut task = Task::new(async { print_letter_delay(&mut gb).await });
         assert!(matches!(task.step(), Step::Finished(Ok(()))));
     }

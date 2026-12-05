@@ -21,8 +21,10 @@ use rustred_core::exec::{Step, Task};
 use rustred_core::golden::{Script, TraceFile, fnv1a};
 use rustred_core::home::overworld::{load_current_map_view, overworld_loop};
 use rustred_core::home::overworld_maps::copy_tile_map_to_bg_map;
+use rustred_core::hw::PAD_A;
 use rustred_core::mem::{DivModel, Gb, RandomScript};
-use rustred_core::port::HostPort;
+use rustred_core::porsche::Przyspieszacz;
+use rustred_core::port::{HostPort, Odcinek, Porsche};
 use rustred_core::tools::place_player;
 
 /// Dane gry z pokered albo `None`, gdy go nie ma.
@@ -64,6 +66,45 @@ const R5_FROM_FIRST_ROW: &[&str] = &[
 
 /// Wynik przebiegu: trace portu w kolumnach golden trace'u.
 fn run_port(data: GameData, script: &Script, golden: &TraceFile) -> Vec<Vec<Option<u32>>> {
+    run_port_with(data, script, golden, None).0
+}
+
+/// Pomiar przebiegu z przyspieszaczami PORSCHE (ETAP R18).
+#[derive(Debug, Default)]
+struct PomiarPorsche {
+    /// Czas rzeczywisty w 1/64 klatki GB (klatka z mnożnikiem `m` trwa `64 / m`).
+    czas: u64,
+    /// Klatki w odcinku animacji ataku.
+    animacja: u64,
+    /// Klatki w odcinku paska HP.
+    pasek: u64,
+    /// Klatki liczone z mnożnikiem pomijania (#29).
+    pominiete: u64,
+}
+
+impl PomiarPorsche {
+    /// Dolicza klatkę liczoną w odcinku `odcinek` z mnożnikiem `mnoznik`.
+    fn dolicz(&mut self, odcinek: Odcinek, mnoznik: u8) {
+        self.czas += u64::from(64 / mnoznik.max(1));
+        match odcinek {
+            Odcinek::AnimacjaAtaku => self.animacja += 1,
+            Odcinek::PasekHp => self.pasek += 1,
+            _ => {}
+        }
+        if mnoznik == rustred_core::porsche::POMIJANIE {
+            self.pominiete += 1;
+        }
+    }
+}
+
+/// Jak [`run_port`], a z `porsche = Some((ustawienia, a))` przyciski skryptu idą przez [`Przyspieszacz`]
+/// (z `a` = gracz trzyma A w każdej animacji i przy pasku HP) i powstaje pomiar czasu rzeczywistego.
+fn run_port_with(
+    data: GameData,
+    script: &Script,
+    golden: &TraceFile,
+    porsche: Option<(Porsche, bool)>,
+) -> (Vec<Vec<Option<u32>>>, PomiarPorsche) {
     let port = Rc::new(HostPort::new());
     let data = Rc::new(data);
     let mut gb = Gb::after_init(port.clone(), data.clone(), DivModel::default());
@@ -130,15 +171,27 @@ fn run_port(data: GameData, script: &Script, golden: &TraceFile) -> Vec<Vec<Opti
     gb.start_trace(&columns);
 
     let inputs = script.recorded_inputs();
+    let mut pomiar = PomiarPorsche::default();
     {
+        let mut przyspieszacz = Przyspieszacz::new();
         let mut task = Task::new(overworld_loop(&mut gb));
         assert_eq!(task.step(), Step::Running); // kod do pierwszego DelayFrame
         for buttons in &inputs {
-            port.set_exact(*buttons);
+            let mut wejscie = *buttons;
+            if let Some((ustawienia, a)) = porsche {
+                port.set_porsche(ustawienia);
+                let odcinek = port.odcinek().0;
+                if a && matches!(odcinek, Odcinek::AnimacjaAtaku | Odcinek::PasekHp) {
+                    wejscie |= PAD_A;
+                }
+                wejscie = przyspieszacz.przyciski(&port, ustawienia, wejscie);
+                pomiar.dolicz(odcinek, przyspieszacz.mnoznik(&port, ustawienia));
+            }
+            port.set_exact(wejscie);
             assert_eq!(task.step(), Step::Running);
         }
     }
-    gb.trace.unwrap().rows
+    (gb.trace.unwrap().rows, pomiar)
 }
 
 /// Zapisuje bloki pamięci stanu startowego (`# pamiec`): kafelki VRAM jako 2bpp, OAM bezpośrednio, resztę po adresie.
@@ -807,4 +860,135 @@ fn przezwisko_startera_klatka_w_klatke() {
         include_str!("golden/przezwisko.wej"),
         include_str!("golden/przezwisko.csv"),
     );
+}
+
+/// Ustawienia PORSCHE, które nie zmieniają liczby klatek (#28 i #29; #24 i #27 skracają tekst — D82).
+const PORSCHE_BEZ_TEKSTU: Porsche = Porsche {
+    szybki_tekst: false,
+    szybkie_walki: false,
+    ..Porsche::PORSCHE
+};
+
+/// Golden trace przez przyspieszacz PORSCHE: każda kolumna w każdej klatce jak w emulatorze; zwraca pomiar.
+fn check_porsche(script_text: &str, csv_text: &str, a: bool) -> Option<PomiarPorsche> {
+    let data = game_data()?;
+    let script = Script::parse(script_text).unwrap();
+    let golden = TraceFile::parse(csv_text).unwrap();
+    let (port, pomiar) = run_port_with(data, &script, &golden, Some((PORSCHE_BEZ_TEKSTU, a)));
+    let (report, _) = compare(&golden, &port, script.battle());
+    if let Some(report) = report {
+        panic!("PORSCHE zmienił pamięć gry ({}):\n{report}", golden.origin);
+    }
+    eprintln!(
+        "{} klatek, czas rzeczywisty {} klatek, animacje {}, pasek HP {}, pominięte {}",
+        golden.rows.len(),
+        pomiar.czas / 64,
+        pomiar.animacja,
+        pomiar.pasek,
+        pomiar.pominiete
+    );
+    Some(pomiar)
+}
+
+/// #28 (ETAP R18): animacje 4× przyspieszają tylko zegar — trace z animacjami zgodny klatka w klatkę, a czas
+/// rzeczywisty krótszy o 3/4 klatek animacji.
+#[test]
+fn porsche_animacje_4x_ta_sama_pamiec_krotszy_czas() {
+    let Some(pomiar) = check_porsche(
+        include_str!("golden/dziki_animacje_ekran.wej"),
+        include_str!("golden/dziki_animacje_ekran.csv"),
+        false,
+    ) else {
+        return;
+    };
+    let klatki = include_str!("golden/dziki_animacje_ekran.csv")
+        .lines()
+        .filter(|l| !l.starts_with('#'))
+        .count() as u64
+        - 1;
+    assert!(pomiar.animacja > 300, "falujący ekran i 4 animacje");
+    assert_eq!(pomiar.pominiete, 0);
+    assert_eq!(pomiar.czas, klatki * 64 - pomiar.animacja * 48);
+}
+
+/// #29 (ETAP R18): A trzymane w animacjach i przy pasku HP pomija je (mnożnik 64), ale nie trafia do gry —
+/// pamięć gry klatka w klatkę jak w emulatorze bez A.
+#[test]
+fn porsche_a_pomija_animacje_i_pasek_bez_zmiany_pamieci() {
+    let Some(pomiar) = check_porsche(
+        include_str!("golden/dziki_animacje.wej"),
+        include_str!("golden/dziki_animacje.csv"),
+        true,
+    ) else {
+        return;
+    };
+    assert!(pomiar.animacja > 0 && pomiar.pasek > 0);
+    assert_eq!(pomiar.pominiete, pomiar.animacja + pomiar.pasek);
+}
+
+/// Stan ze `start walka` trace'u `dziki_ucieczka` bez wyroczni (gra jak w launcherze) i prośba #16 „Dzika walka”.
+fn dzika_walka_bez_wyroczni(data: GameData) -> (Rc<HostPort>, Gb) {
+    use rustred_core::port::HostRequest;
+    let golden = TraceFile::parse(include_str!("golden/dziki_ucieczka.csv")).unwrap();
+    let port = Rc::new(HostPort::new());
+    let data = Rc::new(data);
+    let mut gb = Gb::after_init(port.clone(), data.clone(), DivModel::default());
+    let map = data.map(golden.state("wCurMap").unwrap()).unwrap().label.clone();
+    place_player(
+        &mut gb,
+        &map,
+        golden.state("wXCoord").unwrap(),
+        golden.state("wYCoord").unwrap(),
+    )
+    .unwrap();
+    for (name, value) in &golden.start_state {
+        gb.write_symbol(name, *value);
+    }
+    apply_start_memory(&mut gb, &golden);
+    port.request(HostRequest::WildBattle);
+    (port, gb)
+}
+
+/// #27 (ETAP R18): bez żadnego przycisku PAIN stoi na pierwszym tekście walki („Wild … appeared!”), a PORSCHE
+/// sam go przewija, wypuszcza Pokémona gracza i dochodzi do menu walki; przejście do walki liczone 2×.
+#[test]
+fn porsche_szybkie_walki_same_przewijaja_tekst() {
+    for (porsche, oczekiwane_menu) in [(Porsche::PAIN, false), (Porsche::PORSCHE, true)] {
+        let Some(data) = game_data() else { return };
+        let (port, mut gb) = dzika_walka_bez_wyroczni(data);
+        port.set_porsche(porsche);
+        let mut przyspieszacz = Przyspieszacz::new();
+        let mut czekania = 0;
+        let mut ostatnie = None;
+        let mut przejscie = 0;
+        {
+            let mut task = Task::new(overworld_loop(&mut gb));
+            for _ in 0..1500 {
+                let (odcinek, numer) = port.odcinek();
+                if odcinek == Odcinek::CzekanieNaPrzycisk && ostatnie != Some(numer) {
+                    czekania += 1;
+                    ostatnie = Some(numer);
+                }
+                if odcinek == Odcinek::PrzejscieDoWalki {
+                    przejscie += 1;
+                    let mnoznik = przyspieszacz.mnoznik(&port, porsche);
+                    assert_eq!(mnoznik, if oczekiwane_menu { 2 } else { 1 });
+                }
+                port.set_exact(przyspieszacz.przyciski(&port, porsche, 0));
+                assert_eq!(task.step(), Step::Running);
+            }
+        }
+        assert!(przejscie > 30, "przejście do walki oznaczone");
+        assert_eq!(gb.read_symbol("wIsInBattle"), Some(1));
+        let czeka = port.odcinek().0 == Odcinek::CzekanieNaPrzycisk;
+        assert_eq!(czeka, !oczekiwane_menu, "{porsche:?}");
+        assert_eq!(czekania, 1);
+        // Menu walki: „FIGHT” (charmap: F $85, I $88, G $86, H $87, T $93) w `wTileMap`.
+        let ekran: Vec<u8> = (0..18_u8)
+            .flat_map(|y| (0..20_u8).map(move |x| (x, y)))
+            .map(|(x, y)| gb.wram.tile(x.into(), y.into()).unwrap_or(0))
+            .collect();
+        let menu = ekran.windows(5).any(|w| w == [0x85, 0x88, 0x86, 0x87, 0x93]);
+        assert_eq!(menu, oczekiwane_menu, "{porsche:?}");
+    }
 }

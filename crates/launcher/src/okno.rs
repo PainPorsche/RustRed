@@ -10,7 +10,7 @@ use eframe::egui::{
     ViewportBuilder, ViewportId, pos2, text::LayoutJob, vec2,
 };
 use rustred_core::hw::{PAD_A, PAD_B, PAD_DOWN, PAD_LEFT, PAD_RIGHT, PAD_SELECT, PAD_START, PAD_UP};
-use rustred_core::port::HostRequest;
+use rustred_core::port::{HostRequest, Porsche};
 use rustred_core::render::{Frame, SCREEN_HEIGHT_PX, SCREEN_WIDTH_PX};
 use rustred_core::tools::Location;
 
@@ -71,8 +71,8 @@ pub struct Okno {
     powiekszenie: u8,
     /// Prędkość 1, 2 albo 4 (#9: w Ustawieniach).
     predkosc: u8,
-    /// #24 Szybki tekst — przyspieszacz trybu PORSCHE (domyślnie PORSCHE, więc włączony).
-    szybki_tekst: bool,
+    /// Przyspieszacze #24, #27–#29 (domyślnie tryb PORSCHE — wszystkie włączone, D44, D82).
+    porsche: Porsche,
     /// Tryb ciemny (domyślnie jasny, decyzja P1).
     ciemny: bool,
     /// Czy okno Ustawień jest otwarte.
@@ -121,7 +121,7 @@ impl Okno {
             jezyk: Jezyk::Pl,
             powiekszenie: 3,
             predkosc: 1,
-            szybki_tekst: true,
+            porsche: Porsche::PORSCHE,
             ciemny: false,
             ustawienia: false,
             o_projekcie: false,
@@ -171,7 +171,7 @@ impl Okno {
         let Some(gra) = &self.gra else { return };
         // Gdy pole tekstowe (wyszukiwarka) ma fokus, klawisze nie trafiają do gry.
         let pisanie = ctx.egui_wants_keyboard_input();
-        let (trzymane, wcisniete, porsche) = ctx.input(|i| {
+        let (trzymane, wcisniete, spacja) = ctx.input(|i| {
             if !i.focused || pisanie {
                 return (0, 0, false);
             }
@@ -194,7 +194,7 @@ impl Okno {
         let w = &gra.wspolne;
         w.trzymane.store(trzymane, Ordering::Relaxed);
         w.stukniete.fetch_or(wcisniete, Ordering::Relaxed);
-        w.porsche.store(porsche, Ordering::Relaxed);
+        w.spacja.store(spacja, Ordering::Relaxed);
     }
 
     /// Przenosi ostatnią klatkę i stan mapy z wątku gry.
@@ -217,13 +217,20 @@ impl Okno {
         }
     }
 
+    /// Przekazuje przyspieszacze PORSCHE do działającej gry.
+    fn przekaz_porsche(&self) {
+        if let Some(gra) = &self.gra {
+            gra.wspolne.ustaw_porsche(self.porsche);
+        }
+    }
+
     /// Uruchamia grę (#1).
     fn odpal(&mut self, ctx: &egui::Context) {
         if self.gra.is_some() {
             return;
         }
         let ctx = ctx.clone();
-        self.gra = Some(Gra::uruchom(self.predkosc, self.szybki_tekst, move || {
+        self.gra = Some(Gra::uruchom(self.predkosc, self.porsche, move || {
             ctx.request_repaint();
         }));
     }
@@ -653,21 +660,24 @@ impl Okno {
             pos2(wiersz.min.x + WCIECIE_ETYKIETY, wiersz.min.y + m),
             vec2(2.0 * pole + 2.0 * wciecie, PRZELACZNIK_JEZYKA.1),
         );
-        let aktywny = Some(usize::from(self.szybki_tekst));
+        // Tryb wynika z przyspieszaczy (D44): wszystkie wł. = PORSCHE, wszystkie wył. = PAIN, inaczej żaden.
+        let aktywny = if self.porsche == Porsche::PORSCHE {
+            Some(1)
+        } else if self.porsche == Porsche::PAIN {
+            Some(0)
+        } else {
+            None
+        };
         if let Some(i) =
             kontrolki::przelacznik_segmentowy(ui, p, obudowa, pole, &["PAIN", "PORSCHE"], aktywny, "tryb")
         {
-            self.szybki_tekst = i == 1;
-            if let Some(gra) = &self.gra {
-                gra.wspolne
-                    .szybki_tekst
-                    .store(self.szybki_tekst, Ordering::Relaxed);
-            }
+            self.porsche = if i == 1 { Porsche::PORSCHE } else { Porsche::PAIN };
+            self.przekaz_porsche();
         }
-        let opis = if self.szybki_tekst {
-            t.opis_porsche
-        } else {
-            t.opis_pain
+        let opis = match aktywny {
+            Some(1) => t.opis_porsche,
+            Some(_) => t.opis_pain,
+            None => t.opis_wlasne,
         };
         let wolne = (wiersz.max.x - obudowa.max.x - 3.0 * m).max(0.0);
         ui.painter().text(
@@ -1010,20 +1020,24 @@ impl Okno {
                     let mut zoom = self.powiekszenie;
                     wiersz_wyboru(ui, &p, t.powiekszenie, &[1, 2, 3, 4], &mut zoom);
                     self.powiekszenie = zoom;
-                    // Tryb PAIN | PORSCHE jest w oknie głównym pod opisem; tu przyspieszacze osobno.
-                    let mut szybki = Some(self.szybki_tekst);
-                    wiersz_opcji(
-                        ui,
-                        &p,
-                        t.szybki_tekst,
-                        &[(t.wyl, false), (t.wl, true)],
-                        &mut szybki,
-                    );
-                    self.szybki_tekst = szybki.unwrap_or(true);
-                    if let Some(gra) = &self.gra {
-                        gra.wspolne
-                            .szybki_tekst
-                            .store(self.szybki_tekst, Ordering::Relaxed);
+                    // Tryb PAIN | PORSCHE jest w oknie głównym pod opisem; tu przyspieszacze osobno (#24, #27–#29).
+                    let wl_wyl = [(t.wyl, false), (t.wl, true)];
+                    let mut nowe = self.porsche;
+                    for (opis, pole) in [
+                        (t.szybki_tekst, &mut nowe.szybki_tekst),
+                        (t.szybkie_walki, &mut nowe.szybkie_walki),
+                    ] {
+                        let mut wartosc = Some(*pole);
+                        wiersz_opcji(ui, &p, opis, &wl_wyl, &mut wartosc);
+                        *pole = wartosc.unwrap_or(*pole);
+                    }
+                    wiersz_wyboru(ui, &p, t.animacje, &[1, 2, 4], &mut nowe.animacje);
+                    let mut a = Some(nowe.a_pomija);
+                    wiersz_opcji(ui, &p, t.a_pomija, &wl_wyl, &mut a);
+                    nowe.a_pomija = a.unwrap_or(nowe.a_pomija);
+                    if nowe != self.porsche {
+                        self.porsche = nowe;
+                        self.przekaz_porsche();
                     }
                 });
                 akapit(ui, t.skrot_ustawien, Czcionka::Opis, p.tekst_drugi);

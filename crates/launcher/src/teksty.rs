@@ -106,8 +106,16 @@ pub struct Teksty {
     pub opis_pain: &'static str,
     /// Opis trybu PORSCHE obok przełącznika.
     pub opis_porsche: &'static str,
+    /// Opis, gdy przyspieszacze ustawiono w Ustawieniach osobno (ani PAIN, ani PORSCHE).
+    pub opis_wlasne: &'static str,
     /// #24 Szybki tekst.
     pub szybki_tekst: &'static str,
+    /// #27 Szybkie walki.
+    pub szybkie_walki: &'static str,
+    /// #28 Przyspieszenie animacji ataków.
+    pub animacje: &'static str,
+    /// #29 A pomija przejście, animacje i pasek HP.
+    pub a_pomija: &'static str,
     /// Przyspieszacz włączony.
     pub wl: &'static str,
     /// Przyspieszacz wyłączony.
@@ -172,8 +180,12 @@ const PL: Teksty = Teksty {
     predkosc: "Prędkość (trzymana spacja = 4×)",
     powiekszenie: "Powiększenie obrazu gry",
     opis_pain: "1:1 z Game Boyem, bez przyspieszeń",
-    opis_porsche: "przyspieszenia włączone: szybki tekst (kolejne od etapu walk)",
+    opis_porsche: "wszystkie przyspieszenia: tekst, walki, animacje 4×, A pomija",
+    opis_wlasne: "przyspieszenia wybrane w Ustawieniach",
     szybki_tekst: "Szybki tekst",
+    szybkie_walki: "Szybkie walki (tekst sam przechodzi dalej)",
+    animacje: "Przyspieszenie animacji ataków",
+    a_pomija: "A pomija przejście, animacje i pasek HP",
     wl: "Wł.",
     wyl: "Wył.",
     skrot_ustawien: "Skrót: ⌘,  ·  Esc zamyka",
@@ -235,8 +247,12 @@ const EN: Teksty = Teksty {
     predkosc: "Speed (hold Space = 4×)",
     powiekszenie: "Game screen zoom",
     opis_pain: "1:1 with the Game Boy, no speed-ups",
-    opis_porsche: "speed-ups on: instant text (more from the battle stage)",
+    opis_porsche: "all speed-ups: text, battles, 4× animations, A skips",
+    opis_wlasne: "speed-ups chosen in Settings",
     szybki_tekst: "Instant text",
+    szybkie_walki: "Quick battles (text advances by itself)",
+    animacje: "Attack animation speed-up",
+    a_pomija: "A skips transition, animations and HP bar",
     wl: "On",
     wyl: "Off",
     skrot_ustawien: "Shortcut: ⌘,  ·  Esc closes",

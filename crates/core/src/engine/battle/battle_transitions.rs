@@ -8,6 +8,7 @@ use crate::home::text::{coord, peek, poke};
 use crate::home::vblank::delay_frame;
 use crate::hw::{LINK_STATE_BATTLING, OPP_ID_OFFSET};
 use crate::mem::Gb;
+use crate::port::Odcinek;
 use crate::ram::{
     W_BATTLE_TRANSITION_CIRCLE_SCREEN_QUADRANT_X, W_BATTLE_TRANSITION_CIRCLE_SCREEN_QUADRANT_Y,
     W_BATTLE_TRANSITION_SPIRAL_DIRECTION,
@@ -38,6 +39,8 @@ const ROW: u16 = 20;
 /// # Uproszczenia
 /// Brak.
 pub async fn battle_transition(gb: &mut Gb) {
+    // PORSCHE (D82): znacznik dla przyspieszaczy hosta — pamięci gry nie zmienia.
+    let poprzedni = gb.port.zacznij_odcinek(Odcinek::PrzejscieDoWalki);
     gb.hram.auto_bg_transfer_enabled = 1;
     delay3(gb).await;
     gb.hram.wy = 0;
@@ -87,6 +90,7 @@ pub async fn battle_transition(gb: &mut Gb) {
         6 => vertical_stripes(gb).await,
         _ => split(gb).await,
     }
+    gb.port.zakoncz_odcinek(poprzedni);
 }
 
 /// Czy przeciwnik ma poziom ≥ poziom pierwszego nieomdlałego Pokémona gracza + 3 (ustawia też kierunek spirali).

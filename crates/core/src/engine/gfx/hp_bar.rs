@@ -148,6 +148,8 @@ pub async fn update_hp_bar2(gb: &mut Gb, hl: u16) {
     if old == target {
         return;
     }
+    // PORSCHE (D82): znacznik dla przyspieszaczy hosta — pamięci gry nie zmienia.
+    let poprzedni = gb.port.zacznij_odcinek(crate::port::Odcinek::PasekHp);
     let delta: u8 = if target < old { 0xFF } else { 1 };
     gb.w8(W_HP_BAR_DELTA, delta);
     // Długości paska: (nowe, stare) i rejestr `c` (młodszy bajt nowego HP).
@@ -203,6 +205,7 @@ pub async fn update_hp_bar2(gb: &mut Gb, hl: u16) {
     }
     animate_hp_bar(gb, hl, 1, e, c, delta).await;
     crate::home::palettes::delay3(gb).await;
+    gb.port.zakoncz_odcinek(poprzedni);
 }
 
 /// Rejestr `c` po pętli zakończonej na HP 0 (młodszy bajt starego HP = 0).

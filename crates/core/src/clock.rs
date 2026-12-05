@@ -48,9 +48,23 @@ impl FrameClock {
         }
     }
 
-    /// Ustawia mnożnik prędkości; 0 jest traktowane jak 1.
+    /// Ustawia mnożnik prędkości; 0 jest traktowane jak 1. Zaległość w akumulatorze jest przeliczana na nowe tempo
+    /// (ten sam czas rzeczywisty daje teraz `nowa / stara` razy więcej klatek).
     pub fn set_speed(&mut self, speed: u8) {
-        self.speed = speed.max(1);
+        let speed = speed.max(1);
+        if speed != self.speed {
+            self.accumulator =
+                self.accumulator.saturating_mul(u128::from(speed)) / u128::from(self.speed.max(1));
+        }
+        self.speed = speed;
+    }
+
+    /// Oddaje `frames` klatek wydanych przez [`FrameClock::advance`], ale niepoliczonych (host przerwał partię, bo
+    /// zmieniło się tempo — przyspieszacze PORSCHE, D82); wrócą w następnym wywołaniu.
+    pub fn give_back(&mut self, frames: u32) {
+        self.accumulator = self
+            .accumulator
+            .saturating_add(u128::from(frames).saturating_mul(FRAME_COST));
     }
 
     /// Bieżący mnożnik prędkości.
@@ -137,5 +151,19 @@ mod tests {
         assert_eq!(clock.advance(FrameClock::frame_nanos() + 1), 4);
         clock.set_speed(0);
         assert_eq!(clock.speed(), 1);
+    }
+
+    #[test]
+    fn zmiana_tempa_i_zwrot_klatek_nie_gubia_czasu() {
+        let mut clock = FrameClock::new();
+        let klatka = FrameClock::frame_nanos();
+        assert_eq!(clock.advance(klatka * 3 / 4 + 100), 0);
+        // 3/4 klatki przy 1× to 3 klatki przy 4×.
+        clock.set_speed(4);
+        assert_eq!(clock.advance(0), 3);
+        // Host oddaje 3 niepoliczone klatki i wraca do 1×: znów 3/4 klatki zaległości.
+        clock.give_back(3);
+        clock.set_speed(1);
+        assert_eq!(clock.advance(klatka / 4 + 100), 1);
     }
 }

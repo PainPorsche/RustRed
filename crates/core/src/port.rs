@@ -33,6 +33,27 @@ pub struct HostPort {
     porsche: Cell<Porsche>,
     /// Prośba hosta wykonywana przez grę, gdy gracz stoi na mapie (przyciski launchera #16, #18).
     request: Cell<Option<HostRequest>>,
+    /// Odcinek gry, który przyspieszacze PORSCHE mogą przyspieszyć (znacznik silnika; gra go nie czyta, D82).
+    odcinek: Cell<Odcinek>,
+    /// Numer kolejnego ustawienia odcinka (odróżnia dwie animacje następujące po sobie).
+    odcinek_numer: Cell<u32>,
+}
+
+/// Odcinek gry oznaczony przez silnik dla przyspieszaczy PORSCHE (D82). Znacznik nie zmienia pamięci gry:
+/// przyspieszacz skraca tylko czas rzeczywisty tych klatek ([`crate::porsche::Przyspieszacz`]).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Odcinek {
+    /// Zwykła gra (tempo z Ustawień).
+    #[default]
+    Brak,
+    /// `BattleTransition` (#27 — 2×, #29 — A pomija).
+    PrzejscieDoWalki,
+    /// `MoveAnimation`: animacja z czekaniem na dźwięk albo 30 klatek przy wyłączonych animacjach (#28, #29).
+    AnimacjaAtaku,
+    /// `UpdateHPBar2`: opadanie albo wzrost paska HP (#27 — 4×, #29 — A pomija).
+    PasekHp,
+    /// `WaitForTextScrollButtonPress` w walce (#27: po pauzie przyspieszacz sam naciska A).
+    CzekanieNaPrzycisk,
 }
 
 /// Prośba hosta do gry (narzędzia launchera spoza ROM-u, ETAP R9a).
@@ -44,11 +65,42 @@ pub enum HostRequest {
     NextGrass,
 }
 
-/// Przyspieszacze trybu PORSCHE (`docs/DECYZJE-MENU.md`). Domyślnie wszystkie wyłączone — zachowanie 1:1 z GB.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+/// Przyspieszacze trybu PORSCHE (`docs/DECYZJE-MENU.md`, D82). Domyślnie wszystkie wyłączone — zachowanie 1:1 z GB
+/// ([`Porsche::PAIN`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Porsche {
     /// #24 Szybki tekst: litery bez opóźnienia (`PrintLetterDelay` wraca od razu, jak przy `BIT_NO_TEXT_DELAY`).
     pub szybki_tekst: bool,
+    /// #27 Szybkie walki: w walce litery bez opóźnienia, tekst sam przechodzi dalej po krótkiej pauzie, przejście
+    /// do walki 2×, pasek HP 4×.
+    pub szybkie_walki: bool,
+    /// #28 Przyspieszenie animacji ataków: 1, 2 albo 4 (wł./wył. animacji — tylko OPTION gry, `wOptions` bit 7).
+    pub animacje: u8,
+    /// #29 A pomija przejście do walki, animację ataku i ruch paska HP.
+    pub a_pomija: bool,
+}
+
+impl Porsche {
+    /// Tryb PAIN: wszystkie przyspieszacze wyłączone.
+    pub const PAIN: Self = Self {
+        szybki_tekst: false,
+        szybkie_walki: false,
+        animacje: 1,
+        a_pomija: false,
+    };
+    /// Tryb PORSCHE: wszystkie przyspieszacze włączone, animacje 4× (jak domyślnie w PyRed).
+    pub const PORSCHE: Self = Self {
+        szybki_tekst: true,
+        szybkie_walki: true,
+        animacje: 4,
+        a_pomija: true,
+    };
+}
+
+impl Default for Porsche {
+    fn default() -> Self {
+        Self::PAIN
+    }
 }
 
 /// Mapa i pozycja gracza widziane przez hosta (karta stanu gry w launcherze); gra tego nie czyta.
@@ -119,6 +171,29 @@ impl HostPort {
     /// Bieżące przyspieszacze PORSCHE.
     pub fn porsche(&self) -> Porsche {
         self.porsche.get()
+    }
+
+    /// Silnik oznacza początek odcinka; zwraca poprzedni (do przywrócenia przez [`HostPort::zakoncz_odcinek`]).
+    pub fn zacznij_odcinek(&self, odcinek: Odcinek) -> Odcinek {
+        let poprzedni = self.odcinek.get();
+        self.ustaw_odcinek(odcinek);
+        poprzedni
+    }
+
+    /// Silnik kończy odcinek i przywraca poprzedni.
+    pub fn zakoncz_odcinek(&self, poprzedni: Odcinek) {
+        self.ustaw_odcinek(poprzedni);
+    }
+
+    /// Ustawia odcinek i zwiększa jego numer.
+    fn ustaw_odcinek(&self, odcinek: Odcinek) {
+        self.odcinek.set(odcinek);
+        self.odcinek_numer.set(self.odcinek_numer.get().wrapping_add(1));
+    }
+
+    /// Bieżący odcinek i jego numer (każde ustawienie zwiększa numer).
+    pub fn odcinek(&self) -> (Odcinek, u32) {
+        (self.odcinek.get(), self.odcinek_numer.get())
     }
 
     /// Włącza albo wyłącza liczenie obrazu w VBlank.
@@ -195,6 +270,17 @@ mod tests {
         assert_eq!(port.read_matrix(), PAD_B);
         port.release(PAD_B);
         assert_eq!(port.read_matrix(), 0);
+    }
+
+    #[test]
+    fn odcinek_przywraca_poprzedni_i_zmienia_numer() {
+        let port = HostPort::new();
+        assert_eq!(port.odcinek(), (Odcinek::Brak, 0));
+        let poprzedni = port.zacznij_odcinek(Odcinek::PasekHp);
+        assert_eq!(port.odcinek(), (Odcinek::PasekHp, 1));
+        port.zakoncz_odcinek(poprzedni);
+        assert_eq!(port.odcinek(), (Odcinek::Brak, 2));
+        assert_eq!(port.porsche(), Porsche::PAIN);
     }
 
     #[test]

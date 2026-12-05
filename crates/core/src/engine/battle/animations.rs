@@ -114,6 +114,9 @@ pub async fn play_move_animation(gb: &mut Gb, a: u8) {
 /// # Uproszczenia
 /// Rzut Poké Ballem (`TossBallAnimation`) — ETAP R19 (zapis w konsoli); palety Super Game Boya pominięte.
 pub async fn move_animation(gb: &mut Gb) {
+    // PORSCHE (D82): znacznik dla przyspieszaczy hosta (#28, #29) — pamięci gry nie zmienia; czekanie na dźwięk
+    // należy do odcinka, więc przyspiesza razem z animacją.
+    let poprzedni = gb.port.zacznij_odcinek(crate::port::Odcinek::AnimacjaAtaku);
     wait_for_sound_to_finish(gb).await;
     // SetAnimationPalette (DMG)
     gb.w8(W_ANIM_PALETTE, 0xE4);
@@ -138,6 +141,7 @@ pub async fn move_animation(gb: &mut Gb) {
     gb.w8(W_UNUSED_MOVE_ANIM_BYTE, 0);
     gb.w8(W_SUB_ANIM_TRANSFORM, 0);
     gb.w8(W_ANIM_SOUND_ID, 0xFF);
+    gb.port.zakoncz_odcinek(poprzedni);
 }
 
 /// Animacja trafienia według `wAnimationType`: potrząsanie ekranem (pion, poziom szybko/wolno) albo mrugnięcie
