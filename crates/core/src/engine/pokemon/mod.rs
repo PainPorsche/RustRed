@@ -3,3 +3,4 @@
 pub mod add_mon;
 pub mod evos_moves;
 pub mod learn_move;
+pub mod status_screen;

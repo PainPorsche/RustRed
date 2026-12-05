@@ -769,6 +769,8 @@ pub async fn print_text(gb: &mut Gb, src: Src) -> GameResult {
 /// Soft reset z `Joypad`.
 pub async fn print_text_bc(gb: &mut Gb, src: Src) -> GameResult<u16> {
     gb.wram.text_box_id = 1; // MESSAGE_BOX
+    // ETAP R19: VBlank bywa też w `GetTextBoxIDCoords` przed ramką (menu drużyny; wyrocznia `# pc`, w grze bez).
+    crate::home::update_sprites::work_vblank_at(gb, "GetTextBoxIDCoords", false).await;
     // ETAP R16: VBlank bywa w rysowaniu ramki (wyrocznia `# pc` `TextBoxBorder…`; w grze bez).
     text_box_border_oracle(gb, coord(0, 12), 4, 18).await;
     crate::home::update_sprites::update_sprites_split(gb).await;

@@ -94,13 +94,28 @@ pub fn disable_auto_text_box_drawing(gb: &mut Gb) {
 /// `wMenuJoypadPollCount` jest tylko czytany (asm nie zapisuje zmniejszonej wartości) — limit działa dla 1.
 ///
 /// # Uproszczenia
-/// `AnimatePartyMon` (menu drużyny) — późniejsze etapy; `SFX_PRESS_AB` tylko jako czas ([`crate::home::audio`]). Pętla bez `DelayFrame` jak
-/// w [`crate::home::text::wait_for_text_scroll_button_press`].
+/// `SFX_PRESS_AB` tylko jako czas ([`crate::home::audio`]). Pętla bez `DelayFrame` jak
+/// w [`crate::home::text::wait_for_text_scroll_button_press`]; z animacją ikony — [`handle_menu_input_`].
 ///
 /// # Errors
 /// Soft reset z `Joypad`.
 pub async fn handle_menu_input(gb: &mut Gb) -> GameResult<u8> {
     gb.wram.party_menu_anim_mon_enabled = 0;
+    handle_menu_input_(gb).await
+}
+
+/// [`handle_menu_input`] bez zerowania `wPartyMenuAnimMonEnabled`: w menu drużyny każdy obrót pętli animuje ikonę
+/// wybranego Pokémona (`AnimatePartyMon` z `DelayFrame`), więc przyciski są czytane raz na klatkę.
+///
+/// # Źródło asm
+/// `home/window.asm` → `HandleMenuInput_` (`.loop2`: `farcall AnimatePartyMon` przy `wPartyMenuAnimMonEnabled` ≠ 0).
+///
+/// # Uproszczenia
+/// Jak [`handle_menu_input`].
+///
+/// # Errors
+/// Soft reset z `Joypad`.
+pub async fn handle_menu_input_(gb: &mut Gb) -> GameResult<u8> {
     let saved = (
         *gb.hram.down_arrow_blink_count1(),
         *gb.hram.down_arrow_blink_count2(),
@@ -117,8 +132,20 @@ pub async fn handle_menu_input(gb: &mut Gb) -> GameResult<u8> {
         place_menu_cursor(gb);
         delay3(gb).await;
         loop {
+            let animate = gb.wram.party_menu_anim_mon_enabled != 0;
+            if animate {
+                crate::engine::gfx::mon_icons::animate_party_mon(gb).await;
+            }
             joypad_low_sensitivity(gb).await?;
             let b = gb.hram.joy5;
+            if b == 0 && animate {
+                handle_down_arrow_blink_timing(gb, coord(18, 11));
+                if gb.wram.menu_joypad_poll_count.wrapping_sub(1) == 0 {
+                    restore(gb);
+                    return Ok(0);
+                }
+                continue;
+            }
             if b == 0 {
                 handle_down_arrow_blink_timing(gb, coord(18, 11));
                 if gb.wram.menu_joypad_poll_count.wrapping_sub(1) == 0 {

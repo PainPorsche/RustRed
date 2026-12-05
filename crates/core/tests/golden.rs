@@ -565,6 +565,36 @@ fn dzika_walka_przegrana_klatka_w_klatke() {
     );
 }
 
+/// Menu drużyny w walce (ETAP R19): drugi Pokémon (PIDGEY) z `poke`, `PkMn` → B, „is already out!”, B w podmenu,
+/// CANCEL, zmiana na PIDGEYA („enough! Come back!”), tura przeciwnika i walka do końca.
+#[test]
+fn dzika_walka_druzyna_klatka_w_klatke() {
+    check(
+        include_str!("golden/dziki_druzyna.wej"),
+        include_str!("golden/dziki_druzyna.csv"),
+    );
+}
+
+/// Wybór następnego Pokémona po omdleniu (ETAP R19): „Use next #MON?” → YES, menu „Bring out which #MON?”, omdlały
+/// starter („There's no will to fight!”), PIDGEY, walka do zwycięstwa.
+#[test]
+fn dzika_walka_nastepny_pokemon_klatka_w_klatke() {
+    check(
+        include_str!("golden/dziki_nastepny.wej"),
+        include_str!("golden/dziki_nastepny.csv"),
+    );
+}
+
+/// Ucieczka po omdleniu (ETAP R19): „Use next #MON?” → NO, próba ucieczki z szybkością `wPartyMon1Speed`, „Got away
+/// safely!”, powrót na Route 1.
+#[test]
+fn dzika_walka_ucieczka_po_omdleniu_klatka_w_klatke() {
+    check(
+        include_str!("golden/dziki_nastepny_ucieczka.wej"),
+        include_str!("golden/dziki_nastepny_ucieczka.csv"),
+    );
+}
+
 /// Statusy w dzikiej walce (ETAP R11): oparzenie gracza, dezorientacja z raną w siebie, Leech Seed, Toxic,
 /// omdlenie przeciwnika od Leech Seed.
 #[test]

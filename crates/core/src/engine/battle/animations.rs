@@ -112,7 +112,7 @@ pub async fn play_move_animation(gb: &mut Gb, a: u8) {
 /// `ShareMoveAnimations`.
 ///
 /// # Uproszczenia
-/// Rzut Poké Ballem (`TossBallAnimation`) — ETAP R19 (zapis w konsoli); palety Super Game Boya pominięte.
+/// Rzut Poké Ballem (`TossBallAnimation`) — ETAP R20 (zapis w konsoli); palety Super Game Boya pominięte.
 pub async fn move_animation(gb: &mut Gb) {
     // PORSCHE (D82): znacznik dla przyspieszaczy hosta (#28, #29) — pamięci gry nie zmienia; czekanie na dźwięk
     // należy do odcinka, więc przyspiesza razem z animacją.
@@ -125,7 +125,7 @@ pub async fn move_animation(gb: &mut Gb) {
     let id = gb.r8(W_ANIMATION_ID);
     if id != 0 {
         if id == TOSS_ANIM {
-            gb.port.log("[R19] rzut Poké Ballem — kolejny etap");
+            gb.port.log("[R20] rzut Poké Ballem — kolejny etap");
         } else {
             if gb.wram.options & (1 << BIT_BATTLE_ANIMATION) != 0 {
                 delay_frames(gb, 30).await;
@@ -580,7 +580,7 @@ async fn animation_clean_oam(gb: &mut Gb) {
 /// `DoExplodeSpecialEffects`, `DoRockSlideSpecialEffects`, `DoPoofSpecialEffects`.
 ///
 /// # Uproszczenia
-/// Rzut i potrząsanie Poké Ballem (`DoBallTossSpecialEffects`, `DoBallShakeSpecialEffects`) — ETAP R19; animacje
+/// Rzut i potrząsanie Poké Ballem (`DoBallTossSpecialEffects`, `DoBallShakeSpecialEffects`) — ETAP R20; animacje
 /// wymiany (`Trade…`) poza zakresem (zapis w konsoli).
 async fn do_special_effect_by_animation_id(gb: &mut Gb) {
     let id = gb.r8(W_ANIMATION_ID);
@@ -649,7 +649,7 @@ async fn do_special_effect_by_animation_id(gb: &mut Gb) {
                 play_sound(gb, Sfx::BallPoof);
             }
         }
-        other => gb.port.log(&format!("[R19] {other} — kolejny etap")),
+        other => gb.port.log(&format!("[R20] {other} — kolejny etap")),
     }
 }
 

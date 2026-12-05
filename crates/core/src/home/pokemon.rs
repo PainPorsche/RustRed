@@ -1,6 +1,7 @@
 //! `home/pokemon.asm`: `LoadFrontSpriteByMonIndex`, `PlayCry` (ETAP R7a).
 
 use crate::engine::battle::core::copy_uncompressed_pic_to_hl;
+use crate::exec::GameResult;
 use crate::home::pics::load_mon_front_sprite;
 use crate::home::vblank::vblank_interrupt;
 use crate::mem::{Gb, V_CHARS2};
@@ -185,4 +186,101 @@ pub fn get_mon_header(gb: &mut Gb) {
     header[15..19].copy_from_slice(&base.moves);
     header[19] = base.growth_rate;
     gb.wram.mon_header = header;
+}
+
+/// Menu drużyny od nowa (ekran czyszczony, grafiki ikon wczytywane); `true` = wybrany Pokémon (`wWhichPokemon`,
+/// `wCurPartySpecies`, `wBattleMonSpecies2`), `false` = B.
+///
+/// # Źródło asm
+/// `home/pokemon.asm` → `DisplayPartyMenu` (`GBPalWhiteOutWithDelay3`, `ClearSprites`, `PartyMenuInit`,
+/// `DrawPartyMenu`, `HandlePartyMenuInput`; animacje kafelków `hTileAnimations` wyłączone do końca wyboru).
+///
+/// # Errors
+/// Soft reset w tekście i menu.
+pub async fn display_party_menu(gb: &mut Gb) -> GameResult<bool> {
+    let saved = gb.hram.tile_animations;
+    gb.hram.tile_animations = 0;
+    crate::home::palettes::gb_pal_white_out_with_delay3(gb).await;
+    crate::home::clear_sprites::clear_sprites(gb);
+    party_menu_init(gb).await;
+    crate::engine::menus::party_menu::draw_party_menu_(gb).await?;
+    handle_party_menu_input(gb, saved).await
+}
+
+/// Powrót do menu drużyny bez czyszczenia ekranu (rysowanie wpisów i komunikatu od nowa).
+///
+/// # Źródło asm
+/// `home/pokemon.asm` → `GoBackToPartyMenu` (`PartyMenuInit`, `RedrawPartyMenu`, `HandlePartyMenuInput`).
+///
+/// # Errors
+/// Soft reset w tekście i menu.
+pub async fn go_back_to_party_menu(gb: &mut Gb) -> GameResult<bool> {
+    let saved = gb.hram.tile_animations;
+    gb.hram.tile_animations = 0;
+    party_menu_init(gb).await;
+    crate::engine::menus::party_menu::redraw_party_menu_(gb).await?;
+    handle_party_menu_input(gb, saved).await
+}
+
+/// Kafelki paska HP i statusów, tekst bez opóźnienia i kursor menu drużyny (od zapamiętanej pozycji; przy
+/// `wForcePlayerToChooseMon` tylko A).
+///
+/// # Źródło asm
+/// `home/pokemon.asm` → `PartyMenuInit` (`LoadHpBarAndStatusTilePatterns`, `BIT_NO_TEXT_DELAY`,
+/// `wMonDataLocation = 0`, `wMenuWatchMovingOutOfBounds = 0`, `wTopMenuItemY/X = 1/0`,
+/// `wPartyAndBillsPCSavedMenuItem`, `.storeMaxMenuItemID`, `.next`).
+async fn party_menu_init(gb: &mut Gb) {
+    crate::home::load_font::load_hp_bar_and_status_tile_patterns(gb).await;
+    gb.wram.status_flags5 |= 1 << crate::hw::BIT_NO_TEXT_DELAY;
+    gb.wram.mon_data_location = 0;
+    gb.wram.menu_watch_moving_out_of_bounds = 0;
+    gb.wram.top_menu_item_y = 1;
+    gb.wram.top_menu_item_x = 0;
+    let saved = gb.wram.party_and_bills_pc_saved_menu_item[0];
+    gb.wram.current_menu_item = saved;
+    gb.wram.max_menu_item = gb.wram.party_count.saturating_sub(1);
+    let force = crate::ram::W_FORCE_PLAYER_TO_CHOOSE_MON;
+    gb.wram.menu_watched_keys = if gb.r8(force) == 0 {
+        crate::hw::PAD_A | crate::hw::PAD_B
+    } else {
+        gb.w8(force, 0);
+        crate::hw::PAD_A
+    };
+    gb.wram.last_menu_item = saved;
+}
+
+/// Wybór w menu drużyny z animacją ikony; `true` = wybrany Pokémon, `false` = B albo pusta drużyna.
+///
+/// # Źródło asm
+/// `home/pokemon.asm` → `HandlePartyMenuInput` (`wMenuWrappingEnabled = 1`, `wPartyMenuAnimMonEnabled = $40`,
+/// `HandleMenuInput_`, `PlaceUnfilledArrowMenuCursor`, `wPartyAndBillsPCSavedMenuItem`, `.noPokemonChosen`).
+///
+/// # Uproszczenia
+/// Zamiana kolejności Pokémonów (`wMenuItemToSwap` ≠ 0, `.swappingPokemon`) — menu START, etap R21 (zapis
+/// w konsoli, wybór jak bez zamiany).
+///
+/// # Errors
+/// Soft reset w menu.
+async fn handle_party_menu_input(gb: &mut Gb, tile_animations: u8) -> GameResult<bool> {
+    gb.wram.menu_wrapping_enabled = 1;
+    gb.wram.party_menu_anim_mon_enabled = 0x40;
+    let keys = crate::home::window::handle_menu_input_(gb).await?;
+    crate::home::window::place_unfilled_arrow_menu_cursor(gb);
+    gb.wram.party_menu_anim_mon_enabled = 0;
+    gb.wram.party_and_bills_pc_saved_menu_item[0] = gb.wram.current_menu_item;
+    gb.wram.status_flags5 &= !(1 << crate::hw::BIT_NO_TEXT_DELAY);
+    if gb.r8(crate::ram::W_MENU_ITEM_TO_SWAP) != 0 {
+        gb.port
+            .log("[R21] zamiana kolejności Pokémonów w menu drużyny — kolejny etap");
+    }
+    gb.hram.tile_animations = tile_animations;
+    if keys & crate::hw::PAD_B != 0 || gb.wram.party_count == 0 {
+        return Ok(false);
+    }
+    let which = gb.wram.current_menu_item;
+    gb.wram.which_pokemon = which;
+    let species = gb.r8(crate::ram::W_PARTY_SPECIES.wrapping_add(u16::from(which)));
+    gb.wram.cur_party_species = species;
+    gb.w8(crate::ram::W_BATTLE_MON_SPECIES2, species);
+    Ok(true)
 }

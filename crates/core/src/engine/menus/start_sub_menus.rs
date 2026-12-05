@@ -15,7 +15,7 @@ use crate::mem::Gb;
 /// `LoadScreenTilesFromBuffer2`, `LoadTextBoxTilePatterns`, `UpdateSprites`).
 ///
 /// # Uproszczenia
-/// `POKéDEX`, `POKéMON` z drużyną, ITEM, karta trenera i SAVE — kolejne etapy (R8, R22): tu komunikat w konsoli
+/// `POKéDEX`, `POKéMON` z drużyną, ITEM, karta trenera i SAVE — kolejne etapy (R20–R24): tu komunikat w konsoli
 /// i powrót do menu (na Game Boyu otworzyłyby się ich ekrany).
 ///
 /// # Errors
@@ -37,8 +37,18 @@ pub async fn start_sub_menu(gb: &mut Gb, item: u8) -> GameResult {
                 .get(usize::from(item))
                 .copied()
                 .unwrap_or("?");
-            gb.port.log(&format!("[MENU] {name} — kolejny etap (R8/R22)"));
+            gb.port.log(&format!("[MENU] {name} — kolejny etap (R20–R24)"));
         }
     }
     Ok(())
+}
+
+/// Zastępuje spacjami 6 miejsc kursora menu drużyny w kolumnie 0 (wiersze 1, 3, …, 11).
+///
+/// # Źródło asm
+/// `engine/menus/start_sub_menus.asm` → `ErasePartyMenuCursors`.
+pub fn erase_party_menu_cursors(gb: &mut Gb) {
+    for row in 0..6_u8 {
+        crate::home::text::poke(gb, crate::home::text::coord(0, 1 + row * 2), crate::hw::ch::SPACE);
+    }
 }

@@ -96,13 +96,23 @@ async fn calc_level_from_experience(gb: &mut Gb, growth: u8, exp: u32) -> u8 {
         let level_ok = crate::home::update_sprites::oracle(gb)
             .is_none_or(|(_, _, regs)| regs.is_none_or(|(_, de, _)| de.to_be_bytes()[0] == d));
         if level_ok {
+            // ETAP R19: także `Bankswitch` w `callfar` mnożenia (HL w `GrowthRateTable`).
+            work_vblank_at_hl_in(gb, "Bankswitch", ROM, false).await;
             work_vblank_at_hl_in(gb, "CalcDSquared", ROM, false).await;
             work_vblank_at_hl_in(gb, "_Multiply", ROM, false).await;
         }
         // ETAP R16 (D78): `_Divide` nadpisuje D — VBlank w pierwszym dzieleniu po poprzednim (dopasowanie zachłanne
         // podciągu: kolejne wyrocznie z D i tak wyrównują miejsce, a liczba VBlanków się zgadza).
         work_vblank_at_hl_in(gb, "_Divide", ROM, odd).await;
-        if calc_experience(gb, growth, d) > exp || d == 0xFF {
+        let needed = calc_experience(gb, growth, d);
+        // ETAP R19: VBlank także w porównaniu z `wLoadedMonExp` po `CalcExperience` (rejestr D = poziom; w testach
+        // z wyroczni `# pc`, w grze bez).
+        let compare = crate::home::update_sprites::oracle(gb)
+            .is_some_and(|(_, _, regs)| regs.is_some_and(|(_, de, _)| de.to_be_bytes()[0] == d));
+        if compare {
+            crate::home::update_sprites::work_vblank_at(gb, "CalcLevelFromExperience", false).await;
+        }
+        if needed > exp || d == 0xFF {
             return d.wrapping_sub(1);
         }
     }
@@ -183,6 +193,9 @@ pub async fn gain_experience(gb: &mut Gb) -> GameResult {
             let value = u32::from(gb.r16be(at)) + u32::from(gb.r8(W_ENEMY_MON_BASE_STATS + i));
             gb.w16be(at, u16::try_from(value).unwrap_or(0xFFFF));
         }
+        // ETAP R19: przy dwóch Pokémonach (`DivideExpDataByNumMonsGainingExp`) VBlank wypada już w dzieleniu EXP przez 7
+        // (w testach z wyroczni `# pc`, w grze bez).
+        crate::home::update_sprites::work_vblank_at(gb, "_Divide", false).await;
         let mut exp = u32::from(gb.r8(W_ENEMY_MON_BASE_EXP)) * u32::from(gb.r8(W_ENEMY_MON_LEVEL)) / 7;
         let boost = |v: u32| (v & 0xFFFF) + ((v & 0xFFFF) >> 1);
         let traded = gb.r16be(mon + MON_OTID) != gb.r16be(W_PLAYER_ID);

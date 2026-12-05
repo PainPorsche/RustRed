@@ -18,7 +18,7 @@ const CHECK_SGB_FRAMES_POLLING_ON: u8 = 8;
 /// Port odtwarza DMG: `CheckSGB` zwraca „nie SGB”, więc obramowanie i palety SGB nie są wysyłane.
 ///
 /// # Uproszczenia
-/// Gałąź SGB (`PrepareSuperNintendoVRAMTransfer`, `CopyGfxToSuperNintendoVRAM`) — opcja #25 w R22.
+/// Gałąź SGB (`PrepareSuperNintendoVRAMTransfer`, `CopyGfxToSuperNintendoVRAM`) — opcja #25 w R24.
 pub async fn load_sgb(gb: &mut Gb) {
     gb.wram.on_sgb = 0;
     check_sgb(gb).await;
@@ -44,5 +44,37 @@ async fn check_sgb(gb: &mut Gb) {
     gb.hram.disable_joypad_polling = 0;
     for _ in 0..CHECK_SGB_FRAMES_POLLING_ON {
         vblank_interrupt(gb).await;
+    }
+}
+
+/// `ATTR_BLK_DATA` pakietu `BlkPacket_PartyMenu`: (sterowanie, palety wewnątrz / na brzegu / na zewnątrz, x1, y1,
+/// x2, y2), jak w `data/sgb/sgb_packets.asm`.
+const PARTY_MENU_BLK_DATA: [(u8, [u8; 3], [u8; 4]); 7] = [
+    (0b110, [0, 0, 1], [1, 0, 2, 12]),
+    (0b010, [0, 0, 0], [5, 1, 11, 1]),
+    (0b010, [0, 0, 0], [5, 3, 11, 3]),
+    (0b010, [0, 0, 0], [5, 5, 11, 5]),
+    (0b010, [0, 0, 0], [5, 7, 11, 7]),
+    (0b010, [0, 0, 0], [5, 9, 11, 9]),
+    (0b010, [0, 0, 0], [5, 11, 11, 11]),
+];
+
+/// Kopiuje pakiet `ATTR_BLK` menu drużyny ($30 bajtów) do `wPartyMenuBlkPacket` — także na Game Boyu bez Super Game
+/// Boya (kopia jest bezwarunkowa).
+///
+/// # Źródło asm
+/// `engine/gfx/palettes.asm` → `InitPartyMenuBlkPacket`; `data/sgb/sgb_packets.asm` → `BlkPacket_PartyMenu`
+/// (`ATTR_BLK 7`: bajt `$04 << 3 | 3`, liczba bloków; `ATTR_BLK_DATA`: sterowanie, palety `p0 | p1 << 2 | p2 << 4`,
+/// współrzędne; `ds 4`).
+pub fn init_party_menu_blk_packet(gb: &mut Gb) {
+    let mut bytes = vec![(0x04 << 3) | 3, 7];
+    for (control, [p0, p1, p2], corners) in PARTY_MENU_BLK_DATA {
+        bytes.push(control);
+        bytes.push(p0 | p1 << 2 | p2 << 4);
+        bytes.extend_from_slice(&corners);
+    }
+    bytes.resize(0x30, 0);
+    for (i, byte) in (0..).zip(bytes) {
+        gb.w8(crate::ram::W_PARTY_MENU_BLK_PACKET.wrapping_add(i), byte);
     }
 }

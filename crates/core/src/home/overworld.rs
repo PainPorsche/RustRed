@@ -469,6 +469,9 @@ async fn battle_occurred(gb: &mut Gb) -> GameResult<Next> {
             return Ok(Next::EnterMap);
         }
     }
+    // ETAP R19: po długim końcu walki (doświadczenie dla dwóch Pokémonów) VBlank wypada przed `DelayFrames`
+    // (`.noFaintCheck`; w testach z wyroczni `# pc`, w grze bez).
+    crate::home::update_sprites::work_vblank_at(gb, "OverworldLoopLessDelay", false).await;
     crate::home::delay::delay_frames(gb, 10).await;
     Ok(Next::EnterMap)
 }

@@ -19,19 +19,19 @@ use crate::ram::{
 /// `engine/battle/common_text.asm` → `PrintBeginningBattleText` (`.notPokemonTower`, `.wildBattle`, `.done`).
 ///
 /// # Uproszczenia
-/// Duch w Pokémon Tower (`.pokemonTower`) i walka z trenerem — etapy R20–R23 (zapis w konsoli).
+/// Duch w Pokémon Tower (`.pokemonTower`) i walka z trenerem — etapy R22–R25 (zapis w konsoli).
 ///
 /// # Errors
 /// Soft reset w tekście.
 pub async fn print_beginning_battle_text(gb: &mut Gb) -> GameResult {
     if gb.r8(W_IS_IN_BATTLE) != 1 {
         gb.port
-            .log("[R20] tekst początku walki z trenerem — kolejny etap");
+            .log("[R22] tekst początku walki z trenerem — kolejny etap");
         return Ok(());
     }
     let map = gb.wram.cur_map;
     if (POKEMON_TOWER_3F..=POKEMON_TOWER_7F).contains(&map) {
-        gb.port.log("[R23] duch w Pokémon Tower — kolejny etap");
+        gb.port.log("[R25] duch w Pokémon Tower — kolejny etap");
     }
     let species = gb.r8(W_ENEMY_MON_SPECIES2);
     play_cry_in_battle(gb, species, false).await;
@@ -80,4 +80,38 @@ pub async fn print_send_out_mon_message(gb: &mut Gb) -> GameResult {
     crate::home::update_sprites::update_sprites_split(gb).await;
     crate::home::palettes::delay3(gb).await;
     crate::home::text::print_text_no_creating_text_box(gb, src).await
+}
+
+/// „X enough! / Come back! / OK! / good!” przy zmianie Pokémona, zależnie od procentu HP straconego przez
+/// przeciwnika od ostatniego wypuszczenia.
+///
+/// # Źródło asm
+/// `engine/battle/common_text.asm` → `RetreatMon`, `PlayerMon2Text` (`text_asm`: (`wLastSwitchInEnemyMonHP` −
+/// HP) × 25 / (maks. HP / 4); 0 — `EnoughText`, < 30 — `ComeBackText`, < 70 — `OKExclamationText`, reszta —
+/// `GoodText`; po trzech pierwszych dalej `ComeBackText`).
+///
+/// # Zgodność ze sprzętem
+/// Różnica liczona jest w 16 bitach z przeniesieniem (przy HP większym niż przy wypuszczeniu — wartość
+/// przekręcona, jak w oryginale); wynik to najmłodszy bajt ilorazu.
+///
+/// # Uproszczenia
+/// Najstarszy bajt `hMultiplicand` (w asm pozostałość po poprzednim mnożeniu) przyjęty jako 0; dzielenie przez 0
+/// (maks. HP < 4) daje 0.
+///
+/// # Errors
+/// Soft reset w tekście.
+pub async fn retreat_mon(gb: &mut Gb) -> GameResult {
+    let lost = gb
+        .r16be(W_LAST_SWITCH_IN_ENEMY_MON_HP)
+        .wrapping_sub(gb.r16be(W_ENEMY_MON_HP));
+    let divisor = u32::from((gb.r16be(W_ENEMY_MON_MAX_HP) >> 2) & 0xFF);
+    let percent = (u32::from(lost) * 25).checked_div(divisor).unwrap_or(0) & 0xFF;
+    let parts: &[&str] = match percent {
+        0 => &["_PlayerMon2Text", "_EnoughText", "_ComeBackText"],
+        1..30 => &["_PlayerMon2Text", "_ComeBackText"],
+        30..70 => &["_PlayerMon2Text", "_OKExclamationText", "_ComeBackText"],
+        _ => &["_PlayerMon2Text", "_GoodText", "_ComeBackText"],
+    };
+    let src = far_text(gb, parts);
+    print_text(gb, src).await
 }

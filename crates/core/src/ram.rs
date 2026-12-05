@@ -378,6 +378,22 @@ pub const W_BATTLE_STATUS_DATA_END: u16 = 0xD078;
 pub const W_ESCAPED_FROM_BATTLE: u16 = 0xD078;
 /// `wAnimationID` ($D07C).
 pub const W_ANIMATION_ID: u16 = 0xD07C;
+/// `wPartyMon1Speed` ($D193; ETAP R19).
+pub const W_PARTY_MON1_SPEED: u16 = 0xD193;
+/// `wPartyMenuBlkPacket` ($CF2E, $30 bajtów; ETAP R19).
+pub const W_PARTY_MENU_BLK_PACKET: u16 = 0xCF2E;
+/// `wPartyMons` ($D16B, 6 × 44 bajty; ETAP R19).
+pub const W_PARTY_MONS: u16 = 0xD16B;
+/// `wPartySpecies` ($D164; ETAP R19).
+pub const W_PARTY_SPECIES: u16 = 0xD164;
+/// `wPartyMenuHPBarColors` ($CF1F, 6 bajtów; ETAP R19).
+pub const W_PARTY_MENU_HP_BAR_COLORS: u16 = 0xCF1F;
+/// `wWhichPartyMenuHPBar` ($CF2D; ETAP R19).
+pub const W_WHICH_PARTY_MENU_HP_BAR: u16 = 0xCF2D;
+/// `wOAMBaseTile` ($CD5B; ETAP R19).
+pub const W_OAM_BASE_TILE: u16 = 0xCD5B;
+/// `hPartyMonIndex` ($FF8C; ETAP R19).
+pub const H_PARTY_MON_INDEX: u16 = 0xFF8C;
 /// `wPartyMenuTypeOrMessageID` ($D07D).
 pub const W_PARTY_MENU_TYPE_OR_MESSAGE_ID: u16 = 0xD07D;
 /// `wLowHealthAlarm` ($D083).
@@ -936,6 +952,15 @@ pub const LABELS: &[(&str, u16)] = &[
     ("wEscapedFromBattle", W_ESCAPED_FROM_BATTLE),
     ("wAnimationID", W_ANIMATION_ID),
     ("wPartyMenuTypeOrMessageID", W_PARTY_MENU_TYPE_OR_MESSAGE_ID),
+    ("wPartySpecies", W_PARTY_SPECIES),
+    ("wPartyMons", W_PARTY_MONS),
+    ("wPartyMenuBlkPacket", W_PARTY_MENU_BLK_PACKET),
+    ("wPartyMon1Speed", W_PARTY_MON1_SPEED),
+    ("wPartyMenuHPBarColors", W_PARTY_MENU_HP_BAR_COLORS),
+    ("wWhichPartyMenuHPBar", W_WHICH_PARTY_MENU_HP_BAR),
+    ("wOAMBaseTile", W_OAM_BASE_TILE),
+    ("wMonDataLocation", W_MON_DATA_LOCATION),
+    ("hPartyMonIndex", H_PARTY_MON_INDEX),
     ("wLowHealthAlarm", W_LOW_HEALTH_ALARM),
     ("wOutwardSpiralTileMapPointer", W_OUTWARD_SPIRAL_TILE_MAP_POINTER),
     (
@@ -1034,7 +1059,6 @@ pub const LABELS: &[(&str, u16)] = &[
     ("wNumMovesMinusOne", W_NUM_MOVES_MINUS_ONE),
     ("wMaxPP", W_MAX_PP),
     ("wBattleMenuCurrentPP", W_BATTLE_MENU_CURRENT_PP),
-    ("wMonDataLocation", W_MON_DATA_LOCATION),
     ("wMoveType", W_MOVE_TYPE),
     ("wHPBarOldHP", W_HP_BAR_OLD_HP),
     ("wHPBarNewHP", W_HP_BAR_NEW_HP),
