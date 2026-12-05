@@ -52,6 +52,8 @@ pub enum Odcinek {
     AnimacjaAtaku,
     /// `UpdateHPBar2`: opadanie albo wzrost paska HP (#27 — 4×, #29 — A pomija).
     PasekHp,
+    /// `…CheckIfFlyOrChargeEffect`: 30 klatek po „X used Y!”, gdy ruch chybił (#29 — A pomija).
+    PauzaPoRuchu,
     /// `WaitForTextScrollButtonPress` w walce (#27: po pauzie przyspieszacz sam naciska A).
     CzekanieNaPrzycisk,
 }

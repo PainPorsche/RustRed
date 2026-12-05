@@ -1291,8 +1291,10 @@ async fn execute_move_tail(gb: &mut Gb, enemy: bool, entry: Resume) -> GameResul
                 reshow_substitute_anim(gb).await;
             }
         } else {
-            // PlayerCheckIfFlyOrChargeEffect
+            // PlayerCheckIfFlyOrChargeEffect; PORSCHE (D82): znacznik dla #29 — pamięci gry nie zmienia.
+            let poprzedni = gb.port.zacznij_odcinek(crate::port::Odcinek::PauzaPoRuchu);
             delay_frames(gb, 30).await;
+            gb.port.zakoncz_odcinek(poprzedni);
             if effect == FLY_EFFECT || effect == CHARGE_EFFECT {
                 gb.w8(W_ANIMATION_TYPE, 0);
                 play_move_animation(gb, STATUS_AFFECTED_ANIM).await;

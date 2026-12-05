@@ -52,7 +52,7 @@ impl Przyspieszacz {
         let (odcinek, numer) = port.odcinek();
         let przyspieszany = matches!(
             odcinek,
-            Odcinek::PrzejscieDoWalki | Odcinek::AnimacjaAtaku | Odcinek::PasekHp
+            Odcinek::PrzejscieDoWalki | Odcinek::AnimacjaAtaku | Odcinek::PasekHp | Odcinek::PauzaPoRuchu
         );
         if porsche.a_pomija && przyspieszany && fizyczne & PAD_A != 0 {
             self.pominiety = Some(numer);
@@ -114,6 +114,7 @@ mod tests {
             Odcinek::PrzejscieDoWalki,
             Odcinek::AnimacjaAtaku,
             Odcinek::PasekHp,
+            Odcinek::PauzaPoRuchu,
             Odcinek::CzekanieNaPrzycisk,
         ] {
             let poprzedni = port.zacznij_odcinek(odcinek);
@@ -178,6 +179,26 @@ mod tests {
         assert_eq!(p.przyciski(&port, porsche, PAD_A), 0);
         assert_eq!(p.przyciski(&port, porsche, 0), 0);
         assert_eq!(p.przyciski(&port, porsche, PAD_A), PAD_A);
+    }
+
+    #[test]
+    fn a_pomija_pauze_po_chybionym_ruchu() {
+        let port = HostPort::new();
+        let mut p = Przyspieszacz::new();
+        let porsche = Porsche::PORSCHE;
+        let poprzedni = port.zacznij_odcinek(Odcinek::PauzaPoRuchu);
+        // Bez A pauza trwa jak na GB (30 klatek, tempo 1×).
+        assert_eq!(p.przyciski(&port, porsche, 0), 0);
+        assert_eq!(p.mnoznik(&port, porsche), 1);
+        assert_eq!(p.przyciski(&port, porsche, PAD_A), 0);
+        assert_eq!(p.mnoznik(&port, porsche), POMIJANIE);
+        port.zakoncz_odcinek(poprzedni);
+        assert_eq!(p.mnoznik(&port, porsche), 1);
+        // W PAIN A trafia do gry, a pauza ma tempo GB.
+        let mut q = Przyspieszacz::new();
+        port.zacznij_odcinek(Odcinek::PauzaPoRuchu);
+        assert_eq!(q.przyciski(&port, Porsche::PAIN, PAD_A), PAD_A);
+        assert_eq!(q.mnoznik(&port, Porsche::PAIN), 1);
     }
 
     #[test]

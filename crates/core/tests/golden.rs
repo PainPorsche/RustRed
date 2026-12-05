@@ -78,6 +78,8 @@ struct PomiarPorsche {
     animacja: u64,
     /// Klatki w odcinku paska HP.
     pasek: u64,
+    /// Klatki w odcinku pauzy po chybionym ruchu.
+    pauza: u64,
     /// Klatki liczone z mnożnikiem pomijania (#29).
     pominiete: u64,
 }
@@ -89,6 +91,7 @@ impl PomiarPorsche {
         match odcinek {
             Odcinek::AnimacjaAtaku => self.animacja += 1,
             Odcinek::PasekHp => self.pasek += 1,
+            Odcinek::PauzaPoRuchu => self.pauza += 1,
             _ => {}
         }
         if mnoznik == rustred_core::porsche::POMIJANIE {
@@ -181,7 +184,10 @@ fn run_port_with(
             if let Some((ustawienia, a)) = porsche {
                 port.set_porsche(ustawienia);
                 let odcinek = port.odcinek().0;
-                if a && matches!(odcinek, Odcinek::AnimacjaAtaku | Odcinek::PasekHp) {
+                if a && matches!(
+                    odcinek,
+                    Odcinek::AnimacjaAtaku | Odcinek::PasekHp | Odcinek::PauzaPoRuchu
+                ) {
                     wejscie |= PAD_A;
                 }
                 wejscie = przyspieszacz.przyciski(&port, ustawienia, wejscie);
@@ -911,8 +917,8 @@ fn porsche_animacje_4x_ta_sama_pamiec_krotszy_czas() {
     assert_eq!(pomiar.czas, klatki * 64 - pomiar.animacja * 48);
 }
 
-/// #29 (ETAP R18): A trzymane w animacjach i przy pasku HP pomija je (mnożnik 64), ale nie trafia do gry —
-/// pamięć gry klatka w klatkę jak w emulatorze bez A.
+/// #29 (ETAP R18): A trzymane w animacjach, przy pasku HP i w pauzie po chybionym ruchu pomija je (mnożnik 64),
+/// ale nie trafia do gry — pamięć gry klatka w klatkę jak w emulatorze bez A.
 #[test]
 fn porsche_a_pomija_animacje_i_pasek_bez_zmiany_pamieci() {
     let Some(pomiar) = check_porsche(
@@ -923,7 +929,8 @@ fn porsche_a_pomija_animacje_i_pasek_bez_zmiany_pamieci() {
         return;
     };
     assert!(pomiar.animacja > 0 && pomiar.pasek > 0);
-    assert_eq!(pomiar.pominiete, pomiar.animacja + pomiar.pasek);
+    assert_eq!(pomiar.pauza, 30, "jeden chybiony ruch: pauza po „X used Y!”");
+    assert_eq!(pomiar.pominiete, pomiar.animacja + pomiar.pasek + pomiar.pauza);
 }
 
 /// Stan ze `start walka` trace'u `dziki_ucieczka` bez wyroczni (gra jak w launcherze) i prośba #16 „Dzika walka”.
