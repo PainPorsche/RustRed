@@ -39,7 +39,8 @@ i menu drużyny z menu START · R22 trenerzy · R23 paczka, Pokédex, mama · R2
 | 44 dotychczasowe golden trace'y i 3 testy `porsche_*` | zgodne bez zmian | lokalnie |
 | `cargo test --workspace` z `POKERED_DIR` | **253 testy, 0 nieudanych** (w tym 50 golden) | lokalnie |
 | `cargo test --workspace` na czystym klonie pokered (`3c81434`) | **253 testy, 0 nieudanych** | lokalnie |
-| clippy (z cechami i bez), rustdoc `-D warnings`, fmt, `cargo deny`, `cargo audit`, gitleaks | bez uwag | lokalnie |
+| clippy (z cechami i bez), rustdoc `-D warnings`, fmt, `cargo deny`, `cargo audit` | bez uwag | lokalnie |
+| gitleaks (hook pre-commit) | 1 fałszywy alarm `generic-api-key` (etykieta asm w rustdoc) — zdanie przeredagowane, bez wyjątku w konfiguracji; potem bez uwag | lokalnie |
 | Gra w oknie launchera z dwoma Pokémonami | — | nie uruchomiono (w grze nie da się jeszcze złapać drugiego — R20) |
 | CI | — | nie uruchomiono (commity lokalne) |
 
@@ -52,6 +53,10 @@ i menu drużyny z menu START · R22 trenerzy · R23 paczka, Pokédex, mama · R2
 - Najstarszy bajt `hMultiplicand` w `PlayerMon2Text` przyjęty jako 0 (w oryginale pozostałość po poprzednim mnożeniu).
 - Zamiana kolejności (`wMenuItemToSwap`), menu TM/HM i kamieni, komunikaty użycia przedmiotów — R20/R21.
 - Skrypty trace'ów wciskają A zaraz po ▼ (D75): przy dłuższym czekaniu model migania ▼ rozjeżdża się o klatkę.
+
+## Wydanie
+
+Decyzja właściciela (2026-12-05): podział D83 zostaje, wydań nie łączymy — R19 to osobne wydanie v0.13.0 (na prośbę).
 
 ## Bezpieczeństwo
 
