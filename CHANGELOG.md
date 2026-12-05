@@ -6,6 +6,8 @@
 
 ### [Unreleased]
 
+### [0.13.0] - 2026-12-05
+
 #### Dodano
 - ETAP R19: drużyna w walce — `PkMn` otwiera menu drużyny (ikony z animacją zależną od paska HP, paski HP, poziomy,
   „FNT”), podmenu SWITCH / STATS / CANCEL, zmiana Pokémona („X enough! / OK! / good! Come back!”, zmniejszanie
@@ -333,6 +335,8 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 ## Wersja ENG
 
 ### [Unreleased]
+
+### [0.13.0] - 2026-12-05
 
 #### Added
 - STAGE R19: the party in battle — `PkMn` opens the party menu (icons animated by HP-bar colour, HP bars, levels,

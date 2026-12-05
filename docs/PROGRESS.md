@@ -1,6 +1,6 @@
 # RustRed — postęp i zasady pracy (przekazanie do nowej sesji)
 
-Stan na 2026-12-05 (po R19 — niewydany; wydanie v0.12.0 z R18; wcześniej v0.11.0 — R17, v0.10.0 — R16, v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13,
+Stan na 2026-12-05 (po R19, wydanie v0.13.0 z R19; wcześniej v0.12.0 — R18, v0.11.0 — R17, v0.10.0 — R16, v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13,
 v0.6.0 — R12, v0.5.0 — R11, v0.4.x — R9, R10, procesy D71 i D72). Plan kroków ze statusami: [PLAN.md](PLAN.md).
 Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered → 253 testy, 0 nieudanych; clippy
 (z cechami i bez), rustdoc, fmt, `cargo deny`, `cargo audit`, gitleaks bez uwag.
@@ -9,13 +9,12 @@ Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered
 
 **ETAP R19 (drużyna w walce) jest UKOŃCZONY**: kod `c606ad9`, raport [etapy/ETAP-R19.md](etapy/ETAP-R19.md);
 253 testy, 47 golden (nowe `dziki_druzyna` 4695, `dziki_nastepny` 3840, `dziki_nastepny_ucieczka` 2418 klatek); D83
-(podział: R20 torba i łapanie, R21 ekran statusu i drużyna z menu START, R22–R25 dalsze kroki). Niewydany.
+(podział: R20 torba i łapanie, R21 ekran statusu i drużyna z menu START, R22–R25 dalsze kroki). Wydane jako v0.13.0.
 Następny krok: **R20 — torba i łapanie**.
 
 **ETAP R18 (przyspieszacze PORSCHE) jest UKOŃCZONY**: kod `89291fb`, raport [etapy/ETAP-R18.md](etapy/ETAP-R18.md);
 250 testów, 44 golden bez zmian; D82 (przyspieszacz zmienia czas rzeczywisty, nie liczbę klatek: silnik oznacza
 odcinki w `HostPort`, host `porsche::Przyspieszacz` liczy 2×/4×/64× i podaje przyciski). Wydane jako v0.12.0.
-Wydane jako v0.12.0.
 
 **ETAP R17 (animacje ataków) jest UKOŃCZONY**: kod `7d86145`, raport [etapy/ETAP-R17.md](etapy/ETAP-R17.md);
 238 testów, 44 golden (nowe `dziki_animacje` 2081, `dziki_animacje_efekty` 3502, `dziki_animacje_ekran` 3275,
