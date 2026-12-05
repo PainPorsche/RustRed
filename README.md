@@ -26,7 +26,8 @@ RustRed zastępuje projekt PyRed [Hardware] (Python), który służy tylko jako 
 > z efektami specjalnymi i czasem dźwięków liczonym z danych pokered (R17), a przegrana kończy się jak w oryginale
 > (R10). W trybie PORSCHE walki przyspieszają (R18): tekst sam przechodzi dalej, animacje 4×, A pomija przejście,
 > animacje i pasek HP — przyspieszany jest tylko czas, więc pamięć gry zostaje jak w PAIN. W walce działa menu
-> drużyny: zmiana Pokémona i wybór następnego po omdleniu (R19); torba, łapanie i trenerzy to kolejne etapy. Plan:
+> drużyny: zmiana Pokémona i wybór następnego po omdleniu (R19), a torba z lekami (R20): mikstury z paskiem HP
+> w menu drużyny, leki na statusy, REVIVE; łapanie i trenerzy to kolejne etapy. Plan:
 > [docs/PLAN.md](docs/PLAN.md).
 
 ### Funkcje
@@ -110,12 +111,13 @@ porównującymi pamięć z emulatorem klatka po klatce.
 | R17 | Animacje ataków 1:1: efekty specjalne (błyski, potrząsanie, przesuwanie obrazka, falujący ekran), dźwięki ruchów jako czas | ✅ 2026-12-04 (v0.11.0) |
 | R18 | Przyspieszacze PORSCHE: szybkie walki, animacje 4×, A pomija przejście, animacje i pasek HP | ✅ 2026-12-05 (v0.12.0) |
 | R19 | Drużyna w walce: menu drużyny (PkMn), zmiana Pokémona, wybór następnego po omdleniu | ✅ 2026-12-05 (v0.13.0) |
-| R20 | Torba w walce, Poké Ball i łapanie, przezwisko, wpis do Pokédexu, mikstury | planowany |
-| R21 | Ekran statusu (STATS) i menu drużyny z menu START | planowany |
-| R22 | Trenerzy i rywal (`CheckTrainerSight`); w launcherze „Następny przeciwnik” | planowany |
-| R23 | Paczka z Viridian, Pokédex, leczenie u mamy | planowany |
-| R24 | Prawdziwe pliki `.sav`: Zapisz, Wczytaj, CONTINUE (walidacja); zapamiętywanie ustawień launchera | planowany |
-| R25 | Pełny launcher: kolejka kroków gry, Walkthrough, nakładka F1, edytor save'ów, osobne okno, jakość PAIN / BEST | planowany |
+| R20 | Torba w walce: lista przedmiotów (przewijanie, SELECT), mikstury z paskiem HP w menu drużyny, leki na statusy, REVIVE | ✅ 2026-12-05 |
+| R21 | Poké Ball i łapanie, przezwisko, wpis do Pokédexu, drużyna albo PC | planowany |
+| R22 | Ekran statusu (STATS), menu drużyny i torba z menu START | planowany |
+| R23 | Trenerzy i rywal (`CheckTrainerSight`); w launcherze „Następny przeciwnik” | planowany |
+| R24 | Paczka z Viridian, Pokédex, leczenie u mamy | planowany |
+| R25 | Prawdziwe pliki `.sav`: Zapisz, Wczytaj, CONTINUE (walidacja); zapamiętywanie ustawień launchera | planowany |
+| R26 | Pełny launcher: kolejka kroków gry, Walkthrough, nakładka F1, edytor save'ów, osobne okno, jakość PAIN / BEST | planowany |
 | RB | Wybór wersji Red / Blue (zadanie dodatkowe) | planowany |
 
 ### Instalacja
@@ -245,8 +247,9 @@ RustRed replaces the PyRed [Hardware] project (Python), which serves only as an 
 > BATTLE ANIMATION ON, including special effects and sound timing computed from pokered data (R17), and losing ends as
 > in the original (R10). In PORSCHE mode battles are faster (R18): text advances by itself, animations run 4×, A skips
 > the transition, animations and the HP bar — only time is sped up, so game memory stays as in PAIN. The party menu
-> works in battle: switching Pokémon and choosing the next one after fainting (R19); the bag, catching and trainers
-> are the next stages.
+> works in battle: switching Pokémon and choosing the next one after fainting (R19), and so does the bag with
+> medicine (R20): potions with the HP bar in the party menu, status cures, REVIVE; catching and trainers are the next
+> stages.
 > Plan (Polish): [docs/PLAN.md](docs/PLAN.md).
 
 ### Features
@@ -330,12 +333,13 @@ compare memory with an emulator frame by frame.
 | R17 | 1:1 attack animations: special effects (flashes, shaking, sliding pictures, wavy screen), move sounds as timing | ✅ 2026-12-04 (v0.11.0) |
 | R18 | PORSCHE speed-ups: quick battles, 4× animations, A skips transitions, animations and the HP bar | ✅ 2026-12-05 (v0.12.0) |
 | R19 | Party in battle: party menu (PkMn), switching Pokémon, choosing the next one after fainting | ✅ 2026-12-05 (v0.13.0) |
-| R20 | Bag in battle, Poké Ball and catching, nickname, Pokédex entry, potions | planned |
-| R21 | Status screen (STATS) and the party menu from the START menu | planned |
-| R22 | Trainers and the rival (`CheckTrainerSight`); “Next opponent” in the launcher | planned |
-| R23 | The Viridian parcel, Pokédex, healing at mom's | planned |
-| R24 | Real `.sav` files: Save, Load, CONTINUE (validated); remembered launcher settings | planned |
-| R25 | Full launcher: game-steps queue, Walkthrough, F1 overlay, save editor, separate window, PAIN / BEST quality | planned |
+| R20 | Bag in battle: item list (scrolling, SELECT), potions with the HP bar in the party menu, status cures, REVIVE | ✅ 2026-12-05 |
+| R21 | Poké Ball and catching, nickname, Pokédex entry, party or PC | planned |
+| R22 | Status screen (STATS), the party menu and the bag from the START menu | planned |
+| R23 | Trainers and the rival (`CheckTrainerSight`); “Next opponent” in the launcher | planned |
+| R24 | The Viridian parcel, Pokédex, healing at mom's | planned |
+| R25 | Real `.sav` files: Save, Load, CONTINUE (validated); remembered launcher settings | planned |
+| R26 | Full launcher: game-steps queue, Walkthrough, F1 overlay, save editor, separate window, PAIN / BEST quality | planned |
 | RB | Choosing the Red / Blue version (additional task) | planned |
 
 ### Installation

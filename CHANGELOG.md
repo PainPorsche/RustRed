@@ -6,6 +6,18 @@
 
 ### [Unreleased]
 
+#### Dodano
+- ETAP R20: torba w walce — `ITEM` otwiera listę przedmiotów (ilości „×NN”, przedmioty kluczowe bez ilości,
+  przewijanie ze strzałką ▼, CANCEL, zamiana i łączenie pozycji klawiszem SELECT), a leki działają jak w oryginale:
+  mikstury, napoje i FULL RESTORE z paskiem HP rosnącym w menu drużyny („Use item on which #MON?”, „X recovered by
+  N!”), leki na statusy („was cured of poison!” i inne), REVIVE i MAX REVIVE dla omdlałych, „It won't have any
+  effect.”; użycie zabiera turę i rusza się przeciwnik. Klatka w klatkę: dwa nowe golden trace'y. Opis:
+  [docs/etapy/ETAP-R20.md](docs/etapy/ETAP-R20.md).
+
+#### Zmieniono
+- Plan (D84): dawny krok „torba i łapanie” podzielony — R20 torba i leki, R21 Poké Ball i łapanie; ekran statusu
+  i menu START to R22, dalsze kroki o jeden numer wyżej (R23–R26).
+
 ### [0.13.0] - 2026-12-05
 
 #### Dodano
@@ -335,6 +347,18 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 ## Wersja ENG
 
 ### [Unreleased]
+
+#### Added
+- STAGE R20: the bag in battle — `ITEM` opens the item list (“×NN” quantities, key items without one, scrolling with
+  the ▼ arrow, CANCEL, swapping and merging entries with SELECT), and medicine works as in the original: potions,
+  drinks and FULL RESTORE with the HP bar filling up in the party menu (“Use item on which #MON?”, “X recovered by
+  N!”), status cures (“was cured of poison!” and others), REVIVE and MAX REVIVE for fainted Pokémon, “It won't have
+  any effect.”; using an item takes the turn and the enemy moves. Frame by frame: two new golden traces. Details:
+  [docs/etapy/ETAP-R20.md](docs/etapy/ETAP-R20.md).
+
+#### Changed
+- Plan (D84): the former “bag and catching” step is split — R20 bag and medicine, R21 Poké Ball and catching; the
+  status screen and the START menu become R22, later steps move one number up (R23–R26).
 
 ### [0.13.0] - 2026-12-05
 
