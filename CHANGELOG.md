@@ -6,6 +6,8 @@
 
 ### [Unreleased]
 
+### [0.12.0] - 2026-12-05
+
 #### Dodano
 - ETAP R18: przyspieszacze trybu PORSCHE w walce, każdy osobno w Ustawieniach — **Szybkie walki** (tekst w walce bez
   opóźnienia i sam przechodzi dalej po krótkiej pauzie, przejście do walki 2×, pasek HP 4×), **przyspieszenie
@@ -320,6 +322,8 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 ## Wersja ENG
 
 ### [Unreleased]
+
+### [0.12.0] - 2026-12-05
 
 #### Added
 - Stage R18: PORSCHE battle speed-ups, each toggled separately in Settings — **Quick battles** (battle text without
