@@ -6,6 +6,17 @@
 
 ### [Unreleased]
 
+#### Dodano
+- ETAP R19: drużyna w walce — `PkMn` otwiera menu drużyny (ikony z animacją zależną od paska HP, paski HP, poziomy,
+  „FNT”), podmenu SWITCH / STATS / CANCEL, zmiana Pokémona („X enough! / OK! / good! Come back!”, zmniejszanie
+  obrazka, „Go! Y!”) z turą przeciwnika; po omdleniu „Use next #MON?” — YES otwiera „Bring out which #MON?”
+  (omdlały: „There's no will to fight!”), NO próbuje ucieczki. Doświadczenie dzielone między Pokémony, które walczyły.
+  Klatka w klatkę: trzy nowe golden trace'y. Opis: [docs/etapy/ETAP-R19.md](docs/etapy/ETAP-R19.md).
+
+#### Zmieniono
+- Plan (D83): dawny krok „PKMN, ITEM, łapanie” podzielony — R19 drużyna w walce, R20 torba i łapanie, R21 ekran
+  statusu i menu drużyny z menu START; dalsze kroki o dwa numery wyżej (R22–R25).
+
 ### [0.12.0] - 2026-12-05
 
 #### Dodano
@@ -322,6 +333,17 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 ## Wersja ENG
 
 ### [Unreleased]
+
+#### Added
+- STAGE R19: the party in battle — `PkMn` opens the party menu (icons animated by HP-bar colour, HP bars, levels,
+  “FNT”), the SWITCH / STATS / CANCEL submenu, switching Pokémon (“X enough! / OK! / good! Come back!”, the shrinking
+  picture, “Go! Y!”) followed by the enemy's turn; after fainting, “Use next #MON?” — YES opens “Bring out which
+  #MON?” (a fainted one: “There's no will to fight!”), NO tries to run. Experience is shared between the Pokémon that
+  fought. Frame by frame: three new golden traces. Details: [docs/etapy/ETAP-R19.md](docs/etapy/ETAP-R19.md).
+
+#### Changed
+- Plan (D83): the former “PKMN, ITEM, catching” step is split — R19 party in battle, R20 bag and catching, R21 status
+  screen and the party menu from the START menu; later steps move two numbers up (R22–R25).
 
 ### [0.12.0] - 2026-12-05
 

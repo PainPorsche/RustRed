@@ -1,16 +1,21 @@
 # RustRed — postęp i zasady pracy (przekazanie do nowej sesji)
 
-Stan na 2026-12-05 (po R18, wydanie v0.12.0 z R18; wcześniej v0.11.0 — R17, v0.10.0 — R16, v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13,
+Stan na 2026-12-05 (po R19 — niewydany; wydanie v0.12.0 z R18; wcześniej v0.11.0 — R17, v0.10.0 — R16, v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13,
 v0.6.0 — R12, v0.5.0 — R11, v0.4.x — R9, R10, procesy D71 i D72). Plan kroków ze statusami: [PLAN.md](PLAN.md).
-Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered → 250 testów, 0 nieudanych; clippy
+Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered → 253 testy, 0 nieudanych; clippy
 (z cechami i bez), rustdoc, fmt, `cargo deny`, `cargo audit`, gitleaks bez uwag.
 
 ## Stan
 
+**ETAP R19 (drużyna w walce) jest UKOŃCZONY**: kod `c606ad9`, raport [etapy/ETAP-R19.md](etapy/ETAP-R19.md);
+253 testy, 47 golden (nowe `dziki_druzyna` 4695, `dziki_nastepny` 3840, `dziki_nastepny_ucieczka` 2418 klatek); D83
+(podział: R20 torba i łapanie, R21 ekran statusu i drużyna z menu START, R22–R25 dalsze kroki). Niewydany.
+Następny krok: **R20 — torba i łapanie**.
+
 **ETAP R18 (przyspieszacze PORSCHE) jest UKOŃCZONY**: kod `89291fb`, raport [etapy/ETAP-R18.md](etapy/ETAP-R18.md);
 250 testów, 44 golden bez zmian; D82 (przyspieszacz zmienia czas rzeczywisty, nie liczbę klatek: silnik oznacza
 odcinki w `HostPort`, host `porsche::Przyspieszacz` liczy 2×/4×/64× i podaje przyciski). Wydane jako v0.12.0.
-Następny krok: **R19 — PKMN, ITEM, łapanie** (czeka na „dalej”).
+Wydane jako v0.12.0.
 
 **ETAP R17 (animacje ataków) jest UKOŃCZONY**: kod `7d86145`, raport [etapy/ETAP-R17.md](etapy/ETAP-R17.md);
 238 testów, 44 golden (nowe `dziki_animacje` 2081, `dziki_animacje_efekty` 3502, `dziki_animacje_ekran` 3275,
@@ -72,30 +77,30 @@ Windows/Linux.
 | # | Decyzja | Stan w kodzie | Krok |
 |---|---|---|---|
 | 1 | jeden „Odpal grę”, tylko w panelu bocznym | ✅ pozycja menu, bez skrótu; start od ekranu copyright (R7a) | — |
-| 2, 3 | Zapisz / Wczytaj jako prawdziwy `.sav` | ❌ brak | R22 |
-| 4 | Walkthrough (okno niemodalne) | ❌ brak | R23 |
+| 2, 3 | Zapisz / Wczytaj jako prawdziwy `.sav` | ❌ brak | R24 |
+| 4 | Walkthrough (okno niemodalne) | ❌ brak | R25 |
 | 5 | jeden „Zatrzymaj grę” w panelu | ✅ | — |
 | 6 | „Pauza” / „Graj dalej” | ✅ etykietka pod ekranem | — |
 | 7, 8, 14, 15, 22, 26 | Usuń (Klatka, Wznów/`stan.json`, startery, Ulecz, miasta w menu, PŁYNNE 60) | ✅ nie ma ich; nic nie jest zapisywane po krokach | — |
 | 9 | prędkość ukryta w Ustawieniach, trzymana spacja = 4× | ✅ `Wspolne::predkosc`, `Wspolne::porsche` | — |
-| 10 | osobne okno z tą samą grą | ❌ brak | R23 |
-| 11, 17, 20 | kolejka „Następne kroki gry” + „Następna interakcja” | ❌ brak (wymaga intra i fabuły) | R23 |
+| 10 | osobne okno z tą samą grą | ❌ brak | R25 |
+| 11, 17, 20 | kolejka „Następne kroki gry” + „Następna interakcja” | ❌ brak (wymaga intra i fabuły) | R25 |
 | 12 | powiększenie domyślnie 3×, zmiana w Ustawieniach | ✅ | — |
-| 13 | nakładka debugowania F1 | ❌ brak | R23 |
+| 13 | nakładka debugowania F1 | ❌ brak | R25 |
 | 16 | Dzika walka przez `TryDoWildEncounter` | ✅ etykietka pod ekranem (`tools::force_wild_encounter`; tura do zwycięstwa — R9; statusy — R11; efekty jednoturowe — R12; wieloturowe — R13; kopiujące i nieposłuszeństwo — R14; Transform, Substitute — R15; nauka ruchu i ewolucja — R16) | — |
-| 17+ | „Następny przeciwnik” (trenerzy w lokacji) | ❌ brak | R20 |
+| 17+ | „Następny przeciwnik” (trenerzy w lokacji) | ❌ brak | R22 |
 | 18 | Następny dziki — trawy bieżącej mapy w kółko | ✅ etykietka pod ekranem (`tools::next_grass`) | — |
-| 19, E1–E9 | edytor save'ów | ❌ brak | R23 |
-| 21 | LOKACJE z wyszukiwarką i teleportem | ✅ (220 pozycji, PyRed 221 — niesprawdzone) | R23 (sprawdzenie) |
+| 19, E1–E9 | edytor save'ów | ❌ brak | R25 |
+| 21 | LOKACJE z wyszukiwarką i teleportem | ✅ (220 pozycji, PyRed 221 — niesprawdzone) | R25 (sprawdzenie) |
 | 23 | konsola + Wyczyść, limit linii, czyszczenie znaków sterujących | ✅ limit 500, CWE-150 | — |
 | 24 | Szybki tekst (sam wył., włączany przez PORSCHE) | ✅ Ustawienia → Szybki tekst (`HostPort::set_porsche`) | — |
-| 25 | Jakość PAIN / BEST (dawniej OG / BEST) | ❌ brak | R23 |
+| 25 | Jakość PAIN / BEST (dawniej OG / BEST) | ❌ brak | R25 |
 | 27, 28, 29 | Szybkie walki, animacje 4×, A pomija — część PORSCHE | ✅ Ustawienia: Szybkie walki, przyspieszenie animacji 1×/2×/4×, A pomija (`porsche::Przyspieszacz`, D82) | — |
 | 30 | Wersja Red / Blue (D62, zadanie dodatkowe) | ❌ brak (dziś tylko Red) | RB (przy R9) |
 | — | **przełącznik PAIN \| PORSCHE** (domyślnie PORSCHE) | ✅ okno główne pod opisem (D44); ustawia #24, #27–#29 naraz, przy mieszanych żaden segment (R18) | — |
 | — | zatrzask klawiszy: stuknięcie krótsze niż klatka = jedna klatka | ✅ `HostPort::tapped` | — |
 | — | tryb ciemny, PL/EN, O projekcie, Zakończ | ✅ (etap W) | — |
-| — | zapamiętywanie ustawień | ❌ brak (wszystko do zamknięcia okna) | R22 |
+| — | zapamiętywanie ustawień | ❌ brak (wszystko do zamknięcia okna) | R24 |
 
 Repozytorium: `github.com/PainPorsche/RustRed` (publiczne od 2026-11-28, wydania v0.1.0–v0.4.2, D52; proces wydań — D71; pobieranie danych gry — D61).
 
@@ -202,13 +207,13 @@ Pełna lista z uzasadnieniami: [DECYZJE.md](DECYZJE.md) (D1–D51) i [DECYZJE-ME
   przybliżenie (pełna klatka po `CloseTextDisplay`, heurystyka D32) — może się mylić o klatkę przy wielu NPC.
 - R8b: VBlanki w `AddPartyMon` (`CalcStat`), w `_Joypad` po nim i zerowanie `wSpriteFlipped` w dekompresji z emulatora
   (D60); w grze przybliżenie z trace'u `starter`. Czas dekompresji odbitego obrazka zmierzony tylko dla CHARMANDERA,
-  dźwięk `get_key_item` 121 klatek. Walka z rywalem (krok 11) — R20.
+  dźwięk `get_key_item` 121 klatek. Walka z rywalem (krok 11) — R22.
 - R9a: VBlanki w długiej pracy walki (`work_vblank`, D64) w testach z trace'u, w grze w stałych miejscach — mogą się
   mylić o klatkę dla innych gatunków i sytuacji; czasy obrazków i krzyków w walce dla 151 gatunków z pomiaru (R9m,
-  D66; zmierzone w dzikiej walce — walki z trenerami ±1 do sprawdzenia w R20); `SFX_RUN`
+  D66; zmierzone w dzikiej walce — walki z trenerami ±1 do sprawdzenia w R22); `SFX_RUN`
   i `SFX_BALL_POOF` bez zmierzonej długości. Sprawdzone tylko przejście „podwójne koło”; w trace'ie walki 18 klatek
   z kopią ekranu przerwaną przez VBlank (tolerancja z R8a). FIGHT prowadzi turę do zwycięstwa (R9b1); PkMn i ITEM
-  zapisują `[R19]` i wracają do menu; porażka działa (R10), wybór następnego Pokémona — R19 (D70), statusy — R11,
+  zapisywały `[R19]` (od R19 drużyna działa, torba — R20); porażka działa (R10), wybór następnego Pokémona — R19 (D70), statusy — R11,
   efekty i ucieczka nieudana — R12.
 - R10: `StopMusic` zmierzone tylko dla `$08` (72 klatki); alarm niskiego HP w VBlank tylko w walce (D70); omdlenie
   obu Pokémonów naraz i `wLastBlackoutMap` ≠ Pallet Town bez trace'u.
@@ -225,7 +230,7 @@ Pełna lista z uzasadnieniami: [DECYZJE.md](DECYZJE.md) (D1–D51) i [DECYZJE-ME
   bez długości (nic na niego nie czeka). Substitute — R15 (D75, D76, D78).
 - R13: nowe miejsca VBlank (D77) i rozstrzyganie przez `hWhoseTurn` działają tylko w testach — w grze bez VBlank
   w tych miejscach. Bez trace'u: ruchy wieloturowe przeciwnika (dzikie Pokémony z Route 1 ich nie znają; trenerzy —
-  R20), Sky Attack i Razor Wind (wspólny kod ze Skull Bash, inny tylko tekst), Petal Dance (kod Thrash), Bind, Clamp,
+  R22), Sky Attack i Razor Wind (wspólny kod ze Skull Bash, inny tylko tekst), Petal Dance (kod Thrash), Bind, Clamp,
   Fire Spin, Double Kick do końca bez omdlenia (pierwsze nagranie: omdlenie w trakcie), trucizna od Twineedle
   (nie wylosowała się), pełny paraliż lub rana w siebie w turze ładowania (Fly/Dig nietykalne do końca walki — błąd
   oryginału, odtworzony bez trace'u), Bide przerwany pełnym paraliżem.
@@ -235,15 +240,15 @@ Pełna lista z uzasadnieniami: [DECYZJE.md](DECYZJE.md) (D1–D51) i [DECYZJE-ME
   poziomu po walce z ruchem kopiującym (trace kończy się na tekście EXP, D78; awans sprawdzony w R16).
 - R15: nowe miejsca VBlank (D79) i czas dekompresji obrazka z wyroczni działają tylko w testach; w grze czas
   z tabeli pomiaru (obrazek narysowany od nowa po zastępcy bywa o klatkę krótszy niż przy wypuszczeniu). Bez
-  trace'u: Transform i Substitute przeciwnika (dzikie Pokémony z Route 1 ich nie znają; trenerzy — R20), Transform
+  trace'u: Transform i Substitute przeciwnika (dzikie Pokémony z Route 1 ich nie znają; trenerzy — R22), Transform
   na zastępcę przeciwnika, Transform przy włączonych animacjach (efekty specjalne animacji — R17), zastępca
-  z 0 HP (HP równe ćwiartce), odświeżenie obrazka przeciwnika z zastępcą po ekranie statusu w menu drużyny (R19),
+  z 0 HP (HP równe ćwiartce), odświeżenie obrazka przeciwnika z zastępcą po ekranie statusu w menu drużyny (R21),
   koniec walki z zastępcą albo po Transform (trace `dziki_transform` kończy się na tekście EXP).
 - R16: nowe miejsca VBlank (ramka `PrintText`, `GetPartyMonName`, `EndOfBattle.resetVariables`, dzielenia
   w `CalculateModifiedStats`) i czas dekompresji odbitego obrazka w ewolucji działają z wyroczni tylko w testach;
   w grze VBlank w `CalcStats` w 2. i 4. statystyce, czasy z tabel (D80). Bez trace'u: nauka do wolnego slotu, „did not
   learn”, HM w liście, nauka ruchu nowego gatunku po ewolucji, ewolucja przedmiotem/wymianą, kilka Pokémonów
-  w drużynie, ewolucja poza walką (`TryEvolvingMon` — R19). `SFX_SWAP`, `SFX_TINK`, `SFX_GET_ITEM_1` poza walką bez
+  w drużynie, ewolucja poza walką (`TryEvolvingMon` — R21). `SFX_SWAP`, `SFX_TINK`, `SFX_GET_ITEM_1` poza walką bez
   długości; muzyka ewolucji pominięta.
 - R17: dźwięk w walce przez silnik czasu `Audio2` (D81) — muzyka nie jest przeniesiona, poza walką tabele długości
   (D49); bank wybierany przez `wIsInBattle`. Nowe miejsca VBlank (menu ruchów, HUD przeciwnika, `GetMaxPP`) działają
@@ -254,7 +259,12 @@ Pełna lista z uzasadnieniami: [DECYZJE.md](DECYZJE.md) (D1–D51) i [DECYZJE-ME
   któryś klatkę; launcher z przyspieszaczami nie był oglądany wzrokowo w walce (tylko testy i zrzuty Ustawień).
   „Sam przechodzi dalej” (#27) naciska A tylko w `WaitForTextScrollButtonPress` w walce — menu YES/NO i nauka
   ruchu dalej czekają na gracza; pauza 14 klatek jak w PyRed. Litery w walce przy #27 skracają klatki (jak #24).
-- Nieprzeniesione: skrypty map poza pokojem Reda, Pallet Town i laboratorium (R21: paczka, Pokédex, mama), trenerzy (R20, w tym walka z rywalem w laboratorium), dźwięk, rower, Surf, lot, czas pracy przy wyłączonym LCD.
+- R19: drugi Pokémon w trace'ach z `poke` (D83). Nowe miejsca VBlank (rysowanie menu drużyny, EXP przy dwóch
+  Pokémonach, `CalcLevelFromExperience`, `.noFaintCheck`) z wyroczni tylko w testach; w grze VBlank w menu drużyny
+  przy dzieleniu paska drugiego wpisu — przy innej drużynie gra może się różnić o klatkę. Bez trace'u: drużyna
+  3–6 Pokémonów, B w menu „Bring out which #MON?”, nieudana ucieczka po omdleniu, zmiana na Pokémona ze statusem,
+  zmiana przy wiązaniu (Wrap). STATS (`[R21]`), ITEM i Poké Ball (`[R20]`) zapisują w konsoli.
+- Nieprzeniesione: skrypty map poza pokojem Reda, Pallet Town i laboratorium (R23: paczka, Pokédex, mama), trenerzy (R22, w tym walka z rywalem w laboratorium), dźwięk, rower, Surf, lot, czas pracy przy wyłączonym LCD.
 - Tylko wersja Red: `_RED` na stałe w parserze; wybór Red/Blue — zadanie dodatkowe RB (D62, z R9).
 - Tryb PAIN/PORSCHE, zapis/odczyt `.sav`, Walkthrough, nakładka F1, kolejka kroków, edytor save'ów, osobne okno —
   jeszcze nie ma (kroki 9, 11, 12).

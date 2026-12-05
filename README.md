@@ -109,11 +109,13 @@ porównującymi pamięć z emulatorem klatka po klatce.
 | R16 | Nauka ruchu przy awansie i ewolucja | ✅ 2026-12-03 (v0.10.0) |
 | R17 | Animacje ataków 1:1: efekty specjalne (błyski, potrząsanie, przesuwanie obrazka, falujący ekran), dźwięki ruchów jako czas | ✅ 2026-12-04 (v0.11.0) |
 | R18 | Przyspieszacze PORSCHE: szybkie walki, animacje 4×, A pomija przejście, animacje i pasek HP | ✅ 2026-12-05 (v0.12.0) |
-| R19 | Drużyna, torba i łapanie w walce | planowany |
-| R20 | Trenerzy i rywal (`CheckTrainerSight`); w launcherze „Następny przeciwnik” | planowany |
-| R21 | Paczka z Viridian, Pokédex, leczenie u mamy | planowany |
-| R22 | Prawdziwe pliki `.sav`: Zapisz, Wczytaj, CONTINUE (walidacja); zapamiętywanie ustawień launchera | planowany |
-| R23 | Pełny launcher: kolejka kroków gry, Walkthrough, nakładka F1, edytor save'ów, osobne okno, jakość PAIN / BEST | planowany |
+| R19 | Drużyna w walce: menu drużyny (PkMn), zmiana Pokémona, wybór następnego po omdleniu | ✅ 2026-12-05 |
+| R20 | Torba w walce, Poké Ball i łapanie, przezwisko, wpis do Pokédexu, mikstury | planowany |
+| R21 | Ekran statusu (STATS) i menu drużyny z menu START | planowany |
+| R22 | Trenerzy i rywal (`CheckTrainerSight`); w launcherze „Następny przeciwnik” | planowany |
+| R23 | Paczka z Viridian, Pokédex, leczenie u mamy | planowany |
+| R24 | Prawdziwe pliki `.sav`: Zapisz, Wczytaj, CONTINUE (walidacja); zapamiętywanie ustawień launchera | planowany |
+| R25 | Pełny launcher: kolejka kroków gry, Walkthrough, nakładka F1, edytor save'ów, osobne okno, jakość PAIN / BEST | planowany |
 | RB | Wybór wersji Red / Blue (zadanie dodatkowe) | planowany |
 
 ### Instalacja
@@ -326,11 +328,13 @@ compare memory with an emulator frame by frame.
 | R16 | Learning moves on level-up and evolution | ✅ 2026-12-03 (v0.10.0) |
 | R17 | 1:1 attack animations: special effects (flashes, shaking, sliding pictures, wavy screen), move sounds as timing | ✅ 2026-12-04 (v0.11.0) |
 | R18 | PORSCHE speed-ups: quick battles, 4× animations, A skips transitions, animations and the HP bar | ✅ 2026-12-05 (v0.12.0) |
-| R19 | Party, bag and catching in battle | planned |
-| R20 | Trainers and the rival (`CheckTrainerSight`); “Next opponent” in the launcher | planned |
-| R21 | The Viridian parcel, Pokédex, healing at mom's | planned |
-| R22 | Real `.sav` files: Save, Load, CONTINUE (validated); remembered launcher settings | planned |
-| R23 | Full launcher: game-steps queue, Walkthrough, F1 overlay, save editor, separate window, PAIN / BEST quality | planned |
+| R19 | Party in battle: party menu (PkMn), switching Pokémon, choosing the next one after fainting | ✅ 2026-12-05 |
+| R20 | Bag in battle, Poké Ball and catching, nickname, Pokédex entry, potions | planned |
+| R21 | Status screen (STATS) and the party menu from the START menu | planned |
+| R22 | Trainers and the rival (`CheckTrainerSight`); “Next opponent” in the launcher | planned |
+| R23 | The Viridian parcel, Pokédex, healing at mom's | planned |
+| R24 | Real `.sav` files: Save, Load, CONTINUE (validated); remembered launcher settings | planned |
+| R25 | Full launcher: game-steps queue, Walkthrough, F1 overlay, save editor, separate window, PAIN / BEST quality | planned |
 | RB | Choosing the Red / Blue version (additional task) | planned |
 
 ### Installation

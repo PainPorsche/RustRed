@@ -59,9 +59,9 @@ kolejności z raportu po R3 (R4–R12); właściciel nie zatwierdził jej formal
      `DoScriptedNPCMovement`, D45), `FindPathToPlayer`, dymek „!”, laboratorium do mowy o wyborze Pokémona. — commity
      `ff3554f` + dokumentacja, raport [etapy/ETAP-R8a.md](etapy/ETAP-R8a.md).
    - [x] **R8b — Wybór startera.** Poké Balle ze stroną Pokédexu, menu YES/NO, przezwisko (ekran `NAME_MON_SCREEN`),
-     `AddPartyMon` (statystyki, doświadczenie, ruchy), rywal bierze startera, wyzywa i podchodzi; walka czeka na R20.
+     `AddPartyMon` (statystyki, doświadczenie, ruchy), rywal bierze startera, wyzywa i podchodzi; walka czeka na R22 (D83).
      — commity `4cbb263` + dokumentacja, raport [etapy/ETAP-R8b.md](etapy/ETAP-R8b.md).
-   - Dawne **R8c** (paczka, Pokédex, mama) — teraz krok **R21** (D68, D69, D76, D78, D81).
+   - Dawne **R8c** (paczka, Pokédex, mama) — teraz krok **R23** (D68, D69, D76, D78, D81, D83).
 9. **R9 — Dzikie walki: wejście, ucieczka, tura do zwycięstwa** (dawniej R9a, R9m, R9b1; pełny port 1:1 — D65, D68).
    `TryDoWildEncounter`, wzór obrażeń Gen 1; w launcherze **#16 Dzika walka** i **#18 Następny dziki**.
    - [x] **R9a — Spotkanie, wejście do walki, ucieczka.** `NewBattle`, `TryDoWildEncounter`, `LoadWildData`,
@@ -120,18 +120,25 @@ kolejności z raportu po R3 (R4–R12); właściciel nie zatwierdził jej formal
 18. [x] **R18 — Przyspieszacze PORSCHE** (D81, D82; część dawnego R17). **#27 Szybkie walki**, **#28 animacje ataków 4×**
     (wł./wył. tylko w OPTION gry), **#29 A pomija** przejście, animacje i pasek HP — tylko w trybie PORSCHE, w PAIN 1:1;
     przyspieszany jest czas, nie liczba klatek. — commit `89291fb` + dokumentacja, raport [etapy/ETAP-R18.md](etapy/ETAP-R18.md).
-19. [ ] **R19 — PKMN, ITEM, łapanie** (D68: R12; dawniej R9d). Ekran drużyny i torba (wspólne z menu START), zmiana Pokémona,
-    Poké Ball (`ItemUseBall`, `TossBallAnimation`), przezwisko, Pokédex, mikstury; trace z Poké Ballami w torbie;
-    wybór następnego Pokémona po omdleniu (`DoUseNextMonDialogue`, `ChooseNextMon`, D70).
-20. [ ] **R20 — Trenerzy i rywal** (D68: R13; dawniej R10). `CheckTrainerSight`, walki z trenerami, w tym walka z rywalem w laboratorium
+19. [x] **R19 — Drużyna w walce** (D83; część dawnego R19 „PKMN, ITEM, łapanie”). `PkMn` w menu walki: menu drużyny
+    (`DisplayPartyMenu`, `RedrawPartyMenu_`, ikony z animacją, paski HP), podmenu SWITCH / STATS / CANCEL, zmiana
+    Pokémona (`SwitchPlayerMon`, `RetreatMon`, `AnimateRetreatingPlayerMon`); po omdleniu „Use next #MON?”
+    (`DoUseNextMonDialogue`, NO = ucieczka) i `ChooseNextMon` (D70). — commit `c606ad9` + dokumentacja, raport
+    [etapy/ETAP-R19.md](etapy/ETAP-R19.md).
+20. [ ] **R20 — Torba i łapanie** (D83). `ITEM` w walce (`DisplayBagMenu`, `UseItem`), Poké Ball (`ItemUseBall`,
+    `TossBallAnimation`), przezwisko złapanego, wpis do Pokédexu, mikstury (pasek HP w menu drużyny); trace z Poké
+    Ballami w torbie (`poke wBagItems`/`wNumBagItems` przed `start walka`).
+21. [ ] **R21 — Ekran statusu i drużyna z menu START** (D83). STATS (`StatusScreen`, `StatusScreen2`, odświeżenie obrazka
+    przeciwnika w walce), `POKéMON` z menu START (zamiana kolejności, ruchy pola), `TryEvolvingMon` poza walką.
+22. [ ] **R22 — Trenerzy i rywal** (D68: R13; dawniej R10; D83: było R20). `CheckTrainerSight`, walki z trenerami, w tym walka z rywalem w laboratorium
     (`OaksLabRivalStartBattleScript`/`OaksLabRivalEndBattleScript` — kroki 11–12 wstrzymane w R8b, D59); w launcherze **„Następny przeciwnik”** (nowy
     przycisk: teleport przed kolejnego niepokonanego trenera, tylko w bieżącej lokacji).
-21. [ ] **R21 — Paczka, Pokédex, mama** (D68: R14; dawniej R8c). Viridian Mart, Pokédex od Oaka, leczenie u mamy (w oryginale
+23. [ ] **R23 — Paczka, Pokédex, mama** (D68: R14; dawniej R8c; D83: było R21). Viridian Mart, Pokédex od Oaka, leczenie u mamy (w oryginale
     po walce z rywalem i drodze przez trawę, D65).
-22. [ ] **R22 — Prawdziwe `.sav` (Zapisz, Wczytaj, CONTINUE)** (D68: R15; dawniej R11). **#2 Zapisz grę** i SAVE z menu START (`SaveMainData`,
+24. [ ] **R24 — Prawdziwe `.sav` (Zapisz, Wczytaj, CONTINUE)** (D68: R15; dawniej R11; D83: było R22). **#2 Zapisz grę** i SAVE z menu START (`SaveMainData`,
     `CalcCheckSum`, zapis atomowy 0600), **#3 Wczytaj grę** i CONTINUE (walidacja sumy i zakresów); **zapamiętywanie
     ustawień launchera** (motyw, język, prędkość, powiększenie, PAIN/PORSCHE, przyspieszacze) — zapis atomowy, walidacja.
-23. [ ] **R23 — Pełny launcher** (D68: R16; dawniej R12). **#11 + #17 + #20 kolejka „Następne kroki gry”** (etapy intra, potem wszystkie kroki do
+25. [ ] **R25 — Pełny launcher** (D68: R16; dawniej R12; D83: było R23). **#11 + #17 + #20 kolejka „Następne kroki gry”** (etapy intra, potem wszystkie kroki do
     Hall of Fame; kliknięty krok znika do „Wykonane”, „od nowa”; teleport + flagi `EVENT_*`; kroki jeszcze nieobsługiwane
     oznaczone) i **„Następna interakcja”** (pierwszy krok kolejki); **#4 Walkthrough** (40 kroków, 12 rozdziałów,
     teleport, odhaczanie, siatka „contributions”, okno niemodalne); **#13 nakładka debugowania F1**; **#19 edytor save'ów**
