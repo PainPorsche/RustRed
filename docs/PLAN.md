@@ -131,10 +131,10 @@ kolejności z raportu po R3 (R4–R12); właściciel nie zatwierdził jej formal
     #MON?”, pasek HP w menu drużyny — `BIT_PARTY_MENU_HP_BAR`, komunikaty `PartyMenuItemUseMessagePointers`), „It won't
     have any effect.”, „This isn't the time…”. — commit `617be95` + dokumentacja, raport
     [etapy/ETAP-R20.md](etapy/ETAP-R20.md).
-21. [ ] **R21 — Poké Ball i łapanie** (D84; część dawnego R20). Poké Ball (`ItemUseBall`: wzór łapania Gen 1,
-    potrząsania, `TossBallAnimation`, `DoBallTossSpecialEffects`, `DoBallShakeSpecialEffects`), „Gotcha! X was
-    caught!”, wpis do Pokédexu (strona przy nowym gatunku), przezwisko złapanego, `AddPartyMon` albo PC; trace
-    z Poké Ballami w torbie (`poke wBagItems`/`wNumBagItems` przed `start walka`).
+21. [x] **R21 — Poké Ball i łapanie** (D84, D85; część dawnego R20). Poké Ball (`ItemUseBall`: wzór łapania Gen 1,
+    potrząśnięcia, `TossBallAnimation`, `DoBallTossSpecialEffects`, `DoBallShakeSpecialEffects`), „All right! X was
+    caught!”, strona Pokédexu przy nowym gatunku, przezwisko złapanego, `AddPartyMon` albo PC (`SendNewMonToBox`). —
+    commit 03e0a6f + dokumentacja, raport [etapy/ETAP-R21.md](etapy/ETAP-R21.md).
 22. [ ] **R22 — Ekran statusu, drużyna i torba z menu START** (D83, D84: było R21). STATS (`StatusScreen`,
     `StatusScreen2`, odświeżenie obrazka przeciwnika w walce), `POKéMON` z menu START (zamiana kolejności, ruchy pola),
     `ITEM` z menu START (USE/TOSS, leki poza walką, witaminy, Rare Candy, Softboiled), `TryEvolvingMon` poza walką.

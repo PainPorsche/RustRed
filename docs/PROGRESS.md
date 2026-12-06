@@ -1,16 +1,21 @@
 # RustRed — postęp i zasady pracy (przekazanie do nowej sesji)
 
-Stan na 2026-12-05 (po R20, wydanie v0.14.0 z R20; wcześniej v0.13.0 — R19, v0.12.0 — R18, v0.11.0 — R17, v0.10.0 — R16, v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13,
+Stan na 2026-12-06 (po R21, niewydany; v0.14.0 — R20; wcześniej v0.13.0 — R19, v0.12.0 — R18, v0.11.0 — R17, v0.10.0 — R16, v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13,
 v0.6.0 — R12, v0.5.0 — R11, v0.4.x — R9, R10, procesy D71 i D72). Plan kroków ze statusami: [PLAN.md](PLAN.md).
-Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered → 259 testów, 0 nieudanych; clippy
+Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered → 269 testów, 0 nieudanych; clippy
 (z cechami i bez), rustdoc, fmt, `cargo deny`, `cargo audit`, gitleaks bez uwag.
 
 ## Stan
 
+**ETAP R21 (Poké Ball i łapanie) jest UKOŃCZONY**: kod `03e0a6f`, raport [etapy/ETAP-R21.md](etapy/ETAP-R21.md);
+269 testów, 52 golden (nowe `dziki_lapanie` 4894, `dziki_przezwisko` 3905, `dziki_pc` 3530 klatek); D85 (bez
+podziału; nowe miejsca VBlank po złapaniu, kolumny pudełka PC w trace'ach). Niewydany (następne wydanie: v0.15.0
+z samym R21). Następny krok: **R22 — ekran statusu, drużyna i torba z menu START**.
+
 **ETAP R20 (torba i leki w walce) jest UKOŃCZONY**: kod `617be95`, raport [etapy/ETAP-R20.md](etapy/ETAP-R20.md);
 259 testów, 49 golden (nowe `dziki_torba` 2015, `dziki_torba_leki` 2439 klatek); D84 (podział: R21 Poké Ball
 i łapanie, R22 ekran statusu, drużyna i torba z menu START, R23–R26 dalsze kroki; pętla menu w walce 76 obrotów na
-klatkę). Wydane jako v0.14.0. Następny krok: **R21 — Poké Ball i łapanie**.
+klatkę). Wydane jako v0.14.0.
 
 **ETAP R19 (drużyna w walce) jest UKOŃCZONY**: kod `c606ad9`, raport [etapy/ETAP-R19.md](etapy/ETAP-R19.md);
 253 testy, 47 golden (nowe `dziki_druzyna` 4695, `dziki_nastepny` 3840, `dziki_nastepny_ucieczka` 2418 klatek); D83
@@ -266,14 +271,19 @@ Pełna lista z uzasadnieniami: [DECYZJE.md](DECYZJE.md) (D1–D51) i [DECYZJE-ME
   Pokémonach, `CalcLevelFromExperience`, `.noFaintCheck`) z wyroczni tylko w testach; w grze VBlank w menu drużyny
   przy dzieleniu paska drugiego wpisu — przy innej drużynie gra może się różnić o klatkę. Bez trace'u: drużyna
   3–6 Pokémonów, B w menu „Bring out which #MON?”, nieudana ucieczka po omdleniu, zmiana na Pokémona ze statusem,
-  zmiana przy wiązaniu (Wrap). STATS (`[R22]`) i Poké Ball (`[R21]`) zapisują w konsoli.
+  zmiana przy wiązaniu (Wrap). STATS (`[R22]`) zapisuje w konsoli (Poké Ball — R21).
 - R20: nowe miejsca VBlank (`IsKeyItem`, kopie nazw i flag, `PrintNumber` ilości, wejście `Divide` w `DrawHP2`,
   HUD-y po powrocie z torby, `AddNTimes` przy drugim ruchu w `LoadMovePPs`) z wyroczni tylko w testach; pętla menu
   w walce 76 obrotów na klatkę (D84) zmierzona tylko na liście torby. `GetItemPrice` poza sklepem nie zapisuje
   `hItemPrice` (asm czyta bajty ROM-u spod wskaźnika zero). Bez trace'u: FULL RESTORE, MAX POTION, HYPER POTION,
   napoje, BURN HEAL, ICE HEAL, AWAKENING, PARLYZ HEAL, FULL HEAL, MAX REVIVE, „This isn't the time…” (witaminy),
   łączenie pozycji ponad 99, lek przy wiązaniu (Wrap). Torba z menu START, Softboiled, witaminy i Rare Candy — R22;
-  Poké Ball — R21; pozostałe przedmioty zapisują `[R26]`.
+  Poké Ball — R21 (zrobione); pozostałe przedmioty zapisują `[R26]`.
+- R21: nowe miejsca VBlank (`AddNTimes` w `GetMonName` po złapaniu, `CenterMonName` w HUD-zie przeciwnika) z wyroczni
+  tylko w testach; w grze bez — przy innym gatunku gra może się różnić o klatkę. Wszystkie trace'y łapią RATTATĘ;
+  bez trace'u: „You missed” i jedno potrząśnięcie (testy jednostkowe), MASTER BALL, status przeciwnika przy rzucie,
+  „The #MON BOX is full!”, Safari Ball, pokaz starca, duch MAROWAKA, `ThrowBallAtTrainerMon` (trenerzy — R23),
+  złapanie Pokémona po Transform (DITTO), BILL's PC (`EVENT_MET_BILL`). STATS (`[R22]`) zapisuje w konsoli.
 - Nieprzeniesione: skrypty map poza pokojem Reda, Pallet Town i laboratorium (R24: paczka, Pokédex, mama), trenerzy (R23, w tym walka z rywalem w laboratorium), dźwięk, rower, Surf, lot, czas pracy przy wyłączonym LCD.
 - Tylko wersja Red: `_RED` na stałe w parserze; wybór Red/Blue — zadanie dodatkowe RB (D62, z R9).
 - Tryb PAIN/PORSCHE, zapis/odczyt `.sav`, Walkthrough, nakładka F1, kolejka kroków, edytor save'ów, osobne okno —

@@ -6,6 +6,15 @@
 
 ### [Unreleased]
 
+#### Dodano
+- ETAP R21: Poké Ball i łapanie — POKé, GREAT, ULTRA i MASTER BALL w dzikiej walce liczą złapanie wzorem Gen 1
+  (losowanie z zakresu kuli, premia za status, HP, catch rate, potrząśnięcia) i pokazują rzut z dymem, znikaniem
+  obrazka i potrząsaniem (dźwięki rzutu i „tink”, miganie ULTRA i MASTER BALL); komunikaty „Darn! The #MON broke
+  free!”, „Aww! It appeared to be caught!”, „Shoot! It was so close too!” i inne. Po złapaniu „All right! X was
+  caught!”, strona Pokédexu przy nowym gatunku, pytanie o przezwisko i ekran wpisywania, Pokémon trafia do drużyny
+  albo — przy pełnej — do PC („X was transferred to someone's PC!”), a walka się kończy. Klatka w klatkę: trzy nowe
+  golden trace'y. Opis: [docs/etapy/ETAP-R21.md](docs/etapy/ETAP-R21.md).
+
 ### [0.14.0] - 2026-12-05
 
 #### Dodano
@@ -349,6 +358,15 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 ## Wersja ENG
 
 ### [Unreleased]
+
+#### Added
+- STAGE R21: Poké Ball and catching — POKé, GREAT, ULTRA and MASTER BALL in wild battles use the Gen 1 catch formula
+  (a roll within the ball's range, status bonus, HP, catch rate, shakes) and show the toss with smoke, the picture
+  disappearing and the ball shaking (toss and “tink” sounds, ULTRA and MASTER BALL flashing); messages “Darn! The
+  #MON broke free!”, “Aww! It appeared to be caught!”, “Shoot! It was so close too!” and more. After a catch: “All
+  right! X was caught!”, a Pokédex page for a new species, the nickname question and naming screen, the Pokémon joins
+  the party or — when it is full — the PC (“X was transferred to someone's PC!”), and the battle ends.
+  Frame-for-frame: three new golden traces. Details (Polish): [docs/etapy/ETAP-R21.md](docs/etapy/ETAP-R21.md).
 
 ### [0.14.0] - 2026-12-05
 

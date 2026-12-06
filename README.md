@@ -13,7 +13,7 @@ RustRed zastępuje projekt PyRed [Hardware] (Python), który służy tylko jako 
 
 ![RustRed — okno w trybie jasnym (PL)](assets/zrzut_pl.png)
 
-> **Stan: ETAP R20 — torba i leki w walce (v0.14.0).** „Odpal grę” włącza konsolę: ekran copyright, logo Game Freak, walka
+> **Stan: ETAP R21 — Poké Ball i łapanie.** „Odpal grę” włącza konsolę: ekran copyright, logo Game Freak, walka
 > Nidorino z Gengarem, ekran tytułowy i menu główne, a po NEW GAME — przemowa profesora Oaka, imiona, pokój Reda, Oak
 > prowadzący do laboratorium i wybór startera. Można chodzić po całym świecie (schody, drzwi, przejścia map, LOKACJE),
 > czytać tabliczki, rozmawiać z NPC, otwierać menu START i OPTION, a w trawie walczyć z dzikimi Pokémonami: uciec albo
@@ -27,7 +27,9 @@ RustRed zastępuje projekt PyRed [Hardware] (Python), który służy tylko jako 
 > (R10). W trybie PORSCHE walki przyspieszają (R18): tekst sam przechodzi dalej, animacje 4×, A pomija przejście,
 > animacje i pasek HP — przyspieszany jest tylko czas, więc pamięć gry zostaje jak w PAIN. W walce działa menu
 > drużyny: zmiana Pokémona i wybór następnego po omdleniu (R19), a torba z lekami (R20): mikstury z paskiem HP
-> w menu drużyny, leki na statusy, REVIVE; łapanie i trenerzy to kolejne etapy. Plan:
+> w menu drużyny, leki na statusy, REVIVE. Poké Balle łapią dzikie Pokémony wzorem Gen 1 z animacją rzutu
+> i potrząsania (R21): „Gotcha”, strona Pokédexu przy nowym gatunku, przezwisko, drużyna albo PC; trenerzy to
+> kolejny etap. Plan:
 > [docs/PLAN.md](docs/PLAN.md).
 
 ### Funkcje
@@ -112,7 +114,7 @@ porównującymi pamięć z emulatorem klatka po klatce.
 | R18 | Przyspieszacze PORSCHE: szybkie walki, animacje 4×, A pomija przejście, animacje i pasek HP | ✅ 2026-12-05 (v0.12.0) |
 | R19 | Drużyna w walce: menu drużyny (PkMn), zmiana Pokémona, wybór następnego po omdleniu | ✅ 2026-12-05 (v0.13.0) |
 | R20 | Torba w walce: lista przedmiotów (przewijanie, SELECT), mikstury z paskiem HP w menu drużyny, leki na statusy, REVIVE | ✅ 2026-12-05 (v0.14.0) |
-| R21 | Poké Ball i łapanie, przezwisko, wpis do Pokédexu, drużyna albo PC | planowany |
+| R21 | Poké Ball i łapanie: wzór Gen 1, rzut i potrząsanie, przezwisko, wpis do Pokédexu, drużyna albo PC | ✅ 2026-12-06 |
 | R22 | Ekran statusu (STATS), menu drużyny i torba z menu START | planowany |
 | R23 | Trenerzy i rywal (`CheckTrainerSight`); w launcherze „Następny przeciwnik” | planowany |
 | R24 | Paczka z Viridian, Pokédex, leczenie u mamy | planowany |
@@ -234,7 +236,7 @@ RustRed replaces the PyRed [Hardware] project (Python), which serves only as an 
 
 ![RustRed — window in dark mode (EN)](assets/zrzut_en.png)
 
-> **Status: stage R20 — bag and medicine in battle (v0.14.0).** “Run game” powers on the console: copyright screen, Game Freak logo,
+> **Status: stage R21 — Poké Ball and catching.** “Run game” powers on the console: copyright screen, Game Freak logo,
 > Nidorino vs Gengar fight, title screen and main menu, and after NEW GAME — Professor Oak's speech, names, Red's room,
 > Oak leading you to the lab and choosing a starter. You can walk around the whole world (stairs, doors, map
 > transitions, LOCATIONS), read signs, talk to NPCs, open the START menu and OPTION, and fight wild Pokémon in the
@@ -248,8 +250,9 @@ RustRed replaces the PyRed [Hardware] project (Python), which serves only as an 
 > in the original (R10). In PORSCHE mode battles are faster (R18): text advances by itself, animations run 4×, A skips
 > the transition, animations and the HP bar — only time is sped up, so game memory stays as in PAIN. The party menu
 > works in battle: switching Pokémon and choosing the next one after fainting (R19), and so does the bag with
-> medicine (R20): potions with the HP bar in the party menu, status cures, REVIVE; catching and trainers are the next
-> stages.
+> medicine (R20): potions with the HP bar in the party menu, status cures, REVIVE. Poké Balls catch wild Pokémon with
+> the Gen 1 formula and the toss and shake animation (R21): “Gotcha”, a Pokédex page for a new species, nickname,
+> party or PC; trainers are the next stage.
 > Plan (Polish): [docs/PLAN.md](docs/PLAN.md).
 
 ### Features
@@ -334,7 +337,7 @@ compare memory with an emulator frame by frame.
 | R18 | PORSCHE speed-ups: quick battles, 4× animations, A skips transitions, animations and the HP bar | ✅ 2026-12-05 (v0.12.0) |
 | R19 | Party in battle: party menu (PkMn), switching Pokémon, choosing the next one after fainting | ✅ 2026-12-05 (v0.13.0) |
 | R20 | Bag in battle: item list (scrolling, SELECT), potions with the HP bar in the party menu, status cures, REVIVE | ✅ 2026-12-05 (v0.14.0) |
-| R21 | Poké Ball and catching, nickname, Pokédex entry, party or PC | planned |
+| R21 | Poké Ball and catching: Gen 1 formula, toss and shakes, nickname, Pokédex entry, party or PC | ✅ 2026-12-06 |
 | R22 | Status screen (STATS), the party menu and the bag from the START menu | planned |
 | R23 | Trainers and the rival (`CheckTrainerSight`); “Next opponent” in the launcher | planned |
 | R24 | The Viridian parcel, Pokédex, healing at mom's | planned |
