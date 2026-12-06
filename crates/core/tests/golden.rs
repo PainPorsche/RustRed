@@ -615,6 +615,26 @@ fn dzika_walka_torba_leki_klatka_w_klatke() {
     );
 }
 
+/// Ekran statusu w walce (ETAP R22): `PkMn`, PIDGEY, STATS (dwie strony, obrazek przeciwnika od nowa), powrót do menu
+/// drużyny, B, ucieczka.
+#[test]
+fn dzika_walka_statystyki_klatka_w_klatke() {
+    check(
+        include_str!("golden/dziki_statystyki.wej"),
+        include_str!("golden/dziki_statystyki.csv"),
+    );
+}
+
+/// Menu drużyny z menu START (ETAP R22): STATS startera, ruchy pola FLY i STRENGTH bez odznak („No! A new BADGE is
+/// required.”), SWITCH (zamiana kolejności, anulowanie B), B w podmenu, CANCEL.
+#[test]
+fn druzyna_z_menu_start_klatka_w_klatke() {
+    check(
+        include_str!("golden/druzyna_start.wej"),
+        include_str!("golden/druzyna_start.csv"),
+    );
+}
+
 /// Łapanie (ETAP R21): Ultra, Great i Poké Ball nieudane (2 i 3 potrząśnięcia), Poké Ball łapie RATTATĘ — strona
 /// Pokédexu, NO na przezwisko, drugi Pokémon w drużynie, koniec walki.
 #[test]

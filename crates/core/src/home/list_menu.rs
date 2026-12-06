@@ -172,7 +172,7 @@ pub fn exit_list_menu(gb: &mut Gb) {
 pub async fn print_list_menu_entries(gb: &mut Gb) -> GameResult {
     clear_screen_area(gb, coord(5, 3), 9, 14);
     if gb.r8(W_PRINT_ITEM_PRICES) != 0 {
-        gb.port.log("[R24] ceny w menu listy (sklep) — kolejny etap");
+        gb.port.log("[R25] ceny w menu listy (sklep) — kolejny etap");
     }
     let scroll = gb.r8(W_LIST_SCROLL_OFFSET);
     let mut de = list_pointer(gb)

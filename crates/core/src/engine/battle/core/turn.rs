@@ -220,7 +220,7 @@ fn move_order(gb: &mut Gb, player_move: u8, enemy_move: u8) -> bool {
 /// `CheckNumAttacksLeft`.
 ///
 /// # Uproszczenia
-/// Walka przez kabel, AI trenera — R23 (zapis w konsoli).
+/// Walka przez kabel, AI trenera — R24 (zapis w konsoli).
 ///
 /// # Errors
 /// Soft reset w tekstach i menu.
@@ -825,7 +825,7 @@ fn encoded(gb: &Gb, text: &str) -> Src {
 /// # Źródło asm
 /// `engine/items/item_effects.asm` → `GetMaxPP`, `AddBonusPP`; `home/copy.asm` → `FarCopyData` (`wBuffer` =
 /// `BANK(Moves)`, dane ruchu do `wMoveData`).
-async fn get_max_pp(gb: &mut Gb, id: u8, pp: u8, vblank: bool) {
+pub(crate) async fn get_max_pp(gb: &mut Gb, id: u8, pp: u8, vblank: bool) {
     let data = gb
         .data
         .pokemon
@@ -934,7 +934,7 @@ pub(crate) async fn copy_to_string_buffer_vblank(gb: &mut Gb) {
 /// `.moveChosen`).
 ///
 /// # Uproszczenia
-/// AI trenera (`AIEnemyTrainerChooseMoves`) — R23; walka przez kabel — nie ma.
+/// AI trenera (`AIEnemyTrainerChooseMoves`) — R24; walka przez kabel — nie ma.
 fn select_enemy_move(gb: &mut Gb) {
     if gb.r8(W_ENEMY_BATTLE_STATUS2) & (1 << NEEDS_TO_RECHARGE | 1 << USING_RAGE) != 0
         || gb.r8(W_ENEMY_BATTLE_STATUS1) & (1 << CHARGING_UP | 1 << THRASHING_ABOUT) != 0
@@ -952,7 +952,7 @@ fn select_enemy_move(gb: &mut Gb) {
         return;
     }
     if gb.r8(W_IS_IN_BATTLE) != 1 {
-        gb.port.log("[R23] AI trenera — kolejny etap");
+        gb.port.log("[R24] AI trenera — kolejny etap");
     }
     loop {
         let r = battle_random(gb);
@@ -2176,7 +2176,7 @@ async fn print_move_failure_text(gb: &mut Gb) -> GameResult {
 /// `PlayBattleVictoryMusic`.
 ///
 /// # Uproszczenia
-/// Walka z trenerem (następny Pokémon, nagroda), EXP. ALL — R23 (trenerzy), R26 (przedmioty).
+/// Walka z trenerem (następny Pokémon, nagroda), EXP. ALL — R24 (trenerzy), R27 (przedmioty).
 ///
 /// # Errors
 /// Soft reset w tekstach.
@@ -2211,7 +2211,7 @@ async fn faint_enemy_pokemon(gb: &mut Gb) -> GameResult {
     };
     read_player_mon_cur_hp_and_status(gb);
     if gb.r8(W_IS_IN_BATTLE) != 1 {
-        gb.port.log("[R23] omdlenie Pokémona trenera — kolejny etap");
+        gb.port.log("[R24] omdlenie Pokémona trenera — kolejny etap");
     }
     set_bit(gb, W_PLAYER_BATTLE_STATUS1, ATTACKING_MULTIPLE_TIMES, false);
     gb.w8(crate::ram::W_PLAYER_BIDE_ACCUMULATED_DAMAGE, 0);
@@ -2256,7 +2256,7 @@ async fn faint_enemy_pokemon(gb: &mut Gb) -> GameResult {
 /// [`choose_next_mon`].
 ///
 /// # Uproszczenia
-/// Walka z trenerem (zwycięstwo po omdleniu obu Pokémonów, `ReplaceFaintedEnemyMon`) — R23 (zapis w konsoli,
+/// Walka z trenerem (zwycięstwo po omdleniu obu Pokémonów, `ReplaceFaintedEnemyMon`) — R24 (zapis w konsoli,
 /// koniec walki).
 ///
 /// # Errors
@@ -2274,7 +2274,7 @@ pub(crate) async fn handle_player_mon_fainted(gb: &mut Gb) -> GameResult<bool> {
             return Ok(false);
         }
         gb.port
-            .log("[R23] zwycięstwo z trenerem po omdleniu obu Pokémonów — kolejny etap");
+            .log("[R24] zwycięstwo z trenerem po omdleniu obu Pokémonów — kolejny etap");
         return Ok(false);
     }
     if do_use_next_mon_dialogue(gb).await? {
@@ -2284,7 +2284,7 @@ pub(crate) async fn handle_player_mon_fainted(gb: &mut Gb) -> GameResult<bool> {
         return Ok(true);
     }
     gb.port
-        .log("[R23] następny Pokémon trenera po omdleniu obu Pokémonów — kolejny etap");
+        .log("[R24] następny Pokémon trenera po omdleniu obu Pokémonów — kolejny etap");
     Ok(false)
 }
 
@@ -2413,15 +2413,15 @@ async fn remove_fainted_player_mon(gb: &mut Gb) -> GameResult {
 /// `SET_PAL_BATTLE_BLACK`, `res BIT_ALWAYS_ON_BIKE`, `ClearScreen`).
 ///
 /// # Uproszczenia
-/// Pierwsza walka z rywalem (`OPP_RIVAL1`: tekst rywala, bez porażki w laboratorium) — R23; walka przez kabel nie
-/// istnieje. Paleta SGB — R26 (na DMG bez zmian).
+/// Pierwsza walka z rywalem (`OPP_RIVAL1`: tekst rywala, bez porażki w laboratorium) — R24; walka przez kabel nie
+/// istnieje. Paleta SGB — R27 (na DMG bez zmian).
 ///
 /// # Errors
 /// Soft reset w tekście.
 pub(crate) async fn handle_player_black_out(gb: &mut Gb) -> GameResult {
     if gb.r8(crate::ram::W_CUR_OPPONENT) == crate::engine::battle::consts::OPP_RIVAL1 {
         gb.port
-            .log("[R23] przegrana pierwsza walka z rywalem — kolejny etap");
+            .log("[R24] przegrana pierwsza walka z rywalem — kolejny etap");
     }
     crate::home::palettes::run_palette_command(gb);
     print_far(gb, &["_PlayerBlackedOutText2"]).await?;

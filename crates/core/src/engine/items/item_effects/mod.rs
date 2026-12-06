@@ -108,7 +108,7 @@ pub async fn use_item_(gb: &mut Gb) -> GameResult {
         }
         1..=POKE_BALL | SAFARI_BALL => ball::item_use_ball(gb).await,
         _ => {
-            gb.port.log("[R26] użycie tego przedmiotu — kolejny etap");
+            gb.port.log("[R27] użycie tego przedmiotu — kolejny etap");
             gb.w8(W_ACTION_RESULT_OR_TOOK_BATTLE_TURN, 0);
             Ok(())
         }
@@ -148,13 +148,13 @@ pub(super) async fn item_use_failed(gb: &mut Gb, label: &str) -> GameResult {
 /// Soft reset w menu i tekstach.
 pub async fn item_use_medicine(gb: &mut Gb) -> GameResult {
     if gb.r8(W_PSEUDO_ITEM_ID) != 0 {
-        gb.port.log("[R22] Softboiled poza walką — kolejny etap");
+        gb.port.log("[R23] Softboiled poza walką — kolejny etap");
         gb.w8(W_ACTION_RESULT_OR_TOOK_BATTLE_TURN, 0);
         return Ok(());
     }
     if gb.wram.party_count == 0 {
         // `.emptyParty` („You don't have any #MON!”) — bez drużyny gra nie dochodzi do torby w walce.
-        gb.port.log("[R26] lek bez drużyny — kolejny etap");
+        gb.port.log("[R27] lek bez drużyny — kolejny etap");
         gb.w8(W_ACTION_RESULT_OR_TOOK_BATTLE_TURN, 0);
         return Ok(());
     }
@@ -179,7 +179,7 @@ pub async fn item_use_medicine(gb: &mut Gb) -> GameResult {
         REVIVE.. | FULL_RESTORE..=POTION => heal_hp(gb, mon, which, item),
         HP_UP..=RARE_CANDY => {
             gb.port
-                .log("[R22] witaminy i Rare Candy poza walką — kolejny etap");
+                .log("[R23] witaminy i Rare Candy poza walką — kolejny etap");
             gb.w8(W_ACTION_RESULT_OR_TOOK_BATTLE_TURN, 0);
             done(gb);
             return Ok(());

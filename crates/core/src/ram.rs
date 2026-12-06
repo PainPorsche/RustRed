@@ -757,6 +757,26 @@ pub const W_BOX_COUNT: u16 = 0xDA80;
 pub const H_UI_LAYOUT_FLAGS: u16 = 0xFFF6;
 /// `wSavedListScrollOffset` ($D07E; ETAP R20).
 pub const W_SAVED_LIST_SCROLL_OFFSET: u16 = 0xD07E;
+/// `wFieldMoves` ($CD3D, 4 bajty; ETAP R22).
+pub const W_FIELD_MOVES: u16 = 0xCD3D;
+/// `wNumFieldMoves` ($CD41; ETAP R22).
+pub const W_NUM_FIELD_MOVES: u16 = 0xCD41;
+/// `wFieldMovesLeftmostXCoord` ($CD42; ETAP R22).
+pub const W_FIELD_MOVES_LEFTMOST_X_COORD: u16 = 0xCD42;
+/// `wLastFieldMoveID` ($CD43; ETAP R22).
+pub const W_LAST_FIELD_MOVE_ID: u16 = 0xCD43;
+/// `wSwappedMenuItem` ($CD3D; ETAP R22).
+pub const W_SWAPPED_MENU_ITEM: u16 = 0xCD3D;
+/// `wSwitchPartyMonTempBuffer` ($CC97, 44 bajty; ETAP R22).
+pub const W_SWITCH_PARTY_MON_TEMP_BUFFER: u16 = 0xCC97;
+/// `wStatusScreenCurrentPP` ($CD71; ETAP R22).
+pub const W_STATUS_SCREEN_CURRENT_PP: u16 = 0xCD71;
+/// `wStatusScreenHPBarColor` ($CF25; ETAP R22).
+pub const W_STATUS_SCREEN_HP_BAR_COLOR: u16 = 0xCF25;
+/// `hFieldMoveMonMenuTopMenuItemX` ($FFF7; ETAP R22).
+pub const H_FIELD_MOVE_MON_MENU_TOP_MENU_ITEM_X: u16 = 0xFFF7;
+/// `hSwapTemp` ($FF95, unia z `hSwapItemID`; ETAP R22).
+pub const H_SWAP_TEMP: u16 = 0xFF95;
 /// `wNumShakes` ($CD3D; ETAP R21).
 pub const W_NUM_SHAKES: u16 = 0xCD3D;
 /// `wPokeBallAnimData` ($D11E; ETAP R21).
@@ -1196,6 +1216,19 @@ pub const LABELS: &[(&str, u16)] = &[
     ("hSwapItemQuantity", H_SWAP_ITEM_QUANTITY),
     ("wItemPrices", W_ITEM_PRICES),
     ("wBoxCount", W_BOX_COUNT),
+    ("wFieldMoves", W_FIELD_MOVES),
+    ("wNumFieldMoves", W_NUM_FIELD_MOVES),
+    ("wFieldMovesLeftmostXCoord", W_FIELD_MOVES_LEFTMOST_X_COORD),
+    ("wLastFieldMoveID", W_LAST_FIELD_MOVE_ID),
+    ("wSwappedMenuItem", W_SWAPPED_MENU_ITEM),
+    ("wSwitchPartyMonTempBuffer", W_SWITCH_PARTY_MON_TEMP_BUFFER),
+    ("wStatusScreenCurrentPP", W_STATUS_SCREEN_CURRENT_PP),
+    ("wStatusScreenHPBarColor", W_STATUS_SCREEN_HP_BAR_COLOR),
+    (
+        "hFieldMoveMonMenuTopMenuItemX",
+        H_FIELD_MOVE_MON_MENU_TOP_MENU_ITEM_X,
+    ),
+    ("hSwapTemp", H_SWAP_TEMP),
     ("wNumShakes", W_NUM_SHAKES),
     ("wPokeBallAnimData", W_POKE_BALL_ANIM_DATA),
     ("wPokeBallCaptureCalcTemp", W_POKE_BALL_CAPTURE_CALC_TEMP),

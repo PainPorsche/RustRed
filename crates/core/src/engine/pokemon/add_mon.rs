@@ -33,7 +33,7 @@ const MAX_STAT_VALUE: u32 = 999;
 ///
 /// # Uproszczenia
 /// Tylko drużyna gracza (`wMonDataLocation = 0`): poza walką i Pokémon złapany w walce (ETAP R21: DV, HP, status
-/// i statystyki z `wEnemyMon`); drużyna przeciwnika — etap R23. Struktura powstaje w lokalnym buforze: po przerwaniu `VBlank` w `CalcStat` w RAM-ie są
+/// i statystyki z `wEnemyMon`); drużyna przeciwnika — etap R24. Struktura powstaje w lokalnym buforze: po przerwaniu `VBlank` w `CalcStat` w RAM-ie są
 /// zapisane bajty do bieżącej statystyki (jak w asm), reszta po ostatniej.
 ///
 /// # Errors

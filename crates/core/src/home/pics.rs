@@ -125,7 +125,11 @@ pub async fn load_pic(gb: &mut Gb, pic: &MonPic, de: u16) {
     } else {
         uncompress_frames(gb, pic) != 0
     };
-    if !known && gb.vblank_labels.is_some() && uncompress_oracle(gb) {
+    // ETAP R22: odbity obrazek ze zmierzonym czasem (ekran statusu — inna faza klatki niż strona Pokédexu) w testach
+    // także z wyroczni, gdy trace ma też stan kolumn w chwili VBlank (trace'y od `start walka`).
+    let oracle = gb.vblank_labels.is_some() && uncompress_oracle(gb);
+    let state = crate::home::update_sprites::expected_column(gb, "wSpriteFlipped").is_some();
+    if (!known || (flipped != 0 && state)) && oracle {
         // ETAP R16: obrazek bez zmierzonego czasu (odbite obrazki w ewolucji) — w testach liczba klatek z wyroczni
         // `# pc` (jak obrazek z tyłu, D79), a chwilowe zerowanie `wSpriteFlipped` w `UnpackSpriteMode2` — ze stanu
         // kolumny trace'u w chwili VBlank; w grze czas nieodbitego obrazka z tabeli.

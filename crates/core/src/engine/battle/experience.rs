@@ -7,10 +7,7 @@ use crate::engine::movie::oak_speech::oak_speech::far_text;
 use crate::exec::GameResult;
 use crate::home::copy2::{load_screen_tiles_from_buffer1, save_screen_tiles_to_buffer1};
 use crate::home::pokemon::get_mon_header;
-use crate::home::print_num::print_number;
-use crate::home::text::{
-    Src, coord, place_string, print_text, text_box_border, wait_for_text_scroll_button_press,
-};
+use crate::home::text::{print_text, wait_for_text_scroll_button_press};
 use crate::hw::LINK_STATE_BATTLING;
 use crate::mem::Gb;
 use crate::ram::{
@@ -36,8 +33,6 @@ const W_PARTY_FOUGHT_CURRENT_ENEMY_FLAGS: u16 = 0xCCF5;
 const W_ENEMY_MON_BASE_STATS: u16 = 0xD002;
 /// `wEnemyMonBaseExp`.
 const W_ENEMY_MON_BASE_EXP: u16 = 0xD008;
-/// `wLoadedMon`.
-const W_LOADED_MON: u16 = 0xCF98;
 /// `wNameBuffer`.
 const W_NAME_BUFFER: u16 = 0xCD6D;
 /// `PARTYMON_STRUCT_LENGTH`.
@@ -293,7 +288,11 @@ async fn level_up(gb: &mut Gb, which: u8, mon: u16, level: u8) -> GameResult {
     print_far(gb, &["_GrewLevelText", "$0B"]).await?;
     gb.w8(W_MON_DATA_LOCATION, 0);
     crate::engine::pokemon::evos_moves::load_mon_data(gb, which);
-    print_stats_box(gb).await?;
+    crate::engine::pokemon::status_screen::print_stats_box(
+        gb,
+        crate::engine::pokemon::status_screen::LEVEL_UP_STATS_BOX,
+    )
+    .await?;
     wait_for_text_scroll_button_press(gb).await?;
     load_screen_tiles_from_buffer1(gb);
     gb.w8(W_MON_DATA_LOCATION, 0);
@@ -351,27 +350,6 @@ async fn calculate_modified_stats(gb: &mut Gb) {
             u16::try_from(value).unwrap_or(1),
         );
     }
-}
-
-/// `PrintStatsBox` z `LEVEL_UP_STATS_BOX`: ramka (9, 2) i statystyki z `wLoadedMon`.
-async fn print_stats_box(gb: &mut Gb) -> GameResult {
-    text_box_border(gb, coord(9, 2), 8, 9);
-    let mut text = Vec::new();
-    for (i, name) in ["ATTACK", "DEFENSE", "SPEED", "SPECIAL"].iter().enumerate() {
-        if i > 0 {
-            text.push(crate::hw::ch::NEXT);
-        }
-        text.extend(gb.data.text.encode(name).unwrap_or_default());
-    }
-    text.push(crate::hw::ch::TERMINATOR);
-    place_string(gb, Src::Bytes(std::rc::Rc::from(text), 0), coord(11, 3)).await?;
-    let mut at = coord(11, 3) + 20 + 4;
-    for i in 0..4_u16 {
-        let value = gb.r16be(W_LOADED_MON + MON_MAXHP + 2 + i * 2);
-        print_number(gb, at, u32::from(value), 3, 0);
-        at += 40;
-    }
-    Ok(())
 }
 
 /// `DivideExpDataByNumMonsGainingExp`: przy kilku Pokémonach bazowe statystyki i EXP dzielone przez ich liczbę.

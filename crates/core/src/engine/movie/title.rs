@@ -233,7 +233,7 @@ pub async fn display_title_screen(gb: &mut Gb) -> GameResult {
     title_screen_copy_tile_map_to_vram(gb, 0x9C).await;
     delay3(gb).await;
     load_gb_pal(gb);
-    // UP+SELECT+B → DoClearSaveDialogue (R25); `_DEBUG` + SELECT → DebugMenu (tylko wersja debug).
+    // UP+SELECT+B → DoClearSaveDialogue (R26); `_DEBUG` + SELECT → DebugMenu (tylko wersja debug).
     Ok(())
 }
 

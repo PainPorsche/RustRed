@@ -113,8 +113,10 @@ pub struct BattleData {
     pub transition_tile: Vec<Tile>,
     /// `BattleHudTiles1` (1bpp, kopiowane „podwójnie” do `vChars2` $6D).
     pub hud_tiles1: Vec<Tile>,
-    /// `BattleHudTiles2` + `BattleHudTiles3` (1bpp, do `vChars2` $73).
+    /// `BattleHudTiles2` + `BattleHudTiles3` (po 3 kafelki, 1bpp, do `vChars2` $73).
     pub hud_tiles2: Vec<Tile>,
+    /// `PTile` (`gfx/font/P.png`, pogrubione „P” do `PP` na ekranie statusu; 1bpp, do `vChars2` $72; ETAP R22).
+    pub p_tile: Vec<Tile>,
     /// `HpBarAndStatusGraphics` (`gfx/font/font_battle_extra.png`, do `vChars2` $62).
     pub hp_bar_status: Vec<Tile>,
     /// `PokeballTileGraphics` (`gfx/battle/balls.png`, do `vSprites` $31).

@@ -249,30 +249,41 @@ async fn party_menu_init(gb: &mut Gb) {
     gb.wram.last_menu_item = saved;
 }
 
-/// Wybór w menu drużyny z animacją ikony; `true` = wybrany Pokémon, `false` = B albo pusta drużyna.
+/// Wybór w menu drużyny z animacją ikony; `true` = wybrany Pokémon, `false` = B albo pusta drużyna. Przy wybranym
+/// Pokémonie do zamiany (`wMenuItemToSwap` ≠ 0) A zamienia go z Pokémonem pod kursorem, B anuluje zamianę — w obu
+/// przypadkach wybór trwa dalej.
 ///
 /// # Źródło asm
 /// `home/pokemon.asm` → `HandlePartyMenuInput` (`wMenuWrappingEnabled = 1`, `wPartyMenuAnimMonEnabled = $40`,
-/// `HandleMenuInput_`, `PlaceUnfilledArrowMenuCursor`, `wPartyAndBillsPCSavedMenuItem`, `.noPokemonChosen`).
-///
-/// # Uproszczenia
-/// Zamiana kolejności Pokémonów (`wMenuItemToSwap` ≠ 0, `.swappingPokemon`) — menu START, etap R22 (zapis
-/// w konsoli, wybór jak bez zamiany).
+/// `HandleMenuInput_`, `PlaceUnfilledArrowMenuCursor`, `wPartyAndBillsPCSavedMenuItem`, `.noPokemonChosen`,
+/// `.swappingPokemon`, `.cancelSwap`, `.handleSwap`).
 ///
 /// # Errors
 /// Soft reset w menu.
 async fn handle_party_menu_input(gb: &mut Gb, tile_animations: u8) -> GameResult<bool> {
-    gb.wram.menu_wrapping_enabled = 1;
-    gb.wram.party_menu_anim_mon_enabled = 0x40;
-    let keys = crate::home::window::handle_menu_input_(gb).await?;
-    crate::home::window::place_unfilled_arrow_menu_cursor(gb);
-    gb.wram.party_menu_anim_mon_enabled = 0;
-    gb.wram.party_and_bills_pc_saved_menu_item[0] = gb.wram.current_menu_item;
-    gb.wram.status_flags5 &= !(1 << crate::hw::BIT_NO_TEXT_DELAY);
-    if gb.r8(crate::ram::W_MENU_ITEM_TO_SWAP) != 0 {
-        gb.port
-            .log("[R22] zamiana kolejności Pokémonów w menu drużyny — kolejny etap");
-    }
+    let keys = loop {
+        gb.wram.menu_wrapping_enabled = 1;
+        gb.wram.party_menu_anim_mon_enabled = 0x40;
+        let keys = crate::home::window::handle_menu_input_(gb).await?;
+        crate::home::window::place_unfilled_arrow_menu_cursor(gb);
+        gb.wram.party_menu_anim_mon_enabled = 0;
+        gb.wram.party_and_bills_pc_saved_menu_item[0] = gb.wram.current_menu_item;
+        gb.wram.status_flags5 &= !(1 << crate::hw::BIT_NO_TEXT_DELAY);
+        if gb.r8(crate::ram::W_MENU_ITEM_TO_SWAP) == 0 {
+            break keys;
+        }
+        if keys & crate::hw::PAD_B != 0 {
+            // .cancelSwap
+            crate::engine::menus::start_sub_menus::erase_party_menu_cursors(gb);
+            gb.w8(crate::ram::W_MENU_ITEM_TO_SWAP, 0);
+            gb.w8(crate::ram::W_PARTY_MENU_TYPE_OR_MESSAGE_ID, 0);
+            crate::engine::menus::party_menu::redraw_party_menu_(gb).await?;
+        } else {
+            // .handleSwap
+            gb.wram.which_pokemon = gb.wram.current_menu_item;
+            crate::engine::menus::start_sub_menus::switch_party_mon(gb).await?;
+        }
+    };
     gb.hram.tile_animations = tile_animations;
     if keys & crate::hw::PAD_B != 0 || gb.wram.party_count == 0 {
         return Ok(false);

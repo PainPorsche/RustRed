@@ -256,6 +256,24 @@ fn read_flash_palettes(text: &str, file: &str) -> AsmResult<Vec<u8>> {
     Ok(out)
 }
 
+/// Kafelki HUD-u walki, paska HP, Poké Balli i pogrubionego „P” (`gfx/battle/*.png`, `gfx/font/*.png`).
+///
+/// # Errors
+/// Brak pliku albo zła liczba kafelków „P”.
+fn load_hud_graphics(dir: &PokeredDir, data: &mut BattleData) -> AsmResult<()> {
+    data.hud_tiles1 = image(dir, "gfx/battle/battle_hud_1.png")?.tiles();
+    data.hud_tiles2 = image(dir, "gfx/battle/battle_hud_2.png")?.tiles();
+    data.hud_tiles2
+        .extend(image(dir, "gfx/battle/battle_hud_3.png")?.tiles());
+    data.hp_bar_status = image(dir, "gfx/font/font_battle_extra.png")?.tiles();
+    data.p_tile = image(dir, "gfx/font/P.png")?.tiles();
+    if data.p_tile.len() != 1 {
+        return Err(invalid("gfx/font/P.png", "oczekiwano 1 kafelka"));
+    }
+    data.pokeball_tiles = image(dir, "gfx/battle/balls.png")?.tiles();
+    Ok(())
+}
+
 /// Wczytuje dane walk.
 ///
 /// # Errors
@@ -325,12 +343,7 @@ pub fn load_battle_data(dir: &PokeredDir, consts: &Constants) -> AsmResult<Battl
         ));
     }
 
-    data.hud_tiles1 = image(dir, "gfx/battle/battle_hud_1.png")?.tiles();
-    data.hud_tiles2 = image(dir, "gfx/battle/battle_hud_2.png")?.tiles();
-    data.hud_tiles2
-        .extend(image(dir, "gfx/battle/battle_hud_3.png")?.tiles());
-    data.hp_bar_status = image(dir, "gfx/font/font_battle_extra.png")?.tiles();
-    data.pokeball_tiles = image(dir, "gfx/battle/balls.png")?.tiles();
+    load_hud_graphics(dir, &mut data)?;
     let hud_file = "engine/battle/draw_hud_pokeball_gfx.asm";
     let hud = asm(dir, hud_file)?;
     for (label, out) in [

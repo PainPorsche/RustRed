@@ -113,7 +113,7 @@ pub async fn redraw_party_menu_(gb: &mut Gb) -> GameResult {
             }
             if menu_type == TMHM_PARTY_MENU || menu_type == EVO_STONE_PARTY_MENU {
                 gb.port
-                    .log("[R26] menu drużyny dla TM/HM i kamieni ewolucyjnych — kolejny etap");
+                    .log("[R27] menu drużyny dla TM/HM i kamieni ewolucyjnych — kolejny etap");
             } else {
                 print_status_condition(gb, hl.wrapping_add(14));
                 // ETAP R20: `BIT_PARTY_MENU_HP_BAR` w `hUILayoutFlags` na czas `DrawHP2` (widoczny w VBlank).
@@ -138,7 +138,7 @@ pub async fn redraw_party_menu_(gb: &mut Gb) -> GameResult {
         match ITEM_USE_MESSAGES.get(usize::from(menu_type & 0x0F)) {
             Some(&"_RareCandyText") | None => {
                 gb.port
-                    .log("[R22] komunikat Rare Candy w menu drużyny — kolejny etap");
+                    .log("[R23] komunikat Rare Candy w menu drużyny — kolejny etap");
             }
             Some(label) => {
                 let src = far_text(gb, &[label]);

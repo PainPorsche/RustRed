@@ -184,7 +184,7 @@ pub async fn init_battle_common(gb: &mut Gb) -> GameResult<bool> {
     gb.wram.letter_printing_delay_flags &= !(1 << BIT_TEXT_DELAY);
     init_battle_variables(gb).await;
     if gb.r8(W_ENEMY_MON_SPECIES2) >= OPP_ID_OFFSET {
-        gb.port.log("[R23] walka z trenerem — kolejny etap");
+        gb.port.log("[R24] walka z trenerem — kolejny etap");
         gb.wram.letter_printing_delay_flags = letter_flags;
         gb.w8(W_MAP_PAL_OFFSET, map_pal_offset);
         return Ok(false);
@@ -666,7 +666,7 @@ pub(crate) async fn load_mon_back_pic(gb: &mut Gb) {
 /// `.playerSendOutFirstMon`, `.findFirstAliveMonLoop`, `.foundFirstAliveMon`), potem `MainInBattleLoop`.
 ///
 /// # Uproszczenia
-/// Walka z trenerem (`EnemySendOutFirstMon`), Safari Zone — etapy R23, R26 (zapis w konsoli).
+/// Walka z trenerem (`EnemySendOutFirstMon`), Safari Zone — etapy R24, R27 (zapis w konsoli).
 ///
 /// # Errors
 /// Soft reset w tekstach i menu walki.
@@ -686,7 +686,7 @@ async fn start_battle(gb: &mut Gb) -> GameResult {
     }
     gb.w8(W_SERIAL_NYBBLE, d);
     if gb.r8(W_IS_IN_BATTLE) != 1 {
-        gb.port.log("[R23] przeciwnik wypuszcza Pokémona — kolejny etap");
+        gb.port.log("[R24] przeciwnik wypuszcza Pokémona — kolejny etap");
     }
     delay_frames(gb, 40).await;
     save_screen_tiles_to_buffer1(gb);
@@ -696,7 +696,7 @@ async fn start_battle(gb: &mut Gb) -> GameResult {
     load_screen_tiles_from_buffer1(gb);
     if gb.r8(W_BATTLE_TYPE) != 0 {
         gb.port
-            .log("[R26] walka w Safari Zone / pokaz starca — kolejny etap");
+            .log("[R27] walka w Safari Zone / pokaz starca — kolejny etap");
         return Ok(());
     }
     // .playerSendOutFirstMon
@@ -1463,7 +1463,7 @@ pub(crate) async fn display_battle_menu(gb: &mut Gb, vblank: HudVblank) -> GameR
         };
         display_text_box_id(gb).await?;
         if battle_type == BATTLE_TYPE_OLD_MAN {
-            gb.port.log("[R26] pokaz łapania przez starca — kolejny etap");
+            gb.port.log("[R27] pokaz łapania przez starca — kolejny etap");
             return Ok(true);
         }
         let saved = gb.wram.battle_and_start_saved_menu_item;
@@ -1510,7 +1510,7 @@ pub(crate) async fn display_battle_menu(gb: &mut Gb, vblank: HudVblank) -> GameR
         match item {
             0 => {
                 if battle_type == BATTLE_TYPE_SAFARI {
-                    gb.port.log("[R26] Safari Ball — kolejny etap");
+                    gb.port.log("[R27] Safari Ball — kolejny etap");
                     continue;
                 }
                 gb.w8(W_NUM_RUN_ATTEMPTS, 0);
@@ -1558,12 +1558,12 @@ pub(crate) async fn display_battle_menu(gb: &mut Gb, vblank: HudVblank) -> GameR
 /// Soft reset w menu i tekstach.
 async fn item_was_selected(gb: &mut Gb, battle_type: u8) -> GameResult<Torba> {
     if gb.r8(crate::ram::W_LINK_STATE) == LINK_STATE_BATTLING {
-        gb.port.log("[R26] torba w walce przez kabel — kolejny etap");
+        gb.port.log("[R27] torba w walce przez kabel — kolejny etap");
         return Ok(Torba::Powrot);
     }
     crate::home::copy2::save_screen_tiles_to_buffer2(gb);
     if battle_type == BATTLE_TYPE_SAFARI {
-        gb.port.log("[R26] przynęta w Safari Zone — kolejny etap");
+        gb.port.log("[R27] przynęta w Safari Zone — kolejny etap");
         return Ok(Torba::Powrot);
     }
     bag_was_selected(gb).await
@@ -1589,7 +1589,7 @@ enum Torba {
 /// `.checkIfMonCaptured`, `.returnAfterUsingItem_NoCapture`, `.returnAfterCapturingMon`).
 ///
 /// # Uproszczenia
-/// Pokaz starca (`OldManItemList`) — etap R26.
+/// Pokaz starca (`OldManItemList`) — etap R27.
 ///
 /// # Errors
 /// Soft reset w menu i tekstach.
@@ -1661,15 +1661,14 @@ async fn bag_was_selected(gb: &mut Gb) -> GameResult<Torba> {
 /// `.switchMon`, `.notAlreadyOut`), `AlreadyOutText`, `HasMonFainted`, dalej [`switch_player_mon`].
 ///
 /// # Uproszczenia
-/// Kamień w Safari Zone (`SAFARI_ROCK`) — etap R26; ekran statusu (STATS: `StatusScreen`, `StatusScreen2`, odświeżenie
-/// obrazka przeciwnika) — etap R22: zapis w konsoli i menu drużyny od nowa, jak po powrocie z ekranu statusu.
+/// Kamień w Safari Zone (`SAFARI_ROCK`) — etap R27; STATS — [`stats_was_selected`].
 ///
 /// # Errors
 /// Soft reset w menu i tekstach.
 async fn party_menu_or_rock_or_run(gb: &mut Gb) -> GameResult<bool> {
     crate::home::copy2::save_screen_tiles_to_buffer2(gb);
     if gb.r8(W_BATTLE_TYPE) == BATTLE_TYPE_SAFARI {
-        gb.port.log("[R26] kamień w Safari Zone — kolejny etap");
+        gb.port.log("[R27] kamień w Safari Zone — kolejny etap");
         return Ok(false);
     }
     'party_menu_was_selected: loop {
@@ -1724,7 +1723,7 @@ async fn party_menu_or_rock_or_run(gb: &mut Gb) -> GameResult<bool> {
                         }
                     }
                     _ => {
-                        gb.port.log("[R22] ekran statusu (STATS) w walce — kolejny etap");
+                        stats_was_selected(gb).await?;
                         continue 'party_menu_was_selected;
                     }
                 }
@@ -1737,6 +1736,35 @@ async fn party_menu_or_rock_or_run(gb: &mut Gb) -> GameResult<bool> {
             }
         }
     }
+}
+
+/// STATS w menu drużyny w walce: dwie strony ekranu statusu, potem obrazek przeciwnika od nowa (zastępca albo
+/// zmniejszony kształt przez animację strony `hWhoseTurn` — błąd oryginału: w turze gracza rysuje się po stronie
+/// gracza).
+///
+/// # Źródło asm
+/// `engine/battle/core.asm` → `PartyMenuOrRockOrRun.partyMonWasSelected` (gałąź STATS, `.doEnemyMonAnimation`,
+/// `.enemyMonPicReloaded`).
+///
+/// # Errors
+/// Soft reset w czekaniu na przycisk.
+async fn stats_was_selected(gb: &mut Gb) -> GameResult {
+    gb.w8(crate::ram::W_MON_DATA_LOCATION, 0);
+    clear_sprites(gb);
+    crate::engine::pokemon::status_screen::status_screen(gb).await?;
+    crate::engine::pokemon::status_screen::status_screen2(gb).await?;
+    if gb.r8(crate::ram::W_ENEMY_BATTLE_STATUS2) & (1 << turn::HAS_SUBSTITUTE_UP) != 0 {
+        crate::engine::battle::animations::animation_substitute(gb).await;
+    } else if gb.r8(crate::ram::W_ENEMY_MON_MINIMIZED) != 0 {
+        crate::engine::battle::animations::animation_minimize_mon(gb).await;
+    } else {
+        let species = gb.r8(crate::ram::W_ENEMY_MON_SPECIES);
+        gb.wram.cur_party_species = species;
+        gb.wram.cur_species = species;
+        get_mon_header(gb);
+        load_mon_front_sprite(gb, V_CHARS2).await;
+    }
+    Ok(())
 }
 
 /// Zmiana Pokémona gracza: „X enough! / OK! / good! Come back!”, 50 klatek, zmniejszanie obrazka, flagi

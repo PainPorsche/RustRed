@@ -87,7 +87,6 @@ impl Sfx {
             | Self::BallPoof
             | Self::Poisoned
             | Self::GetItem1
-            | Self::Swap
             | Self::Tink
             | Self::HealHp
             | Self::HealAilment
@@ -95,6 +94,7 @@ impl Sfx {
             | Self::CaughtMon
             | Self::DexPageAdded => 0,
             Self::LevelUp => 133,
+            Self::Swap => 13,
             Self::GetItem2 => 181,
             Self::Damage => 23,
             Self::SuperEffective => 22,
@@ -150,6 +150,32 @@ pub async fn wait_for_sound_to_finish(gb: &mut Gb) {
     while gb.frame < gb.sound_end || crate::audio::engine_2::sfx_playing(gb) {
         vblank_interrupt(gb).await;
     }
+}
+
+/// [`wait_for_sound_to_finish`], a w testach z wyrocznią `# pc` — tyle klatek, ile pętla `.waitLoop` trwała
+/// w emulatorze, dopóki ekran (`wTileMap`) się nie zmienia (ETAP R22).
+///
+/// # Źródło asm
+/// `home/delay.asm` → `WaitForSoundToFinish`.
+///
+/// # Zgodność ze sprzętem
+/// Pętla sprawdza też kanał 8, na którym muzyka gra perkusję (instrumenty szumu jako efekty) — poza walką czas
+/// zależy od muzyki, której port nie odtwarza; w grze długość efektu z tabeli.
+pub async fn wait_for_sound_to_finish_oracle(gb: &mut Gb) {
+    if gb.vblank_labels.is_none() {
+        wait_for_sound_to_finish(gb).await;
+        return;
+    }
+    // Dwa czekania jedno po drugim (`SwitchPartyMon_ClearGfx` × 2) — koniec pierwszego rozpoznaje stan ekranu:
+    // VBlank, w którym emulator ma już inny `wTileMap`, wypada po nim.
+    while crate::home::update_sprites::oracle(gb)
+        .is_some_and(|(label, ..)| label.starts_with("WaitForSoundToFinish"))
+        && crate::home::update_sprites::expected_column(gb, "#wTileMap")
+            .is_none_or(|want| gb.read_column("#wTileMap") == Some(want))
+    {
+        vblank_interrupt(gb).await;
+    }
+    gb.sound_end = gb.frame;
 }
 
 /// `PlaySoundWaitForCurrent`: czeka na koniec bieżącego efektu i uruchamia następny.
