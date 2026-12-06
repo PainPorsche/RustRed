@@ -1,6 +1,6 @@
 # Model zagrożeń RustRed
 
-Stan: v0.14.0 (2026-12-05; R11–R20 bez zmian powierzchni ataku — R20: torba i leki tylko w pamięci gry, nowe parsery `data/items/*.asm` przez `PokeredDir` z limitami; R19: menu drużyny i zmiana Pokémona tylko w pamięci gry, bez nowych wejść; R18: przyspieszacze PORSCHE tylko w pamięci, bez nowych wejść; R17: parser efektów dźwiękowych przez `PokeredDir` z limitami; D72: STRIDE, SBOM, wymagane CI przed `main`, cotygodniowy audyt; budowanie wydań bez prawa zapisu od v0.4.1; pobieranie danych gry od v0.3.0, D61; pierwsza wersja w ETAPIE R1). Krok 1 z zasad przeglądu bezpieczeństwa właściciela projektu, zastosowany **projektowo**:
+Stan: v0.15.0 (2026-12-06; R11–R21 bez zmian powierzchni ataku — R21: łapanie i pudełko PC tylko w pamięci gry, bez nowych wejść; R20: torba i leki tylko w pamięci gry, nowe parsery `data/items/*.asm` przez `PokeredDir` z limitami; R19: menu drużyny i zmiana Pokémona tylko w pamięci gry, bez nowych wejść; R18: przyspieszacze PORSCHE tylko w pamięci, bez nowych wejść; R17: parser efektów dźwiękowych przez `PokeredDir` z limitami; D72: STRIDE, SBOM, wymagane CI przed `main`, cotygodniowy audyt; budowanie wydań bez prawa zapisu od v0.4.1; pobieranie danych gry od v0.3.0, D61; pierwsza wersja w ETAPIE R1). Krok 1 z zasad przeglądu bezpieczeństwa właściciela projektu, zastosowany **projektowo**:
 to nowy kod, więc wymagania poniżej obowiązują od pierwszego commita.
 
 ## Rozpoznanie

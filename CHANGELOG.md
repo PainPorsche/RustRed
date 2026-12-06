@@ -6,6 +6,8 @@
 
 ### [Unreleased]
 
+### [0.15.0] - 2026-12-06
+
 #### Dodano
 - ETAP R21: Poké Ball i łapanie — POKé, GREAT, ULTRA i MASTER BALL w dzikiej walce liczą złapanie wzorem Gen 1
   (losowanie z zakresu kuli, premia za status, HP, catch rate, potrząśnięcia) i pokazują rzut z dymem, znikaniem
@@ -358,6 +360,8 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 ## Wersja ENG
 
 ### [Unreleased]
+
+### [0.15.0] - 2026-12-06
 
 #### Added
 - STAGE R21: Poké Ball and catching — POKé, GREAT, ULTRA and MASTER BALL in wild battles use the Gen 1 catch formula

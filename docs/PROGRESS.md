@@ -1,6 +1,6 @@
 # RustRed — postęp i zasady pracy (przekazanie do nowej sesji)
 
-Stan na 2026-12-06 (po R21, niewydany; v0.14.0 — R20; wcześniej v0.13.0 — R19, v0.12.0 — R18, v0.11.0 — R17, v0.10.0 — R16, v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13,
+Stan na 2026-12-06 (po R21, wydanie v0.15.0 z R21; wcześniej v0.14.0 — R20, v0.13.0 — R19, v0.12.0 — R18, v0.11.0 — R17, v0.10.0 — R16, v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13,
 v0.6.0 — R12, v0.5.0 — R11, v0.4.x — R9, R10, procesy D71 i D72). Plan kroków ze statusami: [PLAN.md](PLAN.md).
 Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered → 269 testów, 0 nieudanych; clippy
 (z cechami i bez), rustdoc, fmt, `cargo deny`, `cargo audit`, gitleaks bez uwag.
@@ -9,8 +9,7 @@ Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered
 
 **ETAP R21 (Poké Ball i łapanie) jest UKOŃCZONY**: kod `03e0a6f`, raport [etapy/ETAP-R21.md](etapy/ETAP-R21.md);
 269 testów, 52 golden (nowe `dziki_lapanie` 4894, `dziki_przezwisko` 3905, `dziki_pc` 3530 klatek); D85 (bez
-podziału; nowe miejsca VBlank po złapaniu, kolumny pudełka PC w trace'ach). Niewydany (następne wydanie: v0.15.0
-z samym R21). Następny krok: **R22 — ekran statusu, drużyna i torba z menu START**.
+podziału; nowe miejsca VBlank po złapaniu, kolumny pudełka PC w trace'ach). Wydane jako v0.15.0. Następny krok: **R22 — ekran statusu, drużyna i torba z menu START**.
 
 **ETAP R20 (torba i leki w walce) jest UKOŃCZONY**: kod `617be95`, raport [etapy/ETAP-R20.md](etapy/ETAP-R20.md);
 259 testów, 49 golden (nowe `dziki_torba` 2015, `dziki_torba_leki` 2439 klatek); D84 (podział: R21 Poké Ball
