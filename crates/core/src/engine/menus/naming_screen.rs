@@ -69,7 +69,8 @@ fn fixed(gb: &Gb, text: &str) -> Src {
 /// przyciski, `wMaxMenuItem = 7`; `wStringBuffer = "@"`, `wNamingScreenSubmitName = wAlphabetCase = 0`,
 /// `wAnimCounter = 0`; `.selectReturnPoint` (`PrintAlphabet`, `GBPalNormal`), `.ABStartReturnPoint`
 /// (`PrintNicknameAndUnderscores`), `.dPadReturnPoint` (`PlaceMenuCursor`), `.inputLoop`
-/// (`AnimatePartyMon_ForceSpeed1`, `JoypadLowSensitivity`, przycisk od bitu 7), `.submitNickname`).
+/// (`AnimatePartyMon_ForceSpeed1`, `JoypadLowSensitivity`, przycisk od bitu 7), `.submitNickname`: w walce
+/// `LoadHudTilePatterns`, poza walką `LoadTextBoxTilePatterns`).
 ///
 /// # Zgodność ze sprzętem
 /// Przyciski sprawdzane od DOWN do A — przy kilku naraz liczy się pierwszy z tej kolejności. Pętla trwa klatkę
@@ -153,7 +154,12 @@ pub async fn display_naming_screen(gb: &mut Gb, target: NamingTarget) -> GameRes
     gb_pal_normal(gb);
     gb.wram.anim_counter = 0;
     gb.wram.status_flags5 &= !(1 << BIT_NO_TEXT_DELAY);
-    load_text_box_tile_patterns(gb).await; // wIsInBattle = 0
+    if gb.wram.is_in_battle == 0 {
+        load_text_box_tile_patterns(gb).await;
+    } else {
+        // Przezwisko złapanego Pokémona (ETAP R21).
+        crate::engine::battle::core::load_hud_tile_patterns(gb).await;
+    }
     Ok(())
 }
 
@@ -424,18 +430,19 @@ async fn print_naming_text(gb: &mut Gb) -> GameResult {
 /// NO zostawia nazwę gatunku pod `dest`.
 ///
 /// # Źródło asm
-/// `engine/menus/naming_screen.asm` → `AskName` (`SaveScreenTilesToBuffer1`, `GetMonName`,
+/// `engine/menus/naming_screen.asm` → `AskName` (`SaveScreenTilesToBuffer1`, `ClearScreenArea` górnego rogu
+/// w walce z dzikim Pokémonem, `GetMonName`,
 /// `DoYouWantToNicknameText`, `TWO_OPTION_MENU` w (14, 7), przy YES `wUpdateSpritesEnabled = 0`,
 /// `DisplayNamingScreen` z `NAME_MON_SCREEN`, `ReloadMapSpriteTilePatterns`, `LoadScreenTilesFromBuffer1`;
 /// `.declinedNickname`: kopia `wNameBuffer`).
-///
-/// # Uproszczenia
-/// Czyszczenie górnego rogu w walce z dzikim Pokémonem (`wIsInBattle = 1`) — etapy walk.
 ///
 /// # Errors
 /// [`crate::exec::Interrupt::SoftReset`].
 pub async fn ask_name(gb: &mut Gb, dest: u16) -> GameResult {
     crate::home::copy2::save_screen_tiles_to_buffer1(gb);
+    if gb.wram.is_in_battle == 1 {
+        crate::home::text::clear_screen_area(gb, coord(0, 0), 4, 11);
+    }
     gb.wram.pokedex_num = gb.wram.cur_party_species; // wNamedObjectIndex
     get_mon_name(gb);
     if let Some(text) = gb.data.text.index("_DoYouWantToNicknameText") {

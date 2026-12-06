@@ -355,6 +355,8 @@ pub const TEXT_DELAY_MEDIUM: u8 = 3;
 pub const TEXT_DELAY_SLOW: u8 = 5;
 /// `LINK_STATE_BATTLING`.
 pub const LINK_STATE_BATTLING: u8 = 4;
+/// `EVENT_MET_BILL` (ETAP R21: „transferred to BILL's PC”).
+pub const EVENT_MET_BILL: u16 = 0x550;
 /// `EVENT_GOT_POKEDEX` (numer flagi w `wEventFlags`).
 pub const EVENT_GOT_POKEDEX: u16 = 0x25;
 /// `FIRST_INDOOR_MAP`.
@@ -462,6 +464,8 @@ pub const FOREST: u8 = 3;
 pub const POKEMON_TOWER_1F: u8 = 0x8E;
 /// `POKEMON_TOWER_3F`.
 pub const POKEMON_TOWER_3F: u8 = 0x90;
+/// `POKEMON_TOWER_6F` (ETAP R21: duch MAROWAKA).
+pub const POKEMON_TOWER_6F: u8 = 0x93;
 /// `POKEMON_TOWER_7F`.
 pub const POKEMON_TOWER_7F: u8 = 0x94;
 /// `OAKS_LAB`.

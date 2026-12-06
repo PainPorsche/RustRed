@@ -1,0 +1,133 @@
+# Golden trace: łapanie (ETAP R21) — jak dziki_torba.wej, CHARMANDER sam; torba: ULTRA BALL, GREAT BALL, POKé BALL ×5.
+# Dziki RATTATA: ULTRA BALL („Aww! It appeared to be caught!”), GREAT BALL („Shoot! It was so close too!”),
+# POKé BALL („Aww!…”), POKé BALL — złapany („All right!”), nowa strona Pokédexu, NO na przezwisko, powrót na mapę.
+# Nagranie: rustred-golden nagraj --skrypt crates/core/tests/golden/dziki_lapanie.wej --out crates/core/tests/golden/dziki_lapanie.csv
+- 330
+A 2, - 45
+A 2, - 300
+START 2, - 200
+A 2, - 15
+A 2, - 58 x 28
+DOWN 2, - 18
+A 2, - 58
+A 2, - 58 x 11
+DOWN 2, - 8
+DOWN 2, - 8
+A 2, - 58
+A 2, - 58 x 9
+- 1
+A 2, - 57
+A 2, - 58 x 2
+- 250
+- 20
+RIGHT 32, - 10
+UP 80, - 10
+RIGHT 32, - 120
+DOWN 16, - 10
+LEFT 96, - 10
+DOWN 64, - 10
+RIGHT 16, - 10
+DOWN 48, - 150
+RIGHT 64, - 10
+UP 64, - 10
+RIGHT 16, - 10
+UP 16, - 30
+A 2, - 58 x 7
+- 1
+A 2, - 57
+A 2, - 58 x 21
+- 1
+A 2, - 57
+A 2, - 58 x 13
+- 1
+A 2, - 57
+A 2, - 58 x 3
+- 1
+A 2, - 57
+A 2, - 58 x 2
+- 1
+A 2, - 57
+- 1
+A 2, - 57
+A 2, - 58 x 2
+- 40
+DOWN 16, - 10
+RIGHT 16, - 10
+UP 4, - 30
+A 2, - 58 x 5
+- 1
+A 2, - 57
+A 2, - 58 x 4
+- 1
+A 2, - 57
+A 2, - 58 x 4
+DOWN 2, - 8
+A 2, - 48
+A 2, - 58 x 11
+- 40
+DOWN 24, - 10
+LEFT 20, - 10
+DOWN 20, - 30
+A 2, - 58 x 6
+- 98
+A 2, - 30 x 175
+DOWN 100, - 120
+LEFT 48, - 10
+UP 160, - 10
+RIGHT 16, - 10
+UP 48, - 60
+poke wOptions $83
+poke wNumBagItems 3
+poke wBagItems+0 $02
+poke wBagItems+1 1
+poke wBagItems+2 $03
+poke wBagItems+3 1
+poke wBagItems+4 $04
+poke wBagItems+5 5
+poke wBagItems+6 $FF
+start walka
+UP 16, - 8
+DOWN 16, - 8
+UP 16, - 8
+DOWN 16, - 8
+UP 16, - 8
+DOWN 16, - 8
+UP 16, - 8
+DOWN 16, - 8
+UP 16, - 8
+DOWN 16, - 8
+UP 16, - 8
+DOWN 16, - 8
+UP 16, - 8
+DOWN 16, - 8
+UP 16, - 8
+DOWN 16, - 8
+UP 16, - 8
+DOWN 2, - 363
+- 53
+A 2, - 253
+DOWN 2, - 10
+A 2, - 24
+A 2, - 424
+A 2, - 281
+A 2, - 16
+A 2, - 24
+A 2, - 479
+A 2, - 179
+A 2, - 16
+A 2, - 24
+A 2, - 432
+A 2, - 281
+A 2, - 16
+A 2, - 24
+A 2, - 419
+A 2, - 177
+A 2, - 102
+A 2, - 68
+A 2, - 71
+A 2, - 78
+A 2, - 58
+A 2, - 98
+A 2, - 54
+DOWN 2, - 8
+A 2, - 400

@@ -615,6 +615,36 @@ fn dzika_walka_torba_leki_klatka_w_klatke() {
     );
 }
 
+/// Łapanie (ETAP R21): Ultra, Great i Poké Ball nieudane (2 i 3 potrząśnięcia), Poké Ball łapie RATTATĘ — strona
+/// Pokédexu, NO na przezwisko, drugi Pokémon w drużynie, koniec walki.
+#[test]
+fn dzika_walka_lapanie_klatka_w_klatke() {
+    check(
+        include_str!("golden/dziki_lapanie.wej"),
+        include_str!("golden/dziki_lapanie.csv"),
+    );
+}
+
+/// Łapanie z przezwiskiem (ETAP R21): gatunek już w Pokédexie (bez strony), YES i ekran wpisywania, trzeci Pokémon
+/// w drużynie.
+#[test]
+fn dzika_walka_lapanie_przezwisko_klatka_w_klatke() {
+    check(
+        include_str!("golden/dziki_przezwisko.wej"),
+        include_str!("golden/dziki_przezwisko.csv"),
+    );
+}
+
+/// Łapanie przy pełnej drużynie (ETAP R21): `SendNewMonToBox` przesuwa dwa Pokémony w pudełku, przezwisko NO,
+/// „transferred to someone's PC!”.
+#[test]
+fn dzika_walka_lapanie_pc_klatka_w_klatke() {
+    check(
+        include_str!("golden/dziki_pc.wej"),
+        include_str!("golden/dziki_pc.csv"),
+    );
+}
+
 /// Statusy w dzikiej walce (ETAP R11): oparzenie gracza, dezorientacja z raną w siebie, Leech Seed, Toxic,
 /// omdlenie przeciwnika od Leech Seed.
 #[test]

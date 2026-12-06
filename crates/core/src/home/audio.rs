@@ -40,6 +40,12 @@ pub enum Sfx {
     HealHp,
     /// `SFX_HEAL_AILMENT` (leki na statusy; ETAP R20).
     HealAilment,
+    /// `SFX_BALL_TOSS` (rzut Poké Ballem; ETAP R21).
+    BallToss,
+    /// `SFX_CAUGHT_MON` („All right! X was caught!”; ETAP R21).
+    CaughtMon,
+    /// `SFX_DEX_PAGE_ADDED` („New #DEX data will be added…”; ETAP R21).
+    DexPageAdded,
 }
 
 impl Sfx {
@@ -61,13 +67,17 @@ impl Sfx {
             Self::Tink => "SFX_TINK",
             Self::HealHp => "SFX_HEAL_HP",
             Self::HealAilment => "SFX_HEAL_AILMENT",
+            Self::BallToss => "SFX_BALL_TOSS",
+            Self::CaughtMon => "SFX_CAUGHT_MON",
+            Self::DexPageAdded => "SFX_DEX_PAGE_ADDED",
         }
     }
 
     /// Długość efektu w klatkach (golden trace'y walki, ETAP R9a; dźwięki trafienia z modyfikatorami częstotliwości
     /// i tempa z `PlayApplyingAttackSound` — ETAP R12; `SFX_LEVEL_UP` 133 i `SFX_GET_ITEM_2` 181 z trace'ów
     /// `dziki_nauka` i `dziki_ewolucja` — ETAP R16). `SFX_RUN`, `SFX_BALL_POOF`, `SFX_POISONED`, `SFX_SWAP`
-    /// `SFX_TINK`, `SFX_HEAL_HP` i `SFX_HEAL_AILMENT` (poza walką — ETAP R20)
+    /// `SFX_TINK`, `SFX_HEAL_HP` i `SFX_HEAL_AILMENT` (poza walką — ETAP R20), `SFX_BALL_TOSS`, `SFX_CAUGHT_MON`
+    /// i `SFX_DEX_PAGE_ADDED` (grają tylko w walce, przez silnik `Audio2` — ETAP R21)
     /// kończą się w trace'ach przed następnym `WaitForSoundToFinish`, a `SFX_GET_ITEM_1` poza walką nie
     /// występuje w trace'ach — długość niezmierzona, 0.
     #[must_use]
@@ -80,7 +90,10 @@ impl Sfx {
             | Self::Swap
             | Self::Tink
             | Self::HealHp
-            | Self::HealAilment => 0,
+            | Self::HealAilment
+            | Self::BallToss
+            | Self::CaughtMon
+            | Self::DexPageAdded => 0,
             Self::LevelUp => 133,
             Self::GetItem2 => 181,
             Self::Damage => 23,

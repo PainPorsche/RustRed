@@ -714,7 +714,18 @@ pub async fn text_command_processor(gb: &mut Gb, src: Src, bc: u16) -> GameResul
                 wait_for_sound_to_finish(gb).await;
                 hl = args;
             }
-            0x0E | 0x0F | 0x12 | 0x13 | 0x15 | 0x16 => hl = args, // dźwięk bez dźwięku
+            0x12 | 0x13 => {
+                // `TX_SOUND_CAUGHT_MON`, `TX_SOUND_DEX_PAGE_ADDED`: `PlaySound` + `WaitForSoundToFinish` (ETAP R21).
+                let sfx = if command == 0x12 {
+                    Sfx::CaughtMon
+                } else {
+                    Sfx::DexPageAdded
+                };
+                play_sound(gb, sfx);
+                wait_for_sound_to_finish(gb).await;
+                hl = args;
+            }
+            0x0E | 0x0F | 0x15 | 0x16 => hl = args, // dźwięk bez dźwięku
             _ => {
                 if let Src::Text(index, _) = hl {
                     log_unsupported(gb, index, &format!("polecenie ${command:02X}"));

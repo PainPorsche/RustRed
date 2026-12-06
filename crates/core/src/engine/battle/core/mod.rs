@@ -242,7 +242,8 @@ async fn init_wild_battle(gb: &mut Gb) -> GameResult {
 ///
 /// # Źródło asm
 /// `engine/battle/core.asm` → `IsGhostBattle`; `home/map_objects.asm` → `IsItemInBag`.
-fn is_ghost_battle(gb: &Gb) -> bool {
+#[must_use]
+pub fn is_ghost_battle(gb: &Gb) -> bool {
     if gb.r8(W_IS_IN_BATTLE) != 1 {
         return false;
     }
@@ -363,6 +364,14 @@ pub async fn load_enemy_mon_data(gb: &mut Gb) {
     gb.w8(W_ENEMY_MON_ACTUAL_CATCH_RATE, header[8]);
     gb.w8(W_ENEMY_MON_BASE_EXP, header[9]);
     gb.wram.pokedex_num = species; // wNamedObjectIndex
+    // ETAP R21: po złapaniu VBlank bywa w `AddNTimes` z `GetMonName` (DE zostaje na `wEnemyMonBaseExp`;
+    // wyrocznia `# pc`, w grze bez).
+    let in_get_mon_name = crate::home::update_sprites::oracle(gb).is_some_and(|(label, _, regs)| {
+        label.starts_with("AddNTimes") && regs.is_some_and(|(_, de, _)| de == W_ENEMY_MON_BASE_STATS + 6)
+    });
+    if in_get_mon_name {
+        crate::home::update_sprites::work_vblank(gb, false).await;
+    }
     get_mon_name(gb);
     gb.copy_mem(W_NAME_BUFFER_ADDR, W_ENEMY_MON_NICK, 11);
     let dex = index_to_pokedex(gb, species);
@@ -453,7 +462,7 @@ pub async fn load_hud_and_hp_bar_and_status_tile_patterns(gb: &mut Gb) {
 }
 
 /// `LoadHudTilePatterns`.
-async fn load_hud_tile_patterns(gb: &mut Gb) {
+pub(crate) async fn load_hud_tile_patterns(gb: &mut Gb) {
     let first = gb.data.battle.hud_tiles1.clone();
     let second = gb.data.battle.hud_tiles2.clone();
     if gb.io.lcd_on() {
@@ -1223,6 +1232,8 @@ async fn draw_enemy_hud_split(gb: &mut Gb) {
     crate::engine::battle::draw_hud_pokeball_gfx::place_enemy_hud_tiles_split(gb).await;
     // ETAP R17: VBlank bywa przed `CenterMonName` (`hlcoord 1, 0`; wyrocznia `# pc` z HL; w grze bez).
     crate::home::update_sprites::work_vblank_at_hl(gb, "DrawEnemyHUDAndHPBar", coord(1, 0), false).await;
+    // ETAP R21: także w samym `CenterMonName` (przed literami nazwy; wyrocznia `# pc`; w grze bez).
+    crate::home::update_sprites::work_vblank_at(gb, "CenterMonName", false).await;
     let at = center_mon_name(gb, W_ENEMY_MON_NICK, coord(1, 0));
     for i in 0..11_u16 {
         crate::home::update_sprites::work_vblank_at_place_char(gb, at.wrapping_add(i), true).await;
@@ -1421,7 +1432,8 @@ pub(crate) fn print_level(gb: &mut Gb, hl: u16, level: u8) {
     }
 }
 
-/// Menu walki `FIGHT` / `PkMn` / `ITEM` / `RUN` w dwóch kolumnach; `true` = ucieczka udana.
+/// Menu walki `FIGHT` / `PkMn` / `ITEM` / `RUN` w dwóch kolumnach; `true` = koniec walki (ucieczka udana albo
+/// Pokémon złapany).
 ///
 /// # Źródło asm
 /// `engine/battle/core.asm` → `DisplayBattleMenu` (`.handleBattleMenuInput`, `.leftColumn`, `.rightColumn`,
@@ -1506,8 +1518,10 @@ pub(crate) async fn display_battle_menu(gb: &mut Gb, vblank: HudVblank) -> GameR
                 return Ok(false);
             }
             2 => {
-                if item_was_selected(gb, battle_type).await? {
-                    return Ok(false);
+                match item_was_selected(gb, battle_type).await? {
+                    Torba::Uzyty => return Ok(false),
+                    Torba::Zlapany => return Ok(true),
+                    Torba::Powrot => {}
                 }
                 // ETAP R20: po torbie HUD-y rysowane od nowa z VBlank z wyroczni `# pc` (w grze — jak `Labels`).
                 vblank = HudVblank::Labels;
@@ -1542,35 +1556,44 @@ pub(crate) async fn display_battle_menu(gb: &mut Gb, vblank: HudVblank) -> GameR
 ///
 /// # Errors
 /// Soft reset w menu i tekstach.
-async fn item_was_selected(gb: &mut Gb, battle_type: u8) -> GameResult<bool> {
+async fn item_was_selected(gb: &mut Gb, battle_type: u8) -> GameResult<Torba> {
     if gb.r8(crate::ram::W_LINK_STATE) == LINK_STATE_BATTLING {
         gb.port.log("[R26] torba w walce przez kabel — kolejny etap");
-        return Ok(false);
+        return Ok(Torba::Powrot);
     }
     crate::home::copy2::save_screen_tiles_to_buffer2(gb);
     if battle_type == BATTLE_TYPE_SAFARI {
         gb.port.log("[R26] przynęta w Safari Zone — kolejny etap");
-        return Ok(false);
+        return Ok(Torba::Powrot);
     }
     bag_was_selected(gb).await
 }
 
-/// `ITEM` w menu walki: torba i użycie przedmiotu; `true` = przedmiot użyty (tura zużyta,
-/// `wActionResultOrTookBattleTurn` = 1), `false` = B albo CANCEL (powrót do menu walki).
+/// Wynik torby w walce.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Torba {
+    /// B albo CANCEL — powrót do menu walki.
+    Powrot,
+    /// Przedmiot użyty — tura zużyta (`wActionResultOrTookBattleTurn` = 1).
+    Uzyty,
+    /// Pokémon złapany Poké Ballem — koniec walki (`wBattleResult` = 2).
+    Zlapany,
+}
+
+/// `ITEM` w menu walki: torba i użycie przedmiotu ([`Torba`]).
 ///
 /// # Źródło asm
 /// `engine/battle/core.asm` → `BagWasSelected`, `DisplayPlayerBag`, `DisplayBagMenu` (`wPrintItemPrices`,
 /// `ITEMLISTMENU`, `wBagSavedMenuItem`), `UseBagItem` (`GetItemName`, `CopyToStringBuffer`, `wPseudoItemID`,
 /// `UseItem`, `LoadHudTilePatterns`, `ClearSprites`, nieudane użycie → `BagWasSelected`, licznik ruchu wiążącego,
-/// `.checkIfMonCaptured`, `.returnAfterUsingItem_NoCapture`).
+/// `.checkIfMonCaptured`, `.returnAfterUsingItem_NoCapture`, `.returnAfterCapturingMon`).
 ///
 /// # Uproszczenia
-/// Pokaz starca (`OldManItemList`) i złapanie Pokémona (`wCapturedMonSpecies`, `.returnAfterCapturingMon`) — etapy
-/// R21 i R26.
+/// Pokaz starca (`OldManItemList`) — etap R26.
 ///
 /// # Errors
 /// Soft reset w menu i tekstach.
-async fn bag_was_selected(gb: &mut Gb) -> GameResult<bool> {
+async fn bag_was_selected(gb: &mut Gb) -> GameResult<Torba> {
     use crate::ram::{
         W_BAG_SAVED_MENU_ITEM, W_CUR_ITEM, W_LIST_POINTER, W_MENU_ITEM_TO_SWAP, W_NAMED_OBJECT_INDEX,
         W_NUM_BAG_ITEMS, W_PLAYER_BATTLE_STATUS1, W_PLAYER_NUM_ATTACKS_LEFT, W_PRINT_ITEM_PRICES,
@@ -1592,7 +1615,7 @@ async fn bag_was_selected(gb: &mut Gb) -> GameResult<bool> {
         gb.wram.menu_watch_moving_out_of_bounds = 0;
         gb.w8(W_MENU_ITEM_TO_SWAP, 0);
         if !chosen {
-            return Ok(false);
+            return Ok(Torba::Powrot);
         }
         // UseBagItem
         gb.w8(W_NAMED_OBJECT_INDEX, gb.r8(W_CUR_ITEM));
@@ -1614,11 +1637,18 @@ async fn bag_was_selected(gb: &mut Gb) -> GameResult<bool> {
                 gb.w8(W_PLAYER_BATTLE_STATUS1, status1 & !(1 << USING_TRAPPING_MOVE));
             }
         }
+        if gb.r8(crate::ram::W_CAPTURED_MON_SPECIES) != 0 {
+            // .returnAfterCapturingMon
+            crate::home::palettes::gb_pal_normal(gb);
+            gb.w8(crate::ram::W_CAPTURED_MON_SPECIES, 0);
+            gb.w8(W_BATTLE_RESULT, 2);
+            return Ok(Torba::Zlapany);
+        }
         load_screen_tiles_from_buffer1(gb);
         draw_huds_and_hp_bars_at(gb, HudVblank::Labels).await;
         delay3(gb).await;
         crate::home::palettes::gb_pal_normal(gb);
-        return Ok(true);
+        return Ok(Torba::Uzyty);
     }
 }
 

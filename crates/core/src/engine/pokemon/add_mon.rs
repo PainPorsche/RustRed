@@ -6,6 +6,7 @@ use crate::home::pokemon::{get_mon_header, index_to_pokedex};
 use crate::home::random::random_with_carry;
 use crate::hw::{NAME_LENGTH, NAME_MON_SCREEN, PARTY_LENGTH};
 use crate::mem::Gb;
+use crate::ram::{W_ENEMY_MON_DVS, W_ENEMY_MON_HP, W_ENEMY_MON_MAX_HP, W_ENEMY_MON_STATUS};
 
 /// `PARTYMON_STRUCT_LENGTH`.
 const PARTYMON_STRUCT_LENGTH: usize = 44;
@@ -31,8 +32,8 @@ const MAX_STAT_VALUE: u32 = 999;
 /// ID gracza, `CalcExperience`, zerowe EV, `AddPartyMon_WriteMovePP`, poziom, `CalcStats`).
 ///
 /// # Uproszczenia
-/// Tylko drużyna gracza poza walką (`wMonDataLocation = 0`, `wIsInBattle = 0`); drużyna przeciwnika i Pokémon
-/// złapany w walce — etapy walk. Struktura powstaje w lokalnym buforze: po przerwaniu `VBlank` w `CalcStat` w RAM-ie są
+/// Tylko drużyna gracza (`wMonDataLocation = 0`): poza walką i Pokémon złapany w walce (ETAP R21: DV, HP, status
+/// i statystyki z `wEnemyMon`); drużyna przeciwnika — etap R23. Struktura powstaje w lokalnym buforze: po przerwaniu `VBlank` w `CalcStat` w RAM-ie są
 /// zapisane bajty do bieżącej statystyki (jak w asm), reszta po ostatniej.
 ///
 /// # Errors
@@ -83,17 +84,29 @@ pub async fn add_party_mon(gb: &mut Gb) -> GameResult<bool> {
             }
         }
     }
-    // `and a` (wIsInBattle = 0) zeruje C przed pierwszym `Random`.
-    let (first, carry) = random_with_carry(gb, false);
-    let (second, _) = random_with_carry(gb, carry);
-    mon[MON_DVS] = second;
-    mon[MON_DVS + 1] = first;
     let level = gb.wram.cur_enemy_level;
     let mut ordinal = 0;
-    calc_stat_vblank(gb, &mut ordinal, slot.clone(), &mon).await;
-    let hp = calc_stat(&header, &mon, 1, level).to_be_bytes();
-    mon[1] = hp[0];
-    mon[2] = hp[1];
+    let in_battle = gb.wram.is_in_battle;
+    if in_battle == 0 {
+        // `and a` (wIsInBattle = 0) zeruje C przed pierwszym `Random`.
+        let (first, carry) = random_with_carry(gb, false);
+        let (second, _) = random_with_carry(gb, carry);
+        mon[MON_DVS] = second;
+        mon[MON_DVS + 1] = first;
+        calc_stat_vblank(gb, &mut ordinal, slot.clone(), &mon).await;
+        let hp = calc_stat(&header, &mon, 1, level).to_be_bytes();
+        mon[1] = hp[0];
+        mon[2] = hp[1];
+        mon[4] = 0;
+    } else {
+        // .copyEnemyMonData: Pokémon złapany w walce (ETAP R21).
+        mon[MON_DVS] = gb.r8(W_ENEMY_MON_DVS);
+        mon[MON_DVS + 1] = gb.r8(W_ENEMY_MON_DVS + 1);
+        mon[1] = gb.r8(W_ENEMY_MON_HP);
+        mon[2] = gb.r8(W_ENEMY_MON_HP + 1);
+        mon[4] = gb.r8(W_ENEMY_MON_STATUS);
+    }
+    mon[3] = 0; // poziom w pudełku
     mon[5] = header[6];
     mon[6] = header[7];
     mon[7] = header[8];
@@ -102,6 +115,40 @@ pub async fn add_party_mon(gb: &mut Gb) -> GameResult<bool> {
     mon[12..14].copy_from_slice(&gb.wram.player_id);
     let exp = calc_experience(gb, header[19], level).to_be_bytes();
     mon[14..17].copy_from_slice(&exp[1..4]);
+    add_party_mon_write_move_pp(gb, &mut mon);
+    mon[MON_LEVEL] = level;
+    if in_battle == 1 {
+        // Dziki Pokémon: statystyki skopiowane z `wEnemyMonMaxHP` (`CopyData`, 10 bajtów).
+        for (i, byte) in (0..).zip(mon[MON_STATS..MON_STATS + 10].iter_mut()) {
+            *byte = gb.r8(W_ENEMY_MON_MAX_HP + i);
+        }
+    } else {
+        for stat in 1..=5_u8 {
+            calc_stat_vblank(gb, &mut ordinal, slot.clone(), &mon).await;
+            let value = calc_stat(&header, &mon, stat, level).to_be_bytes();
+            let at = MON_STATS + usize::from(stat - 1) * 2;
+            mon[at..at + 2].copy_from_slice(&value);
+        }
+    }
+    if let Some(dest) = gb.wram.party_mons.get_mut(slot) {
+        dest.copy_from_slice(&mon);
+    }
+    // Praca po ostatnim `CalcStat` może jeszcze przekroczyć klatkę: w trace'ie `starter` VBlank wypada w środku
+    // pierwszego `Joypad` w `HoldTextDisplayOpen` (D60).
+    gb.vblank_in_next_joypad = if gb.stat_interrupts.is_some() {
+        crate::home::update_sprites::take_vblank_before_next_call(gb)
+    } else {
+        true // przybliżenie z trace'u `starter`
+    };
+    Ok(true)
+}
+
+/// PP czterech ruchów z `Moves`.
+///
+/// # Źródło asm
+/// `engine/pokemon/add_mon.asm` → `AddPartyMon_WriteMovePP` (dane ruchu przez `FarCopyData` do `wMoveData`
+/// = `wNameBuffer`, bank w `wBuffer`).
+fn add_party_mon_write_move_pp(gb: &mut Gb, mon: &mut [u8; PARTYMON_STRUCT_LENGTH]) {
     // `AddPartyMon_WriteMovePP`: dane ruchu przez `FarCopyData` do `wMoveData` (= `wNameBuffer`); bank w `wBuffer`.
     for i in 0..4 {
         let id = mon[MON_MOVES + i];
@@ -122,24 +169,6 @@ pub async fn add_party_mon(gb: &mut Gb) -> GameResult<bool> {
             data[5]
         };
     }
-    mon[MON_LEVEL] = level;
-    for stat in 1..=5_u8 {
-        calc_stat_vblank(gb, &mut ordinal, slot.clone(), &mon).await;
-        let value = calc_stat(&header, &mon, stat, level).to_be_bytes();
-        let at = MON_STATS + usize::from(stat - 1) * 2;
-        mon[at..at + 2].copy_from_slice(&value);
-    }
-    if let Some(dest) = gb.wram.party_mons.get_mut(slot) {
-        dest.copy_from_slice(&mon);
-    }
-    // Praca po ostatnim `CalcStat` może jeszcze przekroczyć klatkę: w trace'ie `starter` VBlank wypada w środku
-    // pierwszego `Joypad` w `HoldTextDisplayOpen` (D60).
-    gb.vblank_in_next_joypad = if gb.stat_interrupts.is_some() {
-        crate::home::update_sprites::take_vblank_before_next_call(gb)
-    } else {
-        true // przybliżenie z trace'u `starter`
-    };
-    Ok(true)
 }
 
 /// Przerwania `VBlank` w zapisie struktury: `AddPartyMon` trwa dłużej niż klatka (mnożenie i dzielenie w sześciu
@@ -207,7 +236,8 @@ pub fn calc_stat_value(header: &[u8; 28], dvs: [u8; 2], stat: u8, level: u8) -> 
 /// # Źródło asm
 /// `engine/pokemon/experience.asm` → `CalcExperience` (`GrowthRateTable`: a × n³ / b + c × n² + d × n − e, iloraz
 /// całkowity pierwszego składnika, wynik 3 bajty).
-fn calc_experience(gb: &Gb, growth: u8, level: u8) -> u32 {
+#[must_use]
+pub fn calc_experience(gb: &Gb, growth: u8, level: u8) -> u32 {
     let [cube_num, cube_den, square, linear, constant] = gb
         .data
         .pokemon

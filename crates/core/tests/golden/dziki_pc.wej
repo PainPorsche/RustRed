@@ -1,0 +1,424 @@
+# Golden trace: łapanie przy pełnej drużynie (ETAP R21) — CHARMANDER i 5× PIDGEY z `poke` (jak dziki_druzyna.wej),
+# w pudełku PC dwa PIDGEYE; torba: POKé BALL ×9. Pierwszy rzut nieudany, drugi łapie RATTATĘ — strona Pokédexu,
+# NO na przezwisko (AskName w SendNewMonToBox), „RATTATA was transferred to someone's PC!”, powrót na mapę.
+# Nagranie: rustred-golden nagraj --skrypt crates/core/tests/golden/dziki_pc.wej --out crates/core/tests/golden/dziki_pc.csv
+- 330
+A 2, - 45
+A 2, - 300
+START 2, - 200
+A 2, - 15
+A 2, - 58 x 28
+DOWN 2, - 18
+A 2, - 58
+A 2, - 58 x 11
+DOWN 2, - 8
+DOWN 2, - 8
+A 2, - 58
+A 2, - 58 x 9
+- 1
+A 2, - 57
+A 2, - 58 x 2
+- 250
+- 20
+RIGHT 32, - 10
+UP 80, - 10
+RIGHT 32, - 120
+DOWN 16, - 10
+LEFT 96, - 10
+DOWN 64, - 10
+RIGHT 16, - 10
+DOWN 48, - 150
+RIGHT 64, - 10
+UP 64, - 10
+RIGHT 16, - 10
+UP 16, - 30
+A 2, - 58 x 7
+- 1
+A 2, - 57
+A 2, - 58 x 21
+- 1
+A 2, - 57
+A 2, - 58 x 13
+- 1
+A 2, - 57
+A 2, - 58 x 3
+- 1
+A 2, - 57
+A 2, - 58 x 2
+- 1
+A 2, - 57
+- 1
+A 2, - 57
+A 2, - 58 x 2
+- 40
+DOWN 16, - 10
+RIGHT 16, - 10
+UP 4, - 30
+A 2, - 58 x 5
+- 1
+A 2, - 57
+A 2, - 58 x 4
+- 1
+A 2, - 57
+A 2, - 58 x 4
+DOWN 2, - 8
+A 2, - 48
+A 2, - 58 x 11
+- 40
+DOWN 24, - 10
+LEFT 20, - 10
+DOWN 20, - 30
+A 2, - 58 x 6
+- 98
+A 2, - 30 x 175
+DOWN 100, - 120
+LEFT 48, - 10
+UP 160, - 10
+RIGHT 16, - 10
+UP 48, - 60
+poke wOptions $83
+poke wPartyCount 6
+poke wPartySpecies+1 $24
+poke wPartySpecies+2 $24
+poke wPartySpecies+3 $24
+poke wPartySpecies+4 $24
+poke wPartySpecies+5 $24
+poke wPartySpecies+6 $FF
+poke wPartyMon2+0 36
+poke wPartyMon2+1 0
+poke wPartyMon2+2 19
+poke wPartyMon2+3 5
+poke wPartyMon2+4 0
+poke wPartyMon2+5 0
+poke wPartyMon2+6 2
+poke wPartyMon2+7 255
+poke wPartyMon2+8 16
+poke wPartyMon2+9 28
+poke wPartyMon2+10 0
+poke wPartyMon2+11 0
+poke wPartyMon2+14 0
+poke wPartyMon2+15 0
+poke wPartyMon2+16 135
+poke wPartyMon2+17 0
+poke wPartyMon2+18 0
+poke wPartyMon2+19 0
+poke wPartyMon2+20 0
+poke wPartyMon2+21 0
+poke wPartyMon2+22 0
+poke wPartyMon2+23 0
+poke wPartyMon2+24 0
+poke wPartyMon2+25 0
+poke wPartyMon2+26 0
+poke wPartyMon2+27 137
+poke wPartyMon2+28 171
+poke wPartyMon2+29 35
+poke wPartyMon2+30 15
+poke wPartyMon2+31 0
+poke wPartyMon2+32 0
+poke wPartyMon2+33 5
+poke wPartyMon2+34 0
+poke wPartyMon2+35 19
+poke wPartyMon2+36 0
+poke wPartyMon2+37 10
+poke wPartyMon2+38 0
+poke wPartyMon2+39 9
+poke wPartyMon2+40 0
+poke wPartyMon2+41 11
+poke wPartyMon2+42 0
+poke wPartyMon2+43 9
+poke wPartyMonNicks+11 143
+poke wPartyMonNicks+12 136
+poke wPartyMonNicks+13 131
+poke wPartyMonNicks+14 134
+poke wPartyMonNicks+15 132
+poke wPartyMonNicks+16 152
+poke wPartyMonNicks+17 80
+poke wPartyMonOT+11 145
+poke wPartyMonOT+12 132
+poke wPartyMonOT+13 131
+poke wPartyMonOT+14 80
+poke wPartyMon3+0 36
+poke wPartyMon3+1 0
+poke wPartyMon3+2 19
+poke wPartyMon3+3 5
+poke wPartyMon3+4 0
+poke wPartyMon3+5 0
+poke wPartyMon3+6 2
+poke wPartyMon3+7 255
+poke wPartyMon3+8 16
+poke wPartyMon3+9 28
+poke wPartyMon3+10 0
+poke wPartyMon3+11 0
+poke wPartyMon3+14 0
+poke wPartyMon3+15 0
+poke wPartyMon3+16 135
+poke wPartyMon3+17 0
+poke wPartyMon3+18 0
+poke wPartyMon3+19 0
+poke wPartyMon3+20 0
+poke wPartyMon3+21 0
+poke wPartyMon3+22 0
+poke wPartyMon3+23 0
+poke wPartyMon3+24 0
+poke wPartyMon3+25 0
+poke wPartyMon3+26 0
+poke wPartyMon3+27 137
+poke wPartyMon3+28 171
+poke wPartyMon3+29 35
+poke wPartyMon3+30 15
+poke wPartyMon3+31 0
+poke wPartyMon3+32 0
+poke wPartyMon3+33 5
+poke wPartyMon3+34 0
+poke wPartyMon3+35 19
+poke wPartyMon3+36 0
+poke wPartyMon3+37 10
+poke wPartyMon3+38 0
+poke wPartyMon3+39 9
+poke wPartyMon3+40 0
+poke wPartyMon3+41 11
+poke wPartyMon3+42 0
+poke wPartyMon3+43 9
+poke wPartyMonNicks+22 143
+poke wPartyMonNicks+23 136
+poke wPartyMonNicks+24 131
+poke wPartyMonNicks+25 134
+poke wPartyMonNicks+26 132
+poke wPartyMonNicks+27 152
+poke wPartyMonNicks+28 80
+poke wPartyMonOT+22 145
+poke wPartyMonOT+23 132
+poke wPartyMonOT+24 131
+poke wPartyMonOT+25 80
+poke wPartyMon4+0 36
+poke wPartyMon4+1 0
+poke wPartyMon4+2 19
+poke wPartyMon4+3 5
+poke wPartyMon4+4 0
+poke wPartyMon4+5 0
+poke wPartyMon4+6 2
+poke wPartyMon4+7 255
+poke wPartyMon4+8 16
+poke wPartyMon4+9 28
+poke wPartyMon4+10 0
+poke wPartyMon4+11 0
+poke wPartyMon4+14 0
+poke wPartyMon4+15 0
+poke wPartyMon4+16 135
+poke wPartyMon4+17 0
+poke wPartyMon4+18 0
+poke wPartyMon4+19 0
+poke wPartyMon4+20 0
+poke wPartyMon4+21 0
+poke wPartyMon4+22 0
+poke wPartyMon4+23 0
+poke wPartyMon4+24 0
+poke wPartyMon4+25 0
+poke wPartyMon4+26 0
+poke wPartyMon4+27 137
+poke wPartyMon4+28 171
+poke wPartyMon4+29 35
+poke wPartyMon4+30 15
+poke wPartyMon4+31 0
+poke wPartyMon4+32 0
+poke wPartyMon4+33 5
+poke wPartyMon4+34 0
+poke wPartyMon4+35 19
+poke wPartyMon4+36 0
+poke wPartyMon4+37 10
+poke wPartyMon4+38 0
+poke wPartyMon4+39 9
+poke wPartyMon4+40 0
+poke wPartyMon4+41 11
+poke wPartyMon4+42 0
+poke wPartyMon4+43 9
+poke wPartyMonNicks+33 143
+poke wPartyMonNicks+34 136
+poke wPartyMonNicks+35 131
+poke wPartyMonNicks+36 134
+poke wPartyMonNicks+37 132
+poke wPartyMonNicks+38 152
+poke wPartyMonNicks+39 80
+poke wPartyMonOT+33 145
+poke wPartyMonOT+34 132
+poke wPartyMonOT+35 131
+poke wPartyMonOT+36 80
+poke wPartyMon5+0 36
+poke wPartyMon5+1 0
+poke wPartyMon5+2 19
+poke wPartyMon5+3 5
+poke wPartyMon5+4 0
+poke wPartyMon5+5 0
+poke wPartyMon5+6 2
+poke wPartyMon5+7 255
+poke wPartyMon5+8 16
+poke wPartyMon5+9 28
+poke wPartyMon5+10 0
+poke wPartyMon5+11 0
+poke wPartyMon5+14 0
+poke wPartyMon5+15 0
+poke wPartyMon5+16 135
+poke wPartyMon5+17 0
+poke wPartyMon5+18 0
+poke wPartyMon5+19 0
+poke wPartyMon5+20 0
+poke wPartyMon5+21 0
+poke wPartyMon5+22 0
+poke wPartyMon5+23 0
+poke wPartyMon5+24 0
+poke wPartyMon5+25 0
+poke wPartyMon5+26 0
+poke wPartyMon5+27 137
+poke wPartyMon5+28 171
+poke wPartyMon5+29 35
+poke wPartyMon5+30 15
+poke wPartyMon5+31 0
+poke wPartyMon5+32 0
+poke wPartyMon5+33 5
+poke wPartyMon5+34 0
+poke wPartyMon5+35 19
+poke wPartyMon5+36 0
+poke wPartyMon5+37 10
+poke wPartyMon5+38 0
+poke wPartyMon5+39 9
+poke wPartyMon5+40 0
+poke wPartyMon5+41 11
+poke wPartyMon5+42 0
+poke wPartyMon5+43 9
+poke wPartyMonNicks+44 143
+poke wPartyMonNicks+45 136
+poke wPartyMonNicks+46 131
+poke wPartyMonNicks+47 134
+poke wPartyMonNicks+48 132
+poke wPartyMonNicks+49 152
+poke wPartyMonNicks+50 80
+poke wPartyMonOT+44 145
+poke wPartyMonOT+45 132
+poke wPartyMonOT+46 131
+poke wPartyMonOT+47 80
+poke wPartyMon6+0 36
+poke wPartyMon6+1 0
+poke wPartyMon6+2 19
+poke wPartyMon6+3 5
+poke wPartyMon6+4 0
+poke wPartyMon6+5 0
+poke wPartyMon6+6 2
+poke wPartyMon6+7 255
+poke wPartyMon6+8 16
+poke wPartyMon6+9 28
+poke wPartyMon6+10 0
+poke wPartyMon6+11 0
+poke wPartyMon6+14 0
+poke wPartyMon6+15 0
+poke wPartyMon6+16 135
+poke wPartyMon6+17 0
+poke wPartyMon6+18 0
+poke wPartyMon6+19 0
+poke wPartyMon6+20 0
+poke wPartyMon6+21 0
+poke wPartyMon6+22 0
+poke wPartyMon6+23 0
+poke wPartyMon6+24 0
+poke wPartyMon6+25 0
+poke wPartyMon6+26 0
+poke wPartyMon6+27 137
+poke wPartyMon6+28 171
+poke wPartyMon6+29 35
+poke wPartyMon6+30 15
+poke wPartyMon6+31 0
+poke wPartyMon6+32 0
+poke wPartyMon6+33 5
+poke wPartyMon6+34 0
+poke wPartyMon6+35 19
+poke wPartyMon6+36 0
+poke wPartyMon6+37 10
+poke wPartyMon6+38 0
+poke wPartyMon6+39 9
+poke wPartyMon6+40 0
+poke wPartyMon6+41 11
+poke wPartyMon6+42 0
+poke wPartyMon6+43 9
+poke wPartyMonNicks+55 143
+poke wPartyMonNicks+56 136
+poke wPartyMonNicks+57 131
+poke wPartyMonNicks+58 134
+poke wPartyMonNicks+59 132
+poke wPartyMonNicks+60 152
+poke wPartyMonNicks+61 80
+poke wPartyMonOT+55 145
+poke wPartyMonOT+56 132
+poke wPartyMonOT+57 131
+poke wPartyMonOT+58 80
+poke wBoxCount 2
+poke wBoxSpecies+0 $24
+poke wBoxSpecies+1 $24
+poke wBoxSpecies+2 $FF
+poke wBoxMons+0 $24
+poke wBoxMons+3 5
+poke wBoxMons+33 $24
+poke wBoxMons+36 7
+poke wBoxMonNicks+0 143
+poke wBoxMonNicks+1 136
+poke wBoxMonNicks+2 131
+poke wBoxMonNicks+3 134
+poke wBoxMonNicks+4 132
+poke wBoxMonNicks+5 152
+poke wBoxMonNicks+6 80
+poke wBoxMonOT+0 145
+poke wBoxMonOT+1 132
+poke wBoxMonOT+2 131
+poke wBoxMonOT+3 80
+poke wBoxMonNicks+11 143
+poke wBoxMonNicks+12 136
+poke wBoxMonNicks+13 131
+poke wBoxMonNicks+14 134
+poke wBoxMonNicks+15 132
+poke wBoxMonNicks+16 152
+poke wBoxMonNicks+17 80
+poke wBoxMonOT+11 145
+poke wBoxMonOT+12 132
+poke wBoxMonOT+13 131
+poke wBoxMonOT+14 80
+poke wNumBagItems 1
+poke wBagItems+0 $04
+poke wBagItems+1 9
+poke wBagItems+2 $FF
+start walka
+UP 16, - 8
+DOWN 16, - 8
+UP 16, - 8
+DOWN 16, - 8
+UP 16, - 8
+DOWN 16, - 8
+UP 16, - 8
+DOWN 16, - 8
+UP 16, - 8
+DOWN 16, - 8
+UP 16, - 8
+DOWN 16, - 8
+UP 16, - 8
+DOWN 16, - 8
+UP 16, - 8
+DOWN 16, - 8
+UP 16, - 8
+DOWN 2, - 363
+- 53
+A 2, - 253
+DOWN 2, - 10
+A 2, - 32
+A 2, - 432
+A 2, - 242
+A 2, - 24
+A 2, - 419
+A 2, - 177
+A 2, - 102
+A 2, - 68
+A 2, - 71
+A 2, - 78
+A 2, - 58
+A 2, - 98
+A 2, - 54
+DOWN 2, - 8
+A 2, - 93
+A 2, - 47
+A 2, - 400

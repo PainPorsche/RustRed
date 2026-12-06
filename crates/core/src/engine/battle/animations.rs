@@ -37,6 +37,10 @@ pub fn write_tile(gb: &mut Gb, address: u16, tile: u8) {
 }
 
 use crate::audio::engine_2::get_cry_data;
+use crate::engine::battle::consts::{
+    BLOCKBALL_ANIM, GREATTOSS_ANIM, HIDEPIC_ANIM, POOF_ANIM, SHAKE_ANIM, SHOWPIC_ANIM, ULTRATOSS_ANIM,
+};
+use crate::engine::items::item_effects::ball::{GREAT_BALL, POKE_BALL, ULTRA_BALL};
 use crate::home::audio::{Sfx, play_sound, play_sound_id, wait_for_sound_to_finish};
 use crate::home::clear_sprites::clear_sprites;
 use crate::home::copy2::{
@@ -60,6 +64,7 @@ use crate::ram::{
     W_TEMPO_MODIFIER, W_UNUSED_MOVE_ANIM_BYTE, W_WHICH_BATTLE_ANIM_TILESET,
 };
 use crate::ram::{W_BATTLE_MON_SPECIES, W_ENEMY_MON_SPECIES, W_SLIDE_MON_DELAY, W_TEMP_PIC};
+use crate::ram::{W_CUR_ITEM, W_IS_IN_BATTLE, W_NUM_SHAKES, W_POKE_BALL_ANIM_DATA};
 use crate::ram::{
     W_DROPLET_TILE, W_FALLING_OBJECT_MOVEMENT_BYTE, W_FALLING_OBJECTS_MOVEMENT_DATA, W_FB_DEST_ADDR,
     W_FLASH_SCREEN_LONG_COUNTER, W_NUM_FALLING_OBJECTS, W_NUM_SHOOTING_BALLS, W_SAVED_Y,
@@ -109,10 +114,10 @@ pub async fn play_move_animation(gb: &mut Gb, a: u8) {
 /// # Źródło asm
 /// `engine/battle/animations.asm` → `MoveAnimation` (`.moveAnimation`, `.animationsDisabled`,
 /// `.animationFinished`), `SetAnimationPalette` (DMG: `wAnimPalette = $E4`, `rOBP0 = $E4`, `rOBP1 = $6C`),
-/// `ShareMoveAnimations`.
+/// `ShareMoveAnimations`, rzut Poké Ballem — `TossBallAnimation` (`toss_ball_animation`).
 ///
 /// # Uproszczenia
-/// Rzut Poké Ballem (`TossBallAnimation`) — ETAP R21 (zapis w konsoli); palety Super Game Boya pominięte.
+/// Palety Super Game Boya pominięte.
 pub async fn move_animation(gb: &mut Gb) {
     // PORSCHE (D82): znacznik dla przyspieszaczy hosta (#28, #29) — pamięci gry nie zmienia; czekanie na dźwięk
     // należy do odcinka, więc przyspiesza razem z animacją.
@@ -125,7 +130,7 @@ pub async fn move_animation(gb: &mut Gb) {
     let id = gb.r8(W_ANIMATION_ID);
     if id != 0 {
         if id == TOSS_ANIM {
-            gb.port.log("[R21] rzut Poké Ballem — kolejny etap");
+            toss_ball_animation(gb).await;
         } else {
             if gb.wram.options & (1 << BIT_BATTLE_ANIMATION) != 0 {
                 delay_frames(gb, 30).await;
@@ -142,6 +147,37 @@ pub async fn move_animation(gb: &mut Gb) {
     gb.w8(W_SUB_ANIM_TRANSFORM, 0);
     gb.w8(W_ANIM_SOUND_ID, 0xFF);
     gb.port.zakoncz_odcinek(poprzedni);
+}
+
+/// Rzut Poké Ballem: rzut (Poké Ball wysoko, Great Ball środkiem, Ultra i Master Ball nisko), dym, zniknięcie
+/// obrazka przeciwnika, potrząsania i dym z powrotem obrazka przy wyrwaniu się; w walce z trenerem rzut odbity.
+///
+/// # Źródło asm
+/// `engine/battle/animations.asm` → `TossBallAnimation` (`wPokeBallAnimData`: starsza połowa = liczba animacji
+/// z `.PokeBallAnimations`, młodsza = `wNumShakes`; `.BlockBall` z `SFX_FAINT_THUD`).
+async fn toss_ball_animation(gb: &mut Gb) {
+    if gb.r8(W_IS_IN_BATTLE) == 2 {
+        gb.w8(W_ANIMATION_ID, TOSS_ANIM);
+        play_animation(gb).await;
+        if let Some(id) = gb.data.battle.sfx.id("SFX_FAINT_THUD") {
+            crate::home::audio::play_sound_id(gb, id);
+        }
+        gb.w8(W_ANIMATION_ID, BLOCKBALL_ANIM);
+        play_animation(gb).await;
+        return;
+    }
+    let data = gb.r8(W_POKE_BALL_ANIM_DATA);
+    gb.w8(W_NUM_SHAKES, data & 0x0F);
+    let toss = match gb.r8(W_CUR_ITEM) {
+        POKE_BALL => TOSS_ANIM,
+        GREAT_BALL => GREATTOSS_ANIM,
+        _ => ULTRATOSS_ANIM,
+    };
+    let sequence = [toss, POOF_ANIM, HIDEPIC_ANIM, SHAKE_ANIM, POOF_ANIM, SHOWPIC_ANIM];
+    for anim in sequence.into_iter().take(usize::from(data >> 4)) {
+        gb.w8(W_ANIMATION_ID, anim);
+        play_animation(gb).await;
+    }
 }
 
 /// Animacja trafienia według `wAnimationType`: potrząsanie ekranem (pion, poziom szybko/wolno) albo mrugnięcie
@@ -461,10 +497,18 @@ async fn play_subanimation(gb: &mut Gb, entries: &[[u8; 3]]) {
         gb.w8(BASE_COORD_X, x);
         gb.w8(W_FB_MODE, mode);
         draw_frame_block(gb, block).await;
-        do_special_effect_by_animation_id(gb).await;
+        let restart = do_special_effect_by_animation_id(gb).await;
         let left = gb.r8(W_SUB_ANIM_COUNTER).wrapping_sub(1);
         gb.w8(W_SUB_ANIM_COUNTER, left);
-        if left == 0 || index + 1 >= entries.len() {
+        if left == 0 {
+            return;
+        }
+        if restart {
+            // `DoBallShakeSpecialEffects`: wskaźnik o 4 wpisy wstecz, potem zwykłe `+3` — 3 wpisy wstecz.
+            index = index.saturating_sub(3);
+            continue;
+        }
+        if index + 1 >= entries.len() {
             return;
         }
         index += 1;
@@ -579,10 +623,14 @@ async fn animation_clean_oam(gb: &mut Gb) {
 /// `DoBlizzardSpecialEffects`, `FlashScreenEveryFourFrameBlocks`, `FlashScreenEveryEightFrameBlocks`,
 /// `DoExplodeSpecialEffects`, `DoRockSlideSpecialEffects`, `DoPoofSpecialEffects`.
 ///
+/// Rzut i potrząsanie Poké Ballem (ETAP R21): `DoBallTossSpecialEffects` (miganie `rOBP0` przy Ultra i Master Ball,
+/// `SFX_BALL_TOSS`, unik ducha MAROWAKA, krótsza animacja w walce z trenerem), `DoBallShakeSpecialEffects`
+/// (`SFX_TINK`, 40 klatek, kolejne potrząśnięcie — wynik `true`: podanimacja od nowa).
+///
 /// # Uproszczenia
-/// Rzut i potrząsanie Poké Ballem (`DoBallTossSpecialEffects`, `DoBallShakeSpecialEffects`) — ETAP R21; animacje
-/// wymiany (`Trade…`) poza zakresem (zapis w konsoli).
-async fn do_special_effect_by_animation_id(gb: &mut Gb) {
+/// Rejestr dźwięku `rAUD1SWEEP` przy uniku ducha pominięty; animacje wymiany (`Trade…`) poza zakresem (zapis
+/// w konsoli).
+async fn do_special_effect_by_animation_id(gb: &mut Gb) -> bool {
     let id = gb.r8(W_ANIMATION_ID);
     let Some((_, routine)) = gb
         .data
@@ -593,10 +641,12 @@ async fn do_special_effect_by_animation_id(gb: &mut Gb) {
         .find(|(a, _)| *a == id)
         .cloned()
     else {
-        return;
+        return false;
     };
     let counter = gb.r8(W_SUB_ANIM_COUNTER);
     match routine.as_str() {
+        "DoBallTossSpecialEffects" => do_ball_toss_special_effects(gb, counter),
+        "DoBallShakeSpecialEffects" => return do_ball_shake_special_effects(gb, counter).await,
         "AnimationFlashScreen" => animation_flash_screen(gb).await,
         "TailWhipAnimationUnused" => {
             gb.w8(W_SUB_ANIM_COUNTER, 1);
@@ -649,8 +699,54 @@ async fn do_special_effect_by_animation_id(gb: &mut Gb) {
                 play_sound(gb, Sfx::BallPoof);
             }
         }
-        other => gb.port.log(&format!("[R21] {other} — kolejny etap")),
+        other => gb.port.log(&format!("{other} — wymiana poza zakresem portu")),
     }
+    false
+}
+
+/// `DoBallTossSpecialEffects` (patrz [`do_special_effect_by_animation_id`]).
+fn do_ball_toss_special_effects(gb: &mut Gb, counter: u8) {
+    if gb.r8(W_CUR_ITEM) <= ULTRA_BALL {
+        gb.io.obp0 ^= 0b0011_1100;
+    }
+    if counter == 11 {
+        crate::home::audio::play_sound(gb, Sfx::BallToss);
+    }
+    if gb.r8(W_IS_IN_BATTLE) == 2 {
+        if counter == 3 {
+            gb.w8(W_SUB_ANIM_COUNTER, 2);
+        }
+        return;
+    }
+    if gb.r8(W_POKE_BALL_ANIM_DATA) == 0x10 && matches!(counter, 1..=3) {
+        // .moveGhostMarowakLeft: 7 wierszy od (17, 0), `AnimCopyRowRight` po 7 kafelków.
+        for row in 0..7 {
+            let mut at = coord(17, 0) + row * 20;
+            for _ in 0..7 {
+                let tile = gb.r8(at);
+                gb.w8(at.wrapping_add(1), tile);
+                at = at.wrapping_sub(1);
+            }
+        }
+    }
+}
+
+/// `DoBallShakeSpecialEffects`; `true` = kolejne potrząśnięcie (podanimacja od nowa, `wSubAnimCounter` = 5).
+async fn do_ball_shake_special_effects(gb: &mut Gb, counter: u8) -> bool {
+    if counter == 4 {
+        crate::home::audio::play_sound(gb, Sfx::Tink);
+        delay_frames(gb, 40).await;
+    }
+    if gb.r8(W_SUB_ANIM_COUNTER) != 1 {
+        return false;
+    }
+    let shakes = gb.r8(W_NUM_SHAKES).wrapping_sub(1);
+    gb.w8(W_NUM_SHAKES, shakes);
+    if shakes == 0 {
+        return false;
+    }
+    gb.w8(W_SUB_ANIM_COUNTER, 5);
+    true
 }
 
 /// Efekt specjalny `id` polecenia animacji (`SpecialEffectPointers`).

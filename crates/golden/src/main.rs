@@ -285,6 +285,14 @@ const BATTLE_COLUMNS: &[&str] = &[
     "#wHPBarMaxHP:8",
     "wHPBarHPDifference+1",
     "hUILayoutFlags",
+    // ETAP R21: łapanie — potrząśnięcia, złapany gatunek i pudełko PC (3 pierwsze miejsca).
+    "wNumShakes",
+    "wCapturedMonSpecies",
+    "wBoxCount",
+    "#wBoxSpecies:21",
+    "#wBoxMons:99",
+    "#wBoxMonOT:33",
+    "#wBoxMonNicks:33",
 ];
 
 /// Bajty nagłówków połączeń porównywane w każdej klatce (bez `…ConnectionStripSrc` — adres ROM, którego port nie ma).

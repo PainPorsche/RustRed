@@ -1,4 +1,6 @@
-//! `engine/items/item_effects.asm`: użycie przedmiotu (`UseItem_`, `ItemUseMedicine`; ETAP R20).
+//! `engine/items/item_effects.asm`: użycie przedmiotu (`UseItem_`, `ItemUseMedicine`; ETAP R20; Poké Balle — ETAP R21).
+
+pub mod ball;
 
 use crate::engine::menus::party_menu::USE_ITEM_PARTY_MENU;
 use crate::engine::movie::oak_speech::oak_speech::far_text;
@@ -88,7 +90,7 @@ const W_UPDATE_SPRITES_ENABLED: u16 = 0xCFCB;
 ///
 /// # Uproszczenia
 /// Obsłużone: mikstury, leki na statusy, Revive, napoje ([`item_use_medicine`]), witaminy i Rare Candy w walce
-/// („This isn't the time…”) oraz przedmioty bez użycia (`UnusableItem`). Poké Balle — etap R21 (D84), pozostałe
+/// („This isn't the time…”), przedmioty bez użycia (`UnusableItem`) i Poké Balle ([`ball::item_use_ball`]); pozostałe
 /// przedmioty (X…, Poké Flute, Escape Rope, witaminy poza walką, PP, TM/HM, rower, wędki…) — kolejne etapy: zapis
 /// w konsoli i użycie nieudane (powrót do torby).
 ///
@@ -104,11 +106,7 @@ pub async fn use_item_(gb: &mut Gb) -> GameResult {
         0x17..=0x1C | 0x1F | 0x29..=0x2D | 0x31 | 0x32 | 0x3B | 0x3F | 0x40 | 0x46 | 0x48 | 0x49 => {
             item_use_failed(gb, "_ItemUseNotTimeText").await
         }
-        1..=POKE_BALL | SAFARI_BALL => {
-            gb.port.log("[R21] Poké Ball — kolejny etap");
-            gb.w8(W_ACTION_RESULT_OR_TOOK_BATTLE_TURN, 0);
-            Ok(())
-        }
+        1..=POKE_BALL | SAFARI_BALL => ball::item_use_ball(gb).await,
         _ => {
             gb.port.log("[R26] użycie tego przedmiotu — kolejny etap");
             gb.w8(W_ACTION_RESULT_OR_TOOK_BATTLE_TURN, 0);
@@ -118,7 +116,7 @@ pub async fn use_item_(gb: &mut Gb) -> GameResult {
 }
 
 /// `ItemUseFailed`: `wActionResultOrTookBattleTurn` = 0 i tekst `label`.
-async fn item_use_failed(gb: &mut Gb, label: &str) -> GameResult {
+pub(super) async fn item_use_failed(gb: &mut Gb, label: &str) -> GameResult {
     gb.w8(W_ACTION_RESULT_OR_TOOK_BATTLE_TURN, 0);
     let src = far_text(gb, &[label]);
     print_text(gb, src).await

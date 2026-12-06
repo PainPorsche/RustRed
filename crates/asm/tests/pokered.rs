@@ -69,6 +69,7 @@ fn bity_przyciskow_i_flag_zgadzaja_sie_z_pokered() {
         ("FOREST", hw::FOREST),
         ("POKEMON_TOWER_1F", hw::POKEMON_TOWER_1F),
         ("POKEMON_TOWER_3F", hw::POKEMON_TOWER_3F),
+        ("POKEMON_TOWER_6F", hw::POKEMON_TOWER_6F),
         ("POKEMON_TOWER_7F", hw::POKEMON_TOWER_7F),
         ("OAKS_LAB", hw::OAKS_LAB),
         ("CINNABAR_GYM", hw::CINNABAR_GYM),
@@ -175,7 +176,7 @@ fn bity_przyciskow_i_flag_zgadzaja_sie_z_pokered() {
     // Stałe ETAPU R3 (wszystkie pliki constants/, jak includes.asm).
     let all = rustred_asm::loader::load_constants(&dir).unwrap();
     // Stałe ETAPU R5.
-    let expect_r5: [(&str, i32); 34] = [
+    let expect_r5: [(&str, i32); 35] = [
         ("BIT_NO_TEXT_DELAY", hw::BIT_NO_TEXT_DELAY.into()),
         ("BIT_FAST_TEXT_DELAY", hw::BIT_FAST_TEXT_DELAY.into()),
         ("BIT_TEXT_DELAY", hw::BIT_TEXT_DELAY.into()),
@@ -199,6 +200,7 @@ fn bity_przyciskow_i_flag_zgadzaja_sie_z_pokered() {
         ("SPRITE_FACING_LEFT", hw::SPRITE_FACING_LEFT.into()),
         ("SPRITE_FACING_RIGHT", hw::SPRITE_FACING_RIGHT.into()),
         ("EVENT_GOT_POKEDEX", hw::EVENT_GOT_POKEDEX.into()),
+        ("EVENT_MET_BILL", hw::EVENT_MET_BILL.into()),
         ("FIRST_INDOOR_MAP", hw::FIRST_INDOOR_MAP.into()),
         ("FIRST_STILL_SPRITE", hw::FIRST_STILL_SPRITE.into()),
         ("FIRST_SPLIT_SET", hw::FIRST_SPLIT_SET.into()),

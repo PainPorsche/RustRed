@@ -757,6 +757,18 @@ pub const W_BOX_COUNT: u16 = 0xDA80;
 pub const H_UI_LAYOUT_FLAGS: u16 = 0xFFF6;
 /// `wSavedListScrollOffset` ($D07E; ETAP R20).
 pub const W_SAVED_LIST_SCROLL_OFFSET: u16 = 0xD07E;
+/// `wNumShakes` ($CD3D; ETAP R21).
+pub const W_NUM_SHAKES: u16 = 0xCD3D;
+/// `wPokeBallAnimData` ($D11E; ETAP R21).
+pub const W_POKE_BALL_ANIM_DATA: u16 = 0xD11E;
+/// `wPokeBallCaptureCalcTemp` ($D11E; ETAP R21).
+pub const W_POKE_BALL_CAPTURE_CALC_TEMP: u16 = 0xD11E;
+/// `wBoxMons` ($DA96; ETAP R21).
+pub const W_BOX_MONS: u16 = 0xDA96;
+/// `wBoxMonOT` ($DD2A; ETAP R21).
+pub const W_BOX_MON_OT: u16 = 0xDD2A;
+/// `wBoxMonNicks` ($DE06; ETAP R21).
+pub const W_BOX_MON_NICKS: u16 = 0xDE06;
 /// Wszystkie etykiety modułu z adresami — do [`crate::mem::Gb::address_of`] (stan startowy, kolumny trace'u).
 pub const LABELS: &[(&str, u16)] = &[
     ("wFlashScreenLongCounter", W_FLASH_SCREEN_LONG_COUNTER),
@@ -1184,5 +1196,11 @@ pub const LABELS: &[(&str, u16)] = &[
     ("hSwapItemQuantity", H_SWAP_ITEM_QUANTITY),
     ("wItemPrices", W_ITEM_PRICES),
     ("wBoxCount", W_BOX_COUNT),
+    ("wNumShakes", W_NUM_SHAKES),
+    ("wPokeBallAnimData", W_POKE_BALL_ANIM_DATA),
+    ("wPokeBallCaptureCalcTemp", W_POKE_BALL_CAPTURE_CALC_TEMP),
+    ("wBoxMons", W_BOX_MONS),
+    ("wBoxMonOT", W_BOX_MON_OT),
+    ("wBoxMonNicks", W_BOX_MON_NICKS),
     ("wSavedListScrollOffset", W_SAVED_LIST_SCROLL_OFFSET),
 ];
