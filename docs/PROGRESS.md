@@ -1,15 +1,20 @@
 # RustRed — postęp i zasady pracy (przekazanie do nowej sesji)
 
-Stan na 2026-12-06 (po R21, wydanie v0.15.0 z R21; wcześniej v0.14.0 — R20, v0.13.0 — R19, v0.12.0 — R18, v0.11.0 — R17, v0.10.0 — R16, v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13,
+Stan na 2026-12-06 (po R22, niewydany; wydanie v0.15.0 z R21; wcześniej v0.14.0 — R20, v0.13.0 — R19, v0.12.0 — R18, v0.11.0 — R17, v0.10.0 — R16, v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13,
 v0.6.0 — R12, v0.5.0 — R11, v0.4.x — R9, R10, procesy D71 i D72). Plan kroków ze statusami: [PLAN.md](PLAN.md).
-Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered → 269 testów, 0 nieudanych; clippy
+Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered → 275 testów, 0 nieudanych; clippy
 (z cechami i bez), rustdoc, fmt, `cargo deny`, `cargo audit`, gitleaks bez uwag.
 
 ## Stan
 
+**ETAP R22 (ekran statusu i menu drużyny z menu START) jest UKOŃCZONY**: kod `473099b`, raport
+[etapy/ETAP-R22.md](etapy/ETAP-R22.md); 275 testów, 54 golden (nowe `druzyna_start` 1086, `dziki_statystyki` 1679 klatek);
+D86 (podział: R23 torba z menu START, R24 trenerzy, R25 paczka, R26 `.sav`, R27 launcher; `WaitForSoundToFinish`
+czeka też na perkusję muzyki). Następny krok: **R23 — torba z menu START**.
+
 **ETAP R21 (Poké Ball i łapanie) jest UKOŃCZONY**: kod `03e0a6f`, raport [etapy/ETAP-R21.md](etapy/ETAP-R21.md);
 269 testów, 52 golden (nowe `dziki_lapanie` 4894, `dziki_przezwisko` 3905, `dziki_pc` 3530 klatek); D85 (bez
-podziału; nowe miejsca VBlank po złapaniu, kolumny pudełka PC w trace'ach). Wydane jako v0.15.0. Następny krok: **R22 — ekran statusu, drużyna i torba z menu START**.
+podziału; nowe miejsca VBlank po złapaniu, kolumny pudełka PC w trace'ach). Wydane jako v0.15.0.
 
 **ETAP R20 (torba i leki w walce) jest UKOŃCZONY**: kod `617be95`, raport [etapy/ETAP-R20.md](etapy/ETAP-R20.md);
 259 testów, 49 golden (nowe `dziki_torba` 2015, `dziki_torba_leki` 2439 klatek); D84 (podział: R21 Poké Ball
@@ -84,30 +89,30 @@ Windows/Linux.
 | # | Decyzja | Stan w kodzie | Krok |
 |---|---|---|---|
 | 1 | jeden „Odpal grę”, tylko w panelu bocznym | ✅ pozycja menu, bez skrótu; start od ekranu copyright (R7a) | — |
-| 2, 3 | Zapisz / Wczytaj jako prawdziwy `.sav` | ❌ brak | R25 |
-| 4 | Walkthrough (okno niemodalne) | ❌ brak | R26 |
+| 2, 3 | Zapisz / Wczytaj jako prawdziwy `.sav` | ❌ brak | R26 |
+| 4 | Walkthrough (okno niemodalne) | ❌ brak | R27 |
 | 5 | jeden „Zatrzymaj grę” w panelu | ✅ | — |
 | 6 | „Pauza” / „Graj dalej” | ✅ etykietka pod ekranem | — |
 | 7, 8, 14, 15, 22, 26 | Usuń (Klatka, Wznów/`stan.json`, startery, Ulecz, miasta w menu, PŁYNNE 60) | ✅ nie ma ich; nic nie jest zapisywane po krokach | — |
 | 9 | prędkość ukryta w Ustawieniach, trzymana spacja = 4× | ✅ `Wspolne::predkosc`, `Wspolne::porsche` | — |
-| 10 | osobne okno z tą samą grą | ❌ brak | R26 |
-| 11, 17, 20 | kolejka „Następne kroki gry” + „Następna interakcja” | ❌ brak (wymaga intra i fabuły) | R26 |
+| 10 | osobne okno z tą samą grą | ❌ brak | R27 |
+| 11, 17, 20 | kolejka „Następne kroki gry” + „Następna interakcja” | ❌ brak (wymaga intra i fabuły) | R27 |
 | 12 | powiększenie domyślnie 3×, zmiana w Ustawieniach | ✅ | — |
-| 13 | nakładka debugowania F1 | ❌ brak | R26 |
+| 13 | nakładka debugowania F1 | ❌ brak | R27 |
 | 16 | Dzika walka przez `TryDoWildEncounter` | ✅ etykietka pod ekranem (`tools::force_wild_encounter`; tura do zwycięstwa — R9; statusy — R11; efekty jednoturowe — R12; wieloturowe — R13; kopiujące i nieposłuszeństwo — R14; Transform, Substitute — R15; nauka ruchu i ewolucja — R16) | — |
-| 17+ | „Następny przeciwnik” (trenerzy w lokacji) | ❌ brak | R23 |
+| 17+ | „Następny przeciwnik” (trenerzy w lokacji) | ❌ brak | R24 |
 | 18 | Następny dziki — trawy bieżącej mapy w kółko | ✅ etykietka pod ekranem (`tools::next_grass`) | — |
-| 19, E1–E9 | edytor save'ów | ❌ brak | R26 |
-| 21 | LOKACJE z wyszukiwarką i teleportem | ✅ (220 pozycji, PyRed 221 — niesprawdzone) | R26 (sprawdzenie) |
+| 19, E1–E9 | edytor save'ów | ❌ brak | R27 |
+| 21 | LOKACJE z wyszukiwarką i teleportem | ✅ (220 pozycji, PyRed 221 — niesprawdzone) | R27 (sprawdzenie) |
 | 23 | konsola + Wyczyść, limit linii, czyszczenie znaków sterujących | ✅ limit 500, CWE-150 | — |
 | 24 | Szybki tekst (sam wył., włączany przez PORSCHE) | ✅ Ustawienia → Szybki tekst (`HostPort::set_porsche`) | — |
-| 25 | Jakość PAIN / BEST (dawniej OG / BEST) | ❌ brak | R26 |
+| 25 | Jakość PAIN / BEST (dawniej OG / BEST) | ❌ brak | R27 |
 | 27, 28, 29 | Szybkie walki, animacje 4×, A pomija — część PORSCHE | ✅ Ustawienia: Szybkie walki, przyspieszenie animacji 1×/2×/4×, A pomija (`porsche::Przyspieszacz`, D82) | — |
 | 30 | Wersja Red / Blue (D62, zadanie dodatkowe) | ❌ brak (dziś tylko Red) | RB (przy R9) |
 | — | **przełącznik PAIN \| PORSCHE** (domyślnie PORSCHE) | ✅ okno główne pod opisem (D44); ustawia #24, #27–#29 naraz, przy mieszanych żaden segment (R18) | — |
 | — | zatrzask klawiszy: stuknięcie krótsze niż klatka = jedna klatka | ✅ `HostPort::tapped` | — |
 | — | tryb ciemny, PL/EN, O projekcie, Zakończ | ✅ (etap W) | — |
-| — | zapamiętywanie ustawień | ❌ brak (wszystko do zamknięcia okna) | R25 |
+| — | zapamiętywanie ustawień | ❌ brak (wszystko do zamknięcia okna) | R26 |
 
 Repozytorium: `github.com/PainPorsche/RustRed` (publiczne od 2026-11-28, wydania v0.1.0–v0.4.2, D52; proces wydań — D71; pobieranie danych gry — D61).
 
@@ -283,7 +288,13 @@ Pełna lista z uzasadnieniami: [DECYZJE.md](DECYZJE.md) (D1–D51) i [DECYZJE-ME
   bez trace'u: „You missed” i jedno potrząśnięcie (testy jednostkowe), MASTER BALL, status przeciwnika przy rzucie,
   „The #MON BOX is full!”, Safari Ball, pokaz starca, duch MAROWAKA, `ThrowBallAtTrainerMon` (trenerzy — R23),
   złapanie Pokémona po Transform (DITTO), BILL's PC (`EVENT_MET_BILL`). STATS (`[R22]`) zapisuje w konsoli.
-- Nieprzeniesione: skrypty map poza pokojem Reda, Pallet Town i laboratorium (R24: paczka, Pokédex, mama), trenerzy (R23, w tym walka z rywalem w laboratorium), dźwięk, rower, Surf, lot, czas pracy przy wyłączonym LCD.
+- R22: nowe miejsca VBlank na ekranie statusu (`CalcExperience`, `PrintNumber`; wcześniej znane `PlaceNextChar`,
+  `AddBonusPP`) i czas odbitego obrazka z wyroczni tylko w testach — w grze ekran statusu bywa o klatkę szybszy.
+  `WaitForSoundToFinish` poza walką czeka też na perkusję muzyki (D86) — w grze tabela efektów, więc czekania mogą
+  się różnić o klatkę lub kilka. Bez trace'u: zastępca albo Minimize przeciwnika po STATS w walce (błąd oryginału
+  odtworzony), Pokémon z 0 HP lub statusem na ekranie statusu, poziom 100, `SWITCH` przy jednym Pokémonie, ruchy pola
+  z odznakami, DIG, TELEPORT i SOFTBOILED (`[R27]`, `[R23]`), ekran statusu z PC (pudełko, żłobek).
+- Nieprzeniesione: skrypty map poza pokojem Reda, Pallet Town i laboratorium (R25: paczka, Pokédex, mama), trenerzy (R24, w tym walka z rywalem w laboratorium), dźwięk, rower, Surf, lot, czas pracy przy wyłączonym LCD.
 - Tylko wersja Red: `_RED` na stałe w parserze; wybór Red/Blue — zadanie dodatkowe RB (D62, z R9).
 - Tryb PAIN/PORSCHE, zapis/odczyt `.sav`, Walkthrough, nakładka F1, kolejka kroków, edytor save'ów, osobne okno —
   jeszcze nie ma (kroki 9, 11, 12).

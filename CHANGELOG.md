@@ -6,6 +6,19 @@
 
 ### [Unreleased]
 
+#### Dodano
+- ETAP R22: ekran statusu i menu drużyny z menu START — STATS (w walce i z menu START) pokazuje dwie strony jak
+  w oryginale: imię, poziom, pasek HP, status, numer Pokédexu, typy, OT i numer ID, statystyki, odbity obrazek
+  z krzykiem, a na drugiej stronie ruchy z PP, doświadczenie i punkty do następnego poziomu; w walce obrazek
+  przeciwnika rysuje się od nowa. `POKéMON` z menu START otwiera menu drużyny z podmenu (ruchy pola, STATS, SWITCH,
+  CANCEL): SWITCH zamienia kolejność Pokémonów („Move #MON where?”, B anuluje), ruch pola bez odznaki pokazuje „No!
+  A new BADGE is required.”. Klatka w klatkę: dwa nowe golden trace'y. Opis:
+  [docs/etapy/ETAP-R22.md](docs/etapy/ETAP-R22.md).
+
+#### Zmieniono
+- Plan (D86): dawny krok R22 podzielony — R22 ekran statusu i menu drużyny, R23 torba z menu START (leki, witaminy,
+  Rare Candy); dalsze kroki o jeden numer wyżej (R24–R27).
+
 ### [0.15.0] - 2026-12-06
 
 #### Dodano
@@ -360,6 +373,19 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 ## Wersja ENG
 
 ### [Unreleased]
+
+#### Added
+- STAGE R22: status screen and the party menu from the START menu — STATS (in battle and from the START menu) shows
+  both pages as in the original: name, level, HP bar, status, Pokédex number, types, OT and ID number, stats, the
+  flipped picture with its cry, and on the second page moves with PP, experience and points to the next level; in
+  battle the enemy picture is redrawn afterwards. `POKéMON` in the START menu opens the party menu with a submenu
+  (field moves, STATS, SWITCH, CANCEL): SWITCH reorders Pokémon (“Move #MON where?”, B cancels), a field move without
+  the badge shows “No! A new BADGE is required.”. Frame-exact: two new golden traces. Details:
+  [docs/etapy/ETAP-R22.md](docs/etapy/ETAP-R22.md).
+
+#### Changed
+- Plan (D86): the former step R22 is split — R22 status screen and party menu, R23 bag from the START menu
+  (medicine, vitamins, Rare Candy); later steps move up by one (R24–R27).
 
 ### [0.15.0] - 2026-12-06
 
