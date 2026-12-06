@@ -6,6 +6,8 @@
 
 ### [Unreleased]
 
+### [0.16.0] - 2026-12-06
+
 #### Dodano
 - ETAP R22: ekran statusu i menu drużyny z menu START — STATS (w walce i z menu START) pokazuje dwie strony jak
   w oryginale: imię, poziom, pasek HP, status, numer Pokédexu, typy, OT i numer ID, statystyki, odbity obrazek
@@ -373,6 +375,8 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 ## Wersja ENG
 
 ### [Unreleased]
+
+### [0.16.0] - 2026-12-06
 
 #### Added
 - STAGE R22: status screen and the party menu from the START menu — STATS (in battle and from the START menu) shows
