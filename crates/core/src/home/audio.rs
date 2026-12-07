@@ -28,7 +28,7 @@ pub enum Sfx {
     Poisoned,
     /// `SFX_LEVEL_UP` (awans i nauka ruchu w walce, `TX_SOUND_LEVEL_UP`; ETAP R16).
     LevelUp,
-    /// `SFX_GET_ITEM_1` poza walką (`TX_SOUND_GET_ITEM_1`; ETAP R16 — niezmierzony).
+    /// `SFX_GET_ITEM_1` poza walką (`TX_SOUND_GET_ITEM_1`; ETAP R16, zmierzony w R23).
     GetItem1,
     /// `SFX_GET_ITEM_2` (ewolucja: „evolved into …!”; ETAP R16).
     GetItem2,
@@ -78,15 +78,14 @@ impl Sfx {
     /// `dziki_nauka` i `dziki_ewolucja` — ETAP R16). `SFX_RUN`, `SFX_BALL_POOF`, `SFX_POISONED`, `SFX_SWAP`
     /// `SFX_TINK`, `SFX_HEAL_HP` i `SFX_HEAL_AILMENT` (poza walką — ETAP R20), `SFX_BALL_TOSS`, `SFX_CAUGHT_MON`
     /// i `SFX_DEX_PAGE_ADDED` (grają tylko w walce, przez silnik `Audio2` — ETAP R21)
-    /// kończą się w trace'ach przed następnym `WaitForSoundToFinish`, a `SFX_GET_ITEM_1` poza walką nie
-    /// występuje w trace'ach — długość niezmierzona, 0.
+    /// kończą się w trace'ach przed następnym `WaitForSoundToFinish`; `SFX_GET_ITEM_1` poza walką 73 (trace'y
+    /// `torba_witaminy` i `torba_ewolucja` — ETAP R23; raz 75 przez perkusję muzyki, D86).
     #[must_use]
     pub const fn frames(self) -> u8 {
         match self {
             Self::Run
             | Self::BallPoof
             | Self::Poisoned
-            | Self::GetItem1
             | Self::Tink
             | Self::HealHp
             | Self::HealAilment
@@ -96,6 +95,7 @@ impl Sfx {
             Self::LevelUp => 133,
             Self::Swap => 13,
             Self::GetItem2 => 181,
+            Self::GetItem1 => 73,
             Self::Damage => 23,
             Self::SuperEffective => 22,
             Self::NotVeryEffective => 34,

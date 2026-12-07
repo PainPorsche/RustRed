@@ -293,6 +293,9 @@ const BATTLE_COLUMNS: &[&str] = &[
     "#wBoxMons:99",
     "#wBoxMonOT:33",
     "#wBoxMonNicks:33",
+    // ETAP R23: liczniki migania ▼ — wyrocznia liczby obrotów pętli menu i tekstu w klatce.
+    "hDownArrowBlinkCount1",
+    "hDownArrowBlinkCount2",
 ];
 
 /// Bajty nagłówków połączeń porównywane w każdej klatce (bez `…ConnectionStripSrc` — adres ROM, którego port nie ma).

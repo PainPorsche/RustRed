@@ -3,7 +3,7 @@
 use crate::exec::GameResult;
 use crate::home::joypad2::joypad_low_sensitivity;
 use crate::home::palettes::delay3;
-use crate::home::text::{coord, handle_down_arrow_blink_timing, loop_iterations_per_frame, peek, poke};
+use crate::home::text::{coord, handle_down_arrow_blink_timing, peek, poke};
 use crate::home::vblank::delay_frame;
 use crate::hw::{BIT_DOUBLE_SPACED_MENU, BIT_NO_AUTO_TEXT_BOX, PAD_A, PAD_B, PAD_DOWN, PAD_UP, ch};
 use crate::mem::Gb;
@@ -12,6 +12,11 @@ use crate::mem::Gb;
 /// mapy, a pętla menu jest krótsza niż czekanie na tekst — w emulatorze `hDownArrowBlinkCount1` maleje o 76 na
 /// klatkę (lista torby z ▼ w (18, 11)).
 const BATTLE_MENU_LOOP_ITERATIONS: u8 = 76;
+
+/// Obroty pętli `HandleMenuInput_.loop2` na klatkę poza walką (ETAP R23): lista torby z menu START na Route 1 —
+/// ▼ w (18, 11) znika i wraca co 22–23 klatki (≈ 1530 obrotów), średnio ≈ 68,9 obrotu na klatkę (VBlank z mapą,
+/// sprite'ami i muzyką jest dłuższy niż w walce).
+const OVERWORLD_MENU_LOOP_ITERATIONS: u8 = 69;
 
 /// Odległość między pozycjami menu w `wTileMap` (2 wiersze, 1 przy `BIT_DOUBLE_SPACED_MENU`).
 fn item_stride(gb: &Gb) -> u16 {
@@ -158,13 +163,11 @@ pub async fn handle_menu_input_(gb: &mut Gb) -> GameResult<u8> {
                     return Ok(0);
                 }
                 let per_frame = if gb.r8(crate::ram::W_IS_IN_BATTLE) == 0 {
-                    loop_iterations_per_frame(gb)
+                    OVERWORLD_MENU_LOOP_ITERATIONS
                 } else {
                     BATTLE_MENU_LOOP_ITERATIONS
                 };
-                for _ in 1..per_frame {
-                    handle_down_arrow_blink_timing(gb, coord(18, 11));
-                }
+                crate::home::text::blink_loop_rest(gb, coord(18, 11), per_frame);
                 joypad_low_sensitivity(gb).await?; // kolejne obroty w tej samej klatce
                 delay_frame(gb).await;
                 continue;

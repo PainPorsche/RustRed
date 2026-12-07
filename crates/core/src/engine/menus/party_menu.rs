@@ -84,7 +84,7 @@ pub async fn draw_party_menu_(gb: &mut Gb) -> GameResult {
 /// wpisów jej nie mieści: VBlank w dzieleniu paska HP (w testach z wyroczni `# pc`, w grze przy drugim wpisie).
 ///
 /// # Uproszczenia
-/// Menu TM/HM (`CanLearnTM`), kamieni ewolucyjnych i komunikat Rare Candy — kolejne etapy (zapis w konsoli); paleta Super Game Boya (`InitPartyMenuBlkPacket`, `RunPaletteCommand`) pominięta.
+/// Menu TM/HM (`CanLearnTM`) i kamieni ewolucyjnych — kolejne etapy (zapis w konsoli); paleta Super Game Boya (`InitPartyMenuBlkPacket`, `RunPaletteCommand`) pominięta.
 ///
 /// # Errors
 /// Soft reset w tekście.
@@ -104,6 +104,14 @@ pub async fn redraw_party_menu_(gb: &mut Gb) -> GameResult {
             place_string(gb, Src::Ram(W_NAME_BUFFER), hl).await?;
             let index = gb.r8(H_PARTY_MON_INDEX);
             write_mon_party_sprite_oam_by_party_index(gb, index);
+            // ETAP R23: VBlank bywa w `CopyData` kopii OAM ikon do `wMonPartySpritesSavedOAM` (HL w `wShadowOAM`;
+            // wyrocznia `# pc` z `wWhichPokemon` poprzedniego wpisu, w grze bez).
+            let entry = crate::home::update_sprites::expected_column(gb, "wWhichPokemon")
+                .is_none_or(|want| want == u32::from(gb.wram.which_pokemon));
+            if entry {
+                crate::home::update_sprites::work_vblank_at_hl_in(gb, "CopyData", 0xC300..0xC360, false)
+                    .await;
+            }
             gb.wram.which_pokemon = index;
             gb.w8(H_PARTY_MON_INDEX, index.wrapping_add(1));
             load_mon_data_split(gb, index).await;
@@ -135,16 +143,14 @@ pub async fn redraw_party_menu_(gb: &mut Gb) -> GameResult {
         // .printItemUseMessage: imię Pokémona z `wUsedItemOnWhichPokemon` do `wNameBuffer`.
         let used = gb.r8(crate::ram::W_USED_ITEM_ON_WHICH_POKEMON);
         crate::home::names::get_party_mon_name(gb, used);
-        match ITEM_USE_MESSAGES.get(usize::from(menu_type & 0x0F)) {
-            Some(&"_RareCandyText") | None => {
-                gb.port
-                    .log("[R23] komunikat Rare Candy w menu drużyny — kolejny etap");
-            }
-            Some(label) => {
-                let src = far_text(gb, &[label]);
-                print_text(gb, src).await?;
-            }
-        }
+        // `RareCandyText`: `text_far _RareCandyText`, `sound_get_item_1`, `text_promptbutton` (ETAP R23).
+        let parts: &[&str] = match ITEM_USE_MESSAGES.get(usize::from(menu_type & 0x0F)) {
+            Some(&"_RareCandyText") => &["_RareCandyText", "$0B", "$06"],
+            Some(label) => &[label],
+            None => &[],
+        };
+        let src = far_text(gb, parts);
+        print_text(gb, src).await?;
     } else if let Some(label) = PARTY_MENU_MESSAGES.get(usize::from(menu_type)) {
         let src = far_text(gb, &[label]);
         print_text(gb, src).await?;

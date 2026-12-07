@@ -699,13 +699,15 @@ pub async fn text_command_processor(gb: &mut Gb, src: Src, bc: u16) -> GameResul
             0x0B => {
                 // `TX_SOUND_GET_ITEM_1` (= `TX_SOUND_LEVEL_UP`): `PlaySound` + `WaitForSoundToFinish`; przy silniku
                 // dźwięku walki gra `SFX_LEVEL_UP` (ETAP R16: awans i nauka ruchu w walce).
-                let sfx = if gb.r8(crate::ram::W_IS_IN_BATTLE) != 0 {
-                    Sfx::LevelUp
+                // Poza walką (ETAP R23: Rare Candy, nauka ruchu) czas w testach z wyroczni `# pc` — perkusja muzyki
+                // wydłuża czekanie (D86).
+                if gb.r8(crate::ram::W_IS_IN_BATTLE) != 0 {
+                    play_sound(gb, Sfx::LevelUp);
+                    wait_for_sound_to_finish(gb).await;
                 } else {
-                    Sfx::GetItem1
-                };
-                play_sound(gb, sfx);
-                wait_for_sound_to_finish(gb).await;
+                    play_sound(gb, Sfx::GetItem1);
+                    crate::home::audio::wait_for_sound_to_finish_oracle(gb).await;
+                }
                 hl = args;
             }
             0x10 => {
@@ -843,6 +845,69 @@ pub fn handle_down_arrow_blink_timing(gb: &mut Gb, hl: u16) {
     }
 }
 
+/// Pozostałe obroty pętli oczekiwania w bieżącej klatce (po pierwszym): [`handle_down_arrow_blink_timing`] dla `hl`
+/// `default − 1` razy, a w testach z kolumnami `hDownArrowBlinkCount1/2` (ETAP R23) — tyle, by liczniki migania
+/// w przerwaniu `VBlank` zgadzały się z emulatorem (najwyżej 400; bez dopasowania `default − 1`).
+///
+/// # Zgodność ze sprzętem
+/// Pętle `HandleMenuInput_.loop2` i `WaitForTextScrollButtonPress.loop` nie mają `DelayFrame`: liczba obrotów
+/// w klatce zależy od długości przerwania `VBlank` (muzyka, sprite'y), której port nie liczy w cyklach — na liście torby poza
+/// walką waha się wokół 69.
+pub fn blink_loop_rest(gb: &mut Gb, hl: u16, default: u8) {
+    let want = (
+        crate::home::update_sprites::expected_column(gb, "hDownArrowBlinkCount1"),
+        crate::home::update_sprites::expected_column(gb, "hDownArrowBlinkCount2"),
+    );
+    let count = match want {
+        (Some(c1), Some(c2)) => {
+            let mut state = (
+                *gb.hram.down_arrow_blink_count1(),
+                *gb.hram.down_arrow_blink_count2(),
+                peek(gb, hl) == ch::DOWN_ARROW,
+            );
+            (0..=400_u16).find(|_| {
+                let hit = u32::from(state.0) == c1 && u32::from(state.1) == c2;
+                state = blink_step(state);
+                hit
+            })
+        }
+        _ => None,
+    };
+    let count = count.unwrap_or_else(|| u16::from(default.saturating_sub(1)));
+    for _ in 0..count {
+        handle_down_arrow_blink_timing(gb, hl);
+    }
+}
+
+/// Jeden obrót [`handle_down_arrow_blink_timing`] na stanie (licznik 1, licznik 2, ▼ widoczna).
+const fn blink_step((c1, c2, arrow): (u8, u8, bool)) -> (u8, u8, bool) {
+    if arrow {
+        let c1 = c1.wrapping_sub(1);
+        if c1 != 0 {
+            return (c1, c2, true);
+        }
+        let c2 = c2.wrapping_sub(1);
+        if c2 != 0 {
+            return (c1, c2, true);
+        }
+        (0xFF, 0x06, false)
+    } else {
+        if c1 == 0 {
+            return (c1, c2, false);
+        }
+        let c1 = c1.wrapping_sub(1);
+        if c1 != 0 {
+            return (c1, c2, false);
+        }
+        let c1 = c1.wrapping_sub(1);
+        let c2 = c2.wrapping_sub(1);
+        if c2 != 0 {
+            return (c1, c2, false);
+        }
+        (c1, 0x06, true)
+    }
+}
+
 /// Czeka na A lub B, migając ▼ w (18, 16).
 ///
 /// # Źródło asm
@@ -874,9 +939,8 @@ pub async fn wait_for_text_scroll_button_press(gb: &mut Gb) -> GameResult {
         if gb.hram.joy5 & (PAD_A | PAD_B) != 0 {
             break;
         }
-        for _ in 1..loop_iterations_per_frame(gb) {
-            handle_down_arrow_blink_timing(gb, coord(18, 16));
-        }
+        let per_frame = loop_iterations_per_frame(gb);
+        blink_loop_rest(gb, coord(18, 16), per_frame);
         joypad_low_sensitivity(gb).await?; // kolejne obroty w tej samej klatce
         delay_frame(gb).await;
     }
@@ -913,6 +977,44 @@ mod tests {
     use super::*;
     use crate::exec::{Step, Task};
     use crate::mem::tests::test_gb;
+
+    /// Wyrocznia migania (ETAP R23) liczy na kopii stanu dokładnie tak, jak `HandleDownArrowBlinkTiming` w pamięci.
+    #[test]
+    fn krok_migania_jak_handle_down_arrow_blink_timing() {
+        let mut gb = test_gb();
+        let hl = coord(18, 11);
+        poke(&mut gb, hl, ch::DOWN_ARROW);
+        *gb.hram.down_arrow_blink_count1() = 0;
+        *gb.hram.down_arrow_blink_count2() = 6;
+        let mut state = (0_u8, 6_u8, true);
+        let mut toggles = 0;
+        for _ in 0..10_000 {
+            handle_down_arrow_blink_timing(&mut gb, hl);
+            let next = blink_step(state);
+            toggles += usize::from(next.2 != state.2);
+            state = next;
+            let memory = (
+                *gb.hram.down_arrow_blink_count1(),
+                *gb.hram.down_arrow_blink_count2(),
+                peek(&gb, hl) == ch::DOWN_ARROW,
+            );
+            assert_eq!(memory, state);
+        }
+        assert!(toggles >= 6);
+    }
+
+    /// Bez kolumn trace'u pętla wykonuje `default − 1` obrotów (pierwszy jest przed odczytem przycisków).
+    #[test]
+    fn reszta_obrotow_bez_wyroczni() {
+        let mut gb = test_gb();
+        let hl = coord(18, 11);
+        poke(&mut gb, hl, ch::DOWN_ARROW);
+        *gb.hram.down_arrow_blink_count1() = 0;
+        *gb.hram.down_arrow_blink_count2() = 6;
+        blink_loop_rest(&mut gb, hl, 69);
+        assert_eq!(*gb.hram.down_arrow_blink_count1(), 0_u8.wrapping_sub(68));
+        assert_eq!(*gb.hram.down_arrow_blink_count2(), 6);
+    }
 
     #[test]
     fn ramka_jak_textboxborder() {

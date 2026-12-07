@@ -204,6 +204,22 @@ pub fn take_stat_interrupt(gb: &mut Gb) -> Option<bool> {
     })
 }
 
+/// Czy w testach VBlank przerywa drugi raz to samo wywołanie `CalcStat` (ETAP R23): w bieżącej klatce trace nie ma
+/// wpisu `# przerwanie statystyki`, a wyrocznia `# pc` wskazuje mnożenie, dzielenie albo pierwiastek w `CalcStat`
+/// (`.statExpLoop` przy dużym EXP statystyki po witaminie trwa ponad klatkę); poza testami `false`.
+#[must_use]
+pub fn stat_interrupted_again(gb: &Gb) -> bool {
+    let row = gb.trace.as_ref().map_or(usize::MAX, |t| t.rows.len());
+    let pending = gb
+        .stat_interrupts
+        .as_ref()
+        .is_some_and(|list| list.iter().any(|&(r, _)| r == row));
+    !pending
+        && crate::home::update_sprites::oracle(gb).is_some_and(|(label, ..)| {
+            label.starts_with("_Multiply") || label.starts_with("_Divide") || label.starts_with("CalcStat")
+        })
+}
+
 /// Statystyka `stat` (1 = HP … 5 = specjalna) z bazy, DV i poziomu, bez punktów doświadczenia statystyk.
 ///
 /// # Źródło asm

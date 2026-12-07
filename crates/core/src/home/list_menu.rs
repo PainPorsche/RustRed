@@ -142,6 +142,85 @@ fn button_a_pressed(gb: &mut Gb) -> bool {
     true
 }
 
+/// `PRICEDITEMLISTMENU` (`wListMenuID`: kupno i sprzedaż w sklepie).
+const PRICEDITEMLISTMENU: u8 = 2;
+
+/// Wybór ilości (×01 … `wMaxItemQuantity`, góra/dół z zawijaniem) w ramce w (15, 9); `true` = A (ilość
+/// w `wItemQuantity`), `false` = B.
+///
+/// # Źródło asm
+/// `home/list_menu.asm` → `DisplayChooseQuantityMenu` (`.drawTextBox`, `.printInitialQuantity`,
+/// `.waitForKeyPressLoop`, `.incrementQuantity`, `.decrementQuantity`, `.handleNewQuantity`, `.printQuantity`,
+/// `.buttonAPressed`, `.buttonBPressed`), `InitialQuantityText`.
+///
+/// # Zgodność ze sprzętem
+/// Pętla oczekiwania nie ma `DelayFrame` — `JoypadLowSensitivity` czyta przyciski wiele razy na klatkę, a nowe
+/// wciśnięcie (`hJoyPressed`) widać w pierwszym odczycie po przerwaniu `VBlank`, a kolejne odczyty w tej samej klatce je
+/// zerują — port czyta dwa razy na klatkę.
+///
+/// # Uproszczenia
+/// Ceny w sklepie (`PRICEDITEMLISTMENU`: cena razy ilość, połowa przy sprzedaży) — etap R25 (zapis w konsoli).
+///
+/// # Errors
+/// Soft reset z `Joypad`.
+pub async fn display_choose_quantity_menu(gb: &mut Gb) -> GameResult<bool> {
+    use crate::home::print_num::LEADING_ZEROES;
+    use crate::hw::PAD_UP;
+    if gb.wram.list_menu_id == PRICEDITEMLISTMENU {
+        gb.port.log("[R25] ilość z ceną w sklepie — kolejny etap");
+    }
+    crate::home::text::text_box_border(gb, coord(15, 9), 1, 3);
+    let mut text = gb.data.text.encode("×01").unwrap_or_default();
+    text.push(ch::TERMINATOR);
+    place_string(gb, Src::Bytes(std::rc::Rc::from(text), 0), coord(16, 10)).await?;
+    gb.wram.item_quantity = 0;
+    let mut step: i8 = 1;
+    loop {
+        if step > 0 {
+            // .incrementQuantity
+            let quantity = gb.wram.item_quantity.wrapping_add(1);
+            gb.wram.item_quantity = if quantity == gb.r8(W_MAX_ITEM_QUANTITY).wrapping_add(1) {
+                1
+            } else {
+                quantity
+            };
+        } else if step < 0 {
+            // .decrementQuantity
+            let quantity = gb.wram.item_quantity.wrapping_sub(1);
+            gb.wram.item_quantity = if quantity == 0 {
+                gb.r8(W_MAX_ITEM_QUANTITY)
+            } else {
+                quantity
+            };
+        }
+        if step != 0 {
+            // .handleNewQuantity → .printQuantity
+            let value = u32::from(gb.wram.item_quantity);
+            crate::home::print_num::print_number(gb, coord(17, 10), value, 2, LEADING_ZEROES);
+        }
+        // .waitForKeyPressLoop
+        crate::home::joypad2::joypad_low_sensitivity(gb).await?;
+        let pressed = gb.hram.joy_pressed;
+        if pressed & PAD_A != 0 {
+            gb.w8(W_MENU_ITEM_TO_SWAP, 0);
+            return Ok(true);
+        }
+        if pressed & PAD_B != 0 {
+            gb.w8(W_MENU_ITEM_TO_SWAP, 0);
+            return Ok(false);
+        }
+        step = if pressed & PAD_UP != 0 {
+            1
+        } else if pressed & PAD_DOWN != 0 {
+            -1
+        } else {
+            crate::home::joypad2::joypad_low_sensitivity(gb).await?; // kolejne obroty w tej samej klatce
+            crate::home::vblank::delay_frame(gb).await;
+            0
+        };
+    }
+}
+
 /// Wyjście z menu listy bez wyboru (B albo CANCEL).
 ///
 /// # Źródło asm

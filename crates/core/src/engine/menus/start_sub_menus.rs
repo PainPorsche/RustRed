@@ -1,5 +1,5 @@
 //! `engine/menus/start_sub_menus.asm`: pozycje menu START (ETAP R5: `POKéMON` przy pustej drużynie, OPTION; ETAP R22:
-//! menu drużyny, ekran statusu, zamiana kolejności).
+//! menu drużyny, ekran statusu, zamiana kolejności; ETAP R23: torba — USE i TOSS, Softboiled).
 
 use crate::engine::menus::main_menu::display_option_menu;
 use crate::exec::GameResult;
@@ -9,22 +9,25 @@ use crate::home::text::coord;
 use crate::home::update_sprites::update_sprites;
 use crate::mem::Gb;
 
-/// Pozycja menu START po wybraniu: `true` = wróć do `RedisplayStartMenu`.
+/// Pozycja menu START po wybraniu: `false` = wróć do `RedisplayStartMenu`, `true` = zamknij menu
+/// (`CloseStartMenu`).
 ///
 /// # Źródło asm
 /// `engine/menus/start_sub_menus.asm` → `StartMenu_Pokemon` (`wPartyCount = 0` → `RedisplayStartMenu`),
 /// `StartMenu_Option` (`hAutoBGTransferEnabled = 0`, `ClearScreen`, `UpdateSprites`, `DisplayOptionMenu`,
-/// `LoadScreenTilesFromBuffer2`, `LoadTextBoxTilePatterns`, `UpdateSprites`); `POKéMON` — [`start_menu_pokemon`].
+/// `LoadScreenTilesFromBuffer2`, `LoadTextBoxTilePatterns`, `UpdateSprites`); `POKéMON` — [`start_menu_pokemon`],
+/// ITEM — [`start_menu_item`].
 ///
 /// # Uproszczenia
-/// `POKéDEX`, ITEM, karta trenera i SAVE — kolejne etapy (R23–R27): tu komunikat w konsoli i powrót do menu (na
+/// `POKéDEX`, karta trenera i SAVE — kolejne etapy (R25–R27): tu komunikat w konsoli i powrót do menu (na
 /// Game Boyu otworzyłyby się ich ekrany).
 ///
 /// # Errors
 /// Soft reset z `Joypad`.
-pub async fn start_sub_menu(gb: &mut Gb, item: u8) -> GameResult {
+pub async fn start_sub_menu(gb: &mut Gb, item: u8) -> GameResult<bool> {
     match item {
         1 => start_menu_pokemon(gb).await?,
+        2 => return start_menu_item(gb).await,
         5 => {
             gb.hram.auto_bg_transfer_enabled = 0;
             clear_screen(gb).await;
@@ -39,10 +42,172 @@ pub async fn start_sub_menu(gb: &mut Gb, item: u8) -> GameResult {
                 .get(usize::from(item))
                 .copied()
                 .unwrap_or("?");
-            gb.port.log(&format!("[MENU] {name} — kolejny etap (R23–R27)"));
+            gb.port.log(&format!("[MENU] {name} — kolejny etap (R25–R27)"));
         }
     }
-    Ok(())
+    Ok(false)
+}
+
+/// `BICYCLE` (`wCurItem`).
+const BICYCLE: u8 = 0x06;
+/// `POTION` (Softboiled działa jak mikstura).
+const POTION: u8 = 0x14;
+/// `USE_TOSS_MENU_TEMPLATE` (`wTextBoxID`).
+const USE_TOSS_MENU_TEMPLATE: u8 = 0x06;
+/// `LINK_STATE_IN_CABLE_CLUB` (`wLinkState`).
+const LINK_STATE_IN_CABLE_CLUB: u8 = 0x01;
+/// `BIT_ALWAYS_ON_BIKE` w `wStatusFlags6`.
+const BIT_ALWAYS_ON_BIKE: u8 = 5;
+/// `UsableItems_CloseMenu`: przedmioty zamykające menu START po udanym użyciu (Escape Rope, Itemfinder, Poké Flute,
+/// wędki).
+const USABLE_ITEMS_CLOSE_MENU: [u8; 6] = [0x1D, 0x47, 0x49, 0x4C, 0x4D, 0x4E];
+/// `UsableItems_PartyMenu`: przedmioty, których użycie pokazuje menu drużyny.
+const USABLE_ITEMS_PARTY_MENU: [u8; 35] = [
+    0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x10, 0x11, 0x12, 0x13, 0x14, 0x20, 0x21, 0x22, 0x23, 0x24, 0x25,
+    0x26, 0x27, 0x28, 0x2F, 0x34, 0x35, 0x36, 0x3C, 0x3D, 0x3E, 0x41, 0x42, 0x43, 0x44, 0x4F, 0x50, 0x51,
+    0x52,
+];
+
+/// ITEM z menu START: lista torby, podmenu USE / TOSS, użycie przedmiotu (z menu drużyny albo bez) i wyrzucenie;
+/// `true` = zamknij menu START (udane użycie przedmiotu z `UsableItems_CloseMenu`).
+///
+/// # Źródło asm
+/// `engine/menus/start_sub_menus.asm` → `StartMenu_Item` (`.notInCableClubRoom`, `.exitMenu`, `.choseItem`,
+/// `.useOrTossItem`, `.notBicycle`, `.useItem_closeMenu`, `.useItem_partyMenu`, `.partyMenuNotDisplayed`,
+/// `.tossItem`, `.skipAskingQuantity`, `.tossZeroItems`), `ItemMenuLoop`, `CannotUseItemsHereText`,
+/// `CannotGetOffHereText`; `data/items/use_party.asm`, `data/items/use_overworld.asm`; `home/item.asm` → `TossItem`;
+/// `home/tilemap.asm` → `LoadScreenTilesFromBuffer2DisableBGTransfer`.
+///
+/// # Zgodność ze sprzętem
+/// Lista torby przez [`crate::home::list_menu::display_list_menu_id`] (jak w walce); pozycja kursora zapamiętana
+/// w `wBagSavedMenuItem`. Wyjście z menu drużyny po użyciu przedmiotu zaczyna torbę od nowa bez
+/// `ItemMenuLoop` (ekran przywraca `RestoreScreenTilesAndReloadTilePatterns`).
+///
+/// # Uproszczenia
+/// Paleta Super Game Boya (`RunDefaultPaletteCommand`) pominięta; rower (`BICYCLE`) i przedmioty zamykające menu —
+/// użycie w [`crate::engine::items::item_effects::use_item_`] (etap R27).
+///
+/// # Errors
+/// Soft reset w menu i tekstach.
+pub async fn start_menu_item(gb: &mut Gb) -> GameResult<bool> {
+    use crate::ram::{
+        W_ACTION_RESULT_OR_TOOK_BATTLE_TURN, W_BAG_SAVED_MENU_ITEM, W_CUR_ITEM, W_LIST_POINTER,
+        W_MENU_ITEM_TO_SWAP, W_NAMED_OBJECT_INDEX, W_NUM_BAG_ITEMS, W_PRINT_ITEM_PRICES, W_PSEUDO_ITEM_ID,
+    };
+    let mut item_menu_loop = false;
+    loop {
+        if item_menu_loop {
+            // ItemMenuLoop: `LoadScreenTilesFromBuffer2DisableBGTransfer`.
+            gb.hram.auto_bg_transfer_enabled = 0;
+            load_screen_tiles_from_buffer2_no_transfer(gb);
+        }
+        item_menu_loop = true;
+        if gb.wram.link_state == LINK_STATE_IN_CABLE_CLUB {
+            print_far(gb, "_CannotUseItemsHereText").await?;
+            exit_item_menu(gb).await;
+            return Ok(false);
+        }
+        let [lo, hi] = W_NUM_BAG_ITEMS.to_le_bytes();
+        gb.w8(W_LIST_POINTER, lo);
+        gb.w8(W_LIST_POINTER + 1, hi);
+        gb.w8(W_PRINT_ITEM_PRICES, 0);
+        gb.wram.list_menu_id = crate::home::list_menu::ITEMLISTMENU;
+        gb.wram.current_menu_item = gb.r8(W_BAG_SAVED_MENU_ITEM);
+        let chosen = crate::home::list_menu::display_list_menu_id(gb).await?;
+        gb.w8(W_BAG_SAVED_MENU_ITEM, gb.wram.current_menu_item);
+        if !chosen {
+            exit_item_menu(gb).await;
+            return Ok(false);
+        }
+        // .choseItem
+        for row in [4_u8, 6, 8, 10] {
+            crate::home::text::poke(gb, coord(5, row), crate::hw::ch::SPACE);
+        }
+        crate::home::window::place_unfilled_arrow_menu_cursor(gb);
+        gb.w8(W_MENU_ITEM_TO_SWAP, 0);
+        let item = gb.r8(W_CUR_ITEM);
+        if item != BICYCLE {
+            gb.wram.text_box_id = USE_TOSS_MENU_TEMPLATE;
+            crate::engine::menus::text_box::display_text_box_id(gb).await?;
+            gb.wram.top_menu_item_y = 11;
+            gb.wram.top_menu_item_x = 14;
+            gb.wram.current_menu_item = 0;
+            gb.wram.max_menu_item = 1;
+            gb.wram.menu_watched_keys = crate::hw::PAD_A | crate::hw::PAD_B;
+            gb.wram.last_menu_item = 0;
+            let keys = crate::home::window::handle_menu_input(gb).await?;
+            crate::home::window::place_unfilled_arrow_menu_cursor(gb);
+            if keys & crate::hw::PAD_B != 0 {
+                continue;
+            }
+        }
+        // .useOrTossItem
+        gb.w8(W_NAMED_OBJECT_INDEX, item);
+        crate::home::names::get_item_name(gb);
+        crate::engine::battle::core::turn::copy_to_string_buffer_vblank(gb).await;
+        if item == BICYCLE {
+            if gb.wram.status_flags6 & (1 << BIT_ALWAYS_ON_BIKE) != 0 {
+                print_far(gb, "_CannotGetOffHereText").await?;
+                continue;
+            }
+            gb.w8(W_PSEUDO_ITEM_ID, 0);
+            crate::engine::items::item_effects::use_item_(gb).await?;
+            if gb.r8(W_ACTION_RESULT_OR_TOOK_BATTLE_TURN) == 0 {
+                continue;
+            }
+            return Ok(true);
+        }
+        if gb.wram.current_menu_item != 0 {
+            // .tossItem
+            crate::home::item::is_key_item(gb);
+            let key = gb.r8(crate::ram::W_IS_KEY_ITEM) != 0;
+            let hm = crate::home::item::is_item_hm(gb.r8(W_CUR_ITEM));
+            if !key && !hm && !crate::home::list_menu::display_choose_quantity_menu(gb).await? {
+                continue; // .tossZeroItems
+            }
+            crate::engine::items::item_effects::toss_item_(gb, W_NUM_BAG_ITEMS).await?;
+            continue;
+        }
+        // use item
+        gb.w8(W_PSEUDO_ITEM_ID, 0);
+        let party_menu = item >= crate::engine::items::item_effects::HM01
+            || (!USABLE_ITEMS_CLOSE_MENU.contains(&item) && USABLE_ITEMS_PARTY_MENU.contains(&item));
+        if !party_menu {
+            crate::engine::items::item_effects::use_item_(gb).await?;
+            if USABLE_ITEMS_CLOSE_MENU.contains(&item) && gb.r8(W_ACTION_RESULT_OR_TOOK_BATTLE_TURN) != 0 {
+                return Ok(true); // CloseStartMenu
+            }
+            continue;
+        }
+        // .useItem_partyMenu
+        let saved = gb.wram.update_sprites_enabled;
+        crate::engine::items::item_effects::use_item_(gb).await?;
+        let not_displayed = gb.r8(W_ACTION_RESULT_OR_TOOK_BATTLE_TURN) == 2;
+        if !not_displayed {
+            crate::home::palettes::gb_pal_white_out_with_delay3(gb).await;
+            restore_screen_tiles_and_reload_tile_patterns(gb).await;
+        }
+        gb.wram.update_sprites_enabled = saved;
+        item_menu_loop = not_displayed;
+    }
+}
+
+/// `StartMenu_Item.exitMenu`: ekran z bufora 2, ramki tekstu, sprite'y (dalej `RedisplayStartMenu`).
+async fn exit_item_menu(gb: &mut Gb) {
+    load_screen_tiles_from_buffer2(gb);
+    load_text_box_tile_patterns(gb).await;
+    update_sprites(gb);
+}
+
+/// Kopia `wTileMapBackup2` do `wTileMap` bez czekania na klatkę (`LoadScreenTilesFromBuffer2DisableBGTransfer`).
+fn load_screen_tiles_from_buffer2_no_transfer(gb: &mut Gb) {
+    gb.wram.tile_map = gb.wram.tile_map_backup2;
+}
+
+/// Tekst `text_far` + `text_end` w ramce dialogu.
+async fn print_far(gb: &mut Gb, label: &str) -> GameResult {
+    let src = crate::engine::movie::oak_speech::oak_speech::far_text(gb, &[label]);
+    crate::home::text::print_text(gb, src).await
 }
 
 /// Zastępuje spacjami 6 miejsc kursora menu drużyny w kolumnie 0 (wiersze 1, 3, …, 11).
@@ -82,9 +247,9 @@ mod badge {
 /// `.choseOutOfBattleMove`, `.newBadgeRequired`), `SwitchPartyMon_InitVarOrSwapData`.
 ///
 /// # Uproszczenia
-/// Ruchy pola z odznaką (CUT, FLY, SURF, STRENGTH, FLASH) oraz DIG i TELEPORT — etap R27, SOFTBOILED — etap R23
-/// (użycie mikstury poza walką): zapis w konsoli i powrót do menu drużyny jak po nieudanym użyciu; bez odznaki
-/// „No! A new BADGE is required.” jak na Game Boyu.
+/// Ruchy pola z odznaką (CUT, FLY, SURF, STRENGTH, FLASH) oraz DIG i TELEPORT — etap R27: zapis w konsoli
+/// i powrót do menu drużyny jak po nieudanym użyciu; bez odznaki „No! A new BADGE is required.” jak na Game Boyu,
+/// SOFTBOILED — jak na Game Boyu (ETAP R23).
 ///
 /// # Errors
 /// Soft reset w menu i tekstach.
@@ -176,8 +341,8 @@ async fn field_move_mon_menu(gb: &mut Gb) -> GameResult<(u8, u8, u8)> {
     Ok((keys, b, gb.wram.current_menu_item))
 }
 
-/// Ruch pola nr `item` z `wFieldMoves`: bez wymaganej odznaki „No! A new BADGE is required.”, inaczej zapis
-/// w konsoli (kolejne etapy).
+/// Ruch pola nr `item` z `wFieldMoves`: bez wymaganej odznaki „No! A new BADGE is required.”, SOFTBOILED —
+/// [`softboiled`], inaczej zapis w konsoli (kolejne etapy).
 ///
 /// # Źródło asm
 /// `engine/menus/start_sub_menus.asm` → `StartMenu_Pokemon.choseOutOfBattleMove` (`GetPartyMonName`,
@@ -206,9 +371,46 @@ async fn chose_out_of_battle_move(gb: &mut Gb, item: u8) -> GameResult {
         let src = crate::engine::movie::oak_speech::oak_speech::far_text(gb, &["_NewBadgeRequiredText"]);
         return crate::home::text::print_text(gb, src).await;
     }
-    let step = if name == "SOFTBOILED" { "R23" } else { "R27" };
+    if name == "SOFTBOILED" {
+        return softboiled(gb).await;
+    }
     gb.port
-        .log(&format!("[{step}] ruch pola {name} poza walką — kolejny etap"));
+        .log(&format!("[R27] ruch pola {name} poza walką — kolejny etap"));
+    Ok(())
+}
+
+/// SOFTBOILED z menu drużyny: przy HP większym niż 1/5 max HP użycie mikstury (`POTION` jako `wPseudoItemID`) na
+/// innego Pokémona, inaczej „Not healthy enough.”.
+///
+/// # Źródło asm
+/// `engine/menus/start_sub_menus.asm` → `StartMenu_Pokemon.softboiled` (`Divide` max HP przez 5,
+/// `.notHealthyEnough`, `wPartyAndBillsPCSavedMenuItem` zachowany na czas `UseItem`), `_NotHealthyEnoughText`.
+///
+/// # Errors
+/// Soft reset w tekstach i menu.
+async fn softboiled(gb: &mut Gb) -> GameResult {
+    use crate::ram::{
+        H_DIVIDEND, H_DIVISOR, H_QUOTIENT, W_CUR_ITEM, W_PARTY_AND_BILLS_PC_SAVED_MENU_ITEM, W_PARTY_MONS,
+        W_PSEUDO_ITEM_ID,
+    };
+    let mon = W_PARTY_MONS.wrapping_add(u16::from(gb.wram.which_pokemon) * 44);
+    let max = gb.r16be(mon + 34);
+    let [hi, lo] = max.to_be_bytes();
+    gb.w8(H_DIVIDEND, hi);
+    gb.w8(H_DIVIDEND + 1, lo);
+    gb.w8(H_DIVISOR, 5);
+    let fifth = max / 5;
+    let [q_hi, q_lo] = fifth.to_be_bytes();
+    gb.copy_bytes_to(H_QUOTIENT, &[0, 0, q_hi, q_lo]);
+    gb.w8(H_DIVISOR, u8::try_from(max % 5).unwrap_or(0)); // hRemainder
+    if fifth >= gb.r16be(mon + 1) {
+        return print_far(gb, "_NotHealthyEnoughText").await;
+    }
+    let saved = gb.r8(W_PARTY_AND_BILLS_PC_SAVED_MENU_ITEM);
+    gb.w8(W_CUR_ITEM, POTION);
+    gb.w8(W_PSEUDO_ITEM_ID, POTION);
+    crate::engine::items::item_effects::use_item_(gb).await?;
+    gb.w8(W_PARTY_AND_BILLS_PC_SAVED_MENU_ITEM, saved);
     Ok(())
 }
 
@@ -350,6 +552,22 @@ mod tests {
         assert_eq!(gb.r8(W_PARTY_MON_OT), 3);
         assert_eq!(gb.r8(W_PARTY_MON_NICKS + 2 * 11 + 10), 1);
         assert_eq!(gb.r8(W_PARTY_SPECIES + 1), 2);
+    }
+
+    /// `UsableItems_PartyMenu` i `UsableItems_CloseMenu` (ETAP R23): rozłączne, bez roweru, mikstury i witaminy
+    /// pokazują menu drużyny.
+    #[test]
+    fn tabele_przedmiotow_z_menu_start() {
+        assert!(
+            USABLE_ITEMS_CLOSE_MENU
+                .iter()
+                .all(|i| !USABLE_ITEMS_PARTY_MENU.contains(i))
+        );
+        assert!(!USABLE_ITEMS_PARTY_MENU.contains(&BICYCLE));
+        for item in [POTION, 0x0B, 0x23, 0x28, 0x35, 0x3C] {
+            assert!(USABLE_ITEMS_PARTY_MENU.contains(&item), "{item:#04X}");
+        }
+        assert!(!USABLE_ITEMS_PARTY_MENU.contains(&0x04)); // POKé BALL
     }
 
     #[test]

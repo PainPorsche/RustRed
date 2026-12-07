@@ -295,6 +295,10 @@ fn interrupted_copy(port: &[Vec<Option<u32>>], columns: usize, frame: usize, wan
     })
 }
 
+/// Kolumny tylko dla wyroczni portu (ETAP R23): liczniki migania ▼ w `$FF8B`/`$FF8C` — bajtach w unii z innymi
+/// zmiennymi HRAM (D37), których port poza pętlami oczekiwania nie odtwarza; nie są porównywane.
+const ORACLE_COLUMNS: [&str; 2] = ["hDownArrowBlinkCount1", "hDownArrowBlinkCount2"];
+
 /// Porównuje trace'y; zwraca opis pierwszych rozbieżności i liczbę klatek z przerwaną kopią widoku.
 fn compare(golden: &TraceFile, port: &[Vec<Option<u32>>], power_on: bool) -> (Option<String>, usize) {
     let columns = golden.columns.len();
@@ -309,6 +313,7 @@ fn compare(golden: &TraceFile, port: &[Vec<Option<u32>>], power_on: bool) -> (Op
         for ((name, want), got) in golden.columns.iter().zip(expected).zip(actual) {
             match got {
                 Some(got) if got == want => {}
+                Some(_) if ORACLE_COLUMNS.contains(&name.as_str()) => {}
                 Some(_) if name == "#okno" && !window_shown => {}
                 Some(_) if name == "#wTileMap" && interrupted_copy(port, columns, frame, *want) => {
                     interrupted += 1;
@@ -325,7 +330,8 @@ fn compare(golden: &TraceFile, port: &[Vec<Option<u32>>], power_on: bool) -> (Op
             // Kontekst: te same kolumny w kilku poprzednich klatkach.
             let mut context = String::new();
             for (name, column) in golden.columns.iter().zip(0..) {
-                let differs = expected.get(column) != actual.get(column).and_then(|v| v.as_ref());
+                let differs = expected.get(column) != actual.get(column).and_then(|v| v.as_ref())
+                    && !ORACLE_COLUMNS.contains(&name.as_str());
                 if !differs {
                     continue;
                 }
@@ -632,6 +638,36 @@ fn druzyna_z_menu_start_klatka_w_klatke() {
     check(
         include_str!("golden/druzyna_start.wej"),
         include_str!("golden/druzyna_start.csv"),
+    );
+}
+
+/// Torba z menu START (ETAP R23): przewijanie listy, USE POTION poza walką (pasek HP w menu drużyny,
+/// `ReloadMapData`), TOSS z wyborem ilości (NO i YES), „too important to toss”, Poké Ball poza walką, B w USE / TOSS.
+#[test]
+fn torba_z_menu_start_klatka_w_klatke() {
+    check(
+        include_str!("golden/torba_start.wej"),
+        include_str!("golden/torba_start.csv"),
+    );
+}
+
+/// Witaminy, Rare Candy i Softboiled z menu START (ETAP R23): HP UP, Rare Candy z awansem PIDGEYA (ramka
+/// statystyk), SOFTBOILED z podmenu Pokémona (pasek użytkownika maleje, celu rośnie).
+#[test]
+fn torba_witaminy_klatka_w_klatke() {
+    check(
+        include_str!("golden/torba_witaminy.wej"),
+        include_str!("golden/torba_witaminy.csv"),
+    );
+}
+
+/// Rare Candy z nauką ruchu i ewolucją poza walką (ETAP R23): poziom 15 i LEER, poziom 16 i ewolucja CHARMANDERA
+/// (`TryEvolvingMon`).
+#[test]
+fn torba_ewolucja_klatka_w_klatke() {
+    check(
+        include_str!("golden/torba_ewolucja.wej"),
+        include_str!("golden/torba_ewolucja.csv"),
     );
 }
 

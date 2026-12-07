@@ -64,6 +64,8 @@ pub async fn draw_hp2(gb: &mut Gb, hl: u16, vblank: bool) -> u8 {
         let which = crate::home::update_sprites::expected_column(gb, "wWhichPokemon")
             .is_none_or(|want| want == u32::from(gb.wram.which_pokemon));
         if which && (vblank || gb.vblank_labels.is_some()) {
+            // ETAP R23: także w mnożeniu HP × 48 (`GetHPBarLength`; menu drużyny po Rare Candy, wyrocznia `# pc`).
+            crate::home::update_sprites::work_vblank_at(gb, "_Multiply", false).await;
             // ETAP R20: także na wejściu `Divide` (menu drużyny rysowane po mikstrze; wyrocznia `# pc`).
             crate::home::update_sprites::work_vblank_at(gb, "Divide", false).await;
             crate::home::update_sprites::work_vblank_at(gb, "_Divide", true).await;

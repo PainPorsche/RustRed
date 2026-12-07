@@ -63,7 +63,9 @@ pub async fn display_start_menu(gb: &mut Gb) -> GameResult {
         if item >= 6 {
             break; // EXIT
         }
-        start_sub_menu(gb, item).await?;
+        if start_sub_menu(gb, item).await? {
+            break; // CloseStartMenu (przedmiot z `UsableItems_CloseMenu`)
+        }
     }
     close_start_menu(gb).await
 }

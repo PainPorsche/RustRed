@@ -13,6 +13,15 @@ const KEY_ITEM_FLAGS_ADDRESS: u16 = 0x6799;
 /// Adres `ItemPrices` w ROM-ie (`$01:4608`, `pokered.sym`) — `wItemPrices` ustawia `InitList` (sklep).
 const ITEM_PRICES_ADDRESS: u16 = 0x4608;
 
+/// `true` dla HM (od `HM01` do `TM01` − 1).
+///
+/// # Źródło asm
+/// `home/item.asm` → `IsItemHM` (carry dla HM).
+#[must_use]
+pub const fn is_item_hm(item: u8) -> bool {
+    item >= HM01 && item < TM01
+}
+
 /// `wIsKeyItem` = 1 dla przedmiotu kluczowego (`KeyItemFlags`) albo HM, inaczej 0.
 ///
 /// # Źródło asm
@@ -97,4 +106,19 @@ pub fn get_item_price(gb: &mut Gb) {
         .copied()
         .unwrap_or_default();
     gb.copy_bytes_to(H_ITEM_PRICE, &price);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `IsItemHM`: HM01–HM05 tak, TM01 i zwykłe przedmioty nie.
+    #[test]
+    fn hm_tylko_od_hm01_do_hm05() {
+        assert!(is_item_hm(HM01));
+        assert!(is_item_hm(HM01 + 4));
+        assert!(!is_item_hm(TM01));
+        assert!(!is_item_hm(0x14)); // POTION
+        assert!(!is_item_hm(0xFF));
+    }
 }

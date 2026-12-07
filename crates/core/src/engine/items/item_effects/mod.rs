@@ -1,20 +1,21 @@
-//! `engine/items/item_effects.asm`: użycie przedmiotu (`UseItem_`, `ItemUseMedicine`; ETAP R20; Poké Balle — ETAP R21).
+//! `engine/items/item_effects.asm`: użycie przedmiotu (`UseItem_`, `ItemUseMedicine`; ETAP R20; Poké Balle — ETAP R21;
+//! poza walką, witaminy, Rare Candy, Softboiled i wyrzucanie — ETAP R23).
 
 pub mod ball;
+mod vitamin;
 
 use crate::engine::menus::party_menu::USE_ITEM_PARTY_MENU;
 use crate::engine::movie::oak_speech::oak_speech::far_text;
 use crate::exec::GameResult;
-use crate::home::audio::{Sfx, play_sound_wait_for_current};
+use crate::home::audio::Sfx;
 use crate::home::text::print_text;
 use crate::mem::Gb;
 use crate::ram::{
     H_UI_LAYOUT_FLAGS, W_ACTION_RESULT_OR_TOOK_BATTLE_TURN, W_BATTLE_MON_HP, W_BATTLE_MON_STATS,
     W_BATTLE_MON_STATUS, W_CHANNEL_SOUND_IDS, W_CUR_ITEM, W_CUR_SPECIES, W_HP_BAR_MAX_HP, W_HP_BAR_NEW_HP,
-    W_HP_BAR_OLD_HP, W_HP_BAR_TYPE, W_IS_IN_BATTLE, W_LOW_HEALTH_ALARM, W_NUM_BAG_ITEMS,
-    W_PARTY_FOUGHT_CURRENT_ENEMY_FLAGS, W_PARTY_GAIN_EXP_FLAGS, W_PARTY_MENU_TYPE_OR_MESSAGE_ID,
-    W_PARTY_MONS, W_PLAYER_BATTLE_STATUS3, W_PLAYER_MON_NUMBER, W_PSEUDO_ITEM_ID,
-    W_USED_ITEM_ON_WHICH_POKEMON,
+    W_HP_BAR_OLD_HP, W_HP_BAR_TYPE, W_IS_IN_BATTLE, W_LOW_HEALTH_ALARM, W_PARTY_FOUGHT_CURRENT_ENEMY_FLAGS,
+    W_PARTY_GAIN_EXP_FLAGS, W_PARTY_MENU_TYPE_OR_MESSAGE_ID, W_PARTY_MONS, W_PLAYER_BATTLE_STATUS3,
+    W_PLAYER_MON_NUMBER, W_PSEUDO_ITEM_ID, W_USED_ITEM_ON_WHICH_POKEMON,
 };
 
 /// `HM01` — od tego numeru przedmioty to HM i TM.
@@ -45,6 +46,12 @@ const POTION: u8 = 0x14;
 const HP_UP: u8 = 0x23;
 /// `RARE_CANDY` (ostatnia pozycja `ItemUseVitamin`).
 const RARE_CANDY: u8 = 0x28;
+/// `X_ATTACK` (pierwszy przedmiot `ItemUseXStat`).
+const X_ATTACK: u8 = 0x41;
+/// `X_SPECIAL` (ostatni przedmiot `ItemUseXStat`).
+const X_SPECIAL: u8 = 0x44;
+/// `OAKS_PARCEL`.
+const OAKS_PARCEL: u8 = 0x46;
 /// `FULL_HEAL`.
 const FULL_HEAL: u8 = 0x34;
 /// `REVIVE`.
@@ -68,7 +75,7 @@ const FULL_HEAL_MSG: u8 = 0xF6;
 const REVIVE_MSG: u8 = 0xF7;
 
 /// `PARTYMON_STRUCT_LENGTH`.
-const PARTYMON_STRUCT_LENGTH: u16 = 44;
+pub(super) const PARTYMON_STRUCT_LENGTH: u16 = 44;
 /// `MON_STATUS` (przesunięcie w strukturze Pokémona).
 const MON_STATUS: u16 = 4;
 /// `MON_MAXHP`.
@@ -82,28 +89,38 @@ const BADLY_POISONED: u8 = 0;
 /// `wUpdateSpritesEnabled` ($CFCB).
 const W_UPDATE_SPRITES_ENABLED: u16 = 0xCFCB;
 
-/// Używa przedmiotu `wCurItem`; `wActionResultOrTookBattleTurn` = 1 (sukces) albo 0 (nieudane).
+/// Używa przedmiotu `wCurItem`; `wActionResultOrTookBattleTurn` = 1 (sukces), 0 (nieudane) albo 2 (bez menu
+/// drużyny — X… poza walką).
 ///
 /// # Źródło asm
 /// `home/item.asm` → `UseItem`; `engine/items/item_effects.asm` → `UseItem_` (`ItemUsePtrTable`), `UnusableItem`,
-/// `ItemUseVitamin` (w walce), `ItemUseNotTime`, `ItemUseFailed`.
+/// `ItemUseVitamin`, `ItemUseXStat` (poza walką), `ItemUseOaksParcel`, `ItemUseNotTime`, `ItemUseNotYoursToUse`,
+/// `ItemUseFailed`.
 ///
 /// # Uproszczenia
-/// Obsłużone: mikstury, leki na statusy, Revive, napoje ([`item_use_medicine`]), witaminy i Rare Candy w walce
-/// („This isn't the time…”), przedmioty bez użycia (`UnusableItem`) i Poké Balle ([`ball::item_use_ball`]); pozostałe
-/// przedmioty (X…, Poké Flute, Escape Rope, witaminy poza walką, PP, TM/HM, rower, wędki…) — kolejne etapy: zapis
-/// w konsoli i użycie nieudane (powrót do torby).
+/// Obsłużone: mikstury, leki na statusy, Revive, napoje, witaminy i Rare Candy ([`item_use_medicine`]; w walce
+/// witaminy — „This isn't the time…”), X… poza walką, paczka Oaka, przedmioty bez użycia (`UnusableItem`) i Poké
+/// Balle ([`ball::item_use_ball`]); pozostałe przedmioty (X… w walce, Poké Flute, Escape Rope, kamienie, PP, TM/HM,
+/// rower, wędki…) — kolejne etapy: zapis w konsoli i użycie nieudane (powrót do torby).
 ///
 /// # Errors
 /// Soft reset w menu i tekstach.
 pub async fn use_item_(gb: &mut Gb) -> GameResult {
     gb.w8(W_ACTION_RESULT_OR_TOOK_BATTLE_TURN, 1);
     let item = gb.r8(W_CUR_ITEM);
+    let in_battle = gb.r8(W_IS_IN_BATTLE) != 0;
     match item {
         ANTIDOTE..=POTION | FULL_HEAL..=MAX_REVIVE | FRESH_WATER..=LEMONADE => item_use_medicine(gb).await,
-        HP_UP..=RARE_CANDY if gb.r8(W_IS_IN_BATTLE) != 0 => item_use_failed(gb, "_ItemUseNotTimeText").await,
+        HP_UP..=RARE_CANDY if in_battle => item_use_failed(gb, "_ItemUseNotTimeText").await,
+        HP_UP..=RARE_CANDY => item_use_medicine(gb).await,
+        X_ATTACK..=X_SPECIAL if !in_battle => {
+            item_use_failed(gb, "_ItemUseNotTimeText").await?;
+            gb.w8(W_ACTION_RESULT_OR_TOOK_BATTLE_TURN, 2);
+            Ok(())
+        }
+        OAKS_PARCEL => item_use_failed(gb, "_ItemUseNotYoursToUseText").await,
         // `UnusableItem`: odznaki 3–8, skamieliny, klucze, bilety, monety, samorodki, EXP ALL, SILPH SCOPE.
-        0x17..=0x1C | 0x1F | 0x29..=0x2D | 0x31 | 0x32 | 0x3B | 0x3F | 0x40 | 0x46 | 0x48 | 0x49 => {
+        0x17..=0x1C | 0x1F | 0x29..=0x2D | 0x31 | 0x32 | 0x3B | 0x3F | 0x40 | 0x48 | 0x4A | 0x4B => {
             item_use_failed(gb, "_ItemUseNotTimeText").await
         }
         1..=POKE_BALL | SAFARI_BALL => ball::item_use_ball(gb).await,
@@ -123,67 +140,71 @@ pub(super) async fn item_use_failed(gb: &mut Gb, label: &str) -> GameResult {
 }
 
 /// Lek na wybranego w menu drużyny Pokémona: status (`ANTIDOTE`…`PARLYZ_HEAL`, `FULL_HEAL`), HP (mikstury,
-/// `FULL_RESTORE`, napoje) albo ożywienie (`REVIVE`, `MAX_REVIVE`), z paskiem HP w menu drużyny i komunikatem.
+/// `FULL_RESTORE`, napoje, Softboiled), ożywienie (`REVIVE`, `MAX_REVIVE`) albo witamina i Rare Candy poza walką,
+/// z paskiem HP w menu drużyny i komunikatem.
 ///
 /// # Źródło asm
-/// `engine/items/item_effects.asm` → `ItemUseMedicine` (`.emptyParty`, `.notUsingSoftboiled`,
+/// `engine/items/item_effects.asm` → `ItemUseVitamin`, `ItemUseMedicine` (`.emptyParty`, `.notUsingSoftboiled`,
 /// `.getPartyMonDataAddress`, `.checkItemType`, `.cureStatusAilment`, `.checkMonStatus`, `.healHP`,
 /// `.updateInBattleFaintedData`, `.compareCurrentHPToMaxHP`, `.notFullHP`, `.notUsingSoftboiled2`,
 /// `.addHealAmount`, `.setCurrentHPToHalfMaxHP`, `.setCurrentHPToMaxHp`, `.doneHealingPartyHP`,
-/// `.updateInBattleData`, `.calculateHPBarCoords`, `.healingItemNoEffect`, `.doneHealing`,
-/// `.playStatusAilmentCuringSound`, `.showHealingItemMessage`, `.canceledItemUse`, `.done`), `RemoveUsedItem`,
-/// `ItemUseNoEffect`; `engine/battle/core.asm` → `DoubleOrHalveSelectedStats` (nic nie robi — żadna statystyka
-/// nie jest wybrana).
+/// `.updateInBattleData`, `.calculateHPBarCoords`, `.healingItemNoEffect`, `.doneHealing`, `.skipRemovingItem`,
+/// `.playStatusAilmentCuringSound`, `.showHealingItemMessage`, `.canceledItemUse`, `.done`, `.useVitamin` —
+/// moduł `vitamin`), `RemoveUsedItem`, `ItemUseNoEffect`; `engine/battle/core.asm` →
+/// `DoubleOrHalveSelectedStats` (nic nie robi — żadna statystyka nie jest wybrana).
 ///
 /// # Zgodność ze sprzętem
 /// Jak w asm: lek na status Pokémona w walce kopiuje statystyki z drużyny do `wBattleMonStats` (znikają odznaki
-/// i kary za status), a `FULL_RESTORE` przy pełnym HP leczy jako `FULL_HEAL`.
+/// i kary za status), a `FULL_RESTORE` przy pełnym HP leczy jako `FULL_HEAL`. Softboiled (`wPseudoItemID` ≠ 0,
+/// `wCurItem` = `POTION`): menu drużyny przez `GoBackToPartyMenu`, wybór samego siebie pokazuje menu od nowa,
+/// użytkownik traci 1/5 max HP (pasek maleje), cel zyskuje tyle samo; przedmiot nie znika, a `.done` kończy się
+/// bez białej palety i `ReloadMapData`.
 ///
 /// # Uproszczenia
-/// Pusta drużyna (`.emptyParty`), Softboiled (`wPseudoItemID` ≠ 0) i witaminy z Rare Candy (`.useVitamin`, poza walką) — kolejne etapy (zapis
+/// Pusta drużyna (`.emptyParty`, „You don't have any #MON!”) — bez drużyny nie ma przedmiotów do leczenia (zapis
 /// w konsoli). Paleta Super Game Boya (`RunDefaultPaletteCommand`) pominięta; po użyciu poza walką
 /// `ReloadMapData`.
 ///
 /// # Errors
 /// Soft reset w menu i tekstach.
 pub async fn item_use_medicine(gb: &mut Gb) -> GameResult {
-    if gb.r8(W_PSEUDO_ITEM_ID) != 0 {
-        gb.port.log("[R23] Softboiled poza walką — kolejny etap");
-        gb.w8(W_ACTION_RESULT_OR_TOOK_BATTLE_TURN, 0);
-        return Ok(());
-    }
     if gb.wram.party_count == 0 {
-        // `.emptyParty` („You don't have any #MON!”) — bez drużyny gra nie dochodzi do torby w walce.
         gb.port.log("[R27] lek bez drużyny — kolejny etap");
         gb.w8(W_ACTION_RESULT_OR_TOOK_BATTLE_TURN, 0);
         return Ok(());
     }
-    let saved_which = gb.wram.which_pokemon;
-    let item = gb.r8(W_CUR_ITEM);
-    gb.w8(W_PARTY_MENU_TYPE_OR_MESSAGE_ID, USE_ITEM_PARTY_MENU);
-    gb.w8(W_UPDATE_SPRITES_ENABLED, 0xFF);
-    if !crate::home::pokemon::display_party_menu(gb).await? {
-        // .canceledItemUse
-        gb.w8(W_ACTION_RESULT_OR_TOOK_BATTLE_TURN, 0);
-        done(gb);
-        return Ok(());
-    }
-    let which = gb.wram.which_pokemon;
-    let mon = W_PARTY_MONS.wrapping_add(u16::from(which) * PARTYMON_STRUCT_LENGTH);
-    gb.w8(W_USED_ITEM_ON_WHICH_POKEMON, which);
-    let species = gb.wram.cur_party_species;
-    gb.w8(W_CUR_SPECIES, species);
-    gb.w8(W_CUR_ITEM, item);
-    gb.wram.which_pokemon = saved_which;
-    let healed = match item {
-        REVIVE.. | FULL_RESTORE..=POTION => heal_hp(gb, mon, which, item),
-        HP_UP..=RARE_CANDY => {
-            gb.port
-                .log("[R23] witaminy i Rare Candy poza walką — kolejny etap");
+    let softboiled = gb.r8(W_PSEUDO_ITEM_ID) != 0;
+    let (which, mon) = loop {
+        let saved_which = gb.wram.which_pokemon;
+        let item = gb.r8(W_CUR_ITEM);
+        gb.w8(W_PARTY_MENU_TYPE_OR_MESSAGE_ID, USE_ITEM_PARTY_MENU);
+        gb.w8(W_UPDATE_SPRITES_ENABLED, 0xFF);
+        let chosen = if softboiled {
+            crate::home::pokemon::go_back_to_party_menu(gb).await?
+        } else {
+            crate::home::pokemon::display_party_menu(gb).await?
+        };
+        if !chosen {
+            // .canceledItemUse
             gb.w8(W_ACTION_RESULT_OR_TOOK_BATTLE_TURN, 0);
             done(gb);
             return Ok(());
         }
+        let which = gb.wram.which_pokemon;
+        let mon = W_PARTY_MONS.wrapping_add(u16::from(which) * PARTYMON_STRUCT_LENGTH);
+        gb.w8(W_USED_ITEM_ON_WHICH_POKEMON, which);
+        let species = gb.wram.cur_party_species;
+        gb.w8(W_CUR_SPECIES, species);
+        gb.w8(W_CUR_ITEM, item);
+        gb.wram.which_pokemon = saved_which;
+        if !(softboiled && saved_which == which) {
+            break (which, mon);
+        }
+    };
+    let item = gb.r8(W_CUR_ITEM);
+    let healed = match item {
+        REVIVE.. | FULL_RESTORE..=POTION => heal_hp(gb, mon, which, item).await,
+        HP_UP..=RARE_CANDY => return vitamin::use_vitamin(gb, mon, which).await,
         _ => cure_status_ailment(gb, mon, which, item),
     };
     let Some(hp_bar) = healed else {
@@ -193,23 +214,15 @@ pub async fn item_use_medicine(gb: &mut Gb) -> GameResult {
         return Ok(());
     };
     // .doneHealing
-    gb.wram.item_quantity = 1;
-    crate::engine::items::inventory::remove_item_from_inventory(gb, W_NUM_BAG_ITEMS);
+    if !softboiled {
+        vitamin::remove_used_item(gb);
+    }
     let item = gb.r8(W_CUR_ITEM);
     if item < FULL_RESTORE || item == FULL_HEAL {
-        play_sound_wait_for_current(gb, Sfx::HealAilment).await;
+        play_heal_sound(gb, Sfx::HealAilment).await;
     } else {
-        play_sound_wait_for_current(gb, Sfx::HealHp).await;
-        gb.w8(
-            H_UI_LAYOUT_FLAGS,
-            gb.r8(H_UI_LAYOUT_FLAGS) | 1 << BIT_PARTY_MENU_HP_BAR,
-        );
-        gb.w8(W_HP_BAR_TYPE, 2);
-        crate::engine::gfx::hp_bar::update_hp_bar2(gb, hp_bar).await;
-        gb.w8(
-            H_UI_LAYOUT_FLAGS,
-            gb.r8(H_UI_LAYOUT_FLAGS) & !(1 << BIT_PARTY_MENU_HP_BAR),
-        );
+        play_heal_sound(gb, Sfx::HealHp).await;
+        animate_party_menu_hp_bar(gb, hp_bar).await;
         let message = if item == REVIVE || item == MAX_REVIVE {
             REVIVE_MSG
         } else {
@@ -229,8 +242,40 @@ pub async fn item_use_medicine(gb: &mut Gb) -> GameResult {
     Ok(())
 }
 
-/// `ItemUseMedicine.done`: biała paleta; poza walką `ReloadMapData`.
+/// `PlaySoundWaitForCurrent` dźwięku leczenia: w walce czas z silnika `Audio2`, poza walką w testach z wyroczni
+/// `# pc` (`WaitForSoundToFinish.waitLoop`), w grze z tabeli długości.
+///
+/// # Zgodność ze sprzętem
+/// ETAP R23: poza walką emulator nie czeka na `SFX_PRESS_AB` z wyboru Pokémona w menu drużyny — kanał 5 ma od razu
+/// `SFX_HEAL_HP` (przy zamianie kolejności z menu START czekanie trwało 17 klatek, D86); przyczyna nieustalona, D87.
+async fn play_heal_sound(gb: &mut Gb, sfx: Sfx) {
+    if gb.r8(W_IS_IN_BATTLE) != 0 {
+        crate::home::audio::play_sound_wait_for_current(gb, sfx).await;
+    } else {
+        crate::home::audio::wait_for_sound_to_finish_oracle(gb).await;
+        crate::home::audio::play_sound(gb, sfx);
+    }
+}
+
+/// Pasek HP w menu drużyny (`hl` = jego adres): `BIT_PARTY_MENU_HP_BAR` na czas `UpdateHPBar2` z `wHPBarType` = 2.
+async fn animate_party_menu_hp_bar(gb: &mut Gb, hl: u16) {
+    gb.w8(
+        H_UI_LAYOUT_FLAGS,
+        gb.r8(H_UI_LAYOUT_FLAGS) | 1 << BIT_PARTY_MENU_HP_BAR,
+    );
+    gb.w8(W_HP_BAR_TYPE, 2);
+    crate::engine::gfx::hp_bar::update_hp_bar2(gb, hl).await;
+    gb.w8(
+        H_UI_LAYOUT_FLAGS,
+        gb.r8(H_UI_LAYOUT_FLAGS) & !(1 << BIT_PARTY_MENU_HP_BAR),
+    );
+}
+
+/// `ItemUseMedicine.done`: przy Softboiled nic; inaczej biała paleta i poza walką `ReloadMapData`.
 fn done(gb: &mut Gb) {
+    if gb.r8(W_PSEUDO_ITEM_ID) != 0 {
+        return;
+    }
     crate::home::palettes::gb_pal_white_out(gb);
     if gb.r8(W_IS_IN_BATTLE) == 0 {
         crate::home::reload_tiles::reload_map_data(gb);
@@ -263,9 +308,44 @@ fn cure_status_ailment(gb: &mut Gb, mon: u16, which: u8, item: u8) -> Option<u16
     Some(status_at)
 }
 
+/// `.notFullHP` przy Softboiled: użytkownik (`wWhichPokemon`) traci 1/5 max HP z animacją paska w menu drużyny;
+/// zwraca leczoną ilość (młodszy bajt ilorazu). `wHPBarMaxHP` i `wHPBarOldHP` celu wracają ze stosu.
+async fn softboiled_user_hp(gb: &mut Gb) -> u8 {
+    use crate::ram::{H_DIVIDEND, H_DIVISOR, H_QUOTIENT};
+    let saved: Vec<u8> = (0..4).map(|i| gb.r8(W_HP_BAR_MAX_HP + i)).collect();
+    let user = gb.wram.which_pokemon;
+    let mon = W_PARTY_MONS.wrapping_add(u16::from(user) * PARTYMON_STRUCT_LENGTH);
+    let max = gb.r16be(mon.wrapping_add(MON_MAXHP));
+    let [max_hi, max_lo] = max.to_be_bytes();
+    gb.w8(W_HP_BAR_MAX_HP + 1, max_hi);
+    gb.w8(H_DIVIDEND, max_hi);
+    gb.w8(W_HP_BAR_MAX_HP, max_lo);
+    gb.w8(H_DIVIDEND + 1, max_lo);
+    gb.w8(H_DIVISOR, 5);
+    let fifth = max / 5;
+    let [q_hi, q_lo] = fifth.to_be_bytes();
+    gb.copy_bytes_to(H_QUOTIENT, &[0, 0, q_hi, q_lo]);
+    gb.w8(H_DIVISOR, u8::try_from(max % 5).unwrap_or(0)); // hRemainder (ten sam bajt co hDivisor)
+    let hp_at = mon.wrapping_add(1);
+    let hp = gb.r16be(hp_at);
+    let [hp_hi, hp_lo] = hp.to_be_bytes();
+    gb.w8(W_HP_BAR_OLD_HP, hp_lo);
+    gb.w8(W_HP_BAR_OLD_HP + 1, hp_hi);
+    let new = hp.wrapping_sub(fifth);
+    gb.w16be(hp_at, new);
+    let [new_hi, new_lo] = new.to_be_bytes();
+    gb.w8(W_HP_BAR_NEW_HP, new_lo);
+    gb.w8(W_HP_BAR_NEW_HP + 1, new_hi);
+    let bar = crate::home::text::coord(4, 1).wrapping_add(u16::from(user) * 40);
+    play_heal_sound(gb, Sfx::HealHp).await;
+    animate_party_menu_hp_bar(gb, bar).await;
+    gb.copy_bytes_to(W_HP_BAR_MAX_HP, &saved);
+    q_lo
+}
+
 /// `.healHP`: leczy HP (albo ożywia); `Some(adres paska w menu drużyny)` albo `None` = bez efektu. `FULL_RESTORE`
 /// przy pełnym HP i statusie przechodzi do [`cure_status_ailment`] jako `FULL_HEAL`.
-fn heal_hp(gb: &mut Gb, mon: u16, which: u8, item: u8) -> Option<u16> {
+async fn heal_hp(gb: &mut Gb, mon: u16, which: u8, item: u8) -> Option<u16> {
     let hp_at = mon.wrapping_add(1);
     let hp = gb.r16be(hp_at);
     let [hi, lo] = hp.to_be_bytes();
@@ -303,13 +383,17 @@ fn heal_hp(gb: &mut Gb, mon: u16, which: u8, item: u8) -> Option<u16> {
     let [max_hi, max_lo] = max.to_be_bytes();
     gb.w8(W_HP_BAR_MAX_HP + 1, max_hi);
     gb.w8(W_HP_BAR_MAX_HP, max_lo);
-    let amount: u8 = match item {
-        SODA_POP => 60,
-        LEMONADE => 80,
-        FRESH_WATER => 50,
-        FULL_RESTORE..SUPER_POTION => 200,
-        SUPER_POTION => 50,
-        _ => 20,
+    let amount: u8 = if gb.r8(W_PSEUDO_ITEM_ID) != 0 {
+        softboiled_user_hp(gb).await
+    } else {
+        match item {
+            SODA_POP => 60,
+            LEMONADE => 80,
+            FRESH_WATER => 50,
+            FULL_RESTORE..SUPER_POTION => 200,
+            SUPER_POTION => 50,
+            _ => 20,
+        }
     };
     // .addHealAmount: dodawanie do młodszego bajtu z przeniesieniem.
     let (new_lo, carry) = lo.overflowing_add(amount);
@@ -337,4 +421,55 @@ fn heal_hp(gb: &mut Gb, mon: u16, which: u8, item: u8) -> Option<u16> {
     }
     // .calculateHPBarCoords: hlcoord 4, 1 + 2 × numer
     Some(crate::home::text::coord(4, 1).wrapping_add(u16::from(which) * 40))
+}
+
+/// Wyrzuca `wItemQuantity` sztuk przedmiotu `wCurItem` (indeks `wWhichPokemon`) z listy `list` po pytaniu YES/NO;
+/// `true` = wyrzucony (w asm wyzerowany carry).
+///
+/// # Źródło asm
+/// `engine/items/item_effects.asm` → `TossItem_` (`.tooImportantToToss`), `IsItOKToTossItemText`,
+/// `ThrewAwayItemText`, `TooImportantToTossText`; `engine/menus/text_box.asm` → `DisplayTwoOptionMenu`
+/// (`TWO_OPTION_MENU` w (14, 7)).
+///
+/// # Zgodność ze sprzętem
+/// Jak w asm: nazwa w „Threw away X.” pochodzi z `wNameBuffer` po drugim `GetItemName` — przy wyrzuceniu ostatniej
+/// sztuki `wCurItem` się nie zmienia, więc nazwa jest ta sama.
+///
+/// # Errors
+/// Soft reset w tekstach i menu.
+pub async fn toss_item_(gb: &mut Gb, list: u16) -> GameResult<bool> {
+    let item = gb.r8(W_CUR_ITEM);
+    let hm = crate::home::item::is_item_hm(item);
+    if !hm {
+        crate::home::item::is_key_item(gb);
+    }
+    if hm || gb.r8(crate::ram::W_IS_KEY_ITEM) != 0 {
+        print_far(gb, "_TooImportantToTossText").await?;
+        return Ok(false);
+    }
+    copy_item_name_to_string_buffer(gb, item).await;
+    print_far(gb, "_IsItOKToTossItemText").await?;
+    gb.wram.text_box_id = crate::hw::TWO_OPTION_MENU;
+    let no = crate::home::yes_no::display_two_option_menu(gb, crate::home::text::coord(14, 7), 8, 15).await?;
+    if no {
+        return Ok(false);
+    }
+    crate::engine::items::inventory::remove_item_from_inventory(gb, list);
+    let item = gb.r8(W_CUR_ITEM);
+    copy_item_name_to_string_buffer(gb, item).await;
+    print_far(gb, "_ThrewAwayItemText").await?;
+    Ok(true)
+}
+
+/// `ld [wNamedObjectIndex], a`, `GetItemName`, `CopyToStringBuffer`.
+async fn copy_item_name_to_string_buffer(gb: &mut Gb, item: u8) {
+    gb.w8(crate::ram::W_NAMED_OBJECT_INDEX, item);
+    crate::home::names::get_item_name(gb);
+    crate::engine::battle::core::turn::copy_to_string_buffer_vblank(gb).await;
+}
+
+/// Tekst `text_far` + `text_end` w ramce dialogu.
+async fn print_far(gb: &mut Gb, label: &str) -> GameResult {
+    let src = far_text(gb, &[label]);
+    print_text(gb, src).await
 }

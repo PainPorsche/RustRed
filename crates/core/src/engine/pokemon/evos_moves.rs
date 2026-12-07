@@ -17,9 +17,9 @@ use crate::mem::Gb;
 use crate::ram::{
     W_CAN_EVOLVE_FLAGS, W_CUR_PARTY_SPECIES, W_CUR_SPECIES, W_EVO_NEW_SPECIES, W_EVO_OLD_SPECIES,
     W_EVOLUTION_OCCURRED, W_FORCE_EVOLUTION, W_IS_IN_BATTLE, W_LOADED_MON, W_LOADED_MON_HP,
-    W_LOADED_MON_HP_EXP, W_LOADED_MON_LEVEL, W_LOADED_MON_MAX_HP, W_LOADED_MON_SPECIES, W_MON_DATA_LOCATION,
-    W_MON_H_INDEX, W_MOVE_NUM, W_NAME_BUFFER, W_NAMED_OBJECT_INDEX, W_PARTY_MON_NICKS, W_PARTY_MON1_MOVES,
-    W_POKEDEX_NUM, W_POKEDEX_OWNED, W_POKEDEX_SEEN, W_STRING_BUFFER, W_WHICH_POKEMON,
+    W_LOADED_MON_LEVEL, W_LOADED_MON_MAX_HP, W_LOADED_MON_SPECIES, W_MON_DATA_LOCATION, W_MON_H_INDEX,
+    W_MOVE_NUM, W_NAME_BUFFER, W_NAMED_OBJECT_INDEX, W_PARTY_MON_NICKS, W_PARTY_MON1_MOVES, W_POKEDEX_NUM,
+    W_POKEDEX_OWNED, W_POKEDEX_SEEN, W_STRING_BUFFER, W_WHICH_POKEMON,
 };
 
 /// `wPartyCount` (gatunki od następnego bajtu, koniec `$FF`).
@@ -60,6 +60,23 @@ pub(crate) fn load_mon_data(gb: &mut Gb, which: u8) {
     gb.w8(W_CUR_SPECIES, species);
     get_mon_header(gb);
     gb.copy_mem(W_PARTY_MON1 + u16::from(which) * PARTYMON, W_LOADED_MON, PARTYMON);
+}
+
+/// Ewolucja Pokémona `wWhichPokemon` (Rare Candy poza walką): bit tylko tego Pokémona w `wCanEvolveFlags`, dalej
+/// [`evolution_after_battle`].
+///
+/// # Źródło asm
+/// `engine/pokemon/evos_moves.asm` → `TryEvolvingMon` (`Evolution_FlagAction` z `FLAG_SET`).
+///
+/// # Errors
+/// Soft reset w tekstach i animacji.
+pub async fn try_evolving_mon(gb: &mut Gb) -> GameResult {
+    let which = gb.r8(W_WHICH_POKEMON);
+    gb.w8(
+        W_CAN_EVOLVE_FLAGS,
+        1_u8.checked_shl(u32::from(which)).unwrap_or(0),
+    );
+    evolution_after_battle(gb).await
 }
 
 /// Ewolucja po walce: dla każdego Pokémona z bitem w `wCanEvolveFlags` wpisy ewolucji gatunku (poziom, przedmiot —
@@ -268,24 +285,42 @@ fn rename_evolved_mon(gb: &mut Gb, which: u8) {
 }
 
 /// `CalcStats` (`b = 1`) dla `wLoadedMon` z poziomem `wCurEnemyLevel` i nagłówkiem `wMonHeader`.
+async fn calc_loaded_mon_stats(gb: &mut Gb) {
+    calc_stats(gb, W_LOADED_MON, false).await;
+}
+
+/// `CalcStats` (`b = 1`, z punktami doświadczenia statystyk) dla struktury Pokémona pod `mon` (`wLoadedMon` albo
+/// wpis drużyny) z poziomem `wCurEnemyLevel` i nagłówkiem `wMonHeader`: 5 statystyk od `MON_MAXHP`.
+///
+/// # Źródło asm
+/// `home/move_mon.asm` → `CalcStats`, `CalcStat`.
 ///
 /// # Zgodność ze sprzętem
 /// Praca przekracza klatkę: VBlank w `CalcStat` według linii `# przerwanie statystyki` (D60), w grze w drugim
-/// i czwartym (trace `dziki_ewolucja`).
-async fn calc_loaded_mon_stats(gb: &mut Gb) {
+/// i czwartym (trace `dziki_ewolucja`). Przy `long` (witaminy i Rare Candy, ETAP R23) wywołanie z niezerowym EXP
+/// statystyki (pierwiastek w `.statExpLoop`) bywa przerwane drugi raz — w testach z wyroczni
+/// ([`crate::engine::pokemon::add_mon::stat_interrupted_again`]).
+pub(crate) async fn calc_stats(gb: &mut Gb, mon: u16, long: bool) {
+    /// `MON_HP_EXP`.
+    const MON_HP_EXP: u16 = 17;
+    /// `MON_DVS`.
+    const MON_DVS: u16 = 27;
     let header = gb.wram.mon_header;
-    let dvs = [gb.r8(W_LOADED_MON_HP_EXP + 10), gb.r8(W_LOADED_MON_HP_EXP + 11)];
+    let dvs = [gb.r8(mon + MON_DVS), gb.r8(mon + MON_DVS + 1)];
     let level = gb.wram.cur_enemy_level;
     for stat in 1..=5_u8 {
         let interrupted =
             crate::engine::pokemon::add_mon::take_stat_interrupt(gb).unwrap_or(matches!(stat, 2 | 4));
+        let stat_exp = gb.r16be(mon + MON_HP_EXP + u16::from(stat - 1) * 2);
         if interrupted {
             crate::home::vblank::vblank_interrupt(gb).await;
+            while long && stat_exp != 0 && crate::engine::pokemon::add_mon::stat_interrupted_again(gb) {
+                crate::home::vblank::vblank_interrupt(gb).await;
+            }
         }
-        let stat_exp = gb.r16be(W_LOADED_MON_HP_EXP + u16::from(stat - 1) * 2);
         let value =
             crate::engine::battle::experience::calc_stat_with_exp(&header, dvs, stat_exp, stat, level);
-        gb.w16be(W_LOADED_MON_MAX_HP + u16::from(stat - 1) * 2, value);
+        gb.w16be(mon + MON_MAXHP + u16::from(stat - 1) * 2, value);
     }
 }
 
