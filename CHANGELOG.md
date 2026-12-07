@@ -6,6 +6,18 @@
 
 ### [Unreleased]
 
+#### Dodano
+- ETAP R23: torba z menu START — `ITEM` otwiera listę przedmiotów jak w walce, a po wyborze podmenu USE / TOSS:
+  mikstury i leki działają poza walką (pasek HP w menu drużyny, „X recovered by N!”), TOSS pyta o ilość (×01…,
+  góra/dół z zawijaniem) i „Is it OK to toss X?” (YES wyrzuca, „Threw away X.”), przedmioty kluczowe są „too
+  important to toss”. Witaminy podnoszą statystykę („X's HEALTH rose.”), Rare Candy daje poziom z ramką statystyk,
+  nauką ruchu i ewolucją, a SOFTBOILED z menu POKéMON leczy innego Pokémona kosztem 1/5 HP użytkownika. Klatka
+  w klatkę: trzy nowe golden trace'y. Opis: [docs/etapy/ETAP-R23.md](docs/etapy/ETAP-R23.md).
+
+#### Poprawiono
+- Torba w walce: POKé FLUTE nie jest już traktowany jak przedmiot bez użycia, a LIFT KEY i EXP.ALL są; OAK's PARCEL
+  pokazuje „This isn't yours to use!”.
+
 ### [0.16.0] - 2026-12-06
 
 #### Dodano
@@ -375,6 +387,19 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 ## Wersja ENG
 
 ### [Unreleased]
+
+#### Added
+- STAGE R23: the bag from the START menu — `ITEM` opens the item list as in battle, and choosing an item shows the
+  USE / TOSS submenu: potions and medicine work outside battle (HP bar in the party menu, “X recovered by N!”), TOSS
+  asks for a quantity (×01…, up/down with wrap-around) and “Is it OK to toss X?” (YES throws it away, “Threw away
+  X.”), key items are “too important to toss”. Vitamins raise a stat (“X's HEALTH rose.”), Rare Candy gives a level
+  with the stats box, move learning and evolution, and SOFTBOILED from the POKéMON menu heals another Pokémon at the
+  cost of 1/5 of the user's HP. Frame-exact: three new golden traces. Details:
+  [docs/etapy/ETAP-R23.md](docs/etapy/ETAP-R23.md).
+
+#### Fixed
+- Bag in battle: POKé FLUTE is no longer treated as an unusable item, while LIFT KEY and EXP.ALL are; OAK's PARCEL
+  shows “This isn't yours to use!”.
 
 ### [0.16.0] - 2026-12-06
 

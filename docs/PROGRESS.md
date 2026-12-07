@@ -1,16 +1,21 @@
 # RustRed — postęp i zasady pracy (przekazanie do nowej sesji)
 
-Stan na 2026-12-06 (po R22, wydanie v0.16.0 z R22; wcześniej v0.15.0 — R21, v0.14.0 — R20, v0.13.0 — R19, v0.12.0 — R18, v0.11.0 — R17, v0.10.0 — R16, v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13,
+Stan na 2026-12-07 (po R23, lokalnie, niewydane; ostatnie wydanie v0.16.0 z R22; wcześniej v0.15.0 — R21, v0.14.0 — R20, v0.13.0 — R19, v0.12.0 — R18, v0.11.0 — R17, v0.10.0 — R16, v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13,
 v0.6.0 — R12, v0.5.0 — R11, v0.4.x — R9, R10, procesy D71 i D72). Plan kroków ze statusami: [PLAN.md](PLAN.md).
-Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered → 275 testów, 0 nieudanych; clippy
+Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered → 282 testy, 0 nieudanych; clippy
 (z cechami i bez), rustdoc, fmt, `cargo deny`, `cargo audit`, gitleaks bez uwag.
 
 ## Stan
 
+**ETAP R23 (torba z menu START) jest UKOŃCZONY** bez podziału: kod `ff12d8c`, raport
+[etapy/ETAP-R23.md](etapy/ETAP-R23.md); 282 testy, 57 golden (nowe `torba_start` 2426, `torba_witaminy` 1657,
+`torba_ewolucja` 2262 klatki); D87 (pętla menu poza walką ≈ 69 obrotów na klatkę z wyrocznią liczników migania,
+`SFX_GET_ITEM_1` 73 klatki, drugie przerwanie `CalcStat`). Niewydane. Następny krok: **R24 — trenerzy i rywal**.
+
 **ETAP R22 (ekran statusu i menu drużyny z menu START) jest UKOŃCZONY**: kod `473099b`, raport
 [etapy/ETAP-R22.md](etapy/ETAP-R22.md); 275 testów, 54 golden (nowe `druzyna_start` 1086, `dziki_statystyki` 1679 klatek);
 D86 (podział: R23 torba z menu START, R24 trenerzy, R25 paczka, R26 `.sav`, R27 launcher; `WaitForSoundToFinish`
-czeka też na perkusję muzyki). Wydane jako v0.16.0. Następny krok: **R23 — torba z menu START**.
+czeka też na perkusję muzyki). Wydane jako v0.16.0.
 
 **ETAP R21 (Poké Ball i łapanie) jest UKOŃCZONY**: kod `03e0a6f`, raport [etapy/ETAP-R21.md](etapy/ETAP-R21.md);
 269 testów, 52 golden (nowe `dziki_lapanie` 4894, `dziki_przezwisko` 3905, `dziki_pc` 3530 klatek); D85 (bez
@@ -219,10 +224,10 @@ Pełna lista z uzasadnieniami: [DECYZJE.md](DECYZJE.md) (D1–D51) i [DECYZJE-ME
   przybliżenie (pełna klatka po `CloseTextDisplay`, heurystyka D32) — może się mylić o klatkę przy wielu NPC.
 - R8b: VBlanki w `AddPartyMon` (`CalcStat`), w `_Joypad` po nim i zerowanie `wSpriteFlipped` w dekompresji z emulatora
   (D60); w grze przybliżenie z trace'u `starter`. Czas dekompresji odbitego obrazka zmierzony tylko dla CHARMANDERA,
-  dźwięk `get_key_item` 121 klatek. Walka z rywalem (krok 11) — R23.
+  dźwięk `get_key_item` 121 klatek. Walka z rywalem (krok 11) — R24.
 - R9a: VBlanki w długiej pracy walki (`work_vblank`, D64) w testach z trace'u, w grze w stałych miejscach — mogą się
   mylić o klatkę dla innych gatunków i sytuacji; czasy obrazków i krzyków w walce dla 151 gatunków z pomiaru (R9m,
-  D66; zmierzone w dzikiej walce — walki z trenerami ±1 do sprawdzenia w R23); `SFX_RUN`
+  D66; zmierzone w dzikiej walce — walki z trenerami ±1 do sprawdzenia w R24); `SFX_RUN`
   i `SFX_BALL_POOF` bez zmierzonej długości. Sprawdzone tylko przejście „podwójne koło”; w trace'ie walki 18 klatek
   z kopią ekranu przerwaną przez VBlank (tolerancja z R8a). FIGHT prowadzi turę do zwycięstwa (R9b1); PkMn i ITEM
   zapisywały `[R19]` (od R19 drużyna działa, od R20 torba); porażka działa (R10), wybór następnego Pokémona — R19 (D70), statusy — R11,
@@ -242,7 +247,7 @@ Pełna lista z uzasadnieniami: [DECYZJE.md](DECYZJE.md) (D1–D51) i [DECYZJE-ME
   bez długości (nic na niego nie czeka). Substitute — R15 (D75, D76, D78).
 - R13: nowe miejsca VBlank (D77) i rozstrzyganie przez `hWhoseTurn` działają tylko w testach — w grze bez VBlank
   w tych miejscach. Bez trace'u: ruchy wieloturowe przeciwnika (dzikie Pokémony z Route 1 ich nie znają; trenerzy —
-  R23), Sky Attack i Razor Wind (wspólny kod ze Skull Bash, inny tylko tekst), Petal Dance (kod Thrash), Bind, Clamp,
+  R24), Sky Attack i Razor Wind (wspólny kod ze Skull Bash, inny tylko tekst), Petal Dance (kod Thrash), Bind, Clamp,
   Fire Spin, Double Kick do końca bez omdlenia (pierwsze nagranie: omdlenie w trakcie), trucizna od Twineedle
   (nie wylosowała się), pełny paraliż lub rana w siebie w turze ładowania (Fly/Dig nietykalne do końca walki — błąd
   oryginału, odtworzony bez trace'u), Bide przerwany pełnym paraliżem.
@@ -252,7 +257,7 @@ Pełna lista z uzasadnieniami: [DECYZJE.md](DECYZJE.md) (D1–D51) i [DECYZJE-ME
   poziomu po walce z ruchem kopiującym (trace kończy się na tekście EXP, D78; awans sprawdzony w R16).
 - R15: nowe miejsca VBlank (D79) i czas dekompresji obrazka z wyroczni działają tylko w testach; w grze czas
   z tabeli pomiaru (obrazek narysowany od nowa po zastępcy bywa o klatkę krótszy niż przy wypuszczeniu). Bez
-  trace'u: Transform i Substitute przeciwnika (dzikie Pokémony z Route 1 ich nie znają; trenerzy — R23), Transform
+  trace'u: Transform i Substitute przeciwnika (dzikie Pokémony z Route 1 ich nie znają; trenerzy — R24), Transform
   na zastępcę przeciwnika, Transform przy włączonych animacjach (efekty specjalne animacji — R17), zastępca
   z 0 HP (HP równe ćwiartce), odświeżenie obrazka przeciwnika z zastępcą po ekranie statusu w menu drużyny (R22),
   koniec walki z zastępcą albo po Transform (trace `dziki_transform` kończy się na tekście EXP).
@@ -260,8 +265,8 @@ Pełna lista z uzasadnieniami: [DECYZJE.md](DECYZJE.md) (D1–D51) i [DECYZJE-ME
   w `CalculateModifiedStats`) i czas dekompresji odbitego obrazka w ewolucji działają z wyroczni tylko w testach;
   w grze VBlank w `CalcStats` w 2. i 4. statystyce, czasy z tabel (D80). Bez trace'u: nauka do wolnego slotu, „did not
   learn”, HM w liście, nauka ruchu nowego gatunku po ewolucji, ewolucja przedmiotem/wymianą, kilka Pokémonów
-  w drużynie, ewolucja poza walką (`TryEvolvingMon` — R22). `SFX_SWAP`, `SFX_TINK`, `SFX_GET_ITEM_1` poza walką bez
-  długości; muzyka ewolucji pominięta.
+  w drużynie, ewolucja poza walką (`TryEvolvingMon` — R23, zrobione). `SFX_SWAP`, `SFX_TINK` poza walką bez długości
+  (`SFX_GET_ITEM_1` — 73 klatki, R23); muzyka ewolucji pominięta.
 - R17: dźwięk w walce przez silnik czasu `Audio2` (D81) — muzyka nie jest przeniesiona, poza walką tabele długości
   (D49); bank wybierany przez `wIsInBattle`. Nowe miejsca VBlank (menu ruchów, HUD przeciwnika, `GetMaxPP`) działają
   z wyroczni tylko w testach. Falujący ekran: 2 obiegi pętli na klatkę z trace'u. Bez trace'u: `AnimationShakeEnemyHUD`,
@@ -281,19 +286,27 @@ Pełna lista z uzasadnieniami: [DECYZJE.md](DECYZJE.md) (D1–D51) i [DECYZJE-ME
   w walce 76 obrotów na klatkę (D84) zmierzona tylko na liście torby. `GetItemPrice` poza sklepem nie zapisuje
   `hItemPrice` (asm czyta bajty ROM-u spod wskaźnika zero). Bez trace'u: FULL RESTORE, MAX POTION, HYPER POTION,
   napoje, BURN HEAL, ICE HEAL, AWAKENING, PARLYZ HEAL, FULL HEAL, MAX REVIVE, „This isn't the time…” (witaminy),
-  łączenie pozycji ponad 99, lek przy wiązaniu (Wrap). Torba z menu START, Softboiled, witaminy i Rare Candy — R22;
-  Poké Ball — R21 (zrobione); pozostałe przedmioty zapisują `[R26]`.
+  łączenie pozycji ponad 99, lek przy wiązaniu (Wrap). Torba z menu START, Softboiled, witaminy i Rare Candy — R23
+  (zrobione); Poké Ball — R21 (zrobione); pozostałe przedmioty zapisują `[R27]`.
 - R21: nowe miejsca VBlank (`AddNTimes` w `GetMonName` po złapaniu, `CenterMonName` w HUD-zie przeciwnika) z wyroczni
   tylko w testach; w grze bez — przy innym gatunku gra może się różnić o klatkę. Wszystkie trace'y łapią RATTATĘ;
   bez trace'u: „You missed” i jedno potrząśnięcie (testy jednostkowe), MASTER BALL, status przeciwnika przy rzucie,
-  „The #MON BOX is full!”, Safari Ball, pokaz starca, duch MAROWAKA, `ThrowBallAtTrainerMon` (trenerzy — R23),
+  „The #MON BOX is full!”, Safari Ball, pokaz starca, duch MAROWAKA, `ThrowBallAtTrainerMon` (trenerzy — R24),
   złapanie Pokémona po Transform (DITTO), BILL's PC (`EVENT_MET_BILL`). STATS (`[R22]`) zapisuje w konsoli.
 - R22: nowe miejsca VBlank na ekranie statusu (`CalcExperience`, `PrintNumber`; wcześniej znane `PlaceNextChar`,
   `AddBonusPP`) i czas odbitego obrazka z wyroczni tylko w testach — w grze ekran statusu bywa o klatkę szybszy.
   `WaitForSoundToFinish` poza walką czeka też na perkusję muzyki (D86) — w grze tabela efektów, więc czekania mogą
   się różnić o klatkę lub kilka. Bez trace'u: zastępca albo Minimize przeciwnika po STATS w walce (błąd oryginału
   odtworzony), Pokémon z 0 HP lub statusem na ekranie statusu, poziom 100, `SWITCH` przy jednym Pokémonie, ruchy pola
-  z odznakami, DIG, TELEPORT i SOFTBOILED (`[R27]`, `[R23]`), ekran statusu z PC (pudełko, żłobek).
+  z odznakami, DIG i TELEPORT (`[R27]`; SOFTBOILED — R23), ekran statusu z PC (pudełko, żłobek).
+- R23: pętla `HandleMenuInput_` poza walką ≈ 68,9 obrotu na klatkę (D87) — w grze stała 69, więc ▼ na długiej liście
+  może migać o klatkę wcześniej lub później niż na Game Boyu; w testach wyrocznia liczników migania. Poza walką
+  emulator nie czekał na `SFX_PRESS_AB` przed `SFX_HEAL_HP` (przyczyna nieustalona; w grze tabela — leki z menu START
+  mogą być o kilkanaście klatek wolniejsze). Nowe miejsca VBlank (drugie przerwanie `CalcStat`, `_Multiply`
+  w `DrawHP2`, `CopyData` OAM ikon) tylko w testach. Bez trace'u: TOSS przedmiotu do zera, Softboiled „Not healthy
+  enough.” i wybór samego siebie, witamina bez efektu i Rare Candy na poziomie 100, lek bez efektu poza walką,
+  „You can't use items here” (kabel), rower i przedmioty zamykające menu START (`[R27]`), X… poza walką,
+  `POKé FLUTE`, kamienie ewolucyjne (`[R27]`), ewolucja przerwana B po Rare Candy.
 - Nieprzeniesione: skrypty map poza pokojem Reda, Pallet Town i laboratorium (R25: paczka, Pokédex, mama), trenerzy (R24, w tym walka z rywalem w laboratorium), dźwięk, rower, Surf, lot, czas pracy przy wyłączonym LCD.
 - Tylko wersja Red: `_RED` na stałe w parserze; wybór Red/Blue — zadanie dodatkowe RB (D62, z R9).
 - Tryb PAIN/PORSCHE, zapis/odczyt `.sav`, Walkthrough, nakładka F1, kolejka kroków, edytor save'ów, osobne okno —

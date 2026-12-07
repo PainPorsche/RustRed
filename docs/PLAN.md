@@ -139,10 +139,11 @@ kolejności z raportu po R3 (R4–R12); właściciel nie zatwierdził jej formal
     w walce i z menu START (`StatusScreen`, `StatusScreen2`, odświeżenie obrazka przeciwnika w walce), `POKéMON`
     z menu START (podmenu z ruchami pola, STATS / SWITCH / CANCEL, zamiana kolejności — `SwitchPartyMon`, „No! A new
     BADGE is required.”). — commit `473099b` + dokumentacja, raport [etapy/ETAP-R22.md](etapy/ETAP-R22.md).
-23. [ ] **R23 — Torba z menu START** (D86: część dawnego R22). `ITEM` z menu START (`StartMenu_Item`: lista torby,
-    USE / TOSS — `ItemUseTossItem`, `TossItem_`), leki poza walką (`ItemUseMedicine` z `ReloadMapData`), witaminy
-    i Rare Candy (`ItemUseVitamin`, komunikat w menu drużyny), Softboiled (z podmenu Pokémona), `TryEvolvingMon` poza
-    walką; pomiar pętli `HandleMenuInput_` poza walką na liście torby.
+23. [x] **R23 — Torba z menu START** (D86, D87: część dawnego R22). `ITEM` z menu START (`StartMenu_Item`: lista
+    torby, USE / TOSS — `TossItem_` z wyborem ilości i YES/NO), leki poza walką (`ItemUseMedicine` z `ReloadMapData`),
+    witaminy i Rare Candy (`ItemUseVitamin`, „grew to level N!”, ramka statystyk, nauka ruchu, `TryEvolvingMon`),
+    Softboiled z podmenu Pokémona; pętla `HandleMenuInput_` poza walką ≈ 69 obrotów na klatkę. — commit `ff12d8c` +
+    dokumentacja, raport [etapy/ETAP-R23.md](etapy/ETAP-R23.md).
 24. [ ] **R24 — Trenerzy i rywal** (D68: R13; dawniej R10; D83: było R20; D84: było R22; D86: było R23). `CheckTrainerSight`, walki z trenerami, w tym walka z rywalem w laboratorium
     (`OaksLabRivalStartBattleScript`/`OaksLabRivalEndBattleScript` — kroki 11–12 wstrzymane w R8b, D59); w launcherze **„Następny przeciwnik”** (nowy
     przycisk: teleport przed kolejnego niepokonanego trenera, tylko w bieżącej lokacji).
