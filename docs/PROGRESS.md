@@ -1,6 +1,6 @@
 # RustRed — postęp i zasady pracy (przekazanie do nowej sesji)
 
-Stan na 2026-12-07 (po R23, lokalnie, niewydane; ostatnie wydanie v0.16.0 z R22; wcześniej v0.15.0 — R21, v0.14.0 — R20, v0.13.0 — R19, v0.12.0 — R18, v0.11.0 — R17, v0.10.0 — R16, v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13,
+Stan na 2026-12-08 (po R23, wydanie v0.17.0 z R23; wcześniej v0.16.0 — R22, v0.15.0 — R21, v0.14.0 — R20, v0.13.0 — R19, v0.12.0 — R18, v0.11.0 — R17, v0.10.0 — R16, v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13,
 v0.6.0 — R12, v0.5.0 — R11, v0.4.x — R9, R10, procesy D71 i D72). Plan kroków ze statusami: [PLAN.md](PLAN.md).
 Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered → 282 testy, 0 nieudanych; clippy
 (z cechami i bez), rustdoc, fmt, `cargo deny`, `cargo audit`, gitleaks bez uwag.
@@ -10,7 +10,7 @@ Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered
 **ETAP R23 (torba z menu START) jest UKOŃCZONY** bez podziału: kod `ff12d8c`, raport
 [etapy/ETAP-R23.md](etapy/ETAP-R23.md); 282 testy, 57 golden (nowe `torba_start` 2426, `torba_witaminy` 1657,
 `torba_ewolucja` 2262 klatki); D87 (pętla menu poza walką ≈ 69 obrotów na klatkę z wyrocznią liczników migania,
-`SFX_GET_ITEM_1` 73 klatki, drugie przerwanie `CalcStat`). Niewydane. Następny krok: **R24 — trenerzy i rywal**.
+`SFX_GET_ITEM_1` 73 klatki, drugie przerwanie `CalcStat`). Wydane jako v0.17.0. Następny krok: **R24 — trenerzy i rywal**.
 
 **ETAP R22 (ekran statusu i menu drużyny z menu START) jest UKOŃCZONY**: kod `473099b`, raport
 [etapy/ETAP-R22.md](etapy/ETAP-R22.md); 275 testów, 54 golden (nowe `druzyna_start` 1086, `dziki_statystyki` 1679 klatek);

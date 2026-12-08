@@ -6,6 +6,8 @@
 
 ### [Unreleased]
 
+### [0.17.0] - 2026-12-08
+
 #### Dodano
 - ETAP R23: torba z menu START — `ITEM` otwiera listę przedmiotów jak w walce, a po wyborze podmenu USE / TOSS:
   mikstury i leki działają poza walką (pasek HP w menu drużyny, „X recovered by N!”), TOSS pyta o ilość (×01…,
@@ -387,6 +389,8 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 ## Wersja ENG
 
 ### [Unreleased]
+
+### [0.17.0] - 2026-12-08
 
 #### Added
 - STAGE R23: the bag from the START menu — `ITEM` opens the item list as in battle, and choosing an item shows the
