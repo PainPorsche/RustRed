@@ -6,6 +6,19 @@
 
 ### [Unreleased]
 
+#### Dodano
+- ETAP R24: walka z trenerem i rywal w laboratorium — po wyzwaniu rywal walczy jak w oryginale: przejście, obrazek
+  trenera, „GARY wants to fight!”, „sent out SQUIRTLE!”, AI trenera (wybór ruchu i przedmioty klas), brak ucieczki
+  („No! There's no running from a trainer battle!”), Poké Ball odbity („The trainer blocked the BALL!”). Trener
+  z kilkoma Pokémonami wypuszcza kolejnego, a przy stylu walki SHIFT gra pyta „Will RED change #MON?”. Po zwycięstwie
+  „RED defeated GARY!”, tekst rywala i nagroda; po porażce z rywalem gra toczy się dalej bez „blacked out”, drużyna
+  jest leczona, a rywal żegna się i wychodzi z laboratorium. Klatka w klatkę: trzy nowe golden trace'y. Opis:
+  [docs/etapy/ETAP-R24.md](docs/etapy/ETAP-R24.md).
+
+#### Zmieniono
+- Plan (D88): dawny krok R24 podzielony — R24 walka z trenerem i rywal, R25 trenerzy na mapie i „Następny
+  przeciwnik”; dalsze kroki o jeden numer wyżej (R26–R28).
+
 ### [0.17.0] - 2026-12-08
 
 #### Dodano
@@ -389,6 +402,19 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 ## Wersja ENG
 
 ### [Unreleased]
+
+#### Added
+- STAGE R24: trainer battles and the rival in the lab — after the challenge the rival fights as in the original:
+  transition, trainer picture, “GARY wants to fight!”, “sent out SQUIRTLE!”, trainer AI (move choice and class
+  items), no running (“No! There's no running from a trainer battle!”), a blocked Poké Ball (“The trainer blocked the
+  BALL!”). A trainer with several Pokémon sends out the next one, and with the SHIFT battle style the game asks “Will
+  RED change #MON?”. After a win: “RED defeated GARY!”, the rival's text and prize money; after losing to the rival
+  the game goes on without “blacked out”, the party is healed and the rival says goodbye and leaves the lab.
+  Frame-for-frame: three new golden traces. Details (Polish): [docs/etapy/ETAP-R24.md](docs/etapy/ETAP-R24.md).
+
+#### Changed
+- Plan (D88): the former step R24 is split — R24 trainer battles and the rival, R25 trainers on the map and “Next
+  opponent”; later steps move up by one (R26–R28).
 
 ### [0.17.0] - 2026-12-08
 

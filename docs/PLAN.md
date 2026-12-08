@@ -59,9 +59,9 @@ kolejności z raportu po R3 (R4–R12); właściciel nie zatwierdził jej formal
      `DoScriptedNPCMovement`, D45), `FindPathToPlayer`, dymek „!”, laboratorium do mowy o wyborze Pokémona. — commity
      `ff3554f` + dokumentacja, raport [etapy/ETAP-R8a.md](etapy/ETAP-R8a.md).
    - [x] **R8b — Wybór startera.** Poké Balle ze stroną Pokédexu, menu YES/NO, przezwisko (ekran `NAME_MON_SCREEN`),
-     `AddPartyMon` (statystyki, doświadczenie, ruchy), rywal bierze startera, wyzywa i podchodzi; walka czeka na R24 (D83, D84, D86).
+     `AddPartyMon` (statystyki, doświadczenie, ruchy), rywal bierze startera, wyzywa i podchodzi; walka — R24 (D83, D84, D86, D88).
      — commity `4cbb263` + dokumentacja, raport [etapy/ETAP-R8b.md](etapy/ETAP-R8b.md).
-   - Dawne **R8c** (paczka, Pokédex, mama) — teraz krok **R25** (D68, D69, D76, D78, D81, D83, D84, D86).
+   - Dawne **R8c** (paczka, Pokédex, mama) — teraz krok **R26** (D68, D69, D76, D78, D81, D83, D84, D86, D88).
 9. **R9 — Dzikie walki: wejście, ucieczka, tura do zwycięstwa** (dawniej R9a, R9m, R9b1; pełny port 1:1 — D65, D68).
    `TryDoWildEncounter`, wzór obrażeń Gen 1; w launcherze **#16 Dzika walka** i **#18 Następny dziki**.
    - [x] **R9a — Spotkanie, wejście do walki, ucieczka.** `NewBattle`, `TryDoWildEncounter`, `LoadWildData`,
@@ -144,15 +144,21 @@ kolejności z raportu po R3 (R4–R12); właściciel nie zatwierdził jej formal
     witaminy i Rare Candy (`ItemUseVitamin`, „grew to level N!”, ramka statystyk, nauka ruchu, `TryEvolvingMon`),
     Softboiled z podmenu Pokémona; pętla `HandleMenuInput_` poza walką ≈ 69 obrotów na klatkę. — commit `ff12d8c` +
     dokumentacja, raport [etapy/ETAP-R23.md](etapy/ETAP-R23.md).
-24. [ ] **R24 — Trenerzy i rywal** (D68: R13; dawniej R10; D83: było R20; D84: było R22; D86: było R23). `CheckTrainerSight`, walki z trenerami, w tym walka z rywalem w laboratorium
-    (`OaksLabRivalStartBattleScript`/`OaksLabRivalEndBattleScript` — kroki 11–12 wstrzymane w R8b, D59); w launcherze **„Następny przeciwnik”** (nowy
+24. [x] **R24 — Walka z trenerem i rywal w laboratorium** (D88: część dawnego R24 „trenerzy i rywal”). Walka
+    z trenerem (`InitBattle` z `wCurOpponent` ≥ `OPP_ID_OFFSET`, `GetTrainerInformation`, `ReadTrainer`,
+    `_LoadTrainerPic`, „X wants to fight!”, `EnemySendOut` z pytaniem przy stylu SHIFT, AI z `trainer_ai.asm`,
+    `TrainerBattleVictory` z nagrodą i tekstem po walce, brak ucieczki, Poké Ball zablokowany), walka z rywalem
+    w laboratorium (`OaksLabRivalStartBattleScript` … `OaksLabPlayerWatchRivalExitScript`, porażka bez „blacked out”).
+    — commit `d9201a5` + dokumentacja, raport [etapy/ETAP-R24.md](etapy/ETAP-R24.md).
+25. [ ] **R25 — Trenerzy na mapie** (D88: część dawnego R24). `CheckTrainerSight`, wykrzyknik i podejście trenera,
+    `TalkToTrainer`, teksty przed i po walce, flagi pokonanych trenerów; w launcherze **„Następny przeciwnik”** (nowy
     przycisk: teleport przed kolejnego niepokonanego trenera, tylko w bieżącej lokacji).
-25. [ ] **R25 — Paczka, Pokédex, mama** (D68: R14; dawniej R8c; D83: było R21; D84: było R23; D86: było R24). Viridian Mart, Pokédex od Oaka, leczenie u mamy (w oryginale
+26. [ ] **R26 — Paczka, Pokédex, mama** (D68: R14; dawniej R8c; D83: było R21; D84: było R23; D86: było R24; D88: było R25). Viridian Mart, Pokédex od Oaka, leczenie u mamy (w oryginale
     po walce z rywalem i drodze przez trawę, D65).
-26. [ ] **R26 — Prawdziwe `.sav` (Zapisz, Wczytaj, CONTINUE)** (D68: R15; dawniej R11; D83: było R22; D84: było R24; D86: było R25). **#2 Zapisz grę** i SAVE z menu START (`SaveMainData`,
+27. [ ] **R27 — Prawdziwe `.sav` (Zapisz, Wczytaj, CONTINUE)** (D68: R15; dawniej R11; D83: było R22; D84: było R24; D86: było R25; D88: było R26). **#2 Zapisz grę** i SAVE z menu START (`SaveMainData`,
     `CalcCheckSum`, zapis atomowy 0600), **#3 Wczytaj grę** i CONTINUE (walidacja sumy i zakresów); **zapamiętywanie
     ustawień launchera** (motyw, język, prędkość, powiększenie, PAIN/PORSCHE, przyspieszacze) — zapis atomowy, walidacja.
-27. [ ] **R27 — Pełny launcher** (D68: R16; dawniej R12; D83: było R23; D84: było R25; D86: było R26). **#11 + #17 + #20 kolejka „Następne kroki gry”** (etapy intra, potem wszystkie kroki do
+28. [ ] **R28 — Pełny launcher** (D68: R16; dawniej R12; D83: było R23; D84: było R25; D86: było R26; D88: było R27). **#11 + #17 + #20 kolejka „Następne kroki gry”** (etapy intra, potem wszystkie kroki do
     Hall of Fame; kliknięty krok znika do „Wykonane”, „od nowa”; teleport + flagi `EVENT_*`; kroki jeszcze nieobsługiwane
     oznaczone) i **„Następna interakcja”** (pierwszy krok kolejki); **#4 Walkthrough** (40 kroków, 12 rozdziałów,
     teleport, odhaczanie, siatka „contributions”, okno niemodalne); **#13 nakładka debugowania F1**; **#19 edytor save'ów**
