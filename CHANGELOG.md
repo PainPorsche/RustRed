@@ -6,6 +6,8 @@
 
 ### [Unreleased]
 
+### [0.18.0] - 2026-12-08
+
 #### Dodano
 - ETAP R24: walka z trenerem i rywal w laboratorium — po wyzwaniu rywal walczy jak w oryginale: przejście, obrazek
   trenera, „GARY wants to fight!”, „sent out SQUIRTLE!”, AI trenera (wybór ruchu i przedmioty klas), brak ucieczki
@@ -402,6 +404,8 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 ## Wersja ENG
 
 ### [Unreleased]
+
+### [0.18.0] - 2026-12-08
 
 #### Added
 - STAGE R24: trainer battles and the rival in the lab — after the challenge the rival fights as in the original:
