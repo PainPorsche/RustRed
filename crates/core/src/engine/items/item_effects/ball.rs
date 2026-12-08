@@ -76,7 +76,7 @@ pub enum Rzut {
 ///
 /// # Uproszczenia
 /// Palety Super Game Boya (`RunDefaultPaletteCommand`) pominięte; pokaz starca i Safari Zone — tylko w kodzie, bez
-/// golden trace'u (etap R27).
+/// golden trace'u (etap R28).
 ///
 /// # Errors
 /// Soft reset w tekstach, Pokédexie i ekranie przezwiska.
@@ -440,8 +440,7 @@ fn shift_entries(gb: &mut Gb, base: u16, len: u16, count: u16) {
 /// `engine/items/item_effects.asm` → `ThrowBallAtTrainerMon`, `ThrowBallAtTrainerMonText1`,
 /// `ThrowBallAtTrainerMonText2`, `RemoveUsedItem`.
 ///
-/// # Uproszczenia
-/// Bez golden trace'u — walki z trenerami to etap R24.
+/// Golden trace `rywal_wygrana` (ETAP R24).
 ///
 /// # Errors
 /// Soft reset w tekstach.

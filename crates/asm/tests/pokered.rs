@@ -834,3 +834,58 @@ fn stale_walki_zgadzaja_sie_z_pokered() {
         assert_eq!(c.require(name).unwrap(), i32::from(*value), "{name}");
     }
 }
+
+/// Dane trenerów (ETAP R24): drużyny, nazwy, obrazki (`ChiefPic` bez własnego `INCBIN` = `ScientistPic`), nagrody,
+/// AI, ruchy specjalne i stałe użyte w porcie.
+#[test]
+fn dane_trenerow_z_pokered() {
+    let Some(dir) = pokered() else { return };
+    let consts = rustred_asm::loader::load_constants(&dir).unwrap();
+    let t = rustred_asm::trainers::load_trainer_data(&dir, &consts).unwrap();
+    let c = |name: &str| u8::try_from(consts.require(name).unwrap()).unwrap();
+    assert_eq!(t.names.len(), usize::from(c("LANCE"))); // ostatnia klasa
+    let rival1 = usize::from(c("RIVAL1") - 1);
+    let bug = usize::from(c("BUG_CATCHER") - 1);
+    let at = t.party_offsets[rival1];
+    assert_eq!(t.parties[at..at + 3], [5, c("SQUIRTLE"), 0]);
+    let at = t.party_offsets[bug];
+    assert_eq!(t.parties[at..at + 4], [6, c("WEEDLE"), c("CATERPIE"), 0]);
+    assert_eq!(t.names[bug], "BUG CATCHER");
+    assert_eq!(t.pics[rival1].name, "Rival1Pic");
+    assert_eq!((t.pics[rival1].width, t.pics[rival1].height), (7, 7));
+    let chief = usize::from(c("CHIEF") - 1);
+    assert_eq!(t.pics[chief].tiles, t.pics[chief + 1].tiles); // ChiefPic → ScientistPic
+    assert_eq!(t.base_money[rival1], [0x00, 0x35, 0x00]);
+    assert_eq!(t.base_money[bug], [0x00, 0x10, 0x00]);
+    assert_eq!(t.move_choices[bug], [1]);
+    assert_eq!(t.move_choices[0].len(), 0);
+    assert_eq!(t.ai[c("BROCK") as usize - 1], (5, "BrockAI".to_owned()));
+    assert_eq!(t.lone_moves.len(), 8);
+    assert_eq!(t.team_moves[0], [c("LORELEI"), c("BLIZZARD")]);
+    assert_eq!(t.defeat_names[bug].as_deref(), Some("BUG CATCHER"));
+    assert_eq!(t.defeat_names[rival1], None);
+    // Stałe w porcie.
+    assert_eq!(
+        (
+            rustred_core::engine::battle::get_trainer_name::RIVAL1,
+            rustred_core::engine::battle::get_trainer_name::RIVAL2,
+            rustred_core::engine::battle::get_trainer_name::RIVAL3
+        ),
+        (c("RIVAL1"), c("RIVAL2"), c("RIVAL3"))
+    );
+    assert_eq!(
+        hw::EVENT_BATTLED_RIVAL_IN_OAKS_LAB,
+        u16::try_from(consts.require("EVENT_BATTLED_RIVAL_IN_OAKS_LAB").unwrap()).unwrap()
+    );
+    assert_eq!(
+        (
+            c("CHARMANDER"),
+            c("BULBASAUR"),
+            c("SKY_ATTACK"),
+            c("MEGA_DRAIN"),
+            c("FIRE_BLAST"),
+            c("BLIZZARD")
+        ),
+        (0xB0, 0x99, 0x8F, 0x48, 0x7E, 0x3B)
+    );
+}

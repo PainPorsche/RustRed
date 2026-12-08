@@ -62,10 +62,10 @@ use crate::home::vblank::delay_frame;
 use crate::home::vblank::vblank_interrupt;
 use crate::home::window::{handle_menu_input, place_unfilled_arrow_menu_cursor};
 use crate::hw::{
-    ATKDEFDV_TRAINER, BATTLE_MENU_TEMPLATE, BATTLE_TYPE_OLD_MAN, BATTLE_TYPE_SAFARI, BIT_DEBUG_MODE,
-    BIT_LOW_HEALTH_ALARM, BIT_TEXT_DELAY, HP_BAR_RED, LINK_STATE_BATTLING, MESSAGE_BOX, MON_GHOST,
-    NUM_STAT_MODS, OPP_ID_OFFSET, PAD_A, PAD_B, PAD_LEFT, PAD_RIGHT, POKEMON_TOWER_1F, POKEMON_TOWER_7F,
-    POOF_ANIM, RESTLESS_SOUL, SAFARI_BATTLE_MENU_TEMPLATE, SILPH_SCOPE, SPDSPCDV_TRAINER,
+    ATKDEFDV_TRAINER, BATTLE_MENU_TEMPLATE, BATTLE_TYPE_OLD_MAN, BATTLE_TYPE_SAFARI, BIT_BATTLE_SHIFT,
+    BIT_DEBUG_MODE, BIT_LOW_HEALTH_ALARM, BIT_TEXT_DELAY, HP_BAR_RED, LINK_STATE_BATTLING, MESSAGE_BOX,
+    MON_GHOST, NUM_STAT_MODS, OPP_ID_OFFSET, PAD_A, PAD_B, PAD_LEFT, PAD_RIGHT, POKEMON_TOWER_1F,
+    POKEMON_TOWER_7F, POOF_ANIM, RESTLESS_SOUL, SAFARI_BATTLE_MENU_TEMPLATE, SILPH_SCOPE, SPDSPCDV_TRAINER,
 };
 use crate::mem::V_CHARS2;
 use crate::ram::{
@@ -144,9 +144,6 @@ pub fn battle_random(gb: &mut Gb) -> u8 {
 /// `engine/battle/core.asm` → `InitBattle`, `InitOpponent`, `DetermineWildOpponent`, `InitBattleCommon`
 /// (`wMapPalOffset` i `wLetterPrintingDelayFlags` zapamiętane, bez opóźnienia liter), `_InitBattleCommon` (koniec).
 ///
-/// # Uproszczenia
-/// Walka z trenerem — ETAP R23 (zapis w konsoli, bez walki).
-///
 /// # Errors
 /// Soft reset w tekstach i menu walki.
 pub async fn init_battle(gb: &mut Gb) -> GameResult<bool> {
@@ -171,10 +168,8 @@ pub async fn init_battle(gb: &mut Gb) -> GameResult<bool> {
 /// Walka po rozstrzygnięciu przeciwnika (`wEnemyMonSpecies2`, `wCurEnemyLevel`); `true` = była walka.
 ///
 /// # Źródło asm
-/// `engine/battle/core.asm` → `InitBattleCommon` (do `jp c, InitWildBattle`), koniec `_InitBattleCommon`.
-///
-/// # Uproszczenia
-/// Walka z trenerem — ETAP R23 (zapis w konsoli, bez walki).
+/// `engine/battle/core.asm` → `InitBattleCommon` (gałąź trenera i `jp c, InitWildBattle`), koniec
+/// `_InitBattleCommon`.
 ///
 /// # Errors
 /// Soft reset w tekstach i menu walki.
@@ -183,17 +178,68 @@ pub async fn init_battle_common(gb: &mut Gb) -> GameResult<bool> {
     let letter_flags = gb.wram.letter_printing_delay_flags;
     gb.wram.letter_printing_delay_flags &= !(1 << BIT_TEXT_DELAY);
     init_battle_variables(gb).await;
-    if gb.r8(W_ENEMY_MON_SPECIES2) >= OPP_ID_OFFSET {
-        gb.port.log("[R24] walka z trenerem — kolejny etap");
-        gb.wram.letter_printing_delay_flags = letter_flags;
-        gb.w8(W_MAP_PAL_OFFSET, map_pal_offset);
-        return Ok(false);
+    let opponent = gb.r8(W_ENEMY_MON_SPECIES2);
+    if opponent >= OPP_ID_OFFSET {
+        init_trainer_battle(gb, opponent - OPP_ID_OFFSET).await?;
+    } else {
+        init_wild_battle(gb).await?;
     }
-    init_wild_battle(gb).await?;
     gb.wram.letter_printing_delay_flags = letter_flags;
     gb.w8(W_MAP_PAL_OFFSET, map_pal_offset);
     gb.hram.tile_animations = gb.r8(W_SAVED_TILE_ANIMATIONS);
     Ok(true)
+}
+
+/// Walka z trenerem klasy `class`: nazwa, obrazek i nagroda, drużyna, przejście, obrazek trenera i wspólny
+/// początek walki.
+///
+/// # Źródło asm
+/// `engine/battle/core.asm` → `InitBattleCommon` (od `ld [wTrainerClass], a`: `GetTrainerInformation`,
+/// `ReadTrainer`, `DoBattleTransitionAndInitBattleVariables`, `_LoadTrainerPic`, `wAICount` = $FF,
+/// `CopyUncompressedPicToTilemap` w (12, 0), `wEnemyMonPartyPos` = $FF, `wIsInBattle` = 2), `_InitBattleCommon`.
+///
+/// # Errors
+/// Soft reset w tekstach i menu walki.
+async fn init_trainer_battle(gb: &mut Gb, class: u8) -> GameResult {
+    gb.w8(W_TRAINER_CLASS, class);
+    crate::home::trainers2::get_trainer_information(gb);
+    crate::engine::battle::read_trainer_party::read_trainer(gb).await;
+    do_battle_transition_and_init_battle_variables(gb).await;
+    load_trainer_pic(gb).await;
+    gb.w8(W_ENEMY_MON_SPECIES2, 0);
+    gb.hram.start_tile_id = 0;
+    gb.w8(crate::ram::W_AI_COUNT, 0xFF);
+    copy_uncompressed_pic_to_hl(gb, coord(12, 0), 0);
+    gb.w8(crate::ram::W_ENEMY_MON_PARTY_POS, 0xFF);
+    gb.w8(W_IS_IN_BATTLE, 2);
+    init_battle_common_(gb).await
+}
+
+/// Obrazek trenera `wTrainerClass` do `vFrontPic` (7 × 7 kafelków).
+///
+/// # Źródło asm
+/// `engine/battle/core.asm` → `_LoadTrainerPic` (`UncompressSpriteFromDE`, `LoadUncompressedSpriteData` z $77).
+///
+/// # Zgodność ze sprzętem
+/// Czas dekompresji: w testach z wyroczni `# pc`, w grze z tabeli obrazków trenerów
+/// ([`crate::home::pics::load_trainer_pic_tiles`]).
+///
+/// # Uproszczenia
+/// Obrazek wybiera numer klasy (`wTrainerPicPointer` w porcie nie zawiera adresu ROM-u); walka przez kabel
+/// (`RedPicFront`) nie istnieje.
+pub async fn load_trainer_pic(gb: &mut Gb) {
+    let class = gb.r8(W_TRAINER_CLASS);
+    let Some(pic) = gb
+        .data
+        .battle
+        .trainers
+        .pics
+        .get(usize::from(class.wrapping_sub(1)))
+        .cloned()
+    else {
+        return;
+    };
+    crate::home::pics::load_trainer_pic_tiles(gb, &pic, V_FRONT_PIC).await;
 }
 
 /// Walka z dzikim Pokémonem: dane przeciwnika, przejście, obrazek (albo duch) i wspólny początek walki.
@@ -300,8 +346,11 @@ async fn init_battle_common_(gb: &mut Gb) -> GameResult {
 /// DV: pierwszy `BattleRandom` → szybkość/specjalna, drugi → atak/obrona. Statystyki zapisywane po kolei — VBlank
 /// w środku `CalcStat` (mnożenie i dzielenie) w testach z golden trace'u (D60), w grze bez przerwania.
 ///
+/// W walce z trenerem (ETAP R24) DV stałe (`ATKDEFDV_TRAINER`, `SPDSPCDV_TRAINER`), HP, status i ruchy z drużyny
+/// przeciwnika (`wWhichPokemon`), pozycja do `wEnemyMonPartyPos`.
+///
 /// # Uproszczenia
-/// Walka przez kabel i Pokémony trenera (z drużyny przeciwnika) — ETAP R23.
+/// Walka przez kabel (`LoadEnemyMonFromParty`) nie istnieje.
 pub async fn load_enemy_mon_data(gb: &mut Gb) {
     let species = gb.r8(W_ENEMY_MON_SPECIES2);
     gb.w8(W_ENEMY_MON_SPECIES, species);
@@ -331,7 +380,15 @@ pub async fn load_enemy_mon_data(gb: &mut Gb) {
         let value = calc_stat_value(&header, [atk_def, spd_spc], stat, level);
         gb.w16be(W_ENEMY_MON_MAX_HP + u16::from(stat - 1) * 2, value);
     }
-    if gb.r8(W_IS_IN_BATTLE) != 2 && gb.r8(W_ENEMY_BATTLE_STATUS3) & (1 << TRANSFORMED) == 0 {
+    let trainer = gb.r8(W_IS_IN_BATTLE) == 2;
+    let party_mon = W_ENEMY_MON1_HP.wrapping_add(u16::from(gb.wram.which_pokemon) * 44);
+    if trainer {
+        // .copyHPAndStatusFromPartyData
+        let hp = gb.r16be(party_mon);
+        gb.w16be(W_ENEMY_MON_HP, hp);
+        gb.w8(crate::ram::W_ENEMY_MON_PARTY_POS, gb.wram.which_pokemon);
+        gb.w8(W_ENEMY_MON_STATUS, gb.r8(party_mon.wrapping_add(3)));
+    } else if gb.r8(W_ENEMY_BATTLE_STATUS3) & (1 << TRANSFORMED) == 0 {
         let max = gb.r16be(W_ENEMY_MON_MAX_HP);
         gb.w16be(W_ENEMY_MON_HP, max);
         gb.w8(W_ENEMY_MON_STATUS, 0);
@@ -339,11 +396,16 @@ pub async fn load_enemy_mon_data(gb: &mut Gb) {
     gb.w8(W_ENEMY_MON_TYPE1, header[6]);
     gb.w8(W_ENEMY_MON_TYPE2, header[7]);
     gb.w8(W_ENEMY_MON_CATCH_RATE, header[8]);
-    let mut moves = [header[15], header[16], header[17], header[18]];
-    gb.w8(W_LEARNING_MOVES_FROM_DAY_CARE, 0);
-    write_moves(gb, &mut moves, species, level);
-    for (i, id) in (0..).zip(moves) {
-        gb.w8(W_ENEMY_MON_MOVES + i, id);
+    if trainer {
+        // Ruchy z drużyny trenera (`wEnemyMon1Moves` + pozycja × 44).
+        gb.copy_mem(party_mon.wrapping_add(7), W_ENEMY_MON_MOVES, 4);
+    } else {
+        let mut moves = [header[15], header[16], header[17], header[18]];
+        gb.w8(W_LEARNING_MOVES_FROM_DAY_CARE, 0);
+        write_moves(gb, &mut moves, species, level);
+        for (i, id) in (0..).zip(moves) {
+            gb.w8(W_ENEMY_MON_MOVES + i, id);
+        }
     }
     load_move_pps(gb, W_ENEMY_MON_MOVES, W_ENEMY_MON_PP).await;
     for i in 0..5 {
@@ -591,6 +653,15 @@ fn back_pic_uncompress_oracle(gb: &Gb) -> bool {
 
 /// Przerwania VBlank w `InterlaceMergeSpriteBuffers` obrazka z tyłu `name`.
 async fn back_pic_interlace(gb: &mut Gb, name: &str) {
+    // ETAP R24: w testach liczba klatek z wyroczni `# pc` (w walce z trenerem przeplatanie mieści się w klatce).
+    if gb.vblank_labels.is_some() {
+        while crate::home::update_sprites::oracle(gb)
+            .is_some_and(|(label, ..)| label.split('.').next() == Some("InterlaceMergeSpriteBuffers"))
+        {
+            vblank_interrupt(gb).await;
+        }
+        return;
+    }
     let frames = BACK_PIC_FRAMES
         .iter()
         .find(|(n, ..)| *n == name)
@@ -663,10 +734,11 @@ pub(crate) async fn load_mon_back_pic(gb: &mut Gb) {
 ///
 /// # Źródło asm
 /// `engine/battle/core.asm` → `StartBattle` (`.findFirstAliveEnemyMonLoop`, `.checkAnyPartyAlive`,
-/// `.playerSendOutFirstMon`, `.findFirstAliveMonLoop`, `.foundFirstAliveMon`), potem `MainInBattleLoop`.
+/// `.playerSendOutFirstMon`, `.findFirstAliveMonLoop`, `.foundFirstAliveMon`; w walce z trenerem
+/// `EnemySendOutFirstMon`), potem `MainInBattleLoop`.
 ///
 /// # Uproszczenia
-/// Walka z trenerem (`EnemySendOutFirstMon`), Safari Zone — etapy R24, R27 (zapis w konsoli).
+/// Safari Zone — etap R28 (zapis w konsoli).
 ///
 /// # Errors
 /// Soft reset w tekstach i menu walki.
@@ -686,7 +758,7 @@ async fn start_battle(gb: &mut Gb) -> GameResult {
     }
     gb.w8(W_SERIAL_NYBBLE, d);
     if gb.r8(W_IS_IN_BATTLE) != 1 {
-        gb.port.log("[R24] przeciwnik wypuszcza Pokémona — kolejny etap");
+        enemy_send_out_first_mon(gb).await?;
     }
     delay_frames(gb, 40).await;
     save_screen_tiles_to_buffer1(gb);
@@ -696,7 +768,7 @@ async fn start_battle(gb: &mut Gb) -> GameResult {
     load_screen_tiles_from_buffer1(gb);
     if gb.r8(W_BATTLE_TYPE) != 0 {
         gb.port
-            .log("[R27] walka w Safari Zone / pokaz starca — kolejny etap");
+            .log("[R28] walka w Safari Zone / pokaz starca — kolejny etap");
         return Ok(());
     }
     // .playerSendOutFirstMon
@@ -715,7 +787,9 @@ async fn start_battle(gb: &mut Gb) -> GameResult {
     let species = gb.r8(W_PARTY_SPECIES + u16::from(which));
     gb.wram.cur_party_species = species;
     gb.w8(W_BATTLE_MON_SPECIES2, species);
-    load_screen_tiles_from_buffer1(gb);
+    // ETAP R24: w walce z trenerem praca od ostatniego `DelayFrame` bywa dłuższa — VBlank wypada już w tej kopii
+    // (wyrocznia `# pc` z HL w `wTileMapBackup`; obie kopie od `SaveScreenTilesToBuffer1` mają tę samą treść).
+    crate::home::copy2::load_screen_tiles_from_buffer1_split(gb).await;
     slide_trainer_pic_off_screen(gb, coord(1, 5), 9).await;
     save_screen_tiles_to_buffer1(gb);
     for flags in [W_PARTY_GAIN_EXP_FLAGS, W_PARTY_FOUGHT_CURRENT_ENEMY_FLAGS] {
@@ -725,6 +799,148 @@ async fn start_battle(gb: &mut Gb) -> GameResult {
     load_screen_tiles_from_buffer1(gb);
     send_out_mon(gb).await?;
     turn::main_in_battle_loop(gb).await
+}
+
+/// Trener wypuszcza kolejnego Pokémona po omdleniu poprzedniego: flagi doświadczenia tylko dla aktywnego
+/// Pokémona gracza, potem [`enemy_send_out_first_mon`].
+///
+/// # Źródło asm
+/// `engine/battle/core.asm` → `EnemySendOut`.
+///
+/// # Errors
+/// Soft reset w tekstach i menu.
+pub async fn enemy_send_out(gb: &mut Gb) -> GameResult {
+    let which = gb.r8(W_PLAYER_MON_NUMBER);
+    for flags in [W_PARTY_GAIN_EXP_FLAGS, W_PARTY_FOUGHT_CURRENT_ENEMY_FLAGS] {
+        gb.w8(flags, 0);
+        flag_set(gb, flags, which);
+    }
+    enemy_send_out_first_mon(gb).await
+}
+
+/// Trener wypuszcza Pokémona: obrazek trenera zjeżdża w prawo, pierwszy zdrowy Pokémon spoza `wEnemyMonPartyPos`,
+/// przy stylu SHIFT pytanie „X is about to use Y! Will Z change #MON?” (YES — menu drużyny i zmiana), „X sent out
+/// Y!”, wyrastanie z Poké Balla, krzyk, HUD.
+///
+/// # Źródło asm
+/// `engine/battle/core.asm` → `EnemySendOutFirstMon` (`.next`, `.next2`, `.next3`, `TrainerAboutToUseText`,
+/// `TWO_OPTION_MENU` w (0, 7), `BATTLE_PARTY_MENU`, `.next9`, `.next6`, `.next8`, `.next7`, `.next4`,
+/// `TrainerSentOutText`, `AnimateSendingOutMon` z `hStartTileID` = −$31 w (15, 6), `SwitchPlayerMon`),
+/// `SlideTrainerPicOffScreen` z 8 kafelkami w prawo.
+///
+/// # Uproszczenia
+/// Walka przez kabel nie istnieje; palety SGB bez zmian na DMG.
+///
+/// # Errors
+/// Soft reset w tekstach i menu.
+pub async fn enemy_send_out_first_mon(gb: &mut Gb) -> GameResult {
+    use crate::ram::{
+        W_AI_COUNT, W_ENEMY_DISABLED_MOVE, W_ENEMY_DISABLED_MOVE_NUMBER, W_ENEMY_MON_MINIMIZED,
+        W_ENEMY_MON_PARTY_POS, W_ENEMY_MONS, W_ENEMY_PARTY_SPECIES, W_ENEMY_STATS_TO_DOUBLE,
+        W_LAST_SWITCH_IN_ENEMY_MON_HP, W_PLAYER_BATTLE_STATUS1, W_PLAYER_USED_MOVE,
+    };
+    gb.fill_mem(W_ENEMY_STATS_TO_DOUBLE, 5, 0);
+    gb.w8(W_ENEMY_DISABLED_MOVE, 0);
+    gb.w8(W_ENEMY_DISABLED_MOVE_NUMBER, 0);
+    gb.w8(W_ENEMY_MON_MINIMIZED, 0);
+    gb.fill_mem(W_PLAYER_USED_MOVE, 2, 0);
+    gb.w8(W_AI_COUNT, 0xFF);
+    let status1 = gb.r8(W_PLAYER_BATTLE_STATUS1) & !(1 << USING_TRAPPING_MOVE);
+    gb.w8(W_PLAYER_BATTLE_STATUS1, status1);
+    slide_trainer_pic_off_screen(gb, coord(18, 0), 8).await;
+    print_empty_string(gb).await?;
+    save_screen_tiles_to_buffer1(gb);
+    // .next / .next2: pierwszy Pokémon z HP inny niż aktywny.
+    let mut b: u8 = 0xFF;
+    for _ in 0..256 {
+        b = b.wrapping_add(1);
+        if gb.r8(W_ENEMY_MON_PARTY_POS) == b {
+            continue;
+        }
+        gb.wram.which_pokemon = b;
+        if gb.r16be(W_ENEMY_MONS.wrapping_add(u16::from(b) * 44 + 1)) != 0 {
+            break;
+        }
+    }
+    let which = gb.wram.which_pokemon;
+    gb.wram.cur_enemy_level = gb.r8(W_ENEMY_MONS.wrapping_add(u16::from(which) * 44 + 33));
+    let species = gb.r8(W_ENEMY_PARTY_SPECIES.wrapping_add(u16::from(which)));
+    gb.w8(W_ENEMY_MON_SPECIES2, species);
+    gb.wram.cur_party_species = species;
+    load_enemy_mon_data(gb).await;
+    gb.w16be(W_LAST_SWITCH_IN_ENEMY_MON_HP, gb.r16be(W_ENEMY_MON_HP));
+    gb.wram.current_menu_item = 1;
+    let ask = gb.r8(W_FIRST_MONS_NOT_OUT_YET) != 1
+        && gb.r8(W_PARTY_COUNT) != 1
+        && gb.wram.link_state != LINK_STATE_BATTLING
+        && gb.wram.options & (1 << BIT_BATTLE_SHIFT) == 0;
+    if ask {
+        let src = far_text(gb, &["_TrainerAboutToUseText"]);
+        print_text(gb, src).await?;
+        gb.wram.text_box_id = crate::hw::TWO_OPTION_MENU;
+        crate::home::yes_no::display_two_option_menu(gb, coord(0, 7), 8, 1).await?;
+        if gb.wram.current_menu_item == 0 {
+            gb.w8(
+                crate::ram::W_PARTY_MENU_TYPE_OR_MESSAGE_ID,
+                crate::engine::menus::party_menu::BATTLE_PARTY_MENU,
+            );
+            let mut chosen = crate::home::pokemon::display_party_menu(gb).await?;
+            loop {
+                // .next9
+                gb.wram.current_menu_item = 1;
+                if !chosen {
+                    break;
+                }
+                if gb.wram.which_pokemon == gb.r8(W_PLAYER_MON_NUMBER) {
+                    let src = far_text(gb, &["_AlreadyOutText"]);
+                    print_text(gb, src).await?;
+                } else if !has_mon_fainted(gb).await? {
+                    gb.wram.current_menu_item = 0;
+                    break;
+                }
+                // .next8
+                chosen = crate::home::pokemon::go_back_to_party_menu(gb).await?;
+            }
+            // .next7
+            crate::home::palettes::gb_pal_white_out(gb);
+            load_hud_tile_patterns(gb).await;
+            load_screen_tiles_from_buffer1(gb);
+        }
+    }
+    // .next4
+    clear_sprites(gb);
+    clear_screen_area(gb, coord(0, 0), 4, 11);
+    run_palette_command(gb); // SET_PAL_BATTLE
+    crate::home::palettes::gb_pal_normal(gb);
+    let src = far_text(gb, &["_TrainerSentOutText"]);
+    print_text(gb, src).await?;
+    let species = gb.r8(W_ENEMY_MON_SPECIES2);
+    gb.wram.cur_party_species = species;
+    gb.wram.cur_species = species;
+    get_mon_header(gb);
+    load_mon_front_sprite(gb, V_FRONT_PIC).await;
+    gb.hram.start_tile_id = 0u8.wrapping_sub(0x31);
+    animate_sending_out_mon(gb, coord(15, 6)).await;
+    crate::home::pokemon::play_cry_in_battle(gb, species, false).await;
+    draw_enemy_hud_and_hp_bar(gb);
+    if gb.wram.current_menu_item != 0 {
+        return Ok(());
+    }
+    gb.w8(W_PARTY_GAIN_EXP_FLAGS, 0);
+    gb.w8(W_PARTY_FOUGHT_CURRENT_ENEMY_FLAGS, 0);
+    save_screen_tiles_to_buffer1(gb);
+    switch_player_mon(gb).await
+}
+
+/// Czy któryś Pokémon trenera ma HP.
+///
+/// # Źródło asm
+/// `engine/battle/core.asm` → `AnyEnemyPokemonAliveCheck`.
+#[must_use]
+pub fn any_enemy_pokemon_alive_check(gb: &Gb) -> bool {
+    let count = gb.r8(crate::ram::W_ENEMY_PARTY_COUNT);
+    let n = if count == 0 { 256 } else { u16::from(count) };
+    (0..n).any(|i| gb.r16be(W_ENEMY_MON1_HP.wrapping_add(i * 44)) != 0)
 }
 
 /// `FlagActionPredef` z `b = FLAG_SET`: ustawia bit `bit` w tablicy flag od `hl`.
@@ -1107,6 +1323,10 @@ async fn draw_player_hud_and_hp_bar_split(gb: &mut Gb, vblank: HudVblank) {
                 default == usize::from(i),
             )
             .await;
+        } else if vblank == HudVblank::PlayerHpLength {
+            // ETAP R24: po awansie VBlank bywa też przed literą nazwy (wyrocznia `# pc` z HL; w grze bez).
+            crate::home::update_sprites::work_vblank_at_hl(gb, "PlaceNextChar", at.wrapping_add(i), false)
+                .await;
         }
         let byte = gb.r8(W_BATTLE_MON_NICK.wrapping_add(i));
         if byte == crate::hw::ch::TERMINATOR {
@@ -1248,6 +1468,8 @@ async fn draw_enemy_hud_split(gb: &mut Gb) {
     // ETAP R14: także na wejściu do `PrintStatusConditionNotFainted` (HL = pole statusu; w grze bez).
     crate::home::update_sprites::work_vblank_at_hl(gb, "PrintStatusConditionNotFainted", coord(5, 1), false)
         .await;
+    // ETAP R24: także w `PrintStatusAilment` (`farcall`, HL = pole statusu; w grze bez).
+    crate::home::update_sprites::work_vblank_at_hl(gb, "PrintStatusAilment", coord(5, 1), false).await;
     if !print_status_condition_not_fainted(gb, W_ENEMY_MON_STATUS, coord(5, 1)) {
         let level = gb.r8(W_ENEMY_MON_LEVEL);
         gb.w8(W_LOADED_MON_LEVEL, level);
@@ -1463,7 +1685,7 @@ pub(crate) async fn display_battle_menu(gb: &mut Gb, vblank: HudVblank) -> GameR
         };
         display_text_box_id(gb).await?;
         if battle_type == BATTLE_TYPE_OLD_MAN {
-            gb.port.log("[R27] pokaz łapania przez starca — kolejny etap");
+            gb.port.log("[R28] pokaz łapania przez starca — kolejny etap");
             return Ok(true);
         }
         let saved = gb.wram.battle_and_start_saved_menu_item;
@@ -1510,7 +1732,7 @@ pub(crate) async fn display_battle_menu(gb: &mut Gb, vblank: HudVblank) -> GameR
         match item {
             0 => {
                 if battle_type == BATTLE_TYPE_SAFARI {
-                    gb.port.log("[R27] Safari Ball — kolejny etap");
+                    gb.port.log("[R28] Safari Ball — kolejny etap");
                     continue;
                 }
                 gb.w8(W_NUM_RUN_ATTEMPTS, 0);
@@ -1558,12 +1780,12 @@ pub(crate) async fn display_battle_menu(gb: &mut Gb, vblank: HudVblank) -> GameR
 /// Soft reset w menu i tekstach.
 async fn item_was_selected(gb: &mut Gb, battle_type: u8) -> GameResult<Torba> {
     if gb.r8(crate::ram::W_LINK_STATE) == LINK_STATE_BATTLING {
-        gb.port.log("[R27] torba w walce przez kabel — kolejny etap");
+        gb.port.log("[R28] torba w walce przez kabel — kolejny etap");
         return Ok(Torba::Powrot);
     }
     crate::home::copy2::save_screen_tiles_to_buffer2(gb);
     if battle_type == BATTLE_TYPE_SAFARI {
-        gb.port.log("[R27] przynęta w Safari Zone — kolejny etap");
+        gb.port.log("[R28] przynęta w Safari Zone — kolejny etap");
         return Ok(Torba::Powrot);
     }
     bag_was_selected(gb).await
@@ -1589,7 +1811,7 @@ enum Torba {
 /// `.checkIfMonCaptured`, `.returnAfterUsingItem_NoCapture`, `.returnAfterCapturingMon`).
 ///
 /// # Uproszczenia
-/// Pokaz starca (`OldManItemList`) — etap R27.
+/// Pokaz starca (`OldManItemList`) — etap R28.
 ///
 /// # Errors
 /// Soft reset w menu i tekstach.
@@ -1661,14 +1883,14 @@ async fn bag_was_selected(gb: &mut Gb) -> GameResult<Torba> {
 /// `.switchMon`, `.notAlreadyOut`), `AlreadyOutText`, `HasMonFainted`, dalej [`switch_player_mon`].
 ///
 /// # Uproszczenia
-/// Kamień w Safari Zone (`SAFARI_ROCK`) — etap R27; STATS — [`stats_was_selected`].
+/// Kamień w Safari Zone (`SAFARI_ROCK`) — etap R28; STATS — [`stats_was_selected`].
 ///
 /// # Errors
 /// Soft reset w menu i tekstach.
 async fn party_menu_or_rock_or_run(gb: &mut Gb) -> GameResult<bool> {
     crate::home::copy2::save_screen_tiles_to_buffer2(gb);
     if gb.r8(W_BATTLE_TYPE) == BATTLE_TYPE_SAFARI {
-        gb.port.log("[R27] kamień w Safari Zone — kolejny etap");
+        gb.port.log("[R28] kamień w Safari Zone — kolejny etap");
         return Ok(false);
     }
     'party_menu_was_selected: loop {

@@ -1,9 +1,11 @@
 //! `scripts/OaksLab.asm`: laboratorium Oaka — wejście za Oakiem, rozmowa z rywalem, mowa o wyborze Pokémona
-//! (ETAP R8a), wybór startera, starter rywala i wyzwanie (ETAP R8b; walka — R24).
+//! (ETAP R8a), wybór startera, starter rywala i wyzwanie (ETAP R8b), walka z rywalem i jego wyjście (ETAP R24).
 
+use crate::engine::events::heal_party::heal_party;
 use crate::engine::events::starter_dex::starter_dex;
 use crate::engine::overworld::pathfinding::{calc_position_of_player_relative_to_npc, find_path_to_player};
 use crate::engine::overworld::toggleable_objects::{toggle_index, toggle_object};
+use crate::engine::overworld::trainer_sight::{get_sprite_position1, set_sprite_position1};
 use crate::engine::pokemon::add_mon::add_party_mon;
 use crate::exec::GameResult;
 use crate::home::delay::delay_frames;
@@ -12,17 +14,24 @@ use crate::home::map_objects::{
 };
 use crate::home::names::get_mon_name;
 use crate::home::palettes::delay3;
-use crate::home::pathfinding::{W_NPC_MOVEMENT_DIRECTIONS2, move_sprite, read_list};
+use crate::home::pathfinding::{
+    W_NPC_MOVEMENT_DIRECTIONS, W_NPC_MOVEMENT_DIRECTIONS2, move_sprite, read_list,
+};
 use crate::home::reload_tiles::reload_map_data;
 use crate::home::text::{Src, print_text};
 use crate::home::text_script::display_text_id;
+use crate::home::trainers::{
+    BIT_PRINT_END_BATTLE_TEXT, BIT_TALKED_TO_TRAINER, save_end_battle_text_pointers,
+};
 use crate::home::yes_no::yes_no_choice;
 use crate::hw::{
     BIT_GOT_STARTER, BIT_NO_AUTO_TEXT_BOX, BIT_NO_BATTLES, BIT_NO_MAP_MUSIC, BIT_NO_TEXT_DELAY,
-    BIT_SCRIPTED_NPC_MOVEMENT, EVENT_FOLLOWED_OAK_INTO_LAB, EVENT_FOLLOWED_OAK_INTO_LAB_2, EVENT_GOT_STARTER,
-    EVENT_OAK_APPEARED_IN_PALLET, EVENT_OAK_ASKED_TO_CHOOSE_MON, EVENT_PALLET_AFTER_GETTING_POKEBALLS_2,
-    NPC_MOVEMENT_DOWN, NPC_MOVEMENT_RIGHT, NPC_MOVEMENT_UP, PAD_CTRL_PAD, PAD_SELECT, PAD_START, PAD_UP,
-    PLAYER_DIR_UP, SPRITE_FACING_DOWN, SPRITE_FACING_RIGHT, SPRITE_FACING_UP, sprite1, sprite2,
+    BIT_SCRIPTED_NPC_MOVEMENT, EVENT_BATTLED_RIVAL_IN_OAKS_LAB, EVENT_FOLLOWED_OAK_INTO_LAB,
+    EVENT_FOLLOWED_OAK_INTO_LAB_2, EVENT_GOT_STARTER, EVENT_OAK_APPEARED_IN_PALLET,
+    EVENT_OAK_ASKED_TO_CHOOSE_MON, EVENT_PALLET_AFTER_GETTING_POKEBALLS_2, NPC_CHANGE_FACING,
+    NPC_MOVEMENT_DOWN, NPC_MOVEMENT_LEFT, NPC_MOVEMENT_RIGHT, NPC_MOVEMENT_UP, PAD_CTRL_PAD, PAD_SELECT,
+    PAD_START, PAD_UP, PLAYER_DIR_UP, SPRITE_FACING_DOWN, SPRITE_FACING_LEFT, SPRITE_FACING_RIGHT,
+    SPRITE_FACING_UP, sprite1, sprite2,
 };
 use crate::mem::Gb;
 use crate::scripts::text_id;
@@ -41,6 +50,18 @@ const OAKSLAB_OAK1: u8 = 5;
 const OAKSLAB_OAK2: u8 = 8;
 /// `OakEntryMovement`: Oak idzie 3 kroki w górę.
 const OAK_ENTRY_MOVEMENT: [u8; 3] = [NPC_MOVEMENT_UP; 3];
+/// `OaksLabRivalStartsExitScript.RivalExitMovement`: obrót i 5 kroków w dół (pierwszy bajt nadpisuje potem
+/// kierunek zależny od pozycji gracza).
+const RIVAL_EXIT_MOVEMENT: [u8; 6] = [
+    NPC_CHANGE_FACING,
+    NPC_MOVEMENT_DOWN,
+    NPC_MOVEMENT_DOWN,
+    NPC_MOVEMENT_DOWN,
+    NPC_MOVEMENT_DOWN,
+    NPC_MOVEMENT_DOWN,
+];
+/// `SCRIPT_OAKSLAB_NOOP`.
+const SCRIPT_OAKSLAB_NOOP: u8 = 18;
 /// `PlayerEntryMovementRLE`: gracz 8 razy w górę.
 const PLAYER_ENTRY_MOVEMENT_RLE: [(u8, u8); 1] = [(PAD_UP, 8)];
 
@@ -61,15 +82,22 @@ const PLAYER_ENTRY_MOVEMENT_RLE: [(u8, u8); 1] = [(PAD_UP, 8)];
 /// `EVENT_GOT_STARTER`), `OaksLabRivalChallengesPlayerScript` (gracz w `wYCoord` = 6: rywal patrzy w dół, „I'll
 /// take you on!”, droga do gracza z `FindPathToPlayer`), `OaksLabRivalStartBattleScript`.
 ///
+/// Kroki 11–14 (ETAP R24): `OaksLabRivalStartBattleScript` (`OPP_RIVAL1`, numer drużyny ze startera rywala,
+/// `GetSpritePosition1`, `SaveEndBattleTextPointers`, `BIT_TALKED_TO_TRAINER` i `BIT_PRINT_END_BATTLE_TEXT`),
+/// `OaksLabRivalEndBattleScript` (`SetSpritePosition1`, rywal w dół, `HealParty`,
+/// `EVENT_BATTLED_RIVAL_IN_OAKS_LAB`), `OaksLabRivalStartsExitScript` (20 klatek, „Smell you later!”,
+/// `.RivalExitMovement` z pierwszym krokiem w prawo albo w lewo), `OaksLabPlayerWatchRivalExitScript` (gracz
+/// patrzy za rywalem, `HideObject`, krok `SCRIPT_OAKSLAB_NOOP`).
+///
 /// # Uproszczenia
-/// Muzyka pominięta; `OaksLabLoadTextPointers2Script` (po Poké Ballach) — R24. Krok 11 nie zaczyna walki
-/// (`wCurOpponent` bez zmian, D59): po dojściu rywala zapis w konsoli i krok 12 (bez działania) — walka w R24.
+/// Muzyka pominięta (`PlayMusic`, `Music_RivalAlternateStart`, `PlayDefaultMusic`); `OaksLabLoadTextPointers2Script`
+/// i kroki 15–17 (paczka, Pokédex) — R26.
 ///
 /// # Errors
 /// [`crate::exec::Interrupt::SoftReset`].
-#[allow(clippy::too_many_lines)] // jedna tablica `OaksLab_ScriptPointers` (kroki 0–7)
+#[allow(clippy::too_many_lines)] // jedna tablica `OaksLab_ScriptPointers` (kroki 0–14)
 pub async fn oaks_lab_script(gb: &mut Gb) -> GameResult {
-    let _ = gb.wram.event(EVENT_PALLET_AFTER_GETTING_POKEBALLS_2); // OaksLabLoadTextPointers2Script — R25
+    let _ = gb.wram.event(EVENT_PALLET_AFTER_GETTING_POKEBALLS_2); // OaksLabLoadTextPointers2Script — R26
     gb.wram.auto_text_box_drawing_control = 1 << BIT_NO_AUTO_TEXT_BOX;
     gb.wram.do_not_wait_for_button_press_after_displaying_text = 0;
     let current = gb.read_symbol("wOaksLabCurScript").unwrap_or(0);
@@ -201,9 +229,55 @@ pub async fn oaks_lab_script(gb: &mut Gb) -> GameResult {
             if gb.wram.status_flags5 & (1 << BIT_SCRIPTED_NPC_MOVEMENT) != 0 {
                 return Ok(());
             }
-            // OaksLabRivalStartBattleScript: walka z rywalem (`OPP_RIVAL1`) — R24 (D59).
-            gb.port.log("[R24] walka z rywalem w laboratorium — kolejny etap");
+            rival_start_battle_script(gb);
             next(gb, 12);
+        }
+        12 => {
+            // OaksLabRivalEndBattleScript
+            gb.wram.joy_ignore = PAD_CTRL_PAD;
+            gb.wram.player_moving_direction = PLAYER_DIR_UP;
+            crate::home::update_sprites::update_sprites_split(gb).await;
+            gb.wram.sprite_index = OAKSLAB_RIVAL;
+            set_sprite_position1(gb);
+            set_sprite_facing_direction_and_delay(gb, OAKSLAB_RIVAL, SPRITE_FACING_DOWN).await;
+            heal_party(gb);
+            gb.wram.set_event(EVENT_BATTLED_RIVAL_IN_OAKS_LAB, true);
+            next(gb, 13);
+        }
+        13 => {
+            // OaksLabRivalStartsExitScript (muzyka pominięta)
+            delay_frames(gb, 20).await;
+            gb.hram.text_id = text_id(gb, "OaksLabRivalSmellYouLaterText");
+            display_text_id(gb).await?;
+            gb.write_symbol("hSpriteIndex", OAKSLAB_RIVAL);
+            move_sprite(gb, OAKSLAB_RIVAL, &RIVAL_EXIT_MOVEMENT);
+            let first = if gb.wram.x_coord == 4 {
+                NPC_MOVEMENT_RIGHT
+            } else {
+                NPC_MOVEMENT_LEFT
+            };
+            gb.write_address(W_NPC_MOVEMENT_DIRECTIONS, first);
+            next(gb, 14);
+        }
+        14 => {
+            // OaksLabPlayerWatchRivalExitScript
+            if gb.wram.status_flags5 & (1 << BIT_SCRIPTED_NPC_MOVEMENT) != 0 {
+                let steps = gb.read_symbol("wNPCNumScriptedSteps").unwrap_or(0);
+                let facing = match steps {
+                    5 if gb.wram.x_coord == 4 => SPRITE_FACING_RIGHT,
+                    5 => SPRITE_FACING_LEFT,
+                    4 => SPRITE_FACING_DOWN,
+                    _ => return Ok(()),
+                };
+                gb.wram.set_spr1(sprite1::FACING_DIRECTION, facing);
+                return Ok(());
+            }
+            if let Some(index) = toggle_index(gb, lab, OAKSLAB_RIVAL) {
+                gb.wram.toggleable_object_index = index; // TOGGLE_OAKS_LAB_RIVAL
+                toggle_object(gb, false).await;
+            }
+            gb.wram.joy_ignore = 0;
+            next(gb, SCRIPT_OAKSLAB_NOOP);
         }
         _ => {}
     }
@@ -265,6 +339,31 @@ async fn rival_chooses_starter_script(gb: &mut Gb, lab: u8) -> GameResult {
     gb.wram.set_event(EVENT_GOT_STARTER, true);
     gb.wram.joy_ignore = 0;
     Ok(())
+}
+
+/// `OaksLabRivalStartBattleScript`: rywal z drużyną zależną od jego startera, pozycja sprite'a zapamiętana,
+/// teksty po walce i flagi rozmowy z trenerem.
+fn rival_start_battle_script(gb: &mut Gb) {
+    gb.wram.cur_opponent = crate::engine::battle::consts::OPP_RIVAL1;
+    let rival = gb.wram.rival_starter;
+    let number = if rival == species_named(gb, "SQUIRTLE") {
+        1
+    } else if rival == species_named(gb, "BULBASAUR") {
+        2
+    } else {
+        3
+    };
+    gb.write_symbol("wTrainerNo", number);
+    gb.wram.sprite_index = OAKSLAB_RIVAL;
+    get_sprite_position1(gb);
+    save_end_battle_text_pointers(
+        gb,
+        "_OaksLabRivalIPickedTheWrongPokemonText",
+        "_OaksLabRivalAmIGreatOrWhatText",
+    );
+    gb.wram.status_flags3 |= 1 << BIT_TALKED_TO_TRAINER | 1 << BIT_PRINT_END_BATTLE_TEXT;
+    gb.wram.joy_ignore = 0;
+    gb.wram.player_moving_direction = PLAYER_DIR_UP;
 }
 
 /// Numer wewnętrzny gatunku o nazwie `name` (`MonsterNames`); 0, gdy nie ma.

@@ -22,6 +22,8 @@ const MON_LEVEL: usize = 33;
 const MON_STATS: usize = 34;
 /// `MAX_STAT_VALUE`.
 const MAX_STAT_VALUE: u32 = 999;
+/// Adres tabeli `Moves` (bank $0E) — źródło kopii danych ruchu w wyroczni `# pc`.
+const MOVES_ADDRESS: u16 = 0x4000;
 
 /// Dodaje Pokémona `wCurPartySpecies` na poziomie `wCurEnemyLevel` do drużyny gracza; `false`, gdy drużyna pełna.
 ///
@@ -33,7 +35,7 @@ const MAX_STAT_VALUE: u32 = 999;
 ///
 /// # Uproszczenia
 /// Tylko drużyna gracza (`wMonDataLocation = 0`): poza walką i Pokémon złapany w walce (ETAP R21: DV, HP, status
-/// i statystyki z `wEnemyMon`); drużyna przeciwnika — etap R24. Struktura powstaje w lokalnym buforze: po przerwaniu `VBlank` w `CalcStat` w RAM-ie są
+/// i statystyki z `wEnemyMon`); drużyna przeciwnika — [`add_enemy_party_mon`] (ETAP R24). Struktura powstaje w lokalnym buforze: po przerwaniu `VBlank` w `CalcStat` w RAM-ie są
 /// zapisane bajty do bieżącej statystyki (jak w asm), reszta po ostatniej.
 ///
 /// # Errors
@@ -141,6 +143,108 @@ pub async fn add_party_mon(gb: &mut Gb) -> GameResult<bool> {
         true // przybliżenie z trace'u `starter`
     };
     Ok(true)
+}
+
+/// Dodaje Pokémona `wCurPartySpecies` na poziomie `wCurEnemyLevel` do drużyny przeciwnika (`wMonDataLocation`
+/// z niezerowym młodszym półbajtem); `false`, gdy drużyna pełna.
+///
+/// # Źródło asm
+/// `engine/pokemon/add_mon.asm` → `_AddPartyMon` z `ENEMY_PARTY_DATA`: gatunek i `$FF` w `wEnemyPartySpecies`,
+/// OT = `wPlayerName` (`wEnemyMonOT`), bez imienia i bez Pokédexu (skok do `.next4`), DV `ATKDEFDV_TRAINER` /
+/// `SPDSPCDV_TRAINER`, HP z `CalcStat`, poziom w pudełku i status 0, typy, catch rate, ruchy, ID gracza,
+/// `CalcExperience`, zerowe EV, PP, poziom i `CalcStats` (`wIsInBattle` = 0 w `ReadTrainer`).
+///
+/// # Zgodność ze sprzętem
+/// VBlank w `CalcStat` w testach z golden trace'u ([`Gb::stat_interrupts`]), w grze bez przerwania.
+pub async fn add_enemy_party_mon(gb: &mut Gb) -> bool {
+    use crate::ram::{W_ENEMY_MON_OT, W_ENEMY_MONS, W_ENEMY_PARTY_COUNT, W_ENEMY_PARTY_SPECIES};
+    let count = gb.r8(W_ENEMY_PARTY_COUNT).wrapping_add(1);
+    if count > PARTY_LENGTH {
+        return false;
+    }
+    gb.w8(W_ENEMY_PARTY_COUNT, count);
+    gb.write_symbol("hNewPartyLength", count);
+    let n = u16::from(count - 1);
+    let species = gb.wram.cur_party_species;
+    gb.w8(W_ENEMY_PARTY_SPECIES + n, species);
+    gb.w8(W_ENEMY_PARTY_SPECIES + n + 1, 0xFF);
+    let player = gb.wram.player_name;
+    // `CopyData` imienia gracza jako OT — VBlank bywa w środku kopii (wyrocznia `# pc`).
+    let player_name = Gb::address_of("wPlayerName").unwrap_or(0xD158);
+    crate::home::update_sprites::copy_data_split_from(
+        gb,
+        Some(player_name),
+        W_ENEMY_MON_OT + n * u16::from(NAME_LENGTH),
+        player.get(..usize::from(NAME_LENGTH)).unwrap_or(&[0; 11]),
+    )
+    .await;
+    gb.wram.cur_species = species;
+    get_mon_header(gb);
+    let header = gb.wram.mon_header;
+    let at = W_ENEMY_MONS + n * 44;
+    let mut mon = [0_u8; PARTYMON_STRUCT_LENGTH];
+    for (i, byte) in (0..).zip(mon.iter_mut()) {
+        *byte = gb.r8(at + i);
+    }
+    mon[0] = header[0];
+    mon[MON_DVS] = crate::hw::ATKDEFDV_TRAINER;
+    mon[MON_DVS + 1] = crate::hw::SPDSPCDV_TRAINER;
+    let level = gb.wram.cur_enemy_level;
+    enemy_stat_vblank(gb, at, &mon).await;
+    let hp = calc_stat(&header, &mon, 1, level).to_be_bytes();
+    mon[1] = hp[0];
+    mon[2] = hp[1];
+    mon[3] = 0;
+    mon[4] = 0;
+    mon[5] = header[6];
+    mon[6] = header[7];
+    mon[7] = header[8];
+    mon[MON_MOVES..MON_MOVES + 4].copy_from_slice(&header[15..19]);
+    write_mon_moves(gb, &mut mon, species, level);
+    mon[12..14].copy_from_slice(&gb.wram.player_id);
+    let exp = calc_experience(gb, header[19], level).to_be_bytes();
+    mon[14..17].copy_from_slice(&exp[1..4]);
+    mon[17..27].fill(0);
+    // AddPartyMon_WriteMovePP: dane ruchu przez `FarCopyData` do `wMoveData` (= `wNameBuffer`) — VBlank bywa
+    // w środku kopii (wyrocznia `# pc`, ETAP R24).
+    for i in 0..4 {
+        let id = mon[MON_MOVES + i];
+        if id == 0 {
+            mon[MON_PP + i] = 0;
+            continue;
+        }
+        let data = gb
+            .data
+            .pokemon
+            .moves
+            .get(usize::from(id - 1))
+            .copied()
+            .unwrap_or_default();
+        gb.wram.naming_screen_name_length = gb.data.pokemon.moves_bank; // wBuffer
+        gb.copy_bytes_to(at, &mon);
+        let source = MOVES_ADDRESS.wrapping_add(u16::from(id - 1).wrapping_mul(6));
+        let name_buffer = Gb::address_of("wNameBuffer").unwrap_or(0xCD6D);
+        crate::home::update_sprites::copy_data_split_from(gb, Some(source), name_buffer, &data).await;
+        mon[MON_PP + i] = data[5];
+    }
+    mon[MON_LEVEL] = level;
+    for stat in 1..=5_u8 {
+        enemy_stat_vblank(gb, at, &mon).await;
+        let value = calc_stat(&header, &mon, stat, level).to_be_bytes();
+        let slot = MON_STATS + usize::from(stat - 1) * 2;
+        mon[slot..slot + 2].copy_from_slice(&value);
+    }
+    gb.copy_bytes_to(at, &mon);
+    true
+}
+
+/// Przerwanie `VBlank` w `CalcStat` drużyny przeciwnika (jak [`calc_stat_vblank`]): w testach z golden trace'u,
+/// w grze bez przerwania.
+async fn enemy_stat_vblank(gb: &mut Gb, at: u16, mon: &[u8; PARTYMON_STRUCT_LENGTH]) {
+    if take_stat_interrupt(gb) == Some(true) {
+        gb.copy_bytes_to(at, mon);
+        crate::home::vblank::vblank_interrupt(gb).await;
+    }
 }
 
 /// PP czterech ruchów z `Moves`.

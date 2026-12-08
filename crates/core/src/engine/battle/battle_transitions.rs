@@ -242,22 +242,34 @@ fn circle_sub2(gb: &mut Gb, up: bool, entry: HalfCircle) {
     }
 }
 
+/// `wInwardSpiralUpdateScreenCounter` ($CD3D).
+const W_INWARD_SPIRAL_UPDATE_SCREEN_COUNTER: u16 = 0xCD3D;
+/// `wOutwardSpiralTileMapPointer` ($D09A, bajt starszy pierwszy).
+const W_OUTWARD_SPIRAL_TILE_MAP_POINTER: u16 = 0xD09A;
+/// `wOutwardSpiralCurrentDirection` ($D09F).
+const W_OUTWARD_SPIRAL_CURRENT_DIRECTION: u16 = 0xD09F;
+
 /// `BattleTransition_Spiral` (trener poza lochem): spirala do środka (słabszy) albo od środka (silniejszy).
+///
+/// # Źródło asm
+/// `engine/battle/battle_transitions.asm` → `BattleTransition_Spiral` (`.outwardSpiral`, `.done`: zerowanie
+/// `wOutwardSpiralTileMapPointer`).
 async fn spiral(gb: &mut Gb) {
     if gb.r8(W_BATTLE_TRANSITION_SPIRAL_DIRECTION) != 0 {
         inward_spiral(gb).await;
     } else {
         // .outwardSpiral: 120 klatek po 3 kafelki.
-        let mut hl = coord(10, 10);
-        let mut direction = 3_u8;
+        gb.w8(W_OUTWARD_SPIRAL_CURRENT_DIRECTION, 3);
+        gb.w16be(W_OUTWARD_SPIRAL_TILE_MAP_POINTER, coord(10, 10));
         for _ in 0..120 {
             for _ in 0..3 {
-                outward_spiral_step(gb, &mut hl, &mut direction);
+                outward_spiral_step(gb);
             }
             delay_frame(gb).await;
         }
     }
     black_screen(gb);
+    gb.w16be(W_OUTWARD_SPIRAL_TILE_MAP_POINTER, 0);
 }
 
 /// Krok spirali od środka: dalej w tym samym kierunku, dopóki pole obok jest czarne, inaczej skręt.
@@ -265,42 +277,46 @@ async fn spiral(gb: &mut Gb) {
 /// # Źródło asm
 /// `engine/battle/battle_transitions.asm` → `BattleTransition_OutwardSpiral_` (`wOutwardSpiralTileMapPointer`,
 /// `wOutwardSpiralCurrentDirection`).
-fn outward_spiral_step(gb: &mut Gb, hl: &mut u16, direction: &mut u8) {
-    let (probe, keep): (u16, u16) = match *direction {
+fn outward_spiral_step(gb: &mut Gb) {
+    let hl = gb.r16be(W_OUTWARD_SPIRAL_TILE_MAP_POINTER);
+    let direction = gb.r8(W_OUTWARD_SPIRAL_CURRENT_DIRECTION);
+    let (probe, keep): (u16, u16) = match direction {
         0 => (hl.wrapping_sub(1), hl.wrapping_sub(ROW)),
         1 => (hl.wrapping_add(ROW), hl.wrapping_sub(1)),
         2 => (hl.wrapping_add(1), hl.wrapping_add(ROW)),
         _ => (hl.wrapping_sub(ROW), hl.wrapping_add(1)),
     };
-    if peek(gb, probe) == BLACK {
+    let next = if peek(gb, probe) == BLACK {
         poke(gb, keep, BLACK);
-        *hl = keep;
+        keep
     } else {
         poke(gb, probe, BLACK);
-        *hl = probe;
-        *direction = (*direction + 1) % 4;
-    }
+        gb.w8(W_OUTWARD_SPIRAL_CURRENT_DIRECTION, (direction + 1) % 4);
+        probe
+    };
+    gb.w16be(W_OUTWARD_SPIRAL_TILE_MAP_POINTER, next);
 }
 
-/// `BattleTransition_InwardSpiral`: spirala od brzegów do środka, co 7 kafelków 3 klatki.
+/// `BattleTransition_InwardSpiral`: spirala od brzegów do środka, co 7 kafelków 3 klatki (licznik
+/// `wInwardSpiralUpdateScreenCounter`).
 async fn inward_spiral(gb: &mut Gb) {
-    let mut counter = 7_u8;
+    gb.w8(W_INWARD_SPIRAL_UPDATE_SCREEN_COUNTER, 7);
     let mut hl = coord(0, 0);
     let mut c: u8 = 17;
-    inward_spiral_line(gb, &mut hl, c, ROW, &mut counter).await;
+    inward_spiral_line(gb, &mut hl, c, ROW).await;
     c += 1;
     let mut first = true;
     loop {
         if !first {
-            inward_spiral_line(gb, &mut hl, c, ROW, &mut counter).await;
+            inward_spiral_line(gb, &mut hl, c, ROW).await;
         }
         first = false;
         c += 1;
-        inward_spiral_line(gb, &mut hl, c, 1, &mut counter).await;
+        inward_spiral_line(gb, &mut hl, c, 1).await;
         c -= 2;
-        inward_spiral_line(gb, &mut hl, c, ROW.wrapping_neg(), &mut counter).await;
+        inward_spiral_line(gb, &mut hl, c, ROW.wrapping_neg()).await;
         c += 1;
-        inward_spiral_line(gb, &mut hl, c, 0xFFFF, &mut counter).await;
+        inward_spiral_line(gb, &mut hl, c, 0xFFFF).await;
         c -= 2;
         if c == 0 {
             return;
@@ -309,15 +325,16 @@ async fn inward_spiral(gb: &mut Gb) {
 }
 
 /// `BattleTransition_InwardSpiral_`: `c` kafelków $FF z krokiem `de`.
-async fn inward_spiral_line(gb: &mut Gb, hl: &mut u16, c: u8, de: u16, counter: &mut u8) {
+async fn inward_spiral_line(gb: &mut Gb, hl: &mut u16, c: u8, de: u16) {
     for _ in 0..c {
         poke(gb, *hl, BLACK);
         *hl = hl.wrapping_add(de);
-        *counter -= 1;
-        if *counter == 0 {
+        let mut counter = gb.r8(W_INWARD_SPIRAL_UPDATE_SCREEN_COUNTER).wrapping_sub(1);
+        if counter == 0 {
             transfer_delay3(gb).await;
-            *counter = 7;
+            counter = 7;
         }
+        gb.w8(W_INWARD_SPIRAL_UPDATE_SCREEN_COUNTER, counter);
     }
 }
 

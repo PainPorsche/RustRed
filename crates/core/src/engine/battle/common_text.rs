@@ -18,20 +18,31 @@ use crate::ram::{
 /// # Źródło asm
 /// `engine/battle/common_text.asm` → `PrintBeginningBattleText` (`.notPokemonTower`, `.wildBattle`, `.done`).
 ///
+/// W walce z trenerem (ETAP R24, `.trainerBattle`, `.playSFX`): `SFX_TRAINER_APPEARED` z tempem $80, 20 klatek,
+/// Poké Balle obu drużyn i „X wants to fight!”.
+///
 /// # Uproszczenia
-/// Duch w Pokémon Tower (`.pokemonTower`) i walka z trenerem — etapy R24–R27 (zapis w konsoli).
+/// Duch w Pokémon Tower (`.pokemonTower`) — etap R28 (zapis w konsoli).
 ///
 /// # Errors
 /// Soft reset w tekście.
 pub async fn print_beginning_battle_text(gb: &mut Gb) -> GameResult {
     if gb.r8(W_IS_IN_BATTLE) != 1 {
-        gb.port
-            .log("[R24] tekst początku walki z trenerem — kolejny etap");
-        return Ok(());
+        // .trainerBattle → .playSFX: `SFX_TRAINER_APPEARED` z tempem $80, czekanie, 20 klatek.
+        gb.w8(crate::ram::W_FREQUENCY_MODIFIER, 0);
+        gb.w8(crate::ram::W_TEMPO_MODIFIER, 0x80);
+        if let Some(id) = gb.data.battle.sfx.id("SFX_TRAINER_APPEARED") {
+            crate::home::audio::play_sound_id(gb, id);
+        }
+        crate::home::audio::wait_for_sound_to_finish(gb).await;
+        crate::home::delay::delay_frames(gb, 20).await;
+        draw_all_pokeballs(gb).await;
+        let src = far_text(gb, &["_TrainerWantsToFightText"]);
+        return print_text(gb, src).await;
     }
     let map = gb.wram.cur_map;
     if (POKEMON_TOWER_3F..=POKEMON_TOWER_7F).contains(&map) {
-        gb.port.log("[R27] duch w Pokémon Tower — kolejny etap");
+        gb.port.log("[R28] duch w Pokémon Tower — kolejny etap");
     }
     let species = gb.r8(W_ENEMY_MON_SPECIES2);
     play_cry_in_battle(gb, species, false).await;

@@ -296,6 +296,18 @@ const BATTLE_COLUMNS: &[&str] = &[
     // ETAP R23: liczniki migania ▼ — wyrocznia liczby obrotów pętli menu i tekstu w klatce.
     "hDownArrowBlinkCount1",
     "hDownArrowBlinkCount2",
+    // ETAP R24: walka z trenerem — drużyna przeciwnika, AI, nagroda, skrypt laboratorium i flagi zdarzeń.
+    "wTrainerClass",
+    "wTrainerNo",
+    "wEnemyPartyCount",
+    "#wEnemyPartySpecies:7",
+    "#wEnemyMons:264",
+    "#wEnemyMonNicks:66",
+    "wEnemyMonPartyPos",
+    "wAICount",
+    "#wAmountMoneyWon:3",
+    "wOaksLabCurScript",
+    "#wEventFlags:320",
 ];
 
 /// Bajty nagłówków połączeń porównywane w każdej klatce (bez `…ConnectionStripSrc` — adres ROM, którego port nie ma).
@@ -735,7 +747,9 @@ fn add_vblank_labels(
             )
         })
         .collect();
-    labels.sort_unstable();
+    // ETAP R24: przy wspólnym adresie wygrywa ostatnia etykieta — końce danych (`…End`, np. `TheEndGfxEnd` przed
+    // `PrintStatusAilment`) idą na początek, żeby wskazać kod.
+    labels.sort_unstable_by_key(|&(b, a, name)| (b, a, !name.ends_with("End"), name));
     let mut keys: Vec<usize> = trace.sprite_interrupts.iter().map(|e| e.0).collect();
     keys.dedup();
     for key in keys {

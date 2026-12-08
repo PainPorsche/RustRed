@@ -420,6 +420,8 @@ pub const EVENT_ENTERED_BLUES_HOUSE: u16 = 0x19;
 pub const EVENT_OAK_ASKED_TO_CHOOSE_MON: u16 = 0x21;
 /// `EVENT_GOT_STARTER`
 pub const EVENT_GOT_STARTER: u16 = 0x22;
+/// `EVENT_BATTLED_RIVAL_IN_OAKS_LAB` (ETAP R24).
+pub const EVENT_BATTLED_RIVAL_IN_OAKS_LAB: u16 = 0x23;
 /// `BIT_SCRIPTED_NPC_MOVEMENT` — `wStatusFlags5`: NPC idzie według `wNPCMovementDirections` (`MoveSprite`).
 pub const BIT_SCRIPTED_NPC_MOVEMENT: u8 = 0;
 /// `BIT_INIT_SCRIPTED_MOVEMENT` — `wStatusFlags4`: `DoScriptedNPCMovement` już zaczął.

@@ -20,7 +20,7 @@ use crate::mem::Gb;
 ///
 /// - `scripts/OaksLab.asm` → Poké Balle ze starterami ([`crate::scripts::oaks_lab::poke_ball_text`]),
 ///   `OaksLabRivalText` po starterze, `OaksLabRivalIllTakeThisOneText`, `OaksLabRivalReceivedMonText`
-///   (z `sound_get_key_item`), `OaksLabRivalIllTakeYouOnText` — ETAP R8b.
+///   (z `sound_get_key_item`), `OaksLabRivalIllTakeYouOnText` — ETAP R8b; `OaksLabRivalSmellYouLaterText` — ETAP R24.
 ///
 /// Oba kończą się `jp TextScriptEnd` (koniec przetwarzania tekstu).
 ///
@@ -86,7 +86,8 @@ pub async fn run(gb: &mut Gb, index: u16) -> GameResult<bool> {
         | "OaksLabOakBePatientText"
         | "OaksLabOakDontGoAwayYetText"
         | "OaksLabRivalIllTakeThisOneText"
-        | "OaksLabRivalIllTakeYouOnText" => {
+        | "OaksLabRivalIllTakeYouOnText"
+        | "OaksLabRivalSmellYouLaterText" => {
             let far_label = format!("_{name}");
             return print_far(gb, &far_label).await;
         }

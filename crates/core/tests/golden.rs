@@ -152,6 +152,14 @@ fn run_port_with(
     gb.view_interrupts = Some(golden.view_interrupts.clone());
     gb.stat_interrupts = Some(golden.stat_interrupts.clone());
     gb.joypad_interrupts = Some(golden.joypad_interrupts.clone());
+    // ETAP R24: `poke` po `start walka` (np. walka z trenerem z `wCurOpponent`).
+    gb.trace_pokes = Some(
+        script
+            .recorded_pokes()
+            .into_iter()
+            .map(|(frame, target, value)| (frame, Gb::address_of(&target).unwrap(), value))
+            .collect(),
+    );
     gb.vblank_regs = Some(
         golden
             .vblank_regs
@@ -171,6 +179,10 @@ fn run_port_with(
     let tile_map: Vec<String> = (0..360).map(|i| format!("wTileMap+{i}")).collect();
     let mut columns: Vec<&str> = golden.columns.iter().map(String::as_str).collect();
     columns.extend(tile_map.iter().map(String::as_str));
+    // Diagnostyka (ETAP R24): `RUSTRED_PORT_KOLUMNY=etykieta+n,…` — dodatkowe bajty portu (po `wTileMap`).
+    let extra: Vec<String> = std::env::var("RUSTRED_PORT_KOLUMNY")
+        .map_or_else(|_| Vec::new(), |v| v.split(',').map(str::to_owned).collect());
+    columns.extend(extra.iter().map(String::as_str));
     gb.start_trace(&columns);
 
     let inputs = script.recorded_inputs();
@@ -418,6 +430,17 @@ fn check(script_text: &str, csv_text: &str) {
                 })
                 .collect();
             eprintln!("{name}: {}", values.join(" "));
+        }
+    }
+    if let Ok(names) = std::env::var("RUSTRED_PORT_KOLUMNY") {
+        let get = |k: &str, d: usize| std::env::var(k).ok().and_then(|v| v.parse().ok()).unwrap_or(d);
+        let (from, to) = (get("RUSTRED_OD", 0), get("RUSTRED_DO", golden.rows.len()));
+        for (j, name) in names.split(',').enumerate() {
+            let i = golden.columns.len() + 360 + j;
+            let values: Vec<String> = (from..=to.min(port.len().saturating_sub(1)))
+                .map(|f| format!("{f}:{:?}", port.get(f).and_then(|r| r.get(i)).copied().flatten()))
+                .collect();
+            eprintln!("port {name}: {}", values.join(" "));
         }
     }
     let (report, interrupted) = compare(&golden, &port, power_on || script.battle());
@@ -668,6 +691,38 @@ fn torba_ewolucja_klatka_w_klatke() {
     check(
         include_str!("golden/torba_ewolucja.wej"),
         include_str!("golden/torba_ewolucja.csv"),
+    );
+}
+
+/// Walka z rywalem w laboratorium do zwycięstwa (ETAP R24): wyzwanie, „wants to fight!”, rywal wypuszcza
+/// SQUIRTLE'a, „no running from a trainer battle”, Poké Ball zablokowany, SCRATCH do omdlenia, awans, „RED defeated
+/// GARY!”, tekst rywala, nagroda, „Smell you later!” i wyjście rywala z laboratorium.
+#[test]
+fn rywal_w_laboratorium_wygrana_klatka_w_klatke() {
+    check(
+        include_str!("golden/rywal_wygrana.wej"),
+        include_str!("golden/rywal_wygrana.csv"),
+    );
+}
+
+/// Walka z rywalem w laboratorium do porażki (ETAP R24): omdlenie startera bez „blacked out” (`OPP_RIVAL1`),
+/// tekst rywala, powrót do laboratorium, leczenie drużyny, wyjście rywala.
+#[test]
+fn rywal_w_laboratorium_porazka_klatka_w_klatke() {
+    check(
+        include_str!("golden/rywal_porazka.wej"),
+        include_str!("golden/rywal_porazka.csv"),
+    );
+}
+
+/// Walka z trenerem z dwoma Pokémonami (ETAP R24): BUG CATCHER z `poke wCurOpponent` na Route 1, omdlenie WEEDLE,
+/// „is about to use CATERPIE! Will RED change #MON?” → YES → PIDGEY, zwycięstwo, „RED defeated BUG CATCHER!”,
+/// nagroda.
+#[test]
+fn trener_zmiana_pokemona_klatka_w_klatke() {
+    check(
+        include_str!("golden/trener_zmiana.wej"),
+        include_str!("golden/trener_zmiana.csv"),
     );
 }
 

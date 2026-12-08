@@ -828,6 +828,7 @@ fn read_item_prices(text: &str, file: &str) -> AsmResult<Vec<[u8; 3]>> {
 /// Błąd odczytu albo parsowania z nazwą pliku.
 pub fn load_turn_data(dir: &PokeredDir, consts: &Constants, data: &mut BattleData) -> AsmResult<()> {
     data.items = load_item_data(dir)?;
+    data.trainers = crate::trainers::load_trainer_data(dir, consts)?;
     data.move_names_bank = crate::symbole::bank("MoveNames").unwrap_or(0);
     let names_file = "data/moves/names.asm";
     data.move_names = read_li_strings(&asm(dir, names_file)?, names_file)?;

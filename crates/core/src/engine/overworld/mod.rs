@@ -16,5 +16,6 @@ pub mod special_warps;
 pub mod sprite_collisions;
 pub mod tilesets;
 pub mod toggleable_objects;
+pub mod trainer_sight;
 pub mod turn_sprite;
 pub mod wild_mons;

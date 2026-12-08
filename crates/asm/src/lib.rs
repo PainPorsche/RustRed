@@ -37,3 +37,4 @@ pub mod symbole;
 pub mod tables;
 pub mod text;
 pub mod texts;
+pub mod trainers;

@@ -136,3 +136,40 @@ pub fn pallet_movement_script(gb: &mut Gb) {
         _ => {}
     }
 }
+
+/// `wEngagedTrainerClass` ($CD2D).
+const W_ENGAGED_TRAINER_CLASS: u16 = 0xCD2D;
+/// `wSpriteStateData2`.
+const W_SPRITE_STATE_DATA2: u16 = 0xC200;
+/// `wMapSpriteData`.
+const W_MAP_SPRITE_DATA: u16 = 0xD4E4;
+
+/// Po walce trener `wSpriteIndex` zostaje w miejscu (bajty ruchu `STAY` / `NONE`) — poza rywalem i Rocketami
+/// w Pokémon Tower 7F.
+///
+/// # Źródło asm
+/// `engine/overworld/auto_movement.asm` → `SetEnemyTrainerToStayAndFaceAnyDirection` (`RivalIDs`: porównanie
+/// z `wEngagedTrainerClass`), `home/map_objects.asm` → `SetSpriteMovementBytesToFF`,
+/// `GetSpriteMovementByte1Pointer`, `GetSpriteMovementByte2Pointer`.
+pub fn set_enemy_trainer_to_stay_and_face_any_direction(gb: &mut Gb) {
+    if gb.wram.cur_map == crate::hw::POKEMON_TOWER_7F {
+        return;
+    }
+    let engaged = gb.r8(W_ENGAGED_TRAINER_CLASS);
+    let rivals = [
+        crate::engine::battle::consts::OPP_RIVAL1,
+        crate::hw::OPP_ID_OFFSET.wrapping_add(crate::engine::battle::get_trainer_name::RIVAL2),
+        crate::hw::OPP_ID_OFFSET.wrapping_add(crate::engine::battle::get_trainer_name::RIVAL3),
+    ];
+    if rivals.contains(&engaged) {
+        return;
+    }
+    let index = gb.wram.sprite_index;
+    gb.write_symbol("hSpriteIndex", index);
+    gb.w8(
+        W_SPRITE_STATE_DATA2 | u16::from(index.rotate_left(4).wrapping_add(6)),
+        0xFF,
+    ); // STAY
+    let byte2 = W_MAP_SPRITE_DATA.wrapping_add(u16::from(index.wrapping_sub(1).wrapping_mul(2)));
+    gb.w8(byte2, 0xFF); // NONE
+}

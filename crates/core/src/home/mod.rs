@@ -34,6 +34,8 @@ pub mod start_menu;
 pub mod text;
 pub mod text_script;
 pub mod tilemap;
+pub mod trainers;
+pub mod trainers2;
 pub mod update_sprites;
 pub mod vblank;
 pub mod vcopy;

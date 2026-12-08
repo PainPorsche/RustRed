@@ -78,7 +78,8 @@ fn calc_experience(gb: &Gb, growth: u8, level: u8) -> u32 {
 ///
 /// # Zgodność ze sprzętem
 /// Każdy obrót to `CalcExperience` (mnożenia i dzielenia przez `callfar`, ok. pół klatki): VBlank wypada w środku —
-/// w testach według wyroczni `# pc` (`CalcDSquared`, `_Multiply`, `_Divide`), w grze co drugi obrót (D64).
+/// w testach według wyroczni `# pc` (`CalcDSquared`, `_Multiply`, `_Divide`, `CalcExperience`), w grze co drugi
+/// obrót (D64).
 async fn calc_level_from_experience(gb: &mut Gb, growth: u8, exp: u32) -> u8 {
     use crate::home::update_sprites::work_vblank_at_hl_in;
     // W `CalcExperience` HL wskazuje wiersz `GrowthRateTable` (ROM) — odróżnia to jej mnożenia od innych; rejestr D
@@ -99,6 +100,12 @@ async fn calc_level_from_experience(gb: &mut Gb, growth: u8, exp: u32) -> u8 {
         // ETAP R16 (D78): `_Divide` nadpisuje D — VBlank w pierwszym dzieleniu po poprzednim (dopasowanie zachłanne
         // podciągu: kolejne wyrocznie z D i tak wyrównują miejsce, a liczba VBlanków się zgadza).
         work_vblank_at_hl_in(gb, "_Divide", ROM, odd).await;
+        let level_ok = crate::home::update_sprites::oracle(gb)
+            .is_none_or(|(_, _, regs)| regs.is_none_or(|(_, de, _)| de.to_be_bytes()[0] == d));
+        if level_ok {
+            // ETAP R24: także w samym `CalcExperience` (`.addCubedTerm` po dzieleniu; D = sprawdzany poziom).
+            work_vblank_at_hl_in(gb, "CalcExperience", ROM, false).await;
+        }
         let needed = calc_experience(gb, growth, d);
         // ETAP R19: VBlank także w porównaniu z `wLoadedMonExp` po `CalcExperience` (rejestr D = poziom; w testach
         // z wyroczni `# pc`, w grze bez).

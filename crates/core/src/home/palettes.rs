@@ -51,7 +51,7 @@ pub async fn delay3(gb: &mut Gb) {
 /// Port odtwarza Game Boya (DMG): `LoadSGB` zostawia `wOnSGB = 0`, więc procedura od razu wraca — jak na DMG.
 ///
 /// # Uproszczenia
-/// Palety SGB (`_RunPaletteCommand`) — opcja #25 „Jakość PAIN / BEST” w R26.
+/// Palety SGB (`_RunPaletteCommand`) — opcja #25 „Jakość PAIN / BEST” w R27.
 pub const fn run_palette_command(_gb: &Gb) {}
 
 /// Wybiela palety i czeka 3 klatki.

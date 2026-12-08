@@ -125,7 +125,7 @@ pub async fn use_item_(gb: &mut Gb) -> GameResult {
         }
         1..=POKE_BALL | SAFARI_BALL => ball::item_use_ball(gb).await,
         _ => {
-            gb.port.log("[R27] użycie tego przedmiotu — kolejny etap");
+            gb.port.log("[R28] użycie tego przedmiotu — kolejny etap");
             gb.w8(W_ACTION_RESULT_OR_TOOK_BATTLE_TURN, 0);
             Ok(())
         }
@@ -169,7 +169,7 @@ pub(super) async fn item_use_failed(gb: &mut Gb, label: &str) -> GameResult {
 /// Soft reset w menu i tekstach.
 pub async fn item_use_medicine(gb: &mut Gb) -> GameResult {
     if gb.wram.party_count == 0 {
-        gb.port.log("[R27] lek bez drużyny — kolejny etap");
+        gb.port.log("[R28] lek bez drużyny — kolejny etap");
         gb.w8(W_ACTION_RESULT_OR_TOOK_BATTLE_TURN, 0);
         return Ok(());
     }

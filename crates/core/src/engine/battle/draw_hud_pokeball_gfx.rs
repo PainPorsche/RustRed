@@ -33,6 +33,15 @@ pub async fn draw_all_pokeballs(gb: &mut Gb) {
     }
 }
 
+/// Kafelki Poké Balli i Poké Balle drużyny przeciwnika (przed następnym Pokémonem trenera; ETAP R24).
+///
+/// # Źródło asm
+/// `engine/battle/draw_hud_pokeball_gfx.asm` → `DrawEnemyPokeballs`.
+pub async fn draw_enemy_pokeballs(gb: &mut Gb) {
+    load_party_pokeball_gfx(gb).await;
+    setup_enemy_party_pokeballs(gb);
+}
+
 /// `LoadPartyPokeballGfx`: 4 kafelki Poké Balli do `vSprites` $31 (`CopyVideoData`, 1 klatka).
 pub async fn load_party_pokeball_gfx(gb: &mut Gb) {
     let tiles = gb.data.battle.pokeball_tiles.clone();
@@ -122,6 +131,8 @@ pub async fn place_enemy_hud_tiles_split(gb: &mut Gb) {
         gb.w8(W_HUD_GRAPHICS_TILES.wrapping_add(i), tile);
     }
     poke(gb, hl, 0x73);
+    // ETAP R24: także zaraz po kafelku $73 (przed `add hl, bc`; HL = (1, 2)).
+    crate::home::update_sprites::work_vblank_at_hl(gb, "PlaceHUDTiles", hl, false).await;
     let mut at = hl.wrapping_add(20);
     poke(gb, at, tiles[1]);
     for _ in 0..8 {

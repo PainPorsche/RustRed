@@ -1,0 +1,112 @@
+# Golden trace: walka z rywalem w laboratorium do zwycięstwa (ETAP R24) — przygotowanie jak starter.wej do zejścia gracza, POKé BALL w torbie i atak CHARMANDERA 40 (`poke`); „no running”, POKé BALL zablokowany przez rywala, SCRATCH do omdlenia SQUIRTLE, awans, „RED defeated GARY!”, nagroda, „Smell you later!”, rywal wychodzi.
+# Nagranie: rustred-golden nagraj --skrypt crates/core/tests/golden/rywal_wygrana.wej --out crates/core/tests/golden/rywal_wygrana.csv
+- 330
+A 2, - 45
+A 2, - 300
+START 2, - 200
+A 2, - 15
+A 2, - 58 x 28
+DOWN 2, - 18
+A 2, - 58
+A 2, - 58 x 11
+DOWN 2, - 8
+DOWN 2, - 8
+A 2, - 58
+A 2, - 58 x 9
+- 1
+A 2, - 57
+A 2, - 58 x 2
+- 250
+- 20
+RIGHT 32, - 10
+UP 80, - 10
+RIGHT 32, - 120
+DOWN 16, - 10
+LEFT 96, - 10
+DOWN 64, - 10
+RIGHT 16, - 10
+DOWN 48, - 150
+RIGHT 64, - 10
+UP 64, - 10
+RIGHT 16, - 10
+UP 16, - 30
+A 2, - 58 x 7
+- 1
+A 2, - 57
+A 2, - 58 x 21
+- 1
+A 2, - 57
+A 2, - 58 x 13
+- 1
+A 2, - 57
+A 2, - 58 x 3
+- 1
+A 2, - 57
+A 2, - 58 x 2
+- 1
+A 2, - 57
+- 1
+A 2, - 57
+A 2, - 58 x 2
+- 40
+DOWN 16, - 10
+RIGHT 16, - 10
+UP 4, - 30
+A 2, - 58 x 5
+- 1
+A 2, - 57
+A 2, - 58 x 4
+- 1
+A 2, - 57
+A 2, - 58 x 4
+DOWN 2, - 8
+A 2, - 48
+A 2, - 58 x 11
+- 40
+poke wNumBagItems 1
+poke wBagItems+0 $04
+poke wBagItems+1 1
+poke wBagItems+2 $FF
+poke wPartyMon1+36 0
+poke wPartyMon1+37 40
+start walka
+- 10
+DOWN 24, - 10
+LEFT 20, - 10
+DOWN 20, - 30
+- 46
+A 2, - 53
+A 2, - 47
+A 2, - 118
+A 2, - 575
+A 2, - 447
+DOWN 2, - 8
+RIGHT 2, - 8
+A 2, - 84
+A 2, - 56
+A 2, - 15
+LEFT 2, - 8
+A 2, - 38
+A 2, - 185
+A 2, - 52
+A 2, - 1
+- 296
+A 2, - 16
+UP 2, - 8
+A 2, - 14
+A 2, - 502
+A 2, - 14
+A 2, - 384
+A 2, - 1
+- 97
+A 2, - 233
+A 2, - 58
+A 2, - 180
+A 2, - 47
+A 2, - 53
+A 2, - 93
+A 2, - 158
+A 2, - 59
+A 2, - 53
+A 2, - 128
+A 2, - 300

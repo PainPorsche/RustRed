@@ -64,6 +64,12 @@ pub async fn update_sprites_split(gb: &mut Gb) {
                 gb.hram.current_sprite_offset = offset;
                 crate::engine::overworld::npc_movement::update_non_player_sprite_split(gb, base, true).await;
             }
+            // ETAP R24: VBlank dopiero w `UpdateSpriteImage` (koniec aktualizacji tego sprite'a, po odliczeniu
+            // opóźnienia ruchu) — wyrocznia `# pc`.
+            Some(_) if oracle(gb).is_some_and(|(label, ..)| label == "UpdateSpriteImage") => {
+                crate::engine::overworld::sprite_collisions::update_sprite(gb, n);
+                crate::home::vblank::vblank_interrupt(gb).await;
+            }
             Some(_) => {
                 crate::home::vblank::vblank_interrupt(gb).await;
                 crate::engine::overworld::sprite_collisions::update_sprite(gb, n);

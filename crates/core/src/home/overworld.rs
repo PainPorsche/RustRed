@@ -300,6 +300,10 @@ async fn overworld_iteration(gb: &mut Gb, lag: &mut bool) -> GameResult<Next> {
             }
             joypad_overworld(gb).await?;
             gb.wram.status_flags3 &= !(1 << BIT_WARP_FROM_CUR_SCRIPT);
+            if gb.wram.cur_opponent != 0 {
+                // ETAP R24: trener wybrany przez skrypt mapy (np. rywal w laboratorium) — `.newBattle`.
+                return opponent_battle(gb).await;
+            }
             let buttons = if gb.wram.status_flags5 & (1 << BIT_SCRIPTED_MOVEMENT_STATE) != 0 {
                 gb.hram.joy_held
             } else {
@@ -308,7 +312,7 @@ async fn overworld_iteration(gb: &mut Gb, lag: &mut bool) -> GameResult<Next> {
             if buttons & PAD_START != 0 {
                 gb.hram.text_id = 0; // TEXT_START_MENU
                 display_dialogue(gb).await?;
-                return Ok(Next::OverworldLoop);
+                return check_for_opponent(gb).await;
             }
             if buttons & PAD_A != 0 {
                 if gb.wram.status_flags5 & (1 << BIT_UNKNOWN_5_2) != 0 {
@@ -316,7 +320,7 @@ async fn overworld_iteration(gb: &mut Gb, lag: &mut bool) -> GameResult<Next> {
                     return Ok(Next::OverworldLoop);
                 }
                 if is_player_character_being_controlled_by_game(gb) {
-                    return Ok(Next::OverworldLoop); // .checkForOpponent
+                    return check_for_opponent(gb).await;
                 }
                 check_for_hidden_event_or_bookshelf_or_card_key_door(gb).await?;
                 if gb.hram.item_already_found == 0 {
@@ -325,6 +329,7 @@ async fn overworld_iteration(gb: &mut Gb, lag: &mut bool) -> GameResult<Next> {
                 is_sprite_or_sign_in_front_of_player(gb);
                 if gb.hram.text_id != 0 {
                     display_dialogue(gb).await?;
+                    return check_for_opponent(gb).await;
                 }
                 return Ok(Next::OverworldLoop);
             }
@@ -414,6 +419,38 @@ async fn overworld_iteration(gb: &mut Gb, lag: &mut bool) -> GameResult<Next> {
         }
         check_warps_no_collision(gb).await
     }
+}
+
+/// `.checkForOpponent`: po tekście albo menu START walka, gdy skrypt wybrał przeciwnika (`wCurOpponent`), inaczej
+/// powrót do `OverworldLoop`.
+///
+/// # Źródło asm
+/// `home/overworld.asm` → `OverworldLoopLessDelay.checkForOpponent`.
+///
+/// # Errors
+/// Soft reset w walce.
+async fn check_for_opponent(gb: &mut Gb) -> GameResult<Next> {
+    if gb.wram.cur_opponent != 0 {
+        return opponent_battle(gb).await;
+    }
+    Ok(Next::OverworldLoop)
+}
+
+/// `.newBattle` z wybranym przeciwnikiem: `NewBattle`, zerowanie `BIT_STANDING_ON_WARP`, po walce
+/// `.battleOccurred`, bez walki `CheckWarpsNoCollision`.
+///
+/// # Źródło asm
+/// `home/overworld.asm` → `OverworldLoopLessDelay.newBattle`.
+///
+/// # Errors
+/// Soft reset w walce.
+async fn opponent_battle(gb: &mut Gb) -> GameResult<Next> {
+    let battle = new_battle(gb).await?;
+    gb.wram.movement_flags &= !(1 << BIT_STANDING_ON_WARP);
+    if battle {
+        return battle_occurred(gb).await;
+    }
+    check_warps_no_collision(gb).await
 }
 
 /// Walka po kroku albo obrocie (trener albo dziki Pokémon); `false` w lochu po warpie, przy ruchu sterowanym

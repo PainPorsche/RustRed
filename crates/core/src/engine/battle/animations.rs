@@ -981,7 +981,7 @@ async fn animation_move_mon_horizontally(gb: &mut Gb) {
     } else {
         coord(2, 5)
     };
-    copy_pic_tiles(gb, hl, 7);
+    copy_pic_tiles_split(gb, hl, 7).await;
     delay_frames(gb, 3).await;
 }
 
@@ -1472,6 +1472,25 @@ fn copy_pic_tiles(gb: &mut Gb, hl: u16, rows: u8) {
     gb.hram.auto_bg_transfer_enabled = 0;
     let tiles = gb.data.battle.front_tilemap.clone();
     copy_tile_ids_from_list(gb, hl, base, &tiles, rows, 7);
+}
+
+/// [`copy_pic_tiles`] z możliwym VBlank w środku `CopyTileIDs` (wyrocznia `# pc` z HL = pole kafelka; w grze bez;
+/// ETAP R24 — przesunięcie obrazka przeciwnika w TAIL WHIP).
+async fn copy_pic_tiles_split(gb: &mut Gb, hl: u16, rows: u8) {
+    let base = if gb.r8(H_WHOSE_TURN) != 0 { 0 } else { 0x31 };
+    gb.hram.auto_bg_transfer_enabled = 0;
+    *gb.hram.down_arrow_blink_count1() = base; // hBaseTileID ($FF8B)
+    let tiles = gb.data.battle.front_tilemap.clone();
+    let mut source = tiles.iter();
+    for row in 0..u16::from(rows) {
+        for column in 0..7_u16 {
+            let at = hl.wrapping_add(row * 20).wrapping_add(column);
+            crate::home::update_sprites::work_vblank_at_hl(gb, "CopyTileIDs", at, false).await;
+            let tile = source.next().copied().unwrap_or(0).wrapping_add(base);
+            write_tile(gb, at, tile);
+        }
+    }
+    gb.hram.auto_bg_transfer_enabled = 1;
 }
 
 /// `CopyTempPicToMonPic`: `wTempPic` (49 kafelków) do `vBackPic` (gracz) albo `vFrontPic` (przeciwnik), po 8

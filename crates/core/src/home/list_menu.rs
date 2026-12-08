@@ -159,7 +159,7 @@ const PRICEDITEMLISTMENU: u8 = 2;
 /// zerują — port czyta dwa razy na klatkę.
 ///
 /// # Uproszczenia
-/// Ceny w sklepie (`PRICEDITEMLISTMENU`: cena razy ilość, połowa przy sprzedaży) — etap R25 (zapis w konsoli).
+/// Ceny w sklepie (`PRICEDITEMLISTMENU`: cena razy ilość, połowa przy sprzedaży) — etap R26 (zapis w konsoli).
 ///
 /// # Errors
 /// Soft reset z `Joypad`.
@@ -167,7 +167,7 @@ pub async fn display_choose_quantity_menu(gb: &mut Gb) -> GameResult<bool> {
     use crate::home::print_num::LEADING_ZEROES;
     use crate::hw::PAD_UP;
     if gb.wram.list_menu_id == PRICEDITEMLISTMENU {
-        gb.port.log("[R25] ilość z ceną w sklepie — kolejny etap");
+        gb.port.log("[R26] ilość z ceną w sklepie — kolejny etap");
     }
     crate::home::text::text_box_border(gb, coord(15, 9), 1, 3);
     let mut text = gb.data.text.encode("×01").unwrap_or_default();
@@ -251,7 +251,7 @@ pub fn exit_list_menu(gb: &mut Gb) {
 pub async fn print_list_menu_entries(gb: &mut Gb) -> GameResult {
     clear_screen_area(gb, coord(5, 3), 9, 14);
     if gb.r8(W_PRINT_ITEM_PRICES) != 0 {
-        gb.port.log("[R25] ceny w menu listy (sklep) — kolejny etap");
+        gb.port.log("[R26] ceny w menu listy (sklep) — kolejny etap");
     }
     let scroll = gb.r8(W_LIST_SCROLL_OFFSET);
     let mut de = list_pointer(gb)

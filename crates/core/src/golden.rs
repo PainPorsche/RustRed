@@ -12,7 +12,8 @@
 //! # komentarz
 //! A 2, - 18 x 40          przyciski i liczba klatek; segmenty po przecinku; „x N” powtarza całą linię
 //! DOWN+B 16               kilka przycisków naraz
-//! poke wGrassRate 0       zapis do RAM w emulatorze (tylko przed `start`)
+//! poke wGrassRate 0       zapis do RAM w emulatorze (przed `start`); po `start walka` (ETAP R24) — zapis
+//!                         w emulatorze i w porcie na początku klatki (w VBlank, przy odczycie przycisków)
 //! zdarzenie EVENT_X       ustawienie flagi zdarzenia w emulatorze (tylko przed `start`)
 //! start                   początek nagrania: emulator czeka na `OverworldLoop` bez ruchu gracza
 //! start wlaczenie         nagranie od włączenia konsoli (od `Init`, bez stanu startowego); musi być pierwszym
@@ -208,8 +209,8 @@ impl Script {
                     commands.push(Command::StartPowerOn);
                 }
                 ["poke", target, value] => {
-                    if started {
-                        return err(line_no, "`poke` tylko przed `start`");
+                    if started && !commands.contains(&Command::StartBattle) {
+                        return err(line_no, "`poke` po `start` tylko w nagraniu `start walka`");
                     }
                     if !is_label(target) {
                         return err(line_no, format!("zła etykieta: {target}"));
@@ -298,6 +299,28 @@ impl Script {
     #[must_use]
     pub fn battle(&self) -> bool {
         self.commands.contains(&Command::StartBattle)
+    }
+
+    /// Zapisy `poke` nagrywanej części (po `start walka`, ETAP R24): numer klatki (wiersza trace'u), w której VBlank
+    /// je wykonuje, etykieta i bajt.
+    #[must_use]
+    pub fn recorded_pokes(&self) -> Vec<(usize, String, u8)> {
+        let mut pokes = Vec::new();
+        let mut started = false;
+        let mut frame: usize = 0;
+        for command in &self.commands {
+            match command {
+                Command::Start | Command::StartPowerOn | Command::StartBattle => started = true,
+                Command::Frames { count, .. } if started => {
+                    frame = frame.saturating_add(usize::try_from(*count).unwrap_or(0));
+                }
+                Command::Poke { target, value } if started => {
+                    pokes.push((frame.saturating_sub(1), target.clone(), *value));
+                }
+                _ => {}
+            }
+        }
+        pokes
     }
 
     /// Wejścia nagrywanej części (po `start`): stan przycisków na każdą klatkę.

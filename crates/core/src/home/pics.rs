@@ -123,7 +123,9 @@ pub async fn load_pic(gb: &mut Gb, pic: &MonPic, de: u16) {
                 .iter()
                 .any(|(name, ..)| *name == pic.name)
     } else {
-        uncompress_frames(gb, pic) != 0
+        // ETAP R24: tabela pomiaru (D66) pochodzi z dzikich walk — w walce z trenerem faza klatki jest inna, więc
+        // w testach czas z wyroczni `# pc`.
+        uncompress_frames(gb, pic) != 0 && gb.r8(crate::ram::W_IS_IN_BATTLE) != 2
     };
     // ETAP R22: odbity obrazek ze zmierzonym czasem (ekran statusu — inna faza klatki niż strona Pokédexu) w testach
     // także z wyroczni, gdy trace ma też stan kolumn w chwili VBlank (trace'y od `start walka`).
@@ -165,6 +167,37 @@ pub async fn load_pic(gb: &mut Gb, pic: &MonPic, de: u16) {
     if gb.wram.sprite_flipped != 0 {
         tiles.iter_mut().for_each(flip_tile);
     }
+    copy_video_data(gb, de, &tiles).await;
+}
+
+/// Przerwania `VBlank` w trakcie dekompresji obrazka trenera na początku walki (`_LoadTrainerPic`), z golden
+/// trace'ów `rywal_wygrana` i `trener_zmiana` (ETAP R24); po walce (`_ScrollTrainerPicAfterBattle`) emulator
+/// mierzy o 2 klatki więcej (inna faza muzyki). Obrazek spoza tabeli — 0.
+pub const TRAINER_UNCOMPRESS_FRAMES: &[(&str, u8)] = &[("Rival1Pic", 31), ("BugCatcherPic", 32)];
+
+/// Obrazek trenera 7 × 7 do VRAM od kafelka `de`: dekompresja (w testach czas z wyroczni `# pc`, w grze z
+/// [`TRAINER_UNCOMPRESS_FRAMES`]) i `CopyVideoData` 49 kafelków.
+///
+/// # Źródło asm
+/// `home/uncompress.asm` → `UncompressSpriteFromDE`; `home/pics.asm` → `LoadUncompressedSpriteData` z $77.
+///
+/// # Uproszczenia
+/// Jak [`load_mon_front_sprite`]: grafika z PNG (D24), czas dekompresji zmierzony.
+pub async fn load_trainer_pic_tiles(gb: &mut Gb, pic: &MonPic, de: u16) {
+    if gb.vblank_labels.is_some() {
+        while uncompress_oracle(gb) {
+            vblank_interrupt(gb).await;
+        }
+    } else if gb.io.lcd_on() {
+        let frames = TRAINER_UNCOMPRESS_FRAMES
+            .iter()
+            .find(|(name, _)| *name == pic.name)
+            .map_or(0, |(_, f)| *f);
+        for _ in 0..frames {
+            vblank_interrupt(gb).await;
+        }
+    }
+    let tiles = centered_pic(pic);
     copy_video_data(gb, de, &tiles).await;
 }
 

@@ -159,6 +159,8 @@ pub struct BattleData {
     pub effect_lists: EffectLists,
     /// Nazwy, flagi i ceny przedmiotów (ETAP R20).
     pub items: ItemData,
+    /// Drużyny, nazwy, obrazki, nagrody i AI trenerów (ETAP R24).
+    pub trainers: TrainerData,
 }
 
 /// Dane przedmiotów (ETAP R20): `ItemNames`, `KeyItemFlags`, `ItemPrices`.
@@ -399,6 +401,32 @@ pub struct MonPic {
     pub height: u8,
     /// Kafelki od lewej do prawej, z góry na dół.
     pub tiles: Vec<Tile>,
+}
+
+/// Dane trenerów (ETAP R24): `data/trainers/*.asm` i obrazki z `gfx/pics.asm`; indeks tablic = klasa − 1.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct TrainerData {
+    /// Drużyny wszystkich klas kolejno jak w ROM-ie (`YoungsterData`, `BugCatcherData`, …): każdy trener to bajty
+    /// `poziom, gatunek…, 0` albo `$FF, poziom, gatunek, …, 0`.
+    pub parties: Vec<u8>,
+    /// Początek danych klasy w [`TrainerData::parties`] (`TrainerDataPointers`).
+    pub party_offsets: Vec<usize>,
+    /// `TrainerNames`.
+    pub names: Vec<String>,
+    /// Obrazek klasy (`TrainerPicAndMoneyPointers`, nazwa = etykieta, np. `Rival1Pic`).
+    pub pics: Vec<MonPic>,
+    /// Podstawa nagrody klasy (`bcd3`, 3 bajty BCD).
+    pub base_money: Vec<[u8; 3]>,
+    /// `TrainerClassMoveChoiceModifications`: numery modyfikacji wyboru ruchu (bez końcowego 0).
+    pub move_choices: Vec<Vec<u8>>,
+    /// `TrainerAIPointers`: liczba użyć AI na Pokémona i nazwa procedury (`GenericAI`, `BrockAI`, …).
+    pub ai: Vec<(u8, String)>,
+    /// `LoneMoves`: (numer Pokémona, ruch).
+    pub lone_moves: Vec<[u8; 2]>,
+    /// `TeamMoves`: (klasa, ruch).
+    pub team_moves: Vec<[u8; 2]>,
+    /// `TrainerNamePointers`: nazwa do tekstu po walce albo `None` = `wTrainerName` (rywal, liderzy).
+    pub defeat_names: Vec<Option<String>>,
 }
 
 /// Wpis OAM (`dbsprite`): Y, X, kafelek, atrybuty.

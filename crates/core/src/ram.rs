@@ -328,6 +328,26 @@ pub const W_DAMAGE_MULTIPLIERS: u16 = 0xD05B;
 pub const W_LONE_ATTACK_NO: u16 = 0xD05C;
 /// `wGymLeaderNo` ($D05C).
 pub const W_GYM_LEADER_NO: u16 = 0xD05C;
+/// `wAmountMoneyWon` ($D079; 3 bajty BCD; ETAP R24).
+pub const W_AMOUNT_MONEY_WON: u16 = 0xD079;
+/// `wTrainerBaseMoney` ($D046; 2 bajty BCD; ETAP R24).
+pub const W_TRAINER_BASE_MONEY: u16 = 0xD046;
+/// `wTrainerName` ($D04A; 13 bajtów; ETAP R24).
+pub const W_TRAINER_NAME: u16 = 0xD04A;
+/// `wEndBattleWinTextPointer` ($D08C; ETAP R24).
+pub const W_END_BATTLE_WIN_TEXT_POINTER: u16 = 0xD08C;
+/// `wEndBattleLoseTextPointer` ($D08E; ETAP R24).
+pub const W_END_BATTLE_LOSE_TEXT_POINTER: u16 = 0xD08E;
+/// `wEndBattleTextRomBank` ($D092; ETAP R24).
+pub const W_END_BATTLE_TEXT_ROM_BANK: u16 = 0xD092;
+/// `wAIItem` ($CF05; ETAP R24).
+pub const W_AI_ITEM: u16 = 0xCF05;
+/// `wTypeEffectiveness` ($D11E; ETAP R24).
+pub const W_TYPE_EFFECTIVENESS: u16 = 0xD11E;
+/// `wEnemyMonOrTrainerClass` ($D713; ETAP R24).
+pub const W_ENEMY_MON_OR_TRAINER_CLASS: u16 = 0xD713;
+/// `wNPCNumScriptedSteps` ($CF0F; ETAP R24).
+pub const W_NPC_NUM_SCRIPTED_STEPS: u16 = 0xCF0F;
 /// `wTrainerNo` ($D05D).
 pub const W_TRAINER_NO: u16 = 0xD05D;
 /// `wCriticalHitOrOHKO` ($D05E).
@@ -993,6 +1013,16 @@ pub const LABELS: &[(&str, u16)] = &[
     ("wLoneAttackNo", W_LONE_ATTACK_NO),
     ("wGymLeaderNo", W_GYM_LEADER_NO),
     ("wTrainerNo", W_TRAINER_NO),
+    ("wAmountMoneyWon", W_AMOUNT_MONEY_WON),
+    ("wTrainerBaseMoney", W_TRAINER_BASE_MONEY),
+    ("wTrainerName", W_TRAINER_NAME),
+    ("wEndBattleWinTextPointer", W_END_BATTLE_WIN_TEXT_POINTER),
+    ("wEndBattleLoseTextPointer", W_END_BATTLE_LOSE_TEXT_POINTER),
+    ("wEndBattleTextRomBank", W_END_BATTLE_TEXT_ROM_BANK),
+    ("wAIItem", W_AI_ITEM),
+    ("wTypeEffectiveness", W_TYPE_EFFECTIVENESS),
+    ("wEnemyMonOrTrainerClass", W_ENEMY_MON_OR_TRAINER_CLASS),
+    ("wNPCNumScriptedSteps", W_NPC_NUM_SCRIPTED_STEPS),
     ("wCriticalHitOrOHKO", W_CRITICAL_HIT_OR_OHKO),
     ("wMoveMissed", W_MOVE_MISSED),
     ("wBattleStatusData", W_BATTLE_STATUS_DATA),

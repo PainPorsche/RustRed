@@ -1073,6 +1073,9 @@ pub struct Gb {
     /// Klatki z golden trace'u, w których VBlank przerwał pętlę `PrintLetterDelay` przed odczytem `hJoyInput`
     /// (ETAP R9b1); `None` = w grze pętla po VBlank zawsze czyta przyciski od nowa.
     pub joypad_interrupts: Option<Vec<usize>>,
+    /// Zapisy `poke` po `start walka` z golden trace'u (ETAP R24): wiersz trace'u, adres, bajt — VBlank tego wiersza
+    /// zapisuje bajt po zapisaniu wiersza, jak emulator przy przyciskach klatki; `None` w grze.
+    pub trace_pokes: Option<Vec<(usize, u16, u8)>>,
     /// Procedura, w której VBlank przerwał pracę, dla klatek golden trace'u (ETAP R9b1; `None` w grze).
     pub vblank_labels: Option<std::collections::HashMap<usize, (String, u16)>>,
     /// Rejestry BC i DE oraz przesunięcie PC od etykiety kodu przerwanego przez VBlank z wyroczni `# pc` (ETAP R11;
@@ -1535,6 +1538,7 @@ impl Gb {
             view_interrupts: None,
             stat_interrupts: None,
             joypad_interrupts: None,
+            trace_pokes: None,
             vblank_labels: None,
             vblank_regs: None,
             vblank_expected: None,
@@ -1561,7 +1565,18 @@ impl Gb {
         };
         let row = trace.columns.iter().map(|name| self.read_column(name)).collect();
         trace.rows.push(row);
+        let key = trace.rows.len().saturating_sub(1);
         self.trace = Some(trace);
+        let pokes: Vec<(u16, u8)> = self
+            .trace_pokes
+            .iter()
+            .flatten()
+            .filter(|(frame, ..)| *frame == key)
+            .map(|&(_, address, value)| (address, value))
+            .collect();
+        for (address, value) in pokes {
+            self.write_address(address, value);
+        }
     }
 
     /// Adres etykiety z opcjonalnym przesunięciem (`"wSpritePlayerStateData1+4"`); `None`, gdy etykiety nie ma
