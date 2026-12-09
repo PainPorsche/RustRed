@@ -1,16 +1,20 @@
 # RustRed — postęp i zasady pracy (przekazanie do nowej sesji)
 
-Stan na 2026-12-08 (po R24, wydanie v0.18.0 z R24; wcześniej v0.17.0 — R23, v0.16.0 — R22, v0.15.0 — R21, v0.14.0 — R20, v0.13.0 — R19, v0.12.0 — R18, v0.11.0 — R17, v0.10.0 — R16, v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13,
+Stan na 2026-12-09 (po R25, lokalnie, niewydany; v0.18.0 — R24; wcześniej v0.17.0 — R23, v0.16.0 — R22, v0.15.0 — R21, v0.14.0 — R20, v0.13.0 — R19, v0.12.0 — R18, v0.11.0 — R17, v0.10.0 — R16, v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13,
 v0.6.0 — R12, v0.5.0 — R11, v0.4.x — R9, R10, procesy D71 i D72). Plan kroków ze statusami: [PLAN.md](PLAN.md).
-Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered → 292 testy, 0 nieudanych; clippy
+Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered → 297 testów, 0 nieudanych; clippy
 (z cechami i bez), rustdoc, fmt, `cargo deny`, `cargo audit`, gitleaks bez uwag.
 
 ## Stan
 
+**ETAP R25 (trenerzy na mapie) jest UKOŃCZONY** bez podziału (D89): kod `4698eeb`, raport [etapy/ETAP-R25.md](etapy/ETAP-R25.md);
+nowe golden `trener_wzrok` (6882 klatki) i `trener_rozmowa` (10 904); ogólny skrypt trenerów dla 25 map, „Następny
+przeciwnik” w launcherze, poprawka `rDIV` w grze. Następny krok: **R26 — paczka, Pokédex, mama**.
+
 **ETAP R24 (walka z trenerem i rywal w laboratorium) jest UKOŃCZONY** z podziałem D88: kod `d9201a5`, raport
 [etapy/ETAP-R24.md](etapy/ETAP-R24.md); 292 testy, 60 golden (nowe `rywal_wygrana` 4625, `rywal_porazka` 5765,
 `trener_zmiana` 4588 klatek); D88 (R25 trenerzy na mapie i „Następny przeciwnik”, R26 paczka, R27 `.sav`, R28
-launcher; `poke` po `start walka`). Wydane jako v0.18.0. Następny krok: **R25 — trenerzy na mapie**.
+launcher; `poke` po `start walka`). Wydane jako v0.18.0.
 
 **ETAP R23 (torba z menu START) jest UKOŃCZONY** bez podziału: kod `ff12d8c`, raport
 [etapy/ETAP-R23.md](etapy/ETAP-R23.md); 282 testy, 57 golden (nowe `torba_start` 2426, `torba_witaminy` 1657,
@@ -110,7 +114,7 @@ Windows/Linux.
 | 12 | powiększenie domyślnie 3×, zmiana w Ustawieniach | ✅ | — |
 | 13 | nakładka debugowania F1 | ❌ brak | R28 |
 | 16 | Dzika walka przez `TryDoWildEncounter` | ✅ etykietka pod ekranem (`tools::force_wild_encounter`; tura do zwycięstwa — R9; statusy — R11; efekty jednoturowe — R12; wieloturowe — R13; kopiujące i nieposłuszeństwo — R14; Transform, Substitute — R15; nauka ruchu i ewolucja — R16) | — |
-| 17+ | „Następny przeciwnik” (trenerzy w lokacji) | ❌ brak | R25 |
+| 17+ | „Następny przeciwnik” (trenerzy w lokacji) | ✅ R25 (25 map z przeniesionym skryptem trenerów; reszta — komunikat) | R25 |
 | 18 | Następny dziki — trawy bieżącej mapy w kółko | ✅ etykietka pod ekranem (`tools::next_grass`) | — |
 | 19, E1–E9 | edytor save'ów | ❌ brak | R28 |
 | 21 | LOKACJE z wyszukiwarką i teleportem | ✅ (220 pozycji, PyRed 221 — niesprawdzone) | R28 (sprawdzenie) |
@@ -319,7 +323,16 @@ Pełna lista z uzasadnieniami: [DECYZJE.md](DECYZJE.md) (D1–D51) i [DECYZJE-ME
   (`BrockAI` … `LanceAI`, `AISwitchIfEnoughMons`), `LoneMoves`/`TeamMoves`, trener z `$FF` (poziom per Pokémon),
   zmiana Pokémona gracza po omdleniu obu Pokémonów, NO w pytaniu „Will … change #MON?”, ruchy wieloturowe, Transform
   i Substitute przeciwnika (trenerzy na mapie — R25). Muzyka trenerów pominięta.
-- Nieprzeniesione: skrypty map poza pokojem Reda, Pallet Town i laboratorium (R26: paczka, Pokédex, mama), trenerzy na mapie (R25: `CheckTrainerSight`, `TalkToTrainer`), dźwięk, rower, Surf, lot, czas pracy przy wyłączonym LCD.
+- R25: nowe miejsca VBlank (D89: `CheckForTilePairCollisions`, `DelayFrame` przed `halt`, `CanWalkOntoTile` po
+  `Random`, `BattleTransition_CopyTiles2`, `SlideTrainerPicOffScreen` w ostatnim wierszu, `TextBoxBorder` w „Go!”,
+  `_Divide`/`Multiply` w `CalcExperience`, `PrintLetterDelay` w HUD-zie, `ClearScreenArea` na końcu wiersza,
+  `SaveScreenTilesToBuffer1` w `LearnMove`) tylko w testach — w grze na mapach z trenerami krok bywa o klatkę krótszy
+  niż na GB. Trenerzy tylko na 25 mapach o prostym skrypcie; 43 mapy (sale, rywal na Route 22/24, Rocket Hideout,
+  Silph Co., Pokémon Mansion — skrypty z drzwiami) czekają na swoje skrypty. Muzyka spotkania trenera pominięta.
+  Bez trace'u: trener patrzący w górę/dół i z zasięgiem > 1 pola w pionie, trener na najwyższym polu (Y = $FC),
+  porażka z trenerem na mapie (`EndTrainerBattle` z `wIsInBattle` = $FF), Voltorby-przedmioty w Power Plant, walka
+  przy „Następny przeciwnik” w oknie launchera (sprawdzona testem bez wyroczni).
+- Nieprzeniesione: skrypty map poza pokojem Reda, Pallet Town, laboratorium i 25 mapami trenerów (R26: paczka, Pokédex, mama), dźwięk, rower, Surf, lot, czas pracy przy wyłączonym LCD.
 - Tylko wersja Red: `_RED` na stałe w parserze; wybór Red/Blue — zadanie dodatkowe RB (D62, z R9).
 - Tryb PAIN/PORSCHE, zapis/odczyt `.sav`, Walkthrough, nakładka F1, kolejka kroków, edytor save'ów, osobne okno —
   jeszcze nie ma (kroki 9, 11, 12).

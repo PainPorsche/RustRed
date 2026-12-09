@@ -6,6 +6,19 @@
 
 ### [Unreleased]
 
+#### Dodano
+- ETAP R25: trenerzy na mapie — trener, który zobaczy gracza, pokazuje wykrzyknik, podchodzi, mówi swój tekst
+  i zaczyna walkę; można też zagadać do niego (A). Po walce trener mówi tekst końca walki, zostaje zapamiętany jako
+  pokonany i przy kolejnej rozmowie odpowiada tekstem „po walce”, bez walki. Działa na 25 mapach, których skrypt to
+  same walki z trenerami (Viridian Forest, Route 3, 4, 6, Mt. Moon 1F i inne). W launcherze nowy przycisk
+  **„Następny przeciwnik”**: gracz staje przed kolejnym niepokonanym trenerem bieżącej lokacji, a gdy takich nie ma —
+  komunikat, bez teleportu poza mapę. Klatka w klatkę: dwa nowe golden trace'y. Opis:
+  [docs/etapy/ETAP-R25.md](docs/etapy/ETAP-R25.md).
+
+#### Poprawiono
+- Losowość w grze: pętla losowania obrażeń mogła się zawiesić, bo kolejne losowania w tej samej klatce czytały ten sam
+  licznik `rDIV` (D89).
+
 ### [0.18.0] - 2026-12-08
 
 #### Dodano
@@ -404,6 +417,19 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 ## Wersja ENG
 
 ### [Unreleased]
+
+#### Added
+- STAGE R25: trainers on the map — a trainer who spots you shows an exclamation mark, walks up, says their line and
+  starts the battle; you can also talk to them (A). After the battle the trainer says the end-of-battle line, is
+  remembered as defeated and, when you talk to them again, answers with the after-battle text without a battle. Works
+  on the 25 maps whose script is only trainer battles (Viridian Forest, Route 3, 4, 6, Mt. Moon 1F and more). New
+  launcher button **“Next opponent”**: puts you in front of the next undefeated trainer in the current location, and
+  when there is none — a message, no teleport off the map. Frame for frame: two new golden traces. Details (Polish):
+  [docs/etapy/ETAP-R25.md](docs/etapy/ETAP-R25.md).
+
+#### Fixed
+- In-game randomness: the damage roll loop could hang because consecutive rolls in the same frame read the same
+  `rDIV` counter (D89).
 
 ### [0.18.0] - 2026-12-08
 

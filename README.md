@@ -13,7 +13,7 @@ RustRed zastępuje projekt PyRed [Hardware] (Python), który służy tylko jako 
 
 ![RustRed — okno w trybie jasnym (PL)](assets/zrzut_pl.png)
 
-> **Stan: ETAP R24 — walka z trenerem i rywalem (v0.18.0).** „Odpal grę” włącza konsolę: ekran copyright, logo Game Freak, walka
+> **Stan: ETAP R25 — trenerzy na mapie (po v0.18.0).** „Odpal grę” włącza konsolę: ekran copyright, logo Game Freak, walka
 > Nidorino z Gengarem, ekran tytułowy i menu główne, a po NEW GAME — przemowa profesora Oaka, imiona, pokój Reda, Oak
 > prowadzący do laboratorium i wybór startera. Można chodzić po całym świecie (schody, drzwi, przejścia map, LOKACJE),
 > czytać tabliczki, rozmawiać z NPC, otwierać menu START i OPTION, a w trawie walczyć z dzikimi Pokémonami: uciec albo
@@ -32,7 +32,10 @@ RustRed zastępuje projekt PyRed [Hardware] (Python), który służy tylko jako 
 > (STATS) działa w walce i z menu START, a `POKéMON` z menu START zmienia kolejność drużyny (R22). Torba z menu START
 > (R23): leki poza walką, wyrzucanie przedmiotów, witaminy, Rare Candy z ewolucją i SOFTBOILED. Rywal w laboratorium
 > wyzywa do walki (R24): obrazek trenera, „X wants to fight!”, AI trenera, zmiana Pokémona przeciwnika z pytaniem
-> „Will … change #MON?”, nagroda, a po porażce z rywalem gra toczy się dalej; trenerzy na mapie to kolejny etap. Plan:
+> „Will … change #MON?”, nagroda, a po porażce z rywalem gra toczy się dalej. Trenerzy na mapie (R25, np. Viridian
+> Forest, Route 3): trener widzi gracza, wykrzyknik, podchodzi i wyzywa, można też zagadać (A), pokonany zostaje
+> w pamięci i odpowiada tekstem „po walce”; przycisk „Następny przeciwnik” stawia gracza przed kolejnym
+> niepokonanym trenerem w bieżącej lokacji. Plan:
 > [docs/PLAN.md](docs/PLAN.md).
 
 ### Funkcje
@@ -121,7 +124,7 @@ porównującymi pamięć z emulatorem klatka po klatce.
 | R22 | Ekran statusu (STATS) w walce i z menu START, menu drużyny z menu START (zamiana kolejności, ruchy pola) | ✅ 2026-12-06 (v0.16.0) |
 | R23 | Torba z menu START: USE / TOSS, leki, witaminy, Rare Candy z ewolucją, Softboiled | ✅ 2026-12-07 (v0.17.0) |
 | R24 | Walka z trenerem (drużyna, obrazek, AI, zmiana Pokémona, nagroda) i walka z rywalem w laboratorium | ✅ 2026-12-08 (v0.18.0) |
-| R25 | Trenerzy na mapie (`CheckTrainerSight`, rozmowa z trenerem); w launcherze „Następny przeciwnik” | planowany |
+| R25 | Trenerzy na mapie (`CheckTrainerSight`, rozmowa z trenerem); w launcherze „Następny przeciwnik” | ✅ 2026-12-09 |
 | R26 | Paczka z Viridian, Pokédex, leczenie u mamy | planowany |
 | R27 | Prawdziwe pliki `.sav`: Zapisz, Wczytaj, CONTINUE (walidacja); zapamiętywanie ustawień launchera | planowany |
 | R28 | Pełny launcher: kolejka kroków gry, Walkthrough, nakładka F1, edytor save'ów, osobne okno, jakość PAIN / BEST | planowany |
@@ -241,7 +244,7 @@ RustRed replaces the PyRed [Hardware] project (Python), which serves only as an 
 
 ![RustRed — window in dark mode (EN)](assets/zrzut_en.png)
 
-> **Status: stage R24 — trainer and rival battles (v0.18.0).** “Run game” powers on the console: copyright screen, Game Freak logo,
+> **Status: stage R25 — trainers on the map (after v0.18.0).** “Run game” powers on the console: copyright screen, Game Freak logo,
 > Nidorino vs Gengar fight, title screen and main menu, and after NEW GAME — Professor Oak's speech, names, Red's room,
 > Oak leading you to the lab and choosing a starter. You can walk around the whole world (stairs, doors, map
 > transitions, LOCATIONS), read signs, talk to NPCs, open the START menu and OPTION, and fight wild Pokémon in the
@@ -261,7 +264,10 @@ RustRed replaces the PyRed [Hardware] project (Python), which serves only as an 
 > reorders the party (R22). The bag from the START menu (R23): medicine outside battle, tossing items, vitamins, Rare
 > Candy with evolution and SOFTBOILED. The rival in the lab challenges you (R24): trainer picture, “X wants to
 > fight!”, trainer AI, the opponent switching Pokémon with the “Will … change #MON?” question, prize money, and after
-> losing to the rival the game goes on; trainers on the map are the next stage.
+> losing to the rival the game goes on. Trainers on the map (R25, e.g. Viridian Forest, Route 3): a trainer spots you,
+> an exclamation mark appears, they walk up and challenge you, or you can talk to them (A); a defeated trainer is
+> remembered and answers with the after-battle text; the “Next opponent” button puts you in front of the next
+> undefeated trainer in the current location.
 > Plan (Polish): [docs/PLAN.md](docs/PLAN.md).
 
 ### Features
@@ -350,7 +356,7 @@ compare memory with an emulator frame by frame.
 | R22 | Status screen (STATS) in battle and from the START menu, the party menu from the START menu (reordering, field moves) | ✅ 2026-12-06 (v0.16.0) |
 | R23 | Bag from the START menu: USE / TOSS, medicine, vitamins, Rare Candy with evolution, Softboiled | ✅ 2026-12-07 (v0.17.0) |
 | R24 | Trainer battles (party, picture, AI, switching Pokémon, prize money) and the rival battle in the lab | ✅ 2026-12-08 (v0.18.0) |
-| R25 | Trainers on the map (`CheckTrainerSight`, talking to trainers); “Next opponent” in the launcher | planned |
+| R25 | Trainers on the map (`CheckTrainerSight`, talking to trainers); “Next opponent” in the launcher | ✅ 2026-12-09 |
 | R26 | The Viridian parcel, Pokédex, healing at mom's | planned |
 | R27 | Real `.sav` files: Save, Load, CONTINUE (validated); remembered launcher settings | planned |
 | R28 | Full launcher: game-steps queue, Walkthrough, F1 overlay, save editor, separate window, PAIN / BEST quality | planned |

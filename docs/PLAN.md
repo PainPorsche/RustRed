@@ -150,9 +150,10 @@ kolejności z raportu po R3 (R4–R12); właściciel nie zatwierdził jej formal
     `TrainerBattleVictory` z nagrodą i tekstem po walce, brak ucieczki, Poké Ball zablokowany), walka z rywalem
     w laboratorium (`OaksLabRivalStartBattleScript` … `OaksLabPlayerWatchRivalExitScript`, porażka bez „blacked out”).
     — commit `d9201a5` + dokumentacja, raport [etapy/ETAP-R24.md](etapy/ETAP-R24.md).
-25. [ ] **R25 — Trenerzy na mapie** (D88: część dawnego R24). `CheckTrainerSight`, wykrzyknik i podejście trenera,
-    `TalkToTrainer`, teksty przed i po walce, flagi pokonanych trenerów; w launcherze **„Następny przeciwnik”** (nowy
-    przycisk: teleport przed kolejnego niepokonanego trenera, tylko w bieżącej lokacji).
+25. [x] **R25 — Trenerzy na mapie** (D88: część dawnego R24; D89). `CheckFightingMapTrainers` (wzrok trenera,
+    wykrzyknik, podejście `TrainerWalkUpToPlayer`), `TalkToTrainer`, teksty przed i po walce z nagłówków, flagi
+    pokonanych trenerów, `EndTrainerBattle`; ogólny skrypt dla 25 map z samymi krokami trenerów; w launcherze
+    **„Następny przeciwnik”**. — commit `4698eeb` + dokumentacja, raport [etapy/ETAP-R25.md](etapy/ETAP-R25.md).
 26. [ ] **R26 — Paczka, Pokédex, mama** (D68: R14; dawniej R8c; D83: było R21; D84: było R23; D86: było R24; D88: było R25). Viridian Mart, Pokédex od Oaka, leczenie u mamy (w oryginale
     po walce z rywalem i drodze przez trawę, D65).
 27. [ ] **R27 — Prawdziwe `.sav` (Zapisz, Wczytaj, CONTINUE)** (D68: R15; dawniej R11; D83: było R22; D84: było R24; D86: było R25; D88: było R26). **#2 Zapisz grę** i SAVE z menu START (`SaveMainData`,
