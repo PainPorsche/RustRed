@@ -13,7 +13,7 @@ RustRed zastępuje projekt PyRed [Hardware] (Python), który służy tylko jako 
 
 ![RustRed — okno w trybie jasnym (PL)](assets/zrzut_pl.png)
 
-> **Stan: ETAP R25 — trenerzy na mapie (po v0.18.0).** „Odpal grę” włącza konsolę: ekran copyright, logo Game Freak, walka
+> **Stan: ETAP R25 — trenerzy na mapie (v0.19.0).** „Odpal grę” włącza konsolę: ekran copyright, logo Game Freak, walka
 > Nidorino z Gengarem, ekran tytułowy i menu główne, a po NEW GAME — przemowa profesora Oaka, imiona, pokój Reda, Oak
 > prowadzący do laboratorium i wybór startera. Można chodzić po całym świecie (schody, drzwi, przejścia map, LOKACJE),
 > czytać tabliczki, rozmawiać z NPC, otwierać menu START i OPTION, a w trawie walczyć z dzikimi Pokémonami: uciec albo
@@ -124,7 +124,7 @@ porównującymi pamięć z emulatorem klatka po klatce.
 | R22 | Ekran statusu (STATS) w walce i z menu START, menu drużyny z menu START (zamiana kolejności, ruchy pola) | ✅ 2026-12-06 (v0.16.0) |
 | R23 | Torba z menu START: USE / TOSS, leki, witaminy, Rare Candy z ewolucją, Softboiled | ✅ 2026-12-07 (v0.17.0) |
 | R24 | Walka z trenerem (drużyna, obrazek, AI, zmiana Pokémona, nagroda) i walka z rywalem w laboratorium | ✅ 2026-12-08 (v0.18.0) |
-| R25 | Trenerzy na mapie (`CheckTrainerSight`, rozmowa z trenerem); w launcherze „Następny przeciwnik” | ✅ 2026-12-09 |
+| R25 | Trenerzy na mapie (`CheckTrainerSight`, rozmowa z trenerem); w launcherze „Następny przeciwnik” | ✅ 2026-12-09 (v0.19.0) |
 | R26 | Paczka z Viridian, Pokédex, leczenie u mamy | planowany |
 | R27 | Prawdziwe pliki `.sav`: Zapisz, Wczytaj, CONTINUE (walidacja); zapamiętywanie ustawień launchera | planowany |
 | R28 | Pełny launcher: kolejka kroków gry, Walkthrough, nakładka F1, edytor save'ów, osobne okno, jakość PAIN / BEST | planowany |
@@ -244,7 +244,7 @@ RustRed replaces the PyRed [Hardware] project (Python), which serves only as an 
 
 ![RustRed — window in dark mode (EN)](assets/zrzut_en.png)
 
-> **Status: stage R25 — trainers on the map (after v0.18.0).** “Run game” powers on the console: copyright screen, Game Freak logo,
+> **Status: stage R25 — trainers on the map (v0.19.0).** “Run game” powers on the console: copyright screen, Game Freak logo,
 > Nidorino vs Gengar fight, title screen and main menu, and after NEW GAME — Professor Oak's speech, names, Red's room,
 > Oak leading you to the lab and choosing a starter. You can walk around the whole world (stairs, doors, map
 > transitions, LOCATIONS), read signs, talk to NPCs, open the START menu and OPTION, and fight wild Pokémon in the
@@ -356,7 +356,7 @@ compare memory with an emulator frame by frame.
 | R22 | Status screen (STATS) in battle and from the START menu, the party menu from the START menu (reordering, field moves) | ✅ 2026-12-06 (v0.16.0) |
 | R23 | Bag from the START menu: USE / TOSS, medicine, vitamins, Rare Candy with evolution, Softboiled | ✅ 2026-12-07 (v0.17.0) |
 | R24 | Trainer battles (party, picture, AI, switching Pokémon, prize money) and the rival battle in the lab | ✅ 2026-12-08 (v0.18.0) |
-| R25 | Trainers on the map (`CheckTrainerSight`, talking to trainers); “Next opponent” in the launcher | ✅ 2026-12-09 |
+| R25 | Trainers on the map (`CheckTrainerSight`, talking to trainers); “Next opponent” in the launcher | ✅ 2026-12-09 (v0.19.0) |
 | R26 | The Viridian parcel, Pokédex, healing at mom's | planned |
 | R27 | Real `.sav` files: Save, Load, CONTINUE (validated); remembered launcher settings | planned |
 | R28 | Full launcher: game-steps queue, Walkthrough, F1 overlay, save editor, separate window, PAIN / BEST quality | planned |

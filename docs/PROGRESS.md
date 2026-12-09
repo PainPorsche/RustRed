@@ -1,6 +1,6 @@
 # RustRed — postęp i zasady pracy (przekazanie do nowej sesji)
 
-Stan na 2026-12-09 (po R25, lokalnie, niewydany; v0.18.0 — R24; wcześniej v0.17.0 — R23, v0.16.0 — R22, v0.15.0 — R21, v0.14.0 — R20, v0.13.0 — R19, v0.12.0 — R18, v0.11.0 — R17, v0.10.0 — R16, v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13,
+Stan na 2026-12-09 (po R25, wydanie v0.19.0 z R25; wcześniej v0.18.0 — R24; wcześniej v0.17.0 — R23, v0.16.0 — R22, v0.15.0 — R21, v0.14.0 — R20, v0.13.0 — R19, v0.12.0 — R18, v0.11.0 — R17, v0.10.0 — R16, v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13,
 v0.6.0 — R12, v0.5.0 — R11, v0.4.x — R9, R10, procesy D71 i D72). Plan kroków ze statusami: [PLAN.md](PLAN.md).
 Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered → 297 testów, 0 nieudanych; clippy
 (z cechami i bez), rustdoc, fmt, `cargo deny`, `cargo audit`, gitleaks bez uwag.
@@ -9,7 +9,7 @@ Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered
 
 **ETAP R25 (trenerzy na mapie) jest UKOŃCZONY** bez podziału (D89): kod `4698eeb`, raport [etapy/ETAP-R25.md](etapy/ETAP-R25.md);
 nowe golden `trener_wzrok` (6882 klatki) i `trener_rozmowa` (10 904); ogólny skrypt trenerów dla 25 map, „Następny
-przeciwnik” w launcherze, poprawka `rDIV` w grze. Następny krok: **R26 — paczka, Pokédex, mama**.
+przeciwnik” w launcherze, poprawka `rDIV` w grze. Wydane jako v0.19.0. Następny krok: **R26 — paczka, Pokédex, mama**.
 
 **ETAP R24 (walka z trenerem i rywal w laboratorium) jest UKOŃCZONY** z podziałem D88: kod `d9201a5`, raport
 [etapy/ETAP-R24.md](etapy/ETAP-R24.md); 292 testy, 60 golden (nowe `rywal_wygrana` 4625, `rywal_porazka` 5765,

@@ -6,6 +6,8 @@
 
 ### [Unreleased]
 
+### [0.19.0] - 2026-12-09
+
 #### Dodano
 - ETAP R25: trenerzy na mapie — trener, który zobaczy gracza, pokazuje wykrzyknik, podchodzi, mówi swój tekst
   i zaczyna walkę; można też zagadać do niego (A). Po walce trener mówi tekst końca walki, zostaje zapamiętany jako
@@ -18,6 +20,7 @@
 #### Poprawiono
 - Losowość w grze: pętla losowania obrażeń mogła się zawiesić, bo kolejne losowania w tej samej klatce czytały ten sam
   licznik `rDIV` (D89).
+- Narzędzie deweloperskie `rustred-golden`: `serde` 1.0.230 (wersja 1.0.229 wycofana z crates.io).
 
 ### [0.18.0] - 2026-12-08
 
@@ -418,6 +421,8 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 
 ### [Unreleased]
 
+### [0.19.0] - 2026-12-09
+
 #### Added
 - STAGE R25: trainers on the map — a trainer who spots you shows an exclamation mark, walks up, says their line and
   starts the battle; you can also talk to them (A). After the battle the trainer says the end-of-battle line, is
@@ -430,6 +435,7 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 #### Fixed
 - In-game randomness: the damage roll loop could hang because consecutive rolls in the same frame read the same
   `rDIV` counter (D89).
+- Developer tool `rustred-golden`: `serde` 1.0.230 (1.0.229 was yanked from crates.io).
 
 ### [0.18.0] - 2026-12-08
 
