@@ -338,9 +338,198 @@ pub fn read_special_moves(text: &str, consts: &Constants, file: &str) -> AsmResu
     Ok((lone_list, team_list))
 }
 
+/// Najwięcej nagłówków trenerów na jednej mapie.
+const MAX_MAP_TRAINERS: usize = 32;
+
+/// Kroki prostego skryptu mapy z trenerami (`<Mapa>_ScriptPointers`).
+const TRAINER_SCRIPT_STEPS: [&str; 3] = [
+    "CheckFightingMapTrainers",
+    "DisplayEnemyTrainerTextAndStartBattle",
+    "EndTrainerBattle",
+];
+
+/// Trenerzy mapy ze `scripts/<Mapa>.asm` (ETAP R25): tabela `…TrainerHeaders` (`def_trainers`, `trainer`, `db -1`),
+/// teksty `text_asm` wołające `TalkToTrainer` i — gdy skrypt mapy to sam `ExecuteCurMapScriptInTable` z trzema
+/// krokami trenerów — zmienna kroku `w<Mapa>CurScript`. `labels` — etykiety pliku ([`crate::texts::read_labels`]),
+/// `index` — numery tekstów; `None`, gdy plik nie ma tabeli trenerów.
+///
+/// # Errors
+/// Nieznana flaga albo tekst, za dużo trenerów, brak `db -1`.
+pub fn read_map_trainers<S: std::hash::BuildHasher>(
+    labels: &[crate::texts::Label],
+    map_label: &str,
+    consts: &Constants,
+    index: &std::collections::HashMap<String, u16, S>,
+    file: &str,
+) -> AsmResult<Option<rustred_core::data::MapTrainers>> {
+    use rustred_core::data::{MapTrainers, TrainerHeader};
+    let Some(start) = labels
+        .iter()
+        .position(|(name, _)| name.ends_with("TrainerHeaders"))
+    else {
+        return Ok(None);
+    };
+    let event_flags = rustred_core::mem::Gb::address_of("wEventFlags").unwrap_or(0xD747);
+    let text = |label: &String| {
+        index
+            .get(label.as_str())
+            .copied()
+            .ok_or_else(|| invalid(file, format!("brak tekstu {label}")))
+    };
+    let mut headers = Vec::new();
+    let mut header_labels: Vec<(String, u8)> = Vec::new();
+    let mut bit: i32 = 1;
+    let mut ended = false;
+    'labels: for (name, commands) in labels.iter().skip(start) {
+        if commands.first().is_some_and(|c| c.keyword == "trainer") {
+            let n = u8::try_from(headers.len()).map_err(|_| invalid(file, "za dużo trenerów"))?;
+            header_labels.push((name.clone(), n));
+        }
+        for command in commands {
+            match command.keyword.as_str() {
+                "def_trainers" => {
+                    bit = match command.args.first() {
+                        Some(arg) => consts.eval(arg).map_err(|e| e.in_file(file))?,
+                        None => 1,
+                    };
+                }
+                "trainer" => {
+                    let [event, range, before, end, after] = command.args.as_slice() else {
+                        return Err(invalid(file, "trainer: oczekiwano 5 argumentów"));
+                    };
+                    if headers.len() >= MAX_MAP_TRAINERS {
+                        return Err(invalid(file, "za dużo trenerów"));
+                    }
+                    let event = consts.eval(event).map_err(|e| e.in_file(file))?;
+                    if event.rem_euclid(8) != bit.rem_euclid(8) {
+                        return Err(invalid(file, format!("flaga trenera nie na bicie {bit}")));
+                    }
+                    let range = consts.eval(range).map_err(|e| e.in_file(file))?;
+                    let offset = u16::try_from(event.wrapping_sub(bit).div_euclid(8))
+                        .map_err(|_| invalid(file, "flaga trenera poza wEventFlags"))?;
+                    headers.push(TrainerHeader {
+                        flag_bit: u8::try_from(bit.rem_euclid(256)).unwrap_or(0),
+                        engage_distance: u8::try_from(range.wrapping_shl(4).rem_euclid(256)).unwrap_or(0),
+                        flag_byte: event_flags.wrapping_add(offset),
+                        before: text(before)?,
+                        after: text(after)?,
+                        end: text(end)?,
+                    });
+                    bit = bit.wrapping_add(1);
+                }
+                "db" if command.args.first().is_some_and(|a| a.trim() == "-1") => {
+                    ended = true;
+                    break 'labels;
+                }
+                _ => {}
+            }
+        }
+    }
+    if !ended {
+        return Err(invalid(file, "tabela trenerów bez db -1"));
+    }
+    let mut talk_texts = Vec::new();
+    for (name, commands) in labels {
+        let [asm, ld, call, ..] = commands.as_slice() else {
+            continue;
+        };
+        let header = ld
+            .args
+            .get(1)
+            .and_then(|h| header_labels.iter().find(|(l, _)| l == h));
+        if asm.keyword == "text_asm"
+            && ld.keyword == "ld"
+            && ld.args.first().is_some_and(|r| r == "hl")
+            && call.keyword == "call"
+            && call.args.first().is_some_and(|f| f == "TalkToTrainer")
+            && let (Some((_, n)), Some(text)) = (header, index.get(name.as_str()))
+        {
+            talk_texts.push((*text, *n));
+        }
+    }
+    Ok(Some(MapTrainers {
+        headers,
+        talk_texts,
+        script_var: simple_script_var(labels, map_label),
+    }))
+}
+
+/// Zmienna kroku `w…CurScript`, gdy `<Mapa>_Script` to dokładnie `EnableAutoTextBoxDrawing` +
+/// `ExecuteCurMapScriptInTable` z tablicą trzech kroków trenerów.
+fn simple_script_var(labels: &[crate::texts::Label], map_label: &str) -> Option<String> {
+    let find = |label: String| labels.iter().find(|(n, _)| *n == label).map(|(_, c)| c);
+    let script = find(format!("{map_label}_Script"))?;
+    let words: Vec<(&str, Vec<&str>)> = script
+        .iter()
+        .map(|c| (c.keyword.as_str(), c.args.iter().map(String::as_str).collect()))
+        .collect();
+    let [
+        ("call", enable),
+        ("ld", headers),
+        ("ld", pointers),
+        ("ld", load),
+        ("call", execute),
+        ("ld", store),
+        ("ret", _),
+    ] = words.as_slice()
+    else {
+        return None;
+    };
+    let var = load.get(1)?.strip_prefix('[')?.strip_suffix(']')?;
+    let table = format!("{map_label}_ScriptPointers");
+    if *enable != ["EnableAutoTextBoxDrawing"]
+        || headers.first() != Some(&"hl")
+        || !headers.get(1).is_some_and(|h| h.ends_with("TrainerHeaders"))
+        || *pointers != ["de", table.as_str()]
+        || *execute != ["ExecuteCurMapScriptInTable"]
+        || store.first() != Some(&format!("[{var}]").as_str())
+    {
+        return None;
+    }
+    let steps: Vec<&str> = find(table)?
+        .iter()
+        .filter(|c| c.keyword == "dw_const")
+        .filter_map(|c| c.args.first().map(String::as_str))
+        .collect();
+    (steps == TRAINER_SCRIPT_STEPS).then(|| var.to_owned())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn trenerzy_mapy_naglowki_rozmowa_i_skrypt() {
+        let mut consts = Constants::default();
+        consts
+            .read("\tconst_def\n\tconst_next $56A\n\tconst EVENT_A\n\tconst EVENT_B\n")
+            .unwrap();
+        let script = "Las_Script:\n\tcall EnableAutoTextBoxDrawing\n\tld hl, LasTrainerHeaders\n\
+            \tld de, Las_ScriptPointers\n\tld a, [wLasCurScript]\n\tcall ExecuteCurMapScriptInTable\n\
+            \tld [wLasCurScript], a\n\tret\n\nLas_ScriptPointers:\n\tdef_script_pointers\n\
+            \tdw_const CheckFightingMapTrainers, S0\n\tdw_const DisplayEnemyTrainerTextAndStartBattle, S1\n\
+            \tdw_const EndTrainerBattle, S2\n\nLasTrainerHeaders:\n\tdef_trainers 2\nLasTrainerHeader0:\n\
+            \ttrainer EVENT_A, 4, T1, T2, T3\nLasTrainerHeader1:\n\ttrainer EVENT_B, 1, T1, T2, T3\n\tdb -1\n\n\
+            Mlody:\n\ttext_asm\n\tld hl, LasTrainerHeader1\n\tcall TalkToTrainer\n\tjp TextScriptEnd\n";
+        let labels = crate::texts::read_labels(script);
+        let index: std::collections::HashMap<String, u16> = [("T1", 1), ("T2", 2), ("T3", 3), ("Mlody", 9)]
+            .map(|(n, i)| (n.to_owned(), i))
+            .into();
+        let t = read_map_trainers(&labels, "Las", &consts, &index, "x")
+            .unwrap()
+            .unwrap();
+        assert_eq!(t.headers.len(), 2);
+        let h = t.headers[1];
+        assert_eq!((h.flag_bit, h.engage_distance), (3, 0x10));
+        assert_eq!(h.flag_byte, 0xD747 + (0x56B - 3) / 8);
+        assert_eq!((h.before, h.end, h.after), (1, 2, 3));
+        assert_eq!(t.talk_texts, vec![(9, 1)]);
+        assert_eq!(t.script_var.as_deref(), Some("wLasCurScript"));
+        // Bez `db -1` — błąd; plik bez tabeli — `None`.
+        let bez_konca = crate::texts::read_labels("LasTrainerHeaders:\n\tdef_trainers 2\n");
+        assert!(read_map_trainers(&bez_konca, "Las", &consts, &index, "x").is_err());
+        assert_eq!(read_map_trainers(&[], "Las", &consts, &index, "x").unwrap(), None);
+    }
 
     #[test]
     fn nagroda_bcd() {
@@ -358,6 +547,8 @@ mod tests {
             let _ = read_ai(&text, &consts, "x");
             let _ = read_special_moves(&text, &consts, "x");
             let _ = read_name_pointers(&text, "x");
+            let labels = crate::texts::read_labels(&text);
+            let _ = read_map_trainers(&labels, "X", &consts, &std::collections::HashMap::new(), "x");
         }
     }
 }

@@ -97,6 +97,19 @@ pub fn save_screen_tiles_to_buffer1(gb: &mut Gb) {
     }
 }
 
+/// [`save_screen_tiles_to_buffer1`] z możliwym VBlank w środku `CopyData` (wyrocznia `# pc` ze źródłem HL w `wTileMap`;
+/// w grze bez; ETAP R25 — `LearnMove` po awansie).
+pub async fn save_screen_tiles_to_buffer1_split(gb: &mut Gb) {
+    let tiles = gb.wram.tile_map;
+    crate::home::update_sprites::copy_data_split_from(
+        gb,
+        Some(crate::home::text::W_TILE_MAP),
+        W_TILE_MAP_BACKUP,
+        &tiles,
+    )
+    .await;
+}
+
 /// Przywraca `wTileMap` z `wTileMapBackup` i włącza `hAutoBGTransferEnabled`.
 ///
 /// # Źródło asm

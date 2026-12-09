@@ -18,9 +18,19 @@ use crate::render::render;
 /// Trwa dokładnie jedną klatkę: ustawia `hVBlankOccurred = 1`, oddaje sterowanie, a po wznowieniu wykonuje
 /// [`vblank`] (które zeruje `hVBlankOccurred`) i wraca do kodu gry.
 ///
+/// W testach zgodności (ETAP R25): gdy VBlank tej klatki przyszedł w samym `DelayFrame`, przed `halt` (wyrocznia
+/// `# pc K: DelayFrame`) — praca przed wywołaniem skończyła się tuż po przerwaniu — czeka o klatkę dłużej.
+///
 /// # Uproszczenia
-/// Brak w części logicznej; czas pracy procesora w klatce nie jest modelowany (patrz [`crate::mem::DivModel`]).
+/// Brak w części logicznej; czas pracy procesora w klatce nie jest modelowany (patrz [`crate::mem::DivModel`]) —
+/// w grze bez dodatkowej klatki.
 pub async fn delay_frame(gb: &mut Gb) {
+    if crate::home::update_sprites::oracle(gb).is_some_and(|(label, _, regs)| {
+        label == "DelayFrame"
+            || (label == "DelayFrame.halt" && regs.is_some_and(|(_, _, offset)| offset == 0))
+    }) {
+        vblank_interrupt(gb).await;
+    }
     gb.hram.vblank_occurred = 1;
     yield_frame().await;
     vblank(gb);

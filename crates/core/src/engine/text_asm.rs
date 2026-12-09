@@ -22,11 +22,18 @@ use crate::mem::Gb;
 ///   `OaksLabRivalText` po starterze, `OaksLabRivalIllTakeThisOneText`, `OaksLabRivalReceivedMonText`
 ///   (z `sound_get_key_item`), `OaksLabRivalIllTakeYouOnText` — ETAP R8b; `OaksLabRivalSmellYouLaterText` — ETAP R24.
 ///
+/// - `scripts/<Mapa>.asm` → teksty trenerów `text_asm` + `ld hl, …TrainerHeaderN` + `call TalkToTrainer`
+///   ([`crate::home::trainers::talk_to_trainer`]) — ETAP R25.
+///
 /// Oba kończą się `jp TextScriptEnd` (koniec przetwarzania tekstu).
 ///
 /// # Errors
 /// Soft reset z `Joypad`.
 pub async fn run(gb: &mut Gb, index: u16) -> GameResult<bool> {
+    if let Some(header) = crate::home::trainers::talk_header(gb, index) {
+        Box::pin(crate::home::trainers::talk_to_trainer(gb, header)).await?;
+        return Ok(true);
+    }
     let name = gb
         .data
         .text

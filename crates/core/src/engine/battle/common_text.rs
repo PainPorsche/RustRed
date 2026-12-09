@@ -84,10 +84,17 @@ pub async fn print_send_out_mon_message(gb: &mut Gb) -> GameResult {
     };
     let src = far_text(gb, &[label, "_PlayerMon1Text"]);
     // `PrintText`: praca od ostatniego `DelayFrame` (zejście gracza, `LoadBattleMonFromParty`) przekracza klatkę —
-    // VBlank wypada w rysowaniu ramki (trace `dziki_ucieczka`).
+    // VBlank wypada w rysowaniu ramki (trace `dziki_ucieczka`); ETAP R25: w testach w miejscu z wyroczni `# pc`
+    // (`TextBoxBorder…`, HL = następny kafelek), inaczej po ramce.
     gb.wram.text_box_id = crate::hw::MESSAGE_BOX;
-    crate::home::text::text_box_border(gb, crate::home::text::coord(0, 12), 4, 18);
-    crate::home::update_sprites::work_vblank(gb, true).await;
+    let in_border = crate::home::update_sprites::oracle(gb)
+        .is_some_and(|(label, ..)| label == "TextBoxBorder" || label.starts_with("TextBoxBorder."));
+    if in_border {
+        crate::home::text::text_box_border_oracle(gb, crate::home::text::coord(0, 12), 4, 18).await;
+    } else {
+        crate::home::text::text_box_border(gb, crate::home::text::coord(0, 12), 4, 18);
+        crate::home::update_sprites::work_vblank(gb, true).await;
+    }
     crate::home::update_sprites::update_sprites_split(gb).await;
     crate::home::palettes::delay3(gb).await;
     crate::home::text::print_text_no_creating_text_box(gb, src).await

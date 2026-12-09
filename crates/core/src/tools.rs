@@ -295,6 +295,132 @@ pub fn next_grass(gb: &mut Gb) {
     }
 }
 
+/// Czy pole (`x`, `y`) mapy `map` jest przejezdne: lewy dolny kafelek pola 2×2 na liście kolizji tilesetu (jak
+/// `CheckTilePassable` dla kafelka (8, 9)).
+fn passable(data: &GameData, map: &MapData, x: u8, y: u8) -> bool {
+    if x >= map.width.saturating_mul(2) || y >= map.height.saturating_mul(2) {
+        return false;
+    }
+    let Some(tileset) = data.tileset(map.tileset) else {
+        return false;
+    };
+    map.blocks
+        .get(usize::from(y / 2) * usize::from(map.width) + usize::from(x / 2))
+        .and_then(|b| tileset.blocks.get(usize::from(*b)))
+        .and_then(|b| b.get(usize::from(y % 2 * 2 + 1) * 4 + usize::from(x % 2 * 2)))
+        .is_some_and(|tile| tileset.collision.contains(tile))
+}
+
+/// Pole przed trenerem i kierunek gracza (`PLAYER_DIR_*`, twarzą do trenera).
+pub type TrainerTarget = (u8, u8, u8);
+
+/// Pola przed niepokonanymi trenerami bieżącej mapy (ETAP R25, #17+ „Następny przeciwnik”): w kierunku, w którym
+/// trener patrzy (pole w jego zasięgu wzroku — trener zaczepia gracza od razu), a gdy tam nie da się stanąć —
+/// pierwsze przejezdne pole obok (w dół, w górę, w lewo, w prawo; wtedy rozmowa przez A). Kolejność nagłówków;
+/// pusto, gdy mapa nie ma przeniesionego skryptu trenerów.
+///
+/// # Uproszczenia
+/// Narzędzie hosta: pozycja trenera ze stanu sprite'a (`SPRITESTATEDATA2_MAPY/MAPX`), kierunek z bajtu ruchu 2
+/// (`wMapSpriteData`) albo `SPRITESTATEDATA1_FACINGDIRECTION`; pomijany trener bez sprite'a (`PICTUREID` = 0).
+#[must_use]
+pub fn trainer_targets(gb: &Gb) -> Vec<TrainerTarget> {
+    use crate::hw::{
+        PLAYER_DIR_DOWN, PLAYER_DIR_LEFT, PLAYER_DIR_RIGHT, PLAYER_DIR_UP, SPRITE_FACING_DOWN,
+        SPRITE_FACING_LEFT, SPRITE_FACING_UP,
+    };
+    let Some(map) = gb.data.map(gb.wram.cur_map) else {
+        return Vec::new();
+    };
+    let Some(trainers) = map.trainers.as_ref().filter(|t| t.script_var.is_some()) else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for header in &trainers.headers {
+        let byte = gb.r8(header.flag_byte.wrapping_add(u16::from(header.flag_bit >> 3)));
+        if byte & (1 << (header.flag_bit & 7)) != 0 {
+            continue; // pokonany
+        }
+        let offset = header.flag_bit.rotate_left(4);
+        if header.flag_bit == 0 || header.flag_bit > 15 || gb.wram.spr1(offset | sprite1::PICTURE_ID) == 0 {
+            continue;
+        }
+        let y = gb.wram.spr2(offset | sprite2::MAP_Y).wrapping_sub(4);
+        let x = gb.wram.spr2(offset | sprite2::MAP_X).wrapping_sub(4);
+        // (dx, dy, kierunek gracza) dla stron: dół, góra, lewo, prawo.
+        let sides = [
+            (0_i8, 1_i8, PLAYER_DIR_UP),
+            (0, -1, PLAYER_DIR_DOWN),
+            (-1, 0, PLAYER_DIR_RIGHT),
+            (1, 0, PLAYER_DIR_LEFT),
+        ];
+        // Kierunek stały z `wMapSpriteData` (bajt ruchu 2: DOWN/UP/LEFT/RIGHT), inaczej bieżący kierunek sprite'a.
+        let movement2 = gb
+            .wram
+            .map_sprite_data
+            .get(usize::from(header.flag_bit - 1) * 2)
+            .copied()
+            .unwrap_or(0);
+        let facing = match movement2 {
+            crate::hw::MOVE_DOWN => 0,
+            crate::hw::MOVE_UP => 1,
+            crate::hw::MOVE_LEFT => 2,
+            crate::hw::MOVE_RIGHT => 3,
+            _ => match gb.wram.spr1(offset | sprite1::FACING_DIRECTION) {
+                SPRITE_FACING_DOWN => 0,
+                SPRITE_FACING_UP => 1,
+                SPRITE_FACING_LEFT => 2,
+                _ => 3,
+            },
+        };
+        let order = std::iter::once(facing).chain((0..4).filter(|&s| s != facing));
+        let target = order.filter_map(|s| sides.get(s)).find_map(|&(dx, dy, dir)| {
+            let tx = x.checked_add_signed(dx)?;
+            let ty = y.checked_add_signed(dy)?;
+            passable(&gb.data, map, tx, ty).then_some((tx, ty, dir))
+        });
+        out.extend(target);
+    }
+    out
+}
+
+/// #17+ Następny przeciwnik: gracz staje przed kolejnym (po bieżącej pozycji, w kółko) niepokonanym trenerem
+/// bieżącej mapy, twarzą do niego; gdy takiego nie ma — tylko komunikat w konsoli, bez teleportu poza mapę.
+///
+/// # Uproszczenia
+/// Narzędzie hosta (`docs/DECYZJE-MENU.md` #17): [`place_player`] bez ściemniania, jak „Następny dziki”.
+pub fn next_trainer(gb: &mut Gb) {
+    let targets = trainer_targets(gb);
+    let Some(map) = gb.data.map(gb.wram.cur_map).map(|m| m.label.clone()) else {
+        return;
+    };
+    if targets.is_empty() {
+        gb.port.log("Na tej mapie nie ma już niepokonanych trenerów.");
+        return;
+    }
+    let here = (gb.wram.y_coord, gb.wram.x_coord);
+    let mut sorted = targets;
+    sorted.sort_by_key(|&(x, y, _)| (y, x));
+    let (x, y, dir) = sorted
+        .iter()
+        .copied()
+        .find(|&(x, y, _)| (y, x) > here)
+        .or_else(|| sorted.first().copied())
+        .unwrap_or((0, 0, 0));
+    if place_player(gb, &map, x, y).is_ok() {
+        let facing = match dir {
+            crate::hw::PLAYER_DIR_UP => crate::hw::SPRITE_FACING_UP,
+            crate::hw::PLAYER_DIR_LEFT => crate::hw::SPRITE_FACING_LEFT,
+            crate::hw::PLAYER_DIR_RIGHT => crate::hw::SPRITE_FACING_RIGHT,
+            _ => crate::hw::SPRITE_FACING_DOWN,
+        };
+        gb.wram.set_spr1(sprite1::FACING_DIRECTION, facing);
+        gb.wram.player_direction = dir;
+        gb.wram.player_moving_direction = dir;
+        gb.wram.player_last_stop_direction = dir;
+        gb.port.log(&format!("[TRENER] {map} ({x}, {y})"));
+    }
+}
+
 /// #16 Dzika walka: spotkanie z Pokémonem z losowego slotu (`WildMonEncounterSlotChances`) trawy — albo wody, gdy
 /// mapa nie ma trawy — bieżącej mapy; `false` z komunikatem, gdy mapa nie ma dzikich Pokémonów albo drużyna jest pusta.
 ///

@@ -1056,6 +1056,9 @@ pub struct Gb {
     pub trace: Option<Trace>,
     /// Wstrzykiwanie losowości z golden trace'u; `None` = losowość z modelu `rDIV`.
     pub random_script: Option<RandomScript>,
+    /// Klatka i liczba wywołań `Random_` w niej (ETAP R25): kolejne losowania w tej samej klatce czytają `rDIV`
+    /// później (pętle losowania do skutku, np. `RandomizeDamage`).
+    pub random_calls: (u64, u64),
     /// Klatka jest prawie wypełniona pracą procesora (po `CloseTextDisplay`: `LoadCurrentMapView` i `UpdateSprites`)
     /// — w grze kolejne `UpdateSprites` zaczyna się po VBlank ([`crate::home::update_sprites::update_sprites_split`], D57).
     /// Zeruje go każdy VBlank.
@@ -1532,6 +1535,7 @@ impl Gb {
             data,
             trace: None,
             random_script: None,
+            random_calls: (0, 0),
             frame_full: false,
             sprite_interrupts: None,
             update_sprites_calls: 0,
@@ -1595,6 +1599,7 @@ impl Gb {
             .or_else(|| {
                 crate::ram::LABELS
                     .iter()
+                    .chain(crate::ram::TRAINER_MAP_SCRIPT_VARS)
                     .find(|(n, _)| *n == name)
                     .map(|(_, a)| *a)
             })?;

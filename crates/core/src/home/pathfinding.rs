@@ -13,10 +13,7 @@ pub const W_NPC_MOVEMENT_DIRECTIONS2: u16 = 0xCC97;
 /// dopisywane).
 ///
 /// # Źródło asm
-/// `home/pathfinding.asm` → `MoveSprite` (`SetSpriteMovementBytesToFF`), `MoveSprite_` (bajt ruchu 1 = 0, kopia do
-/// `wNPCMovementDirections`, `wNPCNumScriptedSteps` = liczba bajtów z $FF, `set BIT_SCRIPTED_NPC_MOVEMENT`,
-/// `wOverrideSimulatedJoypadStatesMask = wSimulatedJoypadStatesEnd = 0`, `wJoyIgnore = $FF`,
-/// `wUnusedOverrideSimulatedJoypadStatesIndex = $FF`).
+/// `home/pathfinding.asm` → `MoveSprite` (`SetSpriteMovementBytesToFF`, dalej [`move_sprite_`]).
 ///
 /// # Zgodność ze sprzętem
 /// Same dane — kroki wykonuje `UpdateNPCSprite` w kolejnych klatkach.
@@ -25,6 +22,20 @@ pub const W_NPC_MOVEMENT_DIRECTIONS2: u16 = 0xCC97;
 /// Źródło (`de`: stała w ROM-ie albo `wNPCMovementDirections2`) podaje wywołujący jako listę ([`read_list`]).
 pub fn move_sprite(gb: &mut Gb, sprite: u8, list: &[u8]) {
     set_sprite_movement_bytes_to_ff(gb, sprite);
+    move_sprite_(gb, sprite, list);
+}
+
+/// [`move_sprite`] bez `SetSpriteMovementBytesToFF` (podejście trenera, ETAP R25).
+///
+/// # Źródło asm
+/// `home/pathfinding.asm` → `MoveSprite_` (bajt ruchu 1 = 0, kopia do `wNPCMovementDirections`,
+/// `wNPCNumScriptedSteps` = liczba bajtów z $FF, `set BIT_SCRIPTED_NPC_MOVEMENT`,
+/// `wOverrideSimulatedJoypadStatesMask = wSimulatedJoypadStatesEnd = 0`, `wJoyIgnore = $FF`,
+/// `wUnusedOverrideSimulatedJoypadStatesIndex = $FF`).
+///
+/// # Uproszczenia
+/// Jak [`move_sprite`].
+pub fn move_sprite_(gb: &mut Gb, sprite: u8, list: &[u8]) {
     gb.wram
         .set_spr2(sprite.wrapping_shl(4) | sprite2::MOVEMENT_BYTE1, 0);
     let mut count = 0_u8;

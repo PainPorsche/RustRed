@@ -726,6 +726,26 @@ fn trener_zmiana_pokemona_klatka_w_klatke() {
     );
 }
 
+/// Trener na mapie widzi gracza (ETAP R25): Viridian Forest, wykrzyknik, podejście, tekst, walka z BUG CATCHEREM,
+/// tekst po walce, flaga pokonanego trenera, ponowna rozmowa (A) — tekst „po walce” bez walki.
+#[test]
+fn trener_widzi_gracza_klatka_w_klatke() {
+    check(
+        include_str!("golden/trener_wzrok.wej"),
+        include_str!("golden/trener_wzrok.csv"),
+    );
+}
+
+/// Rozmowa z trenerem na mapie (ETAP R25): gracz staje nad BUG CATCHEREM poza jego wzrokiem, A — tekst przed
+/// walką, walka (NO w pytaniu o zmianę Pokémona), tekst po walce, flaga; ponowne A — tekst „po walce” bez walki.
+#[test]
+fn trener_rozmowa_klatka_w_klatke() {
+    check(
+        include_str!("golden/trener_rozmowa.wej"),
+        include_str!("golden/trener_rozmowa.csv"),
+    );
+}
+
 /// Łapanie (ETAP R21): Ultra, Great i Poké Ball nieudane (2 i 3 potrząśnięcia), Poké Ball łapie RATTATĘ — strona
 /// Pokédexu, NO na przezwisko, drugi Pokémon w drużynie, koniec walki.
 #[test]
@@ -1125,6 +1145,80 @@ fn porsche_a_pomija_animacje_i_pasek_bez_zmiany_pamieci() {
 }
 
 /// Stan ze `start walka` trace'u `dziki_ucieczka` bez wyroczni (gra jak w launcherze) i prośba #16 „Dzika walka”.
+/// #17+ Następny przeciwnik (ETAP R25): w Viridian Forest gracz staje przed kolejnym niepokonanym trenerem
+/// (w kółko, po pozycji), trener go zaczepia i zaczyna się walka; po pokonaniu wszystkich — komunikat, bez teleportu.
+#[test]
+fn narzedzia_nastepny_przeciwnik() {
+    use rustred_core::port::HostRequest;
+    let Some(data) = game_data() else { return };
+    let golden = TraceFile::parse(include_str!("golden/trener_wzrok.csv")).unwrap();
+    let start = |data: &Rc<GameData>, port: &Rc<HostPort>| {
+        let mut gb = Gb::after_init(port.clone(), data.clone(), DivModel::default());
+        let map = data.map(golden.state("wCurMap").unwrap()).unwrap().label.clone();
+        place_player(
+            &mut gb,
+            &map,
+            golden.state("wXCoord").unwrap(),
+            golden.state("wYCoord").unwrap(),
+        )
+        .unwrap();
+        for (name, value) in &golden.start_state {
+            gb.write_symbol(name, *value);
+        }
+        apply_start_memory(&mut gb, &golden);
+        gb
+    };
+    let data = Rc::new(data);
+    let port = Rc::new(HostPort::new());
+    let mut gb = start(&data, &port);
+    // Cele: przed trenerami (30,33), (30,19) i (2,18) — wszyscy patrzą w lewo.
+    let mut targets = rustred_core::tools::trainer_targets(&gb);
+    targets.sort_unstable();
+    assert_eq!(targets, vec![(1, 18, 1), (29, 19, 1), (29, 33, 1)]);
+    let mut task = Task::new(overworld_loop(&mut gb));
+    assert_eq!(task.step(), Step::Running);
+    port.request(HostRequest::NextTrainer);
+    // A co 40 klatek zamyka tekst trenera.
+    for i in 0..1500 {
+        port.set_exact(if i % 40 < 2 { rustred_core::hw::PAD_A } else { 0 });
+        assert_eq!(task.step(), Step::Running);
+    }
+    drop(task);
+    // Po (16, 47) nie ma celu dalej — pierwszy w kolejności (1, 18); trener (2, 18) zaczepia i zaczyna walkę.
+    assert_eq!((gb.wram.x_coord, gb.wram.y_coord), (1, 18));
+    assert_eq!(gb.read_symbol("wIsInBattle"), Some(2));
+    assert_eq!(gb.read_symbol("wTrainerNo"), Some(3));
+    // Wszyscy pokonani: komunikat, gracz zostaje.
+    let port = Rc::new(HostPort::new());
+    let mut gb = start(&data, &port);
+    let forest = data
+        .map_by_label("ViridianForest")
+        .unwrap()
+        .trainers
+        .clone()
+        .unwrap();
+    for h in &forest.headers {
+        let at = h.flag_byte + u16::from(h.flag_bit >> 3);
+        let value = gb.read_address(at).unwrap();
+        gb.write_address(at, value | 1 << (h.flag_bit & 7));
+    }
+    assert_eq!(rustred_core::tools::trainer_targets(&gb), Vec::new());
+    let mut task = Task::new(overworld_loop(&mut gb));
+    assert_eq!(task.step(), Step::Running);
+    port.request(HostRequest::NextTrainer);
+    for _ in 0..30 {
+        assert_eq!(task.step(), Step::Running);
+    }
+    drop(task);
+    assert_eq!((gb.wram.x_coord, gb.wram.y_coord), (16, 47));
+    assert!(
+        port.take_messages()
+            .iter()
+            .any(|m| m.contains("nie ma już niepokonanych trenerów")),
+        "brak komunikatu"
+    );
+}
+
 fn dzika_walka_bez_wyroczni(data: GameData) -> (Rc<HostPort>, Gb) {
     use rustred_core::port::HostRequest;
     let golden = TraceFile::parse(include_str!("golden/dziki_ucieczka.csv")).unwrap();

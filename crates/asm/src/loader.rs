@@ -213,6 +213,7 @@ const TEXT_DIRS: &[&str] = &["text", "data/text", "scripts", "engine/events/hidd
 /// # Errors
 /// Błąd odczytu albo parsowania z nazwą pliku. Teksty, których nie da się zakodować, nie są błędem —
 /// trafiają do danych jako [`rustred_core::data::TextBody::Unsupported`].
+#[allow(clippy::too_many_lines)] // jedna pętla po mapach: teksty, tabliczki, obiekty, trenerzy
 pub fn load_text_data(
     dir: &PokeredDir,
     consts: &Constants,
@@ -284,6 +285,14 @@ pub fn load_text_data(
         object_consts.push((map.id, crate::objects::read_object_consts(&objects_text)));
         map.signs = signs(&bg, &pointers);
         map.texts = map_texts(&pointers, &index);
+        // ETAP R25: trenerzy mapy (nagłówki, rozmowa, prosty skrypt).
+        map.trainers = crate::trainers::read_map_trainers(
+            &crate::texts::read_labels(&script),
+            &map.label,
+            consts,
+            &index,
+            &script_file,
+        )?;
         map.hidden_events = hidden
             .get(&map.const_name)
             .map_or_else(Vec::new, |raw| hidden_events(raw, &predef, &predef_ids, &banks));

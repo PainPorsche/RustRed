@@ -817,6 +817,39 @@ pub struct MapData {
     pub hidden_events: Vec<HiddenEvent>,
     /// NPC, trenerzy i przedmioty (`object_event`) w kolejności z pliku (ETAP R6).
     pub objects: Vec<ObjectEvent>,
+    /// Trenerzy mapy (`<Mapa>TrainerHeaders` w `scripts/<Mapa>.asm`, ETAP R25); `None` — mapa bez trenerów.
+    pub trainers: Option<MapTrainers>,
+}
+
+/// Nagłówek trenera (makro `trainer` z `macros/scripts/maps.asm`) z numerami tekstów zamiast wskaźników.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TrainerHeader {
+    /// Bit flagi (`db CURRENT_TRAINER_BIT`; to też numer sprite'a trenera — `wSpriteIndex`).
+    pub flag_bit: u8,
+    /// Zasięg wzroku w pikselach (`db \2 << 4`).
+    pub engage_distance: u8,
+    /// Adres bajtu flag (`dw wEventFlags + (EVENT − CURRENT_TRAINER_BIT) / 8`).
+    pub flag_byte: u16,
+    /// Tekst przed walką (`TextBeforeBattle`, numer w [`TextData::bodies`]).
+    pub before: u16,
+    /// Tekst po walce przy ponownej rozmowie (`TextAfterBattle`).
+    pub after: u16,
+    /// Tekst końca walki (`TextEndBattle`, wygrana i porażka).
+    pub end: u16,
+}
+
+/// Trenerzy mapy: nagłówki, teksty `text_asm` z `TalkToTrainer` i skrypt mapy (ETAP R25).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct MapTrainers {
+    /// Nagłówki w kolejności z pliku (koniec listy `db -1`).
+    pub headers: Vec<TrainerHeader>,
+    /// Teksty rozmowy z trenerem: (numer tekstu z `text_asm` + `ld hl, …TrainerHeaderN` + `call TalkToTrainer`,
+    /// indeks nagłówka).
+    pub talk_texts: Vec<(u16, u8)>,
+    /// Zmienna kroku skryptu (`w<Mapa>CurScript`), gdy skrypt mapy to tylko `ExecuteCurMapScriptInTable` z trzema
+    /// krokami `CheckFightingMapTrainers`, `DisplayEnemyTrainerTextAndStartBattle`, `EndTrainerBattle`; `None` —
+    /// skrypt z dodatkowymi krokami (liderzy, rywal, drzwi), jeszcze nieprzeniesiony.
+    pub script_var: Option<String>,
 }
 
 /// Kierunek połączenia map.

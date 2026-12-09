@@ -802,10 +802,11 @@ impl Okno {
                 if kontrolki::etykietka_z_ikona(ui, p, Some(ikona), napis, Czcionka::Tekst, false).clicked() {
                     w.pauza.store(!pauza, Ordering::Relaxed);
                 }
-                // #16 i #18 (`docs/DECYZJE-MENU.md`): prośba wykonywana przez grę, gdy gracz stoi na mapie.
+                // #16, #18 i #17+ (`docs/DECYZJE-MENU.md`): prośba wykonywana przez grę, gdy gracz stoi na mapie.
                 for (napis, prosba) in [
                     (t.dzika_walka, HostRequest::WildBattle),
                     (t.nastepny_dziki, HostRequest::NextGrass),
+                    (t.nastepny_przeciwnik, HostRequest::NextTrainer),
                 ] {
                     if kontrolki::etykietka(ui, p, napis, Czcionka::Tekst, false).clicked()
                         && let Ok(mut p) = w.prosba.lock()

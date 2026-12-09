@@ -308,6 +308,13 @@ const BATTLE_COLUMNS: &[&str] = &[
     "#wAmountMoneyWon:3",
     "wOaksLabCurScript",
     "#wEventFlags:320",
+    // ETAP R25: trenerzy na mapie — krok skryptu mapy, nagłówek i zaczepiający trener.
+    "wViridianForestCurScript",
+    "wCurMapScript",
+    "wTrainerHeaderFlagBit",
+    "wEngagedTrainerClass",
+    "wEngagedTrainerSet",
+    "wSpriteIndex",
 ];
 
 /// Bajty nagłówków połączeń porównywane w każdej klatce (bez `…ConnectionStripSrc` — adres ROM, którego port nie ma).
@@ -751,6 +758,20 @@ fn add_vblank_labels(
     // `PrintStatusAilment`) idą na początek, żeby wskazać kod.
     labels.sort_unstable_by_key(|&(b, a, name)| (b, a, !name.ends_with("End"), name));
     let mut keys: Vec<usize> = trace.sprite_interrupts.iter().map(|e| e.0).collect();
+    // ETAP R25: VBlank w `DelayFrame` przed `halt` (praca skończyła się tuż po przerwaniu) — `DelayFrame` czeka
+    // na następny VBlank; port w testach dokłada wtedy klatkę.
+    if let (Ok(delay), Ok(halt)) = (
+        resolve(symbols, "DelayFrame"),
+        resolve(symbols, "DelayFrame.halt"),
+    ) {
+        keys.extend(
+            pcs.iter()
+                .enumerate()
+                .filter(|(_, (_, pc, ..))| (delay..=halt).contains(pc))
+                .map(|(key, _)| key),
+        );
+        keys.sort_unstable();
+    }
     keys.dedup();
     for key in keys {
         let Some(&(bank, pc, hl, bc, de)) = pcs.get(key) else {

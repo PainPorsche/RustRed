@@ -387,7 +387,11 @@ fn adresy_zmiennych_zgadzaja_sie_z_pokered_sym() {
             .unwrap_or_else(|| panic!("{} nie ma w pokered.sym ani w hardware.inc", symbol.name));
         assert_eq!(address, i32::from(symbol.address), "{}", symbol.name);
     }
-    for (name, address) in rustred_core::mem::ALIASES.iter().chain(rustred_core::ram::LABELS) {
+    for (name, address) in rustred_core::mem::ALIASES
+        .iter()
+        .chain(rustred_core::ram::LABELS)
+        .chain(rustred_core::ram::TRAINER_MAP_SCRIPT_VARS)
+    {
         assert_eq!(sym.get(*name).map(|s| s.address), Some(*address), "{name}");
     }
 }
@@ -887,5 +891,54 @@ fn dane_trenerow_z_pokered() {
             c("BLIZZARD")
         ),
         (0xB0, 0x99, 0x8F, 0x48, 0x7E, 0x3B)
+    );
+}
+
+/// ETAP R25: trenerzy map ze `scripts/*.asm` — Viridian Forest i liczba map z prostym skryptem trenerów.
+#[test]
+fn trenerzy_map_z_pokered() {
+    let Some(dir) = pokered() else { return };
+    let consts = rustred_asm::loader::load_constants(&dir).unwrap();
+    let data = load_game_data(&dir).unwrap();
+    let forest = data.map_by_label("ViridianForest").unwrap();
+    let t = forest.trainers.as_ref().unwrap();
+    assert_eq!(t.script_var.as_deref(), Some("wViridianForestCurScript"));
+    assert_eq!(t.headers.len(), 3);
+    let event = u16::try_from(consts.require("EVENT_BEAT_VIRIDIAN_FOREST_TRAINER_0").unwrap()).unwrap();
+    let h = t.headers[0];
+    assert_eq!((h.flag_bit, h.engage_distance), (2, 0x40));
+    assert_eq!(h.flag_byte, 0xD747 + (event - 2) / 8);
+    assert_eq!(t.headers[2].engage_distance, 0x10);
+    let name = |i: u16| data.text.names[usize::from(i)].clone();
+    assert_eq!(name(h.before), "ViridianForestYoungster2BattleText");
+    assert_eq!(name(h.end), "ViridianForestYoungster2EndBattleText");
+    assert_eq!(name(h.after), "ViridianForestYoungster2AfterBattleText");
+    let talk: Vec<(String, u8)> = t.talk_texts.iter().map(|&(i, n)| (name(i), n)).collect();
+    assert_eq!(talk[0], ("ViridianForestYoungster2Text".to_owned(), 0));
+    assert_eq!(talk.len(), 3);
+    // Mapy z trenerami: 68, w tym 25 z samym `ExecuteCurMapScriptInTable` i trzema krokami trenerów.
+    let with_trainers: Vec<_> = data.maps.iter().filter_map(|m| m.trainers.as_ref()).collect();
+    assert_eq!(with_trainers.len(), 68);
+    assert_eq!(
+        with_trainers.iter().filter(|t| t.script_var.is_some()).count(),
+        25
+    );
+    assert!(
+        data.map_by_label("Route3")
+            .unwrap()
+            .trainers
+            .as_ref()
+            .unwrap()
+            .script_var
+            .is_some()
+    );
+    assert!(
+        data.map_by_label("PewterGym")
+            .unwrap()
+            .trainers
+            .as_ref()
+            .unwrap()
+            .script_var
+            .is_none()
     );
 }

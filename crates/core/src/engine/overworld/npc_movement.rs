@@ -74,6 +74,25 @@ pub async fn update_non_player_sprite_split(gb: &mut Gb, image_base: u8, vblank_
     }
 }
 
+/// [`update_non_player_sprite`] z VBlank już po `Random` w `.randomMovement`, przed `TryWalking` (ETAP R25:
+/// wyrocznia `# pc` w `CanWalkOntoTile` — trener po podejściu stoi i losuje kierunek).
+pub async fn update_non_player_sprite_split_after_random(gb: &mut Gb, image_base: u8) {
+    gb.hram.tile_player_standing_on = image_base.wrapping_sub(1).rotate_left(4);
+    if gb.hram.current_sprite_offset == gb.wram.npc_movement_script_sprite_offset {
+        do_scripted_npc_movement(gb);
+        return;
+    }
+    if let Some(step) = update_npc_sprite_prelude(gb) {
+        if step.scripted.is_none() {
+            let r = random(gb, false);
+            crate::home::vblank::vblank_interrupt(gb).await;
+            update_npc_sprite_finish_with(gb, step.hl, r);
+        } else {
+            update_npc_sprite_finish(gb, step);
+        }
+    }
+}
+
 /// NPC idzie razem z graczem według `wNPCMovementDirections2`: 2 piksele na wywołanie, 8 wywołań na krok.
 ///
 /// # Źródło asm
@@ -263,11 +282,16 @@ pub fn update_npc_sprite_prelude(gb: &mut Gb) -> Option<NpcStep> {
 /// `UpdateNPCSprite` od `call Random` (flaga C = 0 po `add hl, de`) w `.randomMovement` do `TryWalking`.
 #[allow(clippy::many_single_char_names)] // b/c/d/e/hl — rejestry z asm
 pub fn update_npc_sprite_finish(gb: &mut Gb, step: NpcStep) {
-    let hl = step.hl;
     let r = match step.scripted {
         Some(value) => value,
         None => random(gb, false),
     };
+    update_npc_sprite_finish_with(gb, step.hl, r);
+}
+
+/// `UpdateNPCSprite.determineDirection` z gotowym `r` (wynik `Random` albo kierunek ruchu skryptowego).
+#[allow(clippy::many_single_char_names)] // b/c/d/e/hl — rejestry z asm
+fn update_npc_sprite_finish_with(gb: &mut Gb, hl: u16, r: u8) {
     let movement2 = gb.wram.cur_sprite_movement2;
     let direction = match movement2 {
         MOVE_DOWN => Dir::Down,

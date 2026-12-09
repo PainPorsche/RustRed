@@ -346,6 +346,7 @@ pub fn load_maps(dir: &PokeredDir, consts: &Constants) -> AsmResult<Vec<MapData>
             signs: Vec::new(),
             hidden_events: Vec::new(),
             objects: Vec::new(),
+            trainers: None,
         });
     }
     Ok(maps)

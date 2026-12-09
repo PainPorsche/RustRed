@@ -65,6 +65,8 @@ pub enum HostRequest {
     WildBattle,
     /// #18 Następny dziki: gracz na kolejne pole trawy bieżącej mapy (w kółko).
     NextGrass,
+    /// #17+ Następny przeciwnik (ETAP R25): gracz przed kolejnym niepokonanym trenerem bieżącej mapy.
+    NextTrainer,
 }
 
 /// Przyspieszacze trybu PORSCHE (`docs/DECYZJE-MENU.md`, D82). Domyślnie wszystkie wyłączone — zachowanie 1:1 z GB

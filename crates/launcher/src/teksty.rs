@@ -28,6 +28,8 @@ pub struct Teksty {
     pub dzika_walka: &'static str,
     /// #18 Następny dziki (kolejne pole trawy bieżącej mapy).
     pub nastepny_dziki: &'static str,
+    /// #17+ Następny przeciwnik (kolejny niepokonany trener bieżącej mapy, ETAP R25).
+    pub nastepny_przeciwnik: &'static str,
     /// Etykietka otwierająca Ustawienia.
     pub ustawienia: &'static str,
     /// Tytuł okna Ustawień.
@@ -138,6 +140,7 @@ const PL: Teksty = Teksty {
     graj_dalej: "Graj dalej",
     dzika_walka: "Dzika walka",
     nastepny_dziki: "Następny dziki",
+    nastepny_przeciwnik: "Następny przeciwnik",
     ustawienia: "Ustawienia",
     ustawienia_tytul: "Ustawienia",
     o_projekcie: "O projekcie",
@@ -205,6 +208,7 @@ const EN: Teksty = Teksty {
     graj_dalej: "Continue",
     dzika_walka: "Wild battle",
     nastepny_dziki: "Next wild",
+    nastepny_przeciwnik: "Next opponent",
     ustawienia: "Settings",
     ustawienia_tytul: "Settings",
     o_projekcie: "About",

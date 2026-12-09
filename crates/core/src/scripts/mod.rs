@@ -29,21 +29,31 @@ pub fn text_id(gb: &Gb, label: &str) -> u8 {
 /// # Źródło asm
 /// `home/overworld.asm` → `RunMapScript` (`SwitchToMapRomBank`, `jp hl` do `wCurMapScriptPtr`).
 ///
+/// Mapy, których skrypt to sam `ExecuteCurMapScriptInTable` z trzema krokami trenerów (Viridian Forest, Route 3…;
+/// ETAP R25), wykonują [`crate::home::trainers::trainer_map_script`].
+///
 /// # Uproszczenia
 /// Skrypty pozostałych map (oraz `TryPushingBoulder`) — kolejne etapy.
 ///
 /// # Errors
 /// [`crate::exec::Interrupt::SoftReset`] (teksty w skryptach).
 pub async fn run_cur_map_script(gb: &mut Gb) -> GameResult {
-    let label = gb
-        .data
-        .map(gb.wram.cur_map)
-        .map_or_else(String::new, |m| m.label.clone());
+    let (label, trainer_script) = gb.data.map(gb.wram.cur_map).map_or_else(
+        || (String::new(), None),
+        |m| {
+            let var = m.trainers.as_ref().and_then(|t| t.script_var.clone());
+            (m.label.clone(), var)
+        },
+    );
     match label.as_str() {
         "RedsHouse2F" => reds_house_2f::reds_house_2f_script(gb),
         "PalletTown" => Box::pin(pallet_town::pallet_town_script(gb)).await?,
         "OaksLab" => Box::pin(oaks_lab::oaks_lab_script(gb)).await?,
-        _ => {}
+        _ => {
+            if let Some(var) = trainer_script {
+                Box::pin(crate::home::trainers::trainer_map_script(gb, &var)).await?;
+            }
+        }
     }
     Ok(())
 }

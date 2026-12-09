@@ -809,6 +809,26 @@ pub const W_BOX_MONS: u16 = 0xDA96;
 pub const W_BOX_MON_OT: u16 = 0xDD2A;
 /// `wBoxMonNicks` ($DE06; ETAP R21).
 pub const W_BOX_MON_NICKS: u16 = 0xDE06;
+/// `wTrainerHeaderPtr` ($DA30; ETAP R25; 2 bajty, starszy pierwszy).
+pub const W_TRAINER_HEADER_PTR: u16 = 0xDA30;
+/// `wTrainerHeaderFlagBit` ($CC55; ETAP R25).
+pub const W_TRAINER_HEADER_FLAG_BIT: u16 = 0xCC55;
+/// `wTrainerSpriteOffset` ($CD3D; ETAP R25).
+pub const W_TRAINER_SPRITE_OFFSET: u16 = 0xCD3D;
+/// `wTrainerEngageDistance` ($CD3E; ETAP R25).
+pub const W_TRAINER_ENGAGE_DISTANCE: u16 = 0xCD3E;
+/// `wTrainerFacingDirection` ($CD3F; ETAP R25).
+pub const W_TRAINER_FACING_DIRECTION: u16 = 0xCD3F;
+/// `wTrainerScreenY` ($CD40; ETAP R25).
+pub const W_TRAINER_SCREEN_Y: u16 = 0xCD40;
+/// `wTrainerScreenX` ($CD41; ETAP R25).
+pub const W_TRAINER_SCREEN_X: u16 = 0xCD41;
+/// `wEngagedTrainerClass` ($CD2D; ETAP R25).
+pub const W_ENGAGED_TRAINER_CLASS: u16 = 0xCD2D;
+/// `wEngagedTrainerSet` ($CD2E; ETAP R25).
+pub const W_ENGAGED_TRAINER_SET: u16 = 0xCD2E;
+/// `wCurMapScript` ($DA39; ETAP R25).
+pub const W_CUR_MAP_SCRIPT: u16 = 0xDA39;
 /// Wszystkie etykiety modułu z adresami — do [`crate::mem::Gb::address_of`] (stan startowy, kolumny trace'u).
 pub const LABELS: &[(&str, u16)] = &[
     ("wFlashScreenLongCounter", W_FLASH_SCREEN_LONG_COUNTER),
@@ -1266,4 +1286,43 @@ pub const LABELS: &[(&str, u16)] = &[
     ("wBoxMonOT", W_BOX_MON_OT),
     ("wBoxMonNicks", W_BOX_MON_NICKS),
     ("wSavedListScrollOffset", W_SAVED_LIST_SCROLL_OFFSET),
+    ("wTrainerHeaderPtr", W_TRAINER_HEADER_PTR),
+    ("wTrainerHeaderFlagBit", W_TRAINER_HEADER_FLAG_BIT),
+    ("wTrainerSpriteOffset", W_TRAINER_SPRITE_OFFSET),
+    ("wTrainerEngageDistance", W_TRAINER_ENGAGE_DISTANCE),
+    ("wTrainerFacingDirection", W_TRAINER_FACING_DIRECTION),
+    ("wTrainerScreenY", W_TRAINER_SCREEN_Y),
+    ("wTrainerScreenX", W_TRAINER_SCREEN_X),
+    ("wEngagedTrainerClass", W_ENGAGED_TRAINER_CLASS),
+    ("wEngagedTrainerSet", W_ENGAGED_TRAINER_SET),
+    ("wCurMapScript", W_CUR_MAP_SCRIPT),
+];
+
+/// Zmienne kroku skryptów map z trenerami (`w<Mapa>CurScript`, ETAP R25) — w kolejności nazw plików `scripts/`.
+pub const TRAINER_MAP_SCRIPT_VARS: &[(&str, u16)] = &[
+    ("wCeruleanCaveB1FCurScript", 0xD650),
+    ("wMtMoon1FCurScript", 0xD606),
+    ("wPokemonTower3FCurScript", 0xD62C),
+    ("wPokemonTower4FCurScript", 0xD62D),
+    ("wPowerPlantCurScript", 0xD663),
+    ("wRockTunnel1FCurScript", 0xD621),
+    ("wRockTunnelB1FCurScript", 0xD620),
+    ("wRoute10CurScript", 0xD605),
+    ("wRoute11CurScript", 0xD623),
+    ("wRoute13CurScript", 0xD61A),
+    ("wRoute14CurScript", 0xD61B),
+    ("wRoute15CurScript", 0xD625),
+    ("wRoute17CurScript", 0xD61C),
+    ("wRoute18CurScript", 0xD627),
+    ("wRoute19CurScript", 0xD61D),
+    ("wRoute21CurScript", 0xD61E),
+    ("wRoute3CurScript", 0xD5F8),
+    ("wRoute4CurScript", 0xD5F9),
+    ("wRoute6CurScript", 0xD600),
+    ("wRoute8CurScript", 0xD601),
+    ("wRoute9CurScript", 0xD604),
+    ("wSSAnne1FRoomsCurScript", 0xD608),
+    ("wSSAnneB1FRoomsCurScript", 0xD629),
+    ("wSSAnneBowCurScript", 0xD617),
+    ("wViridianForestCurScript", 0xD618),
 ];

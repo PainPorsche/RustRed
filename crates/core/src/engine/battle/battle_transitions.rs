@@ -344,8 +344,8 @@ async fn shrink(gb: &mut Gb) {
         gb.hram.auto_bg_transfer_enabled = 0;
         copy_tiles1(gb, coord(0, 7), coord(0, 8), ROW.wrapping_mul(2).wrapping_neg());
         copy_tiles1(gb, coord(0, 10), coord(0, 9), ROW * 2);
-        copy_tiles2(gb, coord(8, 0), coord(9, 0), 2_u16.wrapping_neg());
-        copy_tiles2(gb, coord(11, 0), coord(10, 0), 2);
+        copy_tiles2(gb, coord(8, 0), coord(9, 0), 2_u16.wrapping_neg()).await;
+        copy_tiles2(gb, coord(11, 0), coord(10, 0), 2).await;
         gb.hram.auto_bg_transfer_enabled = 1;
         delay_frames(gb, 6).await;
     }
@@ -359,8 +359,8 @@ async fn split(gb: &mut Gb) {
     for _ in 0..9 {
         copy_tiles1(gb, coord(0, 16), coord(0, 17), ROW.wrapping_mul(2).wrapping_neg());
         copy_tiles1(gb, coord(0, 1), coord(0, 0), ROW * 2);
-        copy_tiles2(gb, coord(18, 0), coord(19, 0), 2_u16.wrapping_neg());
-        copy_tiles2(gb, coord(1, 0), coord(0, 0), 2);
+        copy_tiles2(gb, coord(18, 0), coord(19, 0), 2_u16.wrapping_neg()).await;
+        copy_tiles2(gb, coord(1, 0), coord(0, 0), 2).await;
         transfer_delay3(gb).await;
         delay3(gb).await;
     }
@@ -368,9 +368,17 @@ async fn split(gb: &mut Gb) {
     delay_frames(gb, 10).await;
 }
 
+/// `wBattleTransitionCopyTilesOffset` = `offset` (młodszy bajt pierwszy, ETAP R25).
+fn save_copy_tiles_offset(gb: &mut Gb, offset: u16) {
+    let [lo, hi] = offset.to_le_bytes();
+    gb.w8(crate::ram::W_BATTLE_TRANSITION_COPY_TILES_OFFSET, lo);
+    gb.w8(crate::ram::W_BATTLE_TRANSITION_COPY_TILES_OFFSET + 1, hi);
+}
+
 /// `BattleTransition_CopyTiles1`: 8 wierszy kopiowanych z `hl` do `de` (kolejne źródło = poprzedni cel +
-/// `offset`), potem wiersz $FF w ostatnim celu.
+/// `offset`, zapisany w `wBattleTransitionCopyTilesOffset`), potem wiersz $FF w ostatnim celu.
 fn copy_tiles1(gb: &mut Gb, mut hl: u16, mut de: u16, offset: u16) {
+    save_copy_tiles_offset(gb, offset);
     for _ in 0..8 {
         for i in 0..ROW {
             let byte = peek(gb, hl.wrapping_add(i));
@@ -386,11 +394,26 @@ fn copy_tiles1(gb: &mut Gb, mut hl: u16, mut de: u16, offset: u16) {
 }
 
 /// `BattleTransition_CopyTiles2`: 9 kolumn (po 18 kafelków) z `hl` do `de`, potem kolumna $FF.
-fn copy_tiles2(gb: &mut Gb, mut hl: u16, mut de: u16, offset: u16) {
+///
+/// # Zgodność ze sprzętem
+/// Kopia bywa przerwana przez VBlank (ETAP R25, przejście `Shrink` w Viridian Forest) — w testach przed bajtem,
+/// gdy wyrocznia `# pc` wskazuje `BattleTransition_CopyTiles2` z DE = cel tego bajtu; w grze bez VBlank.
+async fn copy_tiles2(gb: &mut Gb, mut hl: u16, mut de: u16, offset: u16) {
+    save_copy_tiles_offset(gb, offset);
     for _ in 0..9 {
         for row in 0..18 {
-            let byte = peek(gb, hl.wrapping_add(row * ROW));
-            poke(gb, de.wrapping_add(row * ROW), byte);
+            let (src, dest) = (hl.wrapping_add(row * ROW), de.wrapping_add(row * ROW));
+            // DE wskazuje następny cel; HL — następne źródło albo (w `.noCarry2` przed `ld l, a`) poprzednie.
+            let hit = crate::home::update_sprites::oracle(gb).is_some_and(|(label, at, regs)| {
+                label.starts_with("BattleTransition_CopyTiles2")
+                    && (at == src || at.wrapping_add(ROW) == src)
+                    && regs.is_some_and(|(_, reg_de, _)| reg_de == dest)
+            });
+            if hit {
+                crate::home::vblank::vblank_interrupt(gb).await;
+            }
+            let byte = peek(gb, src);
+            poke(gb, dest, byte);
         }
         let old_hl = hl;
         hl = de.wrapping_add(offset);

@@ -281,7 +281,7 @@ async fn overworld_iteration(gb: &mut Gb, lag: &mut bool) -> GameResult<Next> {
             // .moveAhead
             crate::home::update_sprites::update_sprites_split(gb).await;
         } else {
-            // Narzędzia launchera (#16, #18) — tylko gdy gracz stoi i gra nie steruje nim sama.
+            // Narzędzia launchera (#16, #17+, #18) — tylko gdy gracz stoi i gra nie steruje nim sama.
             if gb.wram.joy_ignore == 0
                 && gb.wram.simulated_joypad_states_index == 0
                 && !is_player_character_being_controlled_by_game(gb)
@@ -295,6 +295,7 @@ async fn overworld_iteration(gb: &mut Gb, lag: &mut bool) -> GameResult<Next> {
                         }
                     }
                     Some(crate::port::HostRequest::NextGrass) => crate::tools::next_grass(gb),
+                    Some(crate::port::HostRequest::NextTrainer) => crate::tools::next_trainer(gb),
                     None => {}
                 }
             }
@@ -822,6 +823,9 @@ pub async fn check_for_jumping_and_tile_pair_collisions(gb: &mut Gb) -> bool {
         .copied()
         .collect();
     table.push(0xFF);
+    // ETAP R25: na mapie ze skryptem trenerów praca na początku kroku potrafi przekroczyć klatkę — VBlank w pętli
+    // `CheckForTilePairCollisions` (w testach z wyroczni `# pc`, w grze bez).
+    crate::home::update_sprites::work_vblank_at(gb, "CheckForTilePairCollisions", false).await;
     check_for_tile_pair_collisions(gb, &table)
 }
 
@@ -1094,6 +1098,7 @@ mod tests {
             signs: Vec::new(),
             hidden_events: Vec::new(),
             objects: Vec::new(),
+            trainers: None,
         });
         let blocks = (0..8_u8)
             .map(|b| std::array::from_fn(|i| b * 16 + u8::try_from(i).unwrap()))

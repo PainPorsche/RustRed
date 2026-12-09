@@ -993,26 +993,36 @@ async fn has_mon_fainted(gb: &mut Gb) -> GameResult<bool> {
 /// `.columnLoop`, `.slideRight`).
 async fn slide_trainer_pic_off_screen(gb: &mut Gb, hl: u16, a: u8) {
     gb.w8(H_FF8B, a); // hSlideAmount
+    // ETAP R25: w testach, gdy wyrocznia `# pc` wskazuje ostatni wiersz (B = 1) — VBlank przed bajtem spod HL
+    // (`.columnLoop`/`.nextColumn`: HL = następny kafelek; trace'y `trener_wzrok`, `trener_zmiana`); inaczej po
+    // pierwszym przesunięciu (przerwanie we wcześniejszym wierszu zgadza się z emulatorem dopiero po całym kroku —
+    // trace'y `dziki_animacje*`, przyczyna nieustalona).
+    let oracle_hl = crate::home::update_sprites::oracle(gb)
+        .filter(|(label, _, regs)| {
+            label.starts_with("SlideTrainerPicOffScreen") && regs.is_some_and(|(bc, ..)| bc >> 8 == 1)
+        })
+        .map(|(_, at, _)| at);
+    let mut pending = oracle_hl;
     for step in 0..a {
         for row in 0..7_u16 {
             let line = hl.wrapping_add(row * 20);
-            if a == 8 {
-                let mut at = line;
-                for _ in 0..a {
-                    let byte = crate::home::text::peek(gb, at);
+            let mut at = line;
+            for _ in 0..a {
+                if pending == Some(at) && crate::home::update_sprites::oracle(gb).is_some() {
+                    pending = None;
+                    crate::home::vblank::vblank_interrupt(gb).await;
+                }
+                let byte = crate::home::text::peek(gb, at);
+                if a == 8 {
                     poke(gb, at.wrapping_add(1), byte);
                     at = at.wrapping_sub(1);
-                }
-            } else {
-                let mut at = line;
-                for _ in 0..a {
-                    let byte = crate::home::text::peek(gb, at);
+                } else {
                     poke(gb, at.wrapping_sub(1), byte);
                     at = at.wrapping_add(1);
                 }
             }
         }
-        if step == 0 {
+        if step == 0 && oracle_hl.is_none() {
             // Praca od ostatniego `DelayFrame` (kopie `wTileMap` przed zejściem trenera) przekracza klatkę: VBlank
             // wypada w środku pierwszego przesunięcia (trace `dziki_ucieczka`).
             crate::home::update_sprites::work_vblank(gb, true).await;
@@ -1328,6 +1338,9 @@ async fn draw_player_hud_and_hp_bar_split(gb: &mut Gb, vblank: HudVblank) {
             crate::home::update_sprites::work_vblank_at_hl(gb, "PlaceNextChar", at.wrapping_add(i), false)
                 .await;
         }
+        // ETAP R25: VBlank bywa też w `PrintLetterDelay` przed literą (HL = jej pole; wyrocznia `# pc`, w grze bez).
+        crate::home::update_sprites::work_vblank_at_hl(gb, "PrintLetterDelay", at.wrapping_add(i), false)
+            .await;
         let byte = gb.r8(W_BATTLE_MON_NICK.wrapping_add(i));
         if byte == crate::hw::ch::TERMINATOR {
             break;
@@ -1433,13 +1446,18 @@ fn print_enemy_level(gb: &mut Gb) {
 }
 
 /// `ClearScreenArea` (spacje w prostokącie `rows` × `cols` od `hl`) z możliwym VBlank przed kafelkiem (wyrocznia
-/// `# pc K: ClearScreenArea… $HL`; w grze bez; ETAP R11).
+/// `# pc K: ClearScreenArea… $HL`; w grze bez; ETAP R11). ETAP R25: także po ostatnim kafelku wiersza (HL = pole
+/// za wierszem, przed przejściem do następnego).
 async fn clear_screen_area_split(gb: &mut Gb, hl: u16, rows: u16, cols: u16) {
     for row in 0..rows {
         for col in 0..cols {
             let at = hl.wrapping_add(row * 20 + col);
             crate::home::update_sprites::work_vblank_at_hl(gb, "ClearScreenArea", at, false).await;
             poke(gb, at, SPACE);
+        }
+        let end = hl.wrapping_add(row * 20 + cols);
+        if row + 1 < rows {
+            crate::home::update_sprites::work_vblank_at_hl(gb, "ClearScreenArea", end, false).await;
         }
     }
 }

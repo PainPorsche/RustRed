@@ -96,6 +96,13 @@ async fn calc_level_from_experience(gb: &mut Gb, growth: u8, exp: u32) -> u8 {
             work_vblank_at_hl_in(gb, "Bankswitch", ROM, false).await;
             work_vblank_at_hl_in(gb, "CalcDSquared", ROM, false).await;
             work_vblank_at_hl_in(gb, "_Multiply", ROM, false).await;
+            // ETAP R25: także w samym `Multiply` (bank 0, przed `callfar _Multiply`) — D sprawdzane od nowa, bo
+            // wcześniejszy VBlank w tej grupie zmienia klatkę wyroczni.
+            let level_ok = crate::home::update_sprites::oracle(gb)
+                .is_none_or(|(_, _, regs)| regs.is_none_or(|(_, de, _)| de.to_be_bytes()[0] == d));
+            if level_ok {
+                work_vblank_at_hl_in(gb, "Multiply", ROM, false).await;
+            }
         }
         // ETAP R16 (D78): `_Divide` nadpisuje D — VBlank w pierwszym dzieleniu po poprzednim (dopasowanie zachłanne
         // podciągu: kolejne wyrocznie z D i tak wyrównują miejsce, a liczba VBlanków się zgadza).
@@ -197,7 +204,12 @@ pub async fn gain_experience(gb: &mut Gb) -> GameResult {
         }
         // ETAP R19: przy dwóch Pokémonach (`DivideExpDataByNumMonsGainingExp`) VBlank wypada już w dzieleniu EXP przez 7
         // (w testach z wyroczni `# pc`, w grze bez).
-        crate::home::update_sprites::work_vblank_at(gb, "_Divide", false).await;
+        // ETAP R25: nie dzielenie z `CalcExperience` (HL w `GrowthRateTable`, ROM) — to niżej.
+        let rom_divide =
+            crate::home::update_sprites::oracle(gb).is_some_and(|(_, hl, _)| (0x4000..0x8000).contains(&hl));
+        if !rom_divide {
+            crate::home::update_sprites::work_vblank_at(gb, "_Divide", false).await;
+        }
         let mut exp = u32::from(gb.r8(W_ENEMY_MON_BASE_EXP)) * u32::from(gb.r8(W_ENEMY_MON_LEVEL)) / 7;
         let boost = |v: u32| (v & 0xFFFF) + ((v & 0xFFFF) >> 1);
         let traded = gb.r16be(mon + MON_OTID) != gb.r16be(W_PLAYER_ID);
@@ -218,6 +230,8 @@ pub async fn gain_experience(gb: &mut Gb) -> GameResult {
         let growth = gb.wram.mon_header[19];
         // Po tekście omdlenia praca do `CalcExperience` (mnożenia) przekracza klatkę (D64; w testach — `# pc`).
         crate::home::update_sprites::work_vblank_at(gb, "_Multiply", true).await;
+        // ETAP R25: albo dopiero w dzieleniu `CalcExperience` (HL w `GrowthRateTable`; w testach z wyroczni `# pc`).
+        crate::home::update_sprites::work_vblank_at_hl_in(gb, "_Divide", 0x4000..0x8000, false).await;
         let max = calc_experience(gb, growth, MAX_LEVEL);
         if total >= max {
             w24(gb, mon + MON_EXP, max);

@@ -137,8 +137,6 @@ pub fn pallet_movement_script(gb: &mut Gb) {
     }
 }
 
-/// `wEngagedTrainerClass` ($CD2D).
-const W_ENGAGED_TRAINER_CLASS: u16 = 0xCD2D;
 /// `wSpriteStateData2`.
 const W_SPRITE_STATE_DATA2: u16 = 0xC200;
 /// `wMapSpriteData`.
@@ -155,7 +153,7 @@ pub fn set_enemy_trainer_to_stay_and_face_any_direction(gb: &mut Gb) {
     if gb.wram.cur_map == crate::hw::POKEMON_TOWER_7F {
         return;
     }
-    let engaged = gb.r8(W_ENGAGED_TRAINER_CLASS);
+    let engaged = gb.r8(crate::ram::W_ENGAGED_TRAINER_CLASS);
     let rivals = [
         crate::engine::battle::consts::OPP_RIVAL1,
         crate::hw::OPP_ID_OFFSET.wrapping_add(crate::engine::battle::get_trainer_name::RIVAL2),

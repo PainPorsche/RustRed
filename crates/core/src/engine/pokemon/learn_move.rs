@@ -4,7 +4,7 @@ use crate::engine::battle::core::turn::format_moves_string;
 use crate::engine::movie::oak_speech::oak_speech::far_text;
 use crate::exec::GameResult;
 use crate::home::audio::{Sfx, play_sound_wait_for_current};
-use crate::home::copy2::{load_screen_tiles_from_buffer1, save_screen_tiles_to_buffer1};
+use crate::home::copy2::load_screen_tiles_from_buffer1;
 use crate::home::names::get_party_mon_name;
 use crate::home::text::{
     Src, coord, place_string, print_text, print_text_bc, text_box_border, text_command_processor,
@@ -59,7 +59,8 @@ async fn yes_no(gb: &mut Gb) -> GameResult<bool> {
 /// # Errors
 /// Soft reset w tekstach i menu.
 pub async fn learn_move(gb: &mut Gb) -> GameResult<bool> {
-    save_screen_tiles_to_buffer1(gb);
+    // ETAP R25: kopia bywa przerwana przez VBlank (wyrocznia `# pc` `CopyData`; w grze bez).
+    crate::home::copy2::save_screen_tiles_to_buffer1_split(gb).await;
     let which = gb.r8(W_WHICH_POKEMON);
     get_party_mon_name(gb, which);
     gb.copy_mem(W_NAME_BUFFER, W_LEARN_MOVE_MON_NAME, NAME_LENGTH);
