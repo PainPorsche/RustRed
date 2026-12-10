@@ -159,14 +159,17 @@ kolejności z raportu po R3 (R4–R12); właściciel nie zatwierdził jej formal
     Viridian Mart (sprzedawca zatrzymuje gracza, `GiveItem` paczki, druga tabela tekstów), laboratorium (oddanie
     paczki, rywal „Gramps!”, Pokédex, starzec wstaje, rywal na Route 22, Daisy), leczenie u mamy (melodia jako czas).
     — commit `452ccbf` + dokumentacja, raport [etapy/ETAP-R26.md](etapy/ETAP-R26.md).
-27. [ ] **R27 — Sklep i Pokédex z menu START** (D90: część dawnego R26). `DisplayPokemartDialogue` (BUY / SELL, lista
-    z cenami `PRICEDITEMLISTMENU`, ilość z ceną, pieniądze, „Thank you!”), sprzedawca w Viridian Mart po paczce;
-    `POKéDEX` z menu START (`ShowPokedexMenu`: lista, SEEN/OWN, DATA, CRY, AREA, QUIT) i ocena Oaka
-    (`DisplayDexRating`).
-28. [ ] **R28 — Prawdziwe `.sav` (Zapisz, Wczytaj, CONTINUE)** (D68: R15; dawniej R11; D83: było R22; D84: było R24; D86: było R25; D88: było R26; D90: było R27). **#2 Zapisz grę** i SAVE z menu START (`SaveMainData`,
+27. [x] **R27 — Sklep i Pokédex z menu START** (D90: część dawnego R26; D91: podział — AREA → R28). Sklep
+    (`DisplayPokemartDialogue`: BUY / SELL / QUIT, lista z cenami `PRICEDITEMLISTMENU`, ilość z ceną, pieniądze BCD,
+    „Thank you!”, za mało pieniędzy, pełna torba, pół ceny, przedmioty kluczowe nie do sprzedania; sprzedawca
+    w Viridian Mart po paczce), `POKéDEX` z menu START (`ShowPokedexMenu`: lista, SEEN/OWN, DATA, CRY, QUIT) i ocena
+    Oaka (`DisplayDexRating`). — commit `3df441d` + dokumentacja, raport [etapy/ETAP-R27.md](etapy/ETAP-R27.md).
+28. [ ] **R28 — AREA w Pokédexie** (D91: część dawnego R27). `LoadTownMap_Nest` (`engine/items/town_map.asm`: mapa
+    regionu, gniazda gatunku z danych dzikich Pokémonów, migające ikony), powrót do menu Pokédexu.
+29. [ ] **R29 — Prawdziwe `.sav` (Zapisz, Wczytaj, CONTINUE)** (D68: R15; dawniej R11; D83: było R22; D84: było R24; D86: było R25; D88: było R26; D90: było R27; D91: było R28). **#2 Zapisz grę** i SAVE z menu START (`SaveMainData`,
     `CalcCheckSum`, zapis atomowy 0600), **#3 Wczytaj grę** i CONTINUE (walidacja sumy i zakresów); **zapamiętywanie
     ustawień launchera** (motyw, język, prędkość, powiększenie, PAIN/PORSCHE, przyspieszacze) — zapis atomowy, walidacja.
-29. [ ] **R29 — Pełny launcher** (D68: R16; dawniej R12; D83: było R23; D84: było R25; D86: było R26; D88: było R27; D90: było R28). **#11 + #17 + #20 kolejka „Następne kroki gry”** (etapy intra, potem wszystkie kroki do
+30. [ ] **R30 — Pełny launcher** (D68: R16; dawniej R12; D83: było R23; D84: było R25; D86: było R26; D88: było R27; D90: było R28; D91: było R29). **#11 + #17 + #20 kolejka „Następne kroki gry”** (etapy intra, potem wszystkie kroki do
     Hall of Fame; kliknięty krok znika do „Wykonane”, „od nowa”; teleport + flagi `EVENT_*`; kroki jeszcze nieobsługiwane
     oznaczone) i **„Następna interakcja”** (pierwszy krok kolejki); **#4 Walkthrough** (40 kroków, 12 rozdziałów,
     teleport, odhaczanie, siatka „contributions”, okno niemodalne); **#13 nakładka debugowania F1**; **#19 edytor save'ów**

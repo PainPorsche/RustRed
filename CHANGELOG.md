@@ -6,6 +6,14 @@
 
 ### [Unreleased]
 
+#### Dodano
+- ETAP R27: sklep i Pokédex z menu START. Sprzedawca w Viridian Mart (po dostarczeniu paczki) otwiera sklep: ramka
+  pieniędzy, BUY / SELL / QUIT, lista z cenami, wybór ilości z łączną ceną, YES/NO, „Here you are!”, „You don't
+  have enough money.”, „You can't carry any more items.”; sprzedaż za pół ceny, przedmiotów kluczowych i HM nie da się
+  sprzedać. `POKéDEX` z menu START: lista gatunków z SEEN/OWN i Poké Ballem przy złapanych, przewijanie (góra/dół,
+  lewo/prawo o 7), menu boczne DATA (strona danych), CRY, QUIT; AREA (mapa gniazd) w R28. Oak ocenia Pokédex („#DEX
+  completion is: …”). Klatka w klatkę: trzy nowe golden trace'y. Opis: [docs/etapy/ETAP-R27.md](docs/etapy/ETAP-R27.md).
+
 ### [0.20.0] - 2026-12-10
 
 #### Dodano
@@ -434,6 +442,15 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 ## Wersja ENG
 
 ### [Unreleased]
+
+#### Added
+- STAGE R27: shops and the Pokédex from the START menu. The Viridian Mart clerk (after the parcel is delivered) opens
+  the shop: money box, BUY / SELL / QUIT, a price list, choosing the quantity with the total price, YES/NO, “Here you
+  are!”, “You don't have enough money.”, “You can't carry any more items.”; selling for half price, key items and HMs
+  can't be sold. `POKéDEX` in the START menu: the species list with SEEN/OWN and a Poké Ball next to caught ones,
+  scrolling (up/down, left/right by 7), a side menu with DATA (the data page), CRY, QUIT; AREA (nest map) comes in
+  R28. Oak rates your Pokédex (“#DEX completion is: …”). Frame for frame: three new golden traces. Details (Polish):
+  [docs/etapy/ETAP-R27.md](docs/etapy/ETAP-R27.md).
 
 ### [0.20.0] - 2026-12-10
 
