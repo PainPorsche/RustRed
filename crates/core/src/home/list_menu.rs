@@ -41,8 +41,8 @@ fn list_pointer(gb: &Gb) -> u16 {
 /// `ExitListMenu`; `engine/menus/swap_items.asm` → `HandleItemListSwapping`; `home/item_price.asm` → `GetItemPrice`.
 ///
 /// # Uproszczenia
-/// Tylko listy przedmiotów (`ITEMLISTMENU`); listy Pokémonów w PC, ruchów i sklepu (`PCPOKEMONLISTMENU`,
-/// `MOVESLISTMENU`, `PRICEDITEMLISTMENU`) i pokaz starca — kolejne etapy. Przełączanie banków ROM pominięte.
+/// Tylko listy przedmiotów (`ITEMLISTMENU`, `PRICEDITEMLISTMENU` — sklep, ETAP R27); listy Pokémonów w PC i ruchów
+/// (`PCPOKEMONLISTMENU`, `MOVESLISTMENU`) i pokaz starca — kolejne etapy. Przełączanie banków ROM pominięte.
 ///
 /// # Errors
 /// Soft reset w menu.
@@ -117,14 +117,18 @@ fn button_a_pressed(gb: &mut Gb) -> bool {
         return false;
     }
     gb.wram.which_pokemon = index;
+    let items = gb.wram.list_menu_id == ITEMLISTMENU;
+    let stride = if items { 2 } else { 1 };
     let entry = list_pointer(gb)
         .wrapping_add(1)
-        .wrapping_add(u16::from(index) * 2);
+        .wrapping_add(u16::from(index) * stride);
     let item = gb.r8(entry);
     gb.w8(W_CUR_ITEM, item);
     crate::home::item::get_item_price(gb);
-    let quantity = gb.r8(entry.wrapping_add(1));
-    gb.w8(W_MAX_ITEM_QUANTITY, quantity);
+    if items {
+        let quantity = gb.r8(entry.wrapping_add(1));
+        gb.w8(W_MAX_ITEM_QUANTITY, quantity);
+    }
     gb.w8(W_NAMED_OBJECT_INDEX, item);
     crate::home::names::get_item_name(gb);
     // .storeChosenEntry: `CopyToStringBuffer` (do `@` włącznie).
@@ -143,36 +147,42 @@ fn button_a_pressed(gb: &mut Gb) -> bool {
 }
 
 /// `PRICEDITEMLISTMENU` (`wListMenuID`: kupno i sprzedaż w sklepie).
-const PRICEDITEMLISTMENU: u8 = 2;
+pub const PRICEDITEMLISTMENU: u8 = 2;
+/// `hItemPrice` (3 bajty BCD).
+const H_ITEM_PRICE: u16 = 0xFF8B;
+/// `hHalveItemPrices` (≠ 0: połowa ceny przy sprzedaży).
+pub const H_HALVE_ITEM_PRICES: u16 = 0xFF8E;
 
-/// Wybór ilości (×01 … `wMaxItemQuantity`, góra/dół z zawijaniem) w ramce w (15, 9); `true` = A (ilość
+/// Wybór ilości (×01 … `wMaxItemQuantity`, góra/dół z zawijaniem) w ramce w (15, 9), a w sklepie
+/// (`PRICEDITEMLISTMENU`) w (7, 9) z ceną razy ilość (połowa przy sprzedaży) w `hMoney`; `true` = A (ilość
 /// w `wItemQuantity`), `false` = B.
 ///
 /// # Źródło asm
 /// `home/list_menu.asm` → `DisplayChooseQuantityMenu` (`.drawTextBox`, `.printInitialQuantity`,
-/// `.waitForKeyPressLoop`, `.incrementQuantity`, `.decrementQuantity`, `.handleNewQuantity`, `.printQuantity`,
-/// `.buttonAPressed`, `.buttonBPressed`), `InitialQuantityText`.
+/// `.waitForKeyPressLoop`, `.incrementQuantity`, `.decrementQuantity`, `.handleNewQuantity`, `.printPrice`,
+/// `.addLoop` z `AddBCDPredef`, `DivideBCDPredef3` przy `hHalveItemPrices`, `.skipHalvingPrice`, `.printQuantity`,
+/// `.buttonAPressed`, `.buttonBPressed`), `InitialQuantityText`, `SpacesBetweenQuantityAndPriceText`.
 ///
 /// # Zgodność ze sprzętem
 /// Pętla oczekiwania nie ma `DelayFrame` — `JoypadLowSensitivity` czyta przyciski wiele razy na klatkę, a nowe
 /// wciśnięcie (`hJoyPressed`) widać w pierwszym odczycie po przerwaniu `VBlank`, a kolejne odczyty w tej samej klatce je
 /// zerują — port czyta dwa razy na klatkę.
 ///
-/// # Uproszczenia
-/// Ceny w sklepie (`PRICEDITEMLISTMENU`: cena razy ilość, połowa przy sprzedaży) — etap R27 (zapis w konsoli).
-///
 /// # Errors
 /// Soft reset z `Joypad`.
 pub async fn display_choose_quantity_menu(gb: &mut Gb) -> GameResult<bool> {
     use crate::home::print_num::LEADING_ZEROES;
     use crate::hw::PAD_UP;
-    if gb.wram.list_menu_id == PRICEDITEMLISTMENU {
-        gb.port.log("[R27] ilość z ceną w sklepie — kolejny etap");
-    }
-    crate::home::text::text_box_border(gb, coord(15, 9), 1, 3);
+    let priced = gb.wram.list_menu_id == PRICEDITEMLISTMENU;
+    let (corner, width, start) = if priced {
+        (coord(7, 9), 11, coord(8, 10))
+    } else {
+        (coord(15, 9), 3, coord(16, 10))
+    };
+    crate::home::text::text_box_border(gb, corner, 1, width);
     let mut text = gb.data.text.encode("×01").unwrap_or_default();
     text.push(ch::TERMINATOR);
-    place_string(gb, Src::Bytes(std::rc::Rc::from(text), 0), coord(16, 10)).await?;
+    place_string(gb, Src::Bytes(std::rc::Rc::from(text), 0), start).await?;
     gb.wram.item_quantity = 0;
     let mut step: i8 = 1;
     loop {
@@ -194,9 +204,15 @@ pub async fn display_choose_quantity_menu(gb: &mut Gb) -> GameResult<bool> {
             };
         }
         if step != 0 {
-            // .handleNewQuantity → .printQuantity
+            // .handleNewQuantity → .printPrice → .printQuantity
+            let at = if priced {
+                print_price(gb).await?;
+                coord(9, 10)
+            } else {
+                coord(17, 10)
+            };
             let value = u32::from(gb.wram.item_quantity);
-            crate::home::print_num::print_number(gb, coord(17, 10), value, 2, LEADING_ZEROES);
+            crate::home::print_num::print_number(gb, at, value, 2, LEADING_ZEROES);
         }
         // .waitForKeyPressLoop
         crate::home::joypad2::joypad_low_sensitivity(gb).await?;
@@ -221,6 +237,62 @@ pub async fn display_choose_quantity_menu(gb: &mut Gb) -> GameResult<bool> {
     }
 }
 
+/// `DisplayChooseQuantityMenu.printPrice`: `hMoney` = `hItemPrice` × `wItemQuantity` (dodawanie BCD), połowa przy
+/// `hHalveItemPrices`, napis od (12, 10): sześć spacji i cena z `¥`.
+async fn print_price(gb: &mut Gb) -> GameResult {
+    use crate::engine::math::bcd::{H_DIVIDE_BCD_DIVISOR, H_MONEY, add_bcd, divide_bcd};
+    gb.copy_bytes_to(H_MONEY, &[0, 0, 0]);
+    for i in 0..gb.wram.item_quantity {
+        add_loop_vblank(gb, i).await;
+        add_bcd(gb, H_MONEY + 2, H_ITEM_PRICE + 2, 3);
+    }
+    if gb.r8(H_HALVE_ITEM_PRICES) != 0 {
+        gb.copy_bytes_to(H_DIVIDE_BCD_DIVISOR, &[0, 0, 2]);
+        divide_bcd(gb);
+        let quotient = [
+            gb.r8(H_DIVIDE_BCD_DIVISOR),
+            gb.r8(H_DIVIDE_BCD_DIVISOR + 1),
+            gb.r8(H_DIVIDE_BCD_DIVISOR + 2),
+        ];
+        gb.copy_bytes_to(H_MONEY, &quotient);
+    }
+    let mut spaces = gb.data.text.encode("      ").unwrap_or_default();
+    spaces.push(ch::TERMINATOR);
+    place_string(gb, Src::Bytes(std::rc::Rc::from(spaces), 0), coord(12, 10)).await?;
+    crate::home::print_bcd::print_bcd_number(gb, H_MONEY, coord(12, 10), 3 | 0x80 | 0x20).await?;
+    Ok(())
+}
+
+/// Etykiety kodu jednego obrotu `.addLoop` (`predef AddBCDPredef`).
+const ADD_LOOP_LABELS: [&str; 5] = [
+    "DisplayChooseQuantityMenu.addLoop",
+    "Predef",
+    "GetPredefPointer",
+    "GetPredefRegisters",
+    "AddBCD",
+];
+/// Obroty `.addLoop` na klatkę w grze (≈ 960 cykli na obrót z `Predef`, 70 224 cykle na klatkę).
+const ADD_LOOP_TURNS_PER_FRAME: u8 = 73;
+
+/// VBlank przed obrotem `i` pętli `.addLoop` (cena razy ilość — przy dużej ilości pętla trwa ponad klatkę): w testach
+/// z wyroczni `# pc` (etykiety [`ADD_LOOP_LABELS`]), w grze co [`ADD_LOOP_TURNS_PER_FRAME`] obrotów (ETAP R27).
+async fn add_loop_vblank(gb: &mut Gb, i: u8) {
+    if gb.vblank_labels.is_none() {
+        if i % ADD_LOOP_TURNS_PER_FRAME == ADD_LOOP_TURNS_PER_FRAME - 1 {
+            crate::home::vblank::vblank_interrupt(gb).await;
+        }
+        return;
+    }
+    let hit = crate::home::update_sprites::oracle(gb).is_some_and(|(label, ..)| {
+        ADD_LOOP_LABELS
+            .iter()
+            .any(|x| label == *x || label.strip_prefix(x).is_some_and(|rest| rest.starts_with('.')))
+    });
+    if hit {
+        crate::home::update_sprites::work_vblank(gb, false).await;
+    }
+}
+
 /// Wyjście z menu listy bez wyboru (B albo CANCEL).
 ///
 /// # Źródło asm
@@ -235,30 +307,30 @@ pub fn exit_list_menu(gb: &mut Gb) {
     gb.w8(W_MENU_ITEM_TO_SWAP, 0);
 }
 
-/// Rysuje do 4 pozycji listy od `wListScrollOffset` (nazwa, ilość „×NN” poza przedmiotami kluczowymi, ▷ przy
-/// przedmiocie do zamiany), CANCEL na końcu listy albo ▼ pod czwartą pozycją.
+/// Rysuje do 4 pozycji listy od `wListScrollOffset` (nazwa, cena przy `wPrintItemPrices`, ilość „×NN” poza
+/// przedmiotami kluczowymi w `ITEMLISTMENU`, ▷ przy przedmiocie do zamiany), CANCEL na końcu listy albo ▼ pod czwartą
+/// pozycją.
 ///
 /// # Źródło asm
 /// `home/list_menu.asm` → `PrintListMenuEntries` (`ClearScreenArea` 9 × 14, `.loop`, `.placeNameString`,
-/// `.skipPrintingItemQuantity`, `.nextListEntry`, `.printCancelMenuItem`), `ListMenuCancelText`; `home/item.asm` →
+/// `.skipPrintingItemPrice`, `.skipPrintingItemQuantity`, `.nextListEntry`, `.printCancelMenuItem`), `ListMenuCancelText`; `home/item.asm` →
 /// `IsKeyItem`.
 ///
 /// # Uproszczenia
-/// Ceny (`wPrintItemPrices`, sklep) i listy Pokémonów oraz ruchów — kolejne etapy (zapis w konsoli).
+/// Listy Pokémonów i ruchów — kolejne etapy; ceny TM (`GetMachinePrice`) — jak w [`crate::home::item::get_item_price`].
 ///
 /// # Errors
 /// Soft reset z `PlaceString`.
 pub async fn print_list_menu_entries(gb: &mut Gb) -> GameResult {
     clear_screen_area(gb, coord(5, 3), 9, 14);
-    if gb.r8(W_PRINT_ITEM_PRICES) != 0 {
-        gb.port.log("[R27] ceny w menu listy (sklep) — kolejny etap");
-    }
     let scroll = gb.r8(W_LIST_SCROLL_OFFSET);
+    let items = gb.wram.list_menu_id == ITEMLISTMENU;
+    let stride = if items { 2 } else { 1 };
     let mut de = list_pointer(gb)
         .wrapping_add(1)
-        .wrapping_add(u16::from(scroll) * 2);
+        .wrapping_add(u16::from(scroll) * stride);
     let mut hl = coord(6, 4);
-    let mut c = scroll.wrapping_mul(2);
+    let mut c = scroll.wrapping_mul(u8::try_from(stride).unwrap_or(2));
     for b in (1..=4_u8).rev() {
         gb.wram.which_pokemon = b;
         let item = gb.r8(de);
@@ -274,7 +346,24 @@ pub async fn print_list_menu_entries(gb: &mut Gb) -> GameResult {
             .is_none_or(|want| want == u32::from(b));
         crate::home::names::get_item_name_split(gb, allow).await;
         place_string(gb, Src::Ram(W_NAME_BUFFER), hl).await?;
+        if gb.r8(W_PRINT_ITEM_PRICES) != 0 {
+            // Cena wiersz niżej, 5 kolumn w prawo (`GetItemPrice` z `wCurItem`).
+            gb.w8(W_CUR_ITEM, item);
+            crate::home::item::get_item_price(gb);
+            crate::home::print_bcd::print_bcd_number(
+                gb,
+                H_ITEM_PRICE,
+                hl.wrapping_add(20 + 5),
+                3 | 0x80 | 0x20,
+            )
+            .await?;
+        }
         de = de.wrapping_add(1);
+        if !items {
+            c = c.wrapping_add(1);
+            hl = hl.wrapping_add(40);
+            continue;
+        }
         gb.w8(W_CUR_ITEM, item);
         crate::home::item::is_key_item_split(gb, allow).await;
         if gb.r8(crate::ram::W_IS_KEY_ITEM) == 0 {

@@ -236,6 +236,8 @@ pub fn load_text_data(
             files.push(dir.read_text(&format!("{folder}/{name}"), FileKind::Asm)?);
         }
     }
+    // Asortyment sklepów (`script_mart`, ETAP R27).
+    files.push(dir.read_text("data/items/marts.asm", FileKind::Asm)?);
     // Opisy Pokédexu (ETAP R8b, `ShowPokedexData`).
     files.push(dir.read_text("data/pokemon/dex_text.asm", FileKind::Asm)?);
     // Napisy ramek `DisplayTextBoxID` (ETAP R9a, np. `BattleMenuText`).

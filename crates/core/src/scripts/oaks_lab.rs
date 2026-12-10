@@ -456,10 +456,8 @@ async fn rival_leaves_with_pokedex_script(gb: &mut Gb, lab: u8) {
 /// `scripts/OaksLab.asm` → `OaksLabOak1Text` (`CountSetBits` `wPokedexOwned`, `.already_got_poke_balls`,
 /// `.check_for_poke_balls` z `IsItemInBag`, `.give_poke_balls` z `CheckAndSetEvent EVENT_GOT_POKEBALLS_FROM_OAK`
 /// i `GiveItem` 5 × `POKE_BALL`, `.check_got_parcel`, `.got_parcel`: `.DeliverParcelText` z `sound_get_key_item`,
-/// `OaksLabScript_RemoveParcel`, krok `SCRIPT_OAKSLAB_RIVAL_ARRIVES_AT_OAKS_REQUEST`).
-///
-/// # Uproszczenia
-/// Ocena Pokédexu (`DisplayDexRating` po „How is your #DEX coming?”) — razem z Pokédexem z menu START w R27.
+/// `OaksLabScript_RemoveParcel`, krok `SCRIPT_OAKSLAB_RIVAL_ARRIVES_AT_OAKS_REQUEST`); ocena Pokédexu —
+/// [`crate::engine::events::pokedex_rating::display_dex_rating`] (ETAP R27).
 ///
 /// # Errors
 /// [`crate::exec::Interrupt::SoftReset`].
@@ -470,8 +468,7 @@ pub async fn oak1_text(gb: &mut Gb) -> GameResult {
     if already {
         print_far(gb, "_OaksLabOak1HowIsYourPokedexComingText").await?;
         gb.wram.do_not_wait_for_button_press_after_displaying_text = 1;
-        gb.port.log("[R27] DisplayDexRating — kolejny etap");
-        return Ok(());
+        return crate::engine::events::pokedex_rating::display_dex_rating(gb).await;
     }
     if is_item_in_bag(gb, POKE_BALL) {
         return print_far(gb, "_OaksLabOak1ComeSeeMeSometimesText").await;

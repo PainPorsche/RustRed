@@ -738,7 +738,7 @@ pub(crate) async fn load_mon_back_pic(gb: &mut Gb) {
 /// `EnemySendOutFirstMon`), potem `MainInBattleLoop`.
 ///
 /// # Uproszczenia
-/// Safari Zone — etap R29 (zapis w konsoli).
+/// Safari Zone — etap R30 (zapis w konsoli).
 ///
 /// # Errors
 /// Soft reset w tekstach i menu walki.
@@ -768,7 +768,7 @@ async fn start_battle(gb: &mut Gb) -> GameResult {
     load_screen_tiles_from_buffer1(gb);
     if gb.r8(W_BATTLE_TYPE) != 0 {
         gb.port
-            .log("[R29] walka w Safari Zone / pokaz starca — kolejny etap");
+            .log("[R30] walka w Safari Zone / pokaz starca — kolejny etap");
         return Ok(());
     }
     // .playerSendOutFirstMon
@@ -1703,7 +1703,7 @@ pub(crate) async fn display_battle_menu(gb: &mut Gb, vblank: HudVblank) -> GameR
         };
         display_text_box_id(gb).await?;
         if battle_type == BATTLE_TYPE_OLD_MAN {
-            gb.port.log("[R29] pokaz łapania przez starca — kolejny etap");
+            gb.port.log("[R30] pokaz łapania przez starca — kolejny etap");
             return Ok(true);
         }
         let saved = gb.wram.battle_and_start_saved_menu_item;
@@ -1750,7 +1750,7 @@ pub(crate) async fn display_battle_menu(gb: &mut Gb, vblank: HudVblank) -> GameR
         match item {
             0 => {
                 if battle_type == BATTLE_TYPE_SAFARI {
-                    gb.port.log("[R29] Safari Ball — kolejny etap");
+                    gb.port.log("[R30] Safari Ball — kolejny etap");
                     continue;
                 }
                 gb.w8(W_NUM_RUN_ATTEMPTS, 0);
@@ -1798,12 +1798,12 @@ pub(crate) async fn display_battle_menu(gb: &mut Gb, vblank: HudVblank) -> GameR
 /// Soft reset w menu i tekstach.
 async fn item_was_selected(gb: &mut Gb, battle_type: u8) -> GameResult<Torba> {
     if gb.r8(crate::ram::W_LINK_STATE) == LINK_STATE_BATTLING {
-        gb.port.log("[R29] torba w walce przez kabel — kolejny etap");
+        gb.port.log("[R30] torba w walce przez kabel — kolejny etap");
         return Ok(Torba::Powrot);
     }
     crate::home::copy2::save_screen_tiles_to_buffer2(gb);
     if battle_type == BATTLE_TYPE_SAFARI {
-        gb.port.log("[R29] przynęta w Safari Zone — kolejny etap");
+        gb.port.log("[R30] przynęta w Safari Zone — kolejny etap");
         return Ok(Torba::Powrot);
     }
     bag_was_selected(gb).await
@@ -1829,7 +1829,7 @@ enum Torba {
 /// `.checkIfMonCaptured`, `.returnAfterUsingItem_NoCapture`, `.returnAfterCapturingMon`).
 ///
 /// # Uproszczenia
-/// Pokaz starca (`OldManItemList`) — etap R29.
+/// Pokaz starca (`OldManItemList`) — etap R30.
 ///
 /// # Errors
 /// Soft reset w menu i tekstach.
@@ -1901,14 +1901,14 @@ async fn bag_was_selected(gb: &mut Gb) -> GameResult<Torba> {
 /// `.switchMon`, `.notAlreadyOut`), `AlreadyOutText`, `HasMonFainted`, dalej [`switch_player_mon`].
 ///
 /// # Uproszczenia
-/// Kamień w Safari Zone (`SAFARI_ROCK`) — etap R29; STATS — [`stats_was_selected`].
+/// Kamień w Safari Zone (`SAFARI_ROCK`) — etap R30; STATS — [`stats_was_selected`].
 ///
 /// # Errors
 /// Soft reset w menu i tekstach.
 async fn party_menu_or_rock_or_run(gb: &mut Gb) -> GameResult<bool> {
     crate::home::copy2::save_screen_tiles_to_buffer2(gb);
     if gb.r8(W_BATTLE_TYPE) == BATTLE_TYPE_SAFARI {
-        gb.port.log("[R29] kamień w Safari Zone — kolejny etap");
+        gb.port.log("[R30] kamień w Safari Zone — kolejny etap");
         return Ok(false);
     }
     'party_menu_was_selected: loop {

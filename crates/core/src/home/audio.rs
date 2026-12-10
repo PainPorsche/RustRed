@@ -46,6 +46,8 @@ pub enum Sfx {
     CaughtMon,
     /// `SFX_DEX_PAGE_ADDED` („New #DEX data will be added…”; ETAP R21).
     DexPageAdded,
+    /// `SFX_PURCHASE` (kupno i sprzedaż w sklepie; ETAP R27).
+    Purchase,
 }
 
 impl Sfx {
@@ -70,6 +72,7 @@ impl Sfx {
             Self::BallToss => "SFX_BALL_TOSS",
             Self::CaughtMon => "SFX_CAUGHT_MON",
             Self::DexPageAdded => "SFX_DEX_PAGE_ADDED",
+            Self::Purchase => "SFX_PURCHASE",
         }
     }
 
@@ -79,7 +82,8 @@ impl Sfx {
     /// `SFX_TINK`, `SFX_HEAL_HP` i `SFX_HEAL_AILMENT` (poza walką — ETAP R20), `SFX_BALL_TOSS`, `SFX_CAUGHT_MON`
     /// i `SFX_DEX_PAGE_ADDED` (grają tylko w walce, przez silnik `Audio2` — ETAP R21)
     /// kończą się w trace'ach przed następnym `WaitForSoundToFinish`; `SFX_GET_ITEM_1` poza walką 73 (trace'y
-    /// `torba_witaminy` i `torba_ewolucja` — ETAP R23; raz 75 przez perkusję muzyki, D86).
+    /// `torba_witaminy` i `torba_ewolucja` — ETAP R23; raz 75 przez perkusję muzyki, D86); `SFX_PURCHASE` 19 (trace
+    /// `sklep` — ETAP R27).
     #[must_use]
     pub const fn frames(self) -> u8 {
         match self {
@@ -100,6 +104,7 @@ impl Sfx {
             Self::SuperEffective => 22,
             Self::NotVeryEffective => 34,
             Self::PressAb => 17,
+            Self::Purchase => 19,
         }
     }
 }

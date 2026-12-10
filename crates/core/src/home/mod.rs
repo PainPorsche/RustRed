@@ -2,6 +2,7 @@
 
 pub mod audio;
 pub mod clear_sprites;
+pub mod compare;
 pub mod copy2;
 pub mod count_set_bits;
 pub mod delay;

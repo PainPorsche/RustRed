@@ -27,7 +27,8 @@ pub const TEXT_POINTERS2: u16 = 0xFFFE;
 ///
 /// # Źródło asm
 /// `home/text_script.asm` → `DisplayTextID` (`DisplayTextIDInit`, `hFrameCounter = 30`, `dict TEXT_START_MENU`,
-/// `.spriteHandling`/`.skipSpriteHandling`, `PrintText_NoCreatingTextBox`), `AfterDisplayingTextID`,
+/// `.spriteHandling`/`.skipSpriteHandling`, `dict TX_SCRIPT_MART`, `PrintText_NoCreatingTextBox`),
+/// `AfterDisplayingTextID`,
 /// `HoldTextDisplayOpen`.
 ///
 /// # Zgodność ze sprzętem
@@ -35,8 +36,8 @@ pub const TEXT_POINTERS2: u16 = 0xFFFE;
 /// i zamyka przez [`close_text_display`].
 ///
 /// # Uproszczenia
-/// - Skrypty tekstowe (`TX_SCRIPT_*`: sklep, Centrum Pokémon, PC…) i specjalne ID Safari i Repel — późniejsze
-///   etapy (omdlenie i porażka poza walką — ETAP R12).
+/// - Skrypty tekstowe (`TX_SCRIPT_*`: Centrum Pokémon, PC…) i specjalne ID Safari i Repel — późniejsze etapy
+///   (omdlenie i porażka poza walką — ETAP R12; sklep `TX_SCRIPT_MART` — ETAP R27).
 ///
 /// # Errors
 /// Soft reset z `Joypad`.
@@ -82,6 +83,10 @@ pub async fn display_text_id(gb: &mut Gb) -> GameResult {
                 .bytes(index)
                 .and_then(|b| b.first().copied())
                 .unwrap_or(0x50);
+            if first == crate::engine::events::pokemart::TX_SCRIPT_MART {
+                let script = gb.data.text.bytes(index).map_or_else(Vec::new, <[u8]>::to_vec);
+                return crate::engine::events::pokemart::display_pokemart_dialogue(gb, &script).await;
+            }
             if first >= 0xF5 {
                 let name = gb
                     .data

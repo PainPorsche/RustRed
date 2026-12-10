@@ -320,6 +320,10 @@ const BATTLE_COLUMNS: &[&str] = &[
     "wViridianMartCurScript",
     "wPalletTownCurScript",
     "wSavedNPCMovementDirections2Index",
+    // ETAP R27: sklep i Pokédex — znacznik zakupu, wiersz listy Pokédexu, ostatni widziany gatunek.
+    "wBoughtOrSoldItemInMart",
+    "wPokedexNum",
+    "wDexMaxSeenMon",
 ];
 
 /// Bajty nagłówków połączeń porównywane w każdej klatce (bez `…ConnectionStripSrc` — adres ROM, którego port nie ma).

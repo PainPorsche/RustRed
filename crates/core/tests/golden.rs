@@ -774,6 +774,31 @@ fn mama_leczenie_klatka_w_klatke() {
     check(include_str!("golden/mama.wej"), include_str!("golden/mama.csv"));
 }
 
+/// Sklep w Viridian Mart (ETAP R27): „Hi there!”, BUY — lista z cenami, 2 `POKé BALL`e (YES, `SFX_PURCHASE`,
+/// „Here you are!”), BURN HEAL ×99 — „You don't have enough money.”; SELL — 2 POTION za pół ceny, paczka „I can't put
+/// a price on that.”; QUIT — „Thank you!”.
+#[test]
+fn sklep_klatka_w_klatke() {
+    check(include_str!("golden/sklep.wej"), include_str!("golden/sklep.csv"));
+}
+
+/// Pokédex z menu START (ETAP R27): lista z SEEN/OWN, przewijanie (dół, prawo, lewo), menu boczne — CRY, DATA
+/// (strona danych z dwiema stronami opisu), QUIT; powrót do menu START.
+#[test]
+fn pokedex_menu_klatka_w_klatke() {
+    check(
+        include_str!("golden/pokedex_menu.wej"),
+        include_str!("golden/pokedex_menu.csv"),
+    );
+}
+
+/// Ocena Pokédexu u Oaka (ETAP R27): „How is your #DEX coming?”, „#DEX completion is:”, ocena dla 11 złapanych
+/// gatunków, A — koniec rozmowy.
+#[test]
+fn ocena_pokedexu_klatka_w_klatke() {
+    check(include_str!("golden/ocena.wej"), include_str!("golden/ocena.csv"));
+}
+
 /// Łapanie (ETAP R21): Ultra, Great i Poké Ball nieudane (2 i 3 potrząśnięcia), Poké Ball łapie RATTATĘ — strona
 /// Pokédexu, NO na przezwisko, drugi Pokémon w drużynie, koniec walki.
 #[test]
@@ -1382,4 +1407,60 @@ fn paczka_pokedex_mama_bez_wyroczni() {
     assert_eq!(hp, max);
     assert_eq!(gb.read_symbol("wPartyMon1Status"), Some(0));
     assert_ne!(gb.read_symbol("wPartyMon1PP"), Some(0));
+}
+
+/// Sklep, Pokédex z menu START i ocena u Oaka w grze (ETAP R27, bez wyroczni testów): A co 40 klatek przy ladzie
+/// kupuje `POKé BALL`e (pieniądze maleją o 200 ¥ na sztukę), START i A otwierają Pokédex (lista, ostatni widziany
+/// gatunek), rozmowa z Oakiem liczy widziane i złapane gatunki.
+#[test]
+fn sklep_pokedex_ocena_bez_wyroczni() {
+    use rustred_core::hw::{PAD_START, PLAYER_DIR_LEFT, SPRITE_FACING_LEFT};
+    let Some(data) = game_data() else { return };
+    let data = Rc::new(data);
+    // Viridian Mart: lada, sprzedawca po lewej.
+    let port = Rc::new(HostPort::new());
+    let mut gb = start_without_oracle(&data, &port, include_str!("golden/sklep.csv"));
+    place_player(&mut gb, "ViridianMart", 2, 5).unwrap();
+    gb.wram
+        .set_spr1(rustred_core::hw::sprite1::FACING_DIRECTION, SPRITE_FACING_LEFT);
+    gb.wram.player_direction = PLAYER_DIR_LEFT;
+    let mut task = Task::new(overworld_loop(&mut gb));
+    assert_eq!(task.step(), Step::Running);
+    for i in 0..3000 {
+        port.set_exact(if i % 40 < 2 { PAD_A } else { 0 });
+        assert_eq!(task.step(), Step::Running);
+    }
+    drop(task);
+    let bag = &gb.wram.bag_items;
+    let balls = bag
+        .chunks(2)
+        .take_while(|p| p[0] != 0xFF)
+        .find(|p| p[0] == 0x04)
+        .map_or(0, |p| u32::from(p[1]));
+    assert!(balls > 0, "torba: {:02X?}", &bag[..8]);
+    let money = rustred_core::engine::math::bcd::bcd_to_number(gb.wram.player_money);
+    assert_eq!(money + 200 * balls, 3000);
+    assert_eq!(gb.read_symbol("wBoughtOrSoldItemInMart"), Some(1));
+    // Laboratorium: START → POKéDEX, potem A (lista, menu boczne, strona danych).
+    let port = Rc::new(HostPort::new());
+    let mut gb = start_without_oracle(&data, &port, include_str!("golden/pokedex_menu.csv"));
+    let mut task = Task::new(overworld_loop(&mut gb));
+    assert_eq!(task.step(), Step::Running);
+    for i in 0..600 {
+        let pad = match i {
+            10..12 => PAD_START,
+            40..42 => PAD_A,
+            _ => 0,
+        };
+        port.set_exact(pad);
+        assert_eq!(task.step(), Step::Running);
+    }
+    drop(task);
+    assert_eq!(gb.read_symbol("wDexMaxSeenMon"), Some(12));
+    // Oak: „How is your #DEX coming?” i ocena (12 widzianych, 11 złapanych).
+    let port = Rc::new(HostPort::new());
+    let mut gb = start_without_oracle(&data, &port, include_str!("golden/ocena.csv"));
+    mash_a_facing_up(&mut gb, &port, "OaksLab", 5, 3, 2400);
+    assert_eq!(gb.read_address(0xFFDB), Some(12));
+    assert_eq!(gb.read_address(0xFFDC), Some(11));
 }

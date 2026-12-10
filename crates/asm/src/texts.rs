@@ -244,6 +244,16 @@ impl TextEncoder<'_> {
                     self.strings(&cmd.args, &mut out)?;
                     false
                 }
+                "script_mart" => {
+                    // `TX_SCRIPT_MART`, liczba przedmiotów, przedmioty, `-1` (ETAP R27, `data/items/marts.asm`).
+                    out.push(0xFE);
+                    out.push(u8::try_from(cmd.args.len()).map_err(|_| "za dużo przedmiotów w sklepie")?);
+                    for item in &cmd.args {
+                        out.push(self.byte(item)?);
+                    }
+                    out.push(0xFF);
+                    true
+                }
                 word => {
                     if let Some(byte) = sound(word) {
                         single(&mut out, byte)
@@ -685,6 +695,24 @@ mod tests {
         assert_eq!(
             enc.encode(&labels[1].1),
             TextBody::Bytes(vec![0x17, 0, 0, 0, 0x50])
+        );
+    }
+
+    #[test]
+    fn script_mart_jak_makro() {
+        let consts = Constants::new();
+        let index = HashMap::new();
+        let map = charmap();
+        let enc = TextEncoder {
+            charmap: &map,
+            consts: &consts,
+            sym: None,
+            index: &index,
+        };
+        let labels = read_labels("ShopText::\n\tscript_mart $04, $0B, 15\n");
+        assert_eq!(
+            enc.encode(&labels[0].1),
+            TextBody::Bytes(vec![0xFE, 3, 0x04, 0x0B, 15, 0xFF])
         );
     }
 

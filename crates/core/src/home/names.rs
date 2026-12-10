@@ -16,6 +16,28 @@ pub fn get_mon_name(gb: &mut Gb) {
     }
 }
 
+/// [`get_mon_name`] z możliwym VBlank w `AddNTimes` (szukanie wpisu) i w `CopyData` (wyrocznie `# pc` w testach,
+/// w grze bez; ETAP R27 — lista Pokédexu); `allow = false` — bez VBlank (wyrocznia wskazuje inne wywołanie).
+///
+/// # Źródło asm
+/// `home/names.asm` → `GetMonName` (`AddNTimes`, `CopyData` `NAME_LENGTH − 1`, `@` w `wNameBuffer + 10`).
+pub async fn get_mon_name_split(gb: &mut Gb, allow: bool) {
+    if !allow {
+        get_mon_name(gb);
+        return;
+    }
+    let index = usize::from(gb.wram.pokedex_num.wrapping_sub(1)); // wNamedObjectIndex
+    let name = gb.data.pokemon.names.get(index).cloned().unwrap_or_default();
+    let encoded = gb.data.text.encode(&name).unwrap_or_default();
+    let bytes: Vec<u8> = (0..10)
+        .map(|i| encoded.get(i).copied().unwrap_or(ch::TERMINATOR))
+        .collect();
+    crate::home::update_sprites::work_vblank_at(gb, "AddNTimes", false).await;
+    let buffer = Gb::address_of("wNameBuffer").unwrap_or(0xCD6D);
+    crate::home::update_sprites::copy_data_split(gb, buffer, &bytes).await;
+    gb.w8(buffer + 10, ch::TERMINATOR);
+}
+
 /// `GetPartyMonName` z `wPartyMonNicks`: przezwisko Pokémona `which` do `wNameBuffer` (`NAME_LENGTH` bajtów).
 ///
 /// # Źródło asm
@@ -48,7 +70,7 @@ const NAME_BUFFER_LENGTH: usize = 20;
 pub fn get_item_name(gb: &mut Gb) {
     let id = gb.r8(crate::ram::W_NAMED_OBJECT_INDEX);
     if id >= crate::engine::items::item_effects::HM01 {
-        gb.port.log("[R29] nazwa TM/HM — kolejny etap");
+        gb.port.log("[R30] nazwa TM/HM — kolejny etap");
         gb.w8(crate::ram::W_NAME_BUFFER, ch::TERMINATOR);
         return;
     }

@@ -12,16 +12,28 @@ use crate::mem::Gb;
 /// `.textAndCoordTableMatch`: `PlaceString` z `BIT_NO_TEXT_DELAY`, potem `UpdateSprites`), `GetTextBoxIDCoords`.
 ///
 /// # Uproszczenia
-/// `TWO_OPTION_MENU` i `TextBoxFunctionTable` (sklep, pieniądze) są w osobnych procedurach portu; menu ruchów pola
-/// (`FIELD_MOVE_MON_MENU`) — [`display_field_move_mon_menu`]; tu nieobsługiwane id nic nie rysuje (jak brak
-/// dopasowania w asm).
+/// `TWO_OPTION_MENU` jest w osobnej procedurze portu ([`crate::home::yes_no::display_two_option_menu`]);
+/// `TextBoxFunctionTable`: [`display_money_box`], [`do_buy_sell_quit_menu`] (ETAP R27),
+/// [`display_field_move_mon_menu`]; nieobsługiwane id nic nie rysuje (jak brak dopasowania w asm).
 ///
 /// # Errors
 /// Soft reset z `PlaceString`.
 pub async fn display_text_box_id(gb: &mut Gb) -> GameResult {
+    display_text_box_id_split(gb, false).await
+}
+
+/// [`display_text_box_id`]; przy `split` `UpdateSprites` po napisie może przerwać VBlank (wyrocznia w testach, D57
+/// w grze — ramki sklepu, ETAP R27).
+async fn display_text_box_id_split(gb: &mut Gb, split: bool) -> GameResult {
     let id = gb.wram.text_box_id;
     if id == crate::engine::menus::start_sub_menus::FIELD_MOVE_MON_MENU {
         return display_field_move_mon_menu(gb).await;
+    }
+    if id == MONEY_BOX {
+        return display_money_box(gb).await;
+    }
+    if id == BUY_SELL_QUIT_MENU {
+        return do_buy_sell_quit_menu(gb).await;
     }
     let Some(text_box) = gb.data.text.text_boxes.iter().find(|b| b.id == id).cloned() else {
         return Ok(());
@@ -35,8 +47,76 @@ pub async fn display_text_box_id(gb: &mut Gb) -> GameResult {
         gb.wram.status_flags5 |= 1 << BIT_NO_TEXT_DELAY;
         place_string(gb, Src::Text(text, 0), coord(x, y)).await?;
         gb.wram.status_flags5 = saved;
-        crate::home::update_sprites::update_sprites(gb);
+        if split {
+            crate::home::update_sprites::update_sprites_split(gb).await;
+        } else {
+            crate::home::update_sprites::update_sprites(gb);
+        }
     }
+    Ok(())
+}
+
+/// `MONEY_BOX` (`wTextBoxID`, `TextBoxFunctionTable`).
+pub const MONEY_BOX: u8 = 0x13;
+/// `BUY_SELL_QUIT_MENU` (`wTextBoxID`, `TextBoxFunctionTable`).
+pub const BUY_SELL_QUIT_MENU: u8 = 0x15;
+/// `MONEY_BOX_TEMPLATE` (`TextBoxTextAndCoordTable`: ramka 11,0–19,2 z „MONEY”).
+const MONEY_BOX_TEMPLATE: u8 = 0x0F;
+/// `BUY_SELL_QUIT_MENU_TEMPLATE` (`TextBoxTextAndCoordTable`: ramka 0,0–10,6 z „BUY / SELL / QUIT”).
+const BUY_SELL_QUIT_MENU_TEMPLATE: u8 = 0x0E;
+/// `wChosenMenuItem` ($D12D).
+const W_CHOSEN_MENU_ITEM: u16 = 0xD12D;
+
+/// Ramka „MONEY” z pieniędzmi gracza (`¥` i do 6 cyfr bez zer wiodących) w prawym górnym rogu.
+///
+/// # Źródło asm
+/// `engine/menus/text_box.asm` → `DisplayMoneyBox` (`BIT_NO_TEXT_DELAY`, `MONEY_BOX_TEMPLATE`, `ClearScreenArea`
+/// 13,1 × 6, `PrintBCDNumber` `wPlayerMoney` z `LEADING_ZEROES | MONEY_SIGN`).
+///
+/// # Errors
+/// Soft reset z `PlaceString`.
+pub async fn display_money_box(gb: &mut Gb) -> GameResult {
+    gb.wram.status_flags5 |= 1 << BIT_NO_TEXT_DELAY;
+    gb.wram.text_box_id = MONEY_BOX_TEMPLATE;
+    Box::pin(display_text_box_id_split(gb, true)).await?;
+    crate::home::text::clear_screen_area(gb, coord(13, 1), 1, 6);
+    let money = Gb::address_of("wPlayerMoney").unwrap_or(0xD347);
+    crate::home::print_bcd::print_bcd_number(gb, money, coord(12, 1), 3 | 0x80 | 0x20).await?;
+    gb.wram.status_flags5 &= !(1 << BIT_NO_TEXT_DELAY);
+    Ok(())
+}
+
+/// Menu „BUY / SELL / QUIT” sklepu: `wMenuExitMethod` = `CHOSE_MENU_ITEM` (BUY, SELL) albo `CANCELLED_MENU`
+/// (QUIT, B), `wChosenMenuItem` = pozycja kursora.
+///
+/// # Źródło asm
+/// `engine/menus/text_box.asm` → `DoBuySellQuitMenu` (`.pressedA`, `.quit`).
+///
+/// # Errors
+/// Soft reset z `HandleMenuInput`.
+pub async fn do_buy_sell_quit_menu(gb: &mut Gb) -> GameResult {
+    use crate::hw::{PAD_A, PAD_B};
+    gb.wram.status_flags5 |= 1 << BIT_NO_TEXT_DELAY;
+    gb.w8(W_CHOSEN_MENU_ITEM, 0);
+    gb.wram.text_box_id = BUY_SELL_QUIT_MENU_TEMPLATE;
+    Box::pin(display_text_box_id_split(gb, true)).await?;
+    gb.wram.menu_watched_keys = PAD_A | PAD_B;
+    gb.wram.max_menu_item = 2;
+    gb.wram.top_menu_item_y = 1;
+    gb.wram.top_menu_item_x = 1;
+    gb.wram.current_menu_item = 0;
+    gb.wram.last_menu_item = 0;
+    gb.wram.menu_watch_moving_out_of_bounds = 0;
+    gb.wram.status_flags5 &= !(1 << BIT_NO_TEXT_DELAY);
+    let keys = crate::home::window::handle_menu_input(gb).await?;
+    crate::home::window::place_unfilled_arrow_menu_cursor(gb);
+    let item = gb.wram.current_menu_item;
+    gb.w8(W_CHOSEN_MENU_ITEM, item);
+    gb.wram.menu_exit_method = if keys & PAD_A != 0 && item != gb.wram.max_menu_item {
+        1 // CHOSE_MENU_ITEM
+    } else {
+        2 // CANCELLED_MENU
+    };
     Ok(())
 }
 
