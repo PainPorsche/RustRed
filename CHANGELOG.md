@@ -6,6 +6,8 @@
 
 ### [Unreleased]
 
+### [0.21.0] - 2026-12-10
+
 #### Dodano
 - ETAP R27: sklep i Pokédex z menu START. Sprzedawca w Viridian Mart (po dostarczeniu paczki) otwiera sklep: ramka
   pieniędzy, BUY / SELL / QUIT, lista z cenami, wybór ilości z łączną ceną, YES/NO, „Here you are!”, „You don't
@@ -442,6 +444,8 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 ## Wersja ENG
 
 ### [Unreleased]
+
+### [0.21.0] - 2026-12-10
 
 #### Added
 - STAGE R27: shops and the Pokédex from the START menu. The Viridian Mart clerk (after the parcel is delivered) opens
