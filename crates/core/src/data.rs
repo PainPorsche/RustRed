@@ -811,6 +811,8 @@ pub struct MapData {
     pub object_count: u8,
     /// `<Mapa>_TextPointers` (ETAP R5).
     pub texts: Vec<MapText>,
+    /// Druga tabela tekstów (`<Mapa>_TextPointers2`), gdy skrypt mapy wpisze ją do `wCurMapTextPtr` (ETAP R26).
+    pub texts2: Vec<MapText>,
     /// Tabliczki (`bg_event`) w kolejności z pliku obiektów.
     pub signs: Vec<Sign>,
     /// Ukryte obiekty mapy.

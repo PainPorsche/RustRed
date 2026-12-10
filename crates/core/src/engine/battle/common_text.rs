@@ -22,7 +22,7 @@ use crate::ram::{
 /// Poké Balle obu drużyn i „X wants to fight!”.
 ///
 /// # Uproszczenia
-/// Duch w Pokémon Tower (`.pokemonTower`) — etap R28 (zapis w konsoli).
+/// Duch w Pokémon Tower (`.pokemonTower`) — etap R29 (zapis w konsoli).
 ///
 /// # Errors
 /// Soft reset w tekście.
@@ -42,7 +42,7 @@ pub async fn print_beginning_battle_text(gb: &mut Gb) -> GameResult {
     }
     let map = gb.wram.cur_map;
     if (POKEMON_TOWER_3F..=POKEMON_TOWER_7F).contains(&map) {
-        gb.port.log("[R28] duch w Pokémon Tower — kolejny etap");
+        gb.port.log("[R29] duch w Pokémon Tower — kolejny etap");
     }
     let species = gb.r8(W_ENEMY_MON_SPECIES2);
     play_cry_in_battle(gb, species, false).await;

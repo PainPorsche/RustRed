@@ -315,6 +315,11 @@ const BATTLE_COLUMNS: &[&str] = &[
     "wEngagedTrainerClass",
     "wEngagedTrainerSet",
     "wSpriteIndex",
+    // ETAP R26: paczka, Pokédex, mama — kroki skryptów Viridian City, Viridian Mart i Pallet Town.
+    "wViridianCityCurScript",
+    "wViridianMartCurScript",
+    "wPalletTownCurScript",
+    "wSavedNPCMovementDirections2Index",
 ];
 
 /// Bajty nagłówków połączeń porównywane w każdej klatce (bez `…ConnectionStripSrc` — adres ROM, którego port nie ma).

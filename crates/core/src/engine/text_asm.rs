@@ -11,7 +11,7 @@ use crate::mem::Gb;
 /// - `engine/events/hidden_events/book_or_sculpture.asm` → `BookOrSculptureText` (`PokemonBooksText`, w Celadon
 ///   Mansion przy kafelku $38 w (8, 6) `DiglettSculptureText`).
 /// - `scripts/RedsHouse1F.asm` → `RedsHouse1FTVText` (patrząc w górę film, inaczej „zła strona”),
-///   `RedsHouse1FMomText` (przed starterem `.WakeUpText`; leczenie po starterze — R8).
+///   `RedsHouse1FMomText` (przed starterem `.WakeUpText`; leczenie po starterze — ETAP R26).
 /// - `scripts/PalletTown.asm` → `PalletTownOakText` (przed dojściem: „Hey! Wait!” bez czekania na przycisk,
 ///   10 klatek, dymek „!” nad graczem, gracz patrzy w dół; po dojściu `.ItsUnsafeText`) — ETAP R8a.
 /// - `scripts/OaksLab.asm` → `OaksLabRivalText` (przed wyborem), teksty `PrintText` z lokalnym `.Text`
@@ -21,6 +21,14 @@ use crate::mem::Gb;
 /// - `scripts/OaksLab.asm` → Poké Balle ze starterami ([`crate::scripts::oaks_lab::poke_ball_text`]),
 ///   `OaksLabRivalText` po starterze, `OaksLabRivalIllTakeThisOneText`, `OaksLabRivalReceivedMonText`
 ///   (z `sound_get_key_item`), `OaksLabRivalIllTakeYouOnText` — ETAP R8b; `OaksLabRivalSmellYouLaterText` — ETAP R24.
+///
+/// - ETAP R26: `scripts/RedsHouse1F.asm` → `RedsHouse1FMomText` po starterze
+///   ([`crate::scripts::reds_house_1f::reds_house_1f_mom_heal_script`]); `scripts/OaksLab.asm` → `OaksLabOak1Text`
+///   ([`crate::scripts::oaks_lab::oak1_text`]), `OaksLabPokedexText`, `OaksLabGirlText`, `OaksLabScientistText`;
+///   `scripts/ViridianCity.asm` → `ViridianCityOldManSleepyText` (krok w dół, `SCRIPT_VIRIDIANCITY_PLAYER_MOVING_DOWN`),
+///   `ViridianCityGirlText` (`EVENT_GOT_POKEDEX`), `ViridianCityGambler1Text` (odznaki, Giovanni),
+///   `ViridianCityYoungster2Text` (`YesNoChoice`). Starzec po kawie (pokaz łapania) i TM42 rybaka (nazwy TM) —
+///   kolejne etapy.
 ///
 /// - `scripts/<Mapa>.asm` → teksty trenerów `text_asm` + `ld hl, …TrainerHeaderN` + `call TalkToTrainer`
 ///   ([`crate::home::trainers::talk_to_trainer`]) — ETAP R25.
@@ -41,6 +49,9 @@ pub async fn run(gb: &mut Gb, index: u16) -> GameResult<bool> {
         .get(usize::from(index))
         .cloned()
         .unwrap_or_default();
+    if let Some(done) = Box::pin(crate::scripts::viridian_city::viridian_city_text(gb, &name)).await? {
+        return Ok(done);
+    }
     let label = match name.as_str() {
         "BookOrSculptureText" => {
             if gb.wram.cur_map_tileset == MANSION && peek(gb, coord(8, 6)) == 0x38 {
@@ -49,8 +60,14 @@ pub async fn run(gb: &mut Gb, index: u16) -> GameResult<bool> {
                 "PokemonBooksText"
             }
         }
-        // Leczenie po otrzymaniu startera (`RedsHouse1FMomHealScript`: ściemnienie, `HealParty`, muzyka) — R8.
-        "RedsHouse1FMomText" if gb.wram.status_flags4 & (1 << BIT_GOT_STARTER) != 0 => return Ok(false),
+        "RedsHouse1FMomText" if gb.wram.status_flags4 & (1 << BIT_GOT_STARTER) != 0 => {
+            Box::pin(crate::scripts::reds_house_1f::reds_house_1f_mom_heal_script(gb)).await?;
+            return Ok(true);
+        }
+        "OaksLabOak1Text" => {
+            Box::pin(crate::scripts::oaks_lab::oak1_text(gb)).await?;
+            return Ok(true);
+        }
         "RedsHouse1FMomText" => "_RedsHouse1FMomWakeUpText",
         "RedsHouse1FTVText" => {
             if gb.wram.spr1(sprite1::FACING_DIRECTION) == SPRITE_FACING_UP {
@@ -94,7 +111,10 @@ pub async fn run(gb: &mut Gb, index: u16) -> GameResult<bool> {
         | "OaksLabOakDontGoAwayYetText"
         | "OaksLabRivalIllTakeThisOneText"
         | "OaksLabRivalIllTakeYouOnText"
-        | "OaksLabRivalSmellYouLaterText" => {
+        | "OaksLabRivalSmellYouLaterText"
+        | "OaksLabPokedexText"
+        | "OaksLabGirlText"
+        | "OaksLabScientistText" => {
             let far_label = format!("_{name}");
             return print_far(gb, &far_label).await;
         }
@@ -119,7 +139,7 @@ fn far(index: u16) -> Src {
 }
 
 /// `PrintText` tekstu `text_far label` (`false`, gdy etykiety nie ma).
-async fn print_far(gb: &mut Gb, label: &str) -> GameResult<bool> {
+pub(crate) async fn print_far(gb: &mut Gb, label: &str) -> GameResult<bool> {
     let Some(text) = gb.data.text.index(label) else {
         return Ok(false);
     };

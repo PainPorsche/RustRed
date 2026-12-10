@@ -746,6 +746,34 @@ fn trener_rozmowa_klatka_w_klatke() {
     );
 }
 
+/// Paczka Oaka (ETAP R26): wyjście z Centrum Pokémon w Viridian City, śpiący starzec zawraca gracza („You can't go
+/// through here!”, krok w dół), Viridian Mart — sprzedawca zatrzymuje gracza, gracz podchodzi do lady, paczka
+/// w torbie, ponowna rozmowa.
+#[test]
+fn paczka_klatka_w_klatke() {
+    check(
+        include_str!("golden/paczka.wej"),
+        include_str!("golden/paczka.csv"),
+    );
+}
+
+/// Pokédex od Oaka (ETAP R26): oddanie paczki („custom `POKé` BALL”), rywal „Gramps!” wchodzi do laboratorium,
+/// rozmowa, Pokédexy znikają ze stołu, rywal wychodzi; ponowna rozmowa z Oakiem i menu START z `POKéDEX`.
+#[test]
+fn pokedex_klatka_w_klatke() {
+    check(
+        include_str!("golden/pokedex.wej"),
+        include_str!("golden/pokedex.csv"),
+    );
+}
+
+/// Leczenie u mamy (ETAP R26): „You should take a quick rest.”, ściemnienie do bieli, `HealParty` (HP, trucizna,
+/// PP), melodia leczenia, rozjaśnienie, „looking great!”.
+#[test]
+fn mama_leczenie_klatka_w_klatke() {
+    check(include_str!("golden/mama.wej"), include_str!("golden/mama.csv"));
+}
+
 /// Łapanie (ETAP R21): Ultra, Great i Poké Ball nieudane (2 i 3 potrząśnięcia), Poké Ball łapie RATTATĘ — strona
 /// Pokédexu, NO na przezwisko, drugi Pokémon w drużynie, koniec walki.
 #[test]
@@ -1283,4 +1311,75 @@ fn porsche_szybkie_walki_same_przewijaja_tekst() {
         let menu = ekran.windows(5).any(|w| w == [0x85, 0x88, 0x86, 0x87, 0x93]);
         assert_eq!(menu, oczekiwane_menu, "{porsche:?}");
     }
+}
+
+/// Stan portu z chwili `start` golden trace'u `csv` (jak w [`narzedzia_nastepny_przeciwnik`]), bez wyroczni.
+fn start_without_oracle(data: &Rc<GameData>, port: &Rc<HostPort>, csv: &str) -> Gb {
+    let golden = TraceFile::parse(csv).unwrap();
+    let mut gb = Gb::after_init(port.clone(), data.clone(), DivModel::default());
+    let map = data.map(golden.state("wCurMap").unwrap()).unwrap().label.clone();
+    place_player(
+        &mut gb,
+        &map,
+        golden.state("wXCoord").unwrap(),
+        golden.state("wYCoord").unwrap(),
+    )
+    .unwrap();
+    for (name, value) in &golden.start_state {
+        gb.write_symbol(name, *value);
+    }
+    apply_start_memory(&mut gb, &golden);
+    gb
+}
+
+/// Gracz na polu `(x, y)` mapy `map` twarzą w górę; `frames` klatek z A co 40 klatek (zamyka teksty).
+fn mash_a_facing_up(gb: &mut Gb, port: &Rc<HostPort>, map: &str, x: u8, y: u8, frames: u32) {
+    place_player(gb, map, x, y).unwrap();
+    gb.wram.set_spr1(
+        rustred_core::hw::sprite1::FACING_DIRECTION,
+        rustred_core::hw::SPRITE_FACING_UP,
+    );
+    gb.wram.player_direction = rustred_core::hw::PLAYER_DIR_UP;
+    let mut task = Task::new(overworld_loop(gb));
+    assert_eq!(task.step(), Step::Running);
+    for i in 0..frames {
+        port.set_exact(if i % 40 < 2 { PAD_A } else { 0 });
+        assert_eq!(task.step(), Step::Running);
+    }
+}
+
+/// Paczka, Pokédex i mama w grze (ETAP R26, bez wyroczni testów): sprzedawca daje paczkę, Oak ją odbiera i daje
+/// Pokédex (rywal wychodzi, starzec w Viridian wstaje, Pallet Town na krok Daisy), mama leczy drużynę (stała
+/// melodii zamiast wyroczni).
+#[test]
+fn paczka_pokedex_mama_bez_wyroczni() {
+    use rustred_core::hw::{EVENT_GOT_OAKS_PARCEL, EVENT_GOT_POKEDEX, EVENT_OAK_GOT_PARCEL};
+    let Some(data) = game_data() else { return };
+    let data = Rc::new(data);
+    // Viridian Mart: wejście z ulicy — sprzedawca, kroki do lady, paczka.
+    let port = Rc::new(HostPort::new());
+    let mut gb = start_without_oracle(&data, &port, include_str!("golden/paczka.csv"));
+    mash_a_facing_up(&mut gb, &port, "ViridianMart", 3, 7, 900);
+    assert_eq!(gb.read_symbol("wViridianMartCurScript"), Some(2));
+    assert!(gb.wram.event(EVENT_GOT_OAKS_PARCEL));
+    assert_eq!(&gb.wram.bag_items[..3], &[0x46, 1, 0xFF]);
+    // Laboratorium: Oak odbiera paczkę, rywal przychodzi i odchodzi z Pokédexem.
+    let port = Rc::new(HostPort::new());
+    let mut gb = start_without_oracle(&data, &port, include_str!("golden/pokedex.csv"));
+    mash_a_facing_up(&mut gb, &port, "OaksLab", 5, 3, 9000);
+    assert_eq!(gb.read_symbol("wOaksLabCurScript"), Some(18));
+    assert!(gb.wram.event(EVENT_GOT_POKEDEX) && gb.wram.event(EVENT_OAK_GOT_PARCEL));
+    assert_eq!(gb.wram.num_bag_items, 0);
+    assert_eq!(gb.read_symbol("wPalletTownCurScript"), Some(5));
+    // Dom Reda: mama leczy (HP, trucizna, PP).
+    let port = Rc::new(HostPort::new());
+    let mut gb = start_without_oracle(&data, &port, include_str!("golden/mama.csv"));
+    mash_a_facing_up(&mut gb, &port, "RedsHouse1F", 5, 5, 700);
+    // HP (+1, +2), MaxHP (+34, +35) od początku wpisu Pokémona.
+    let hp_at = rustred_core::ram::W_PARTY_MON1_HP;
+    let hp = (gb.read_address(hp_at), gb.read_address(hp_at + 1));
+    let max = (gb.read_address(hp_at + 33), gb.read_address(hp_at + 34));
+    assert_eq!(hp, max);
+    assert_eq!(gb.read_symbol("wPartyMon1Status"), Some(0));
+    assert_ne!(gb.read_symbol("wPartyMon1PP"), Some(0));
 }

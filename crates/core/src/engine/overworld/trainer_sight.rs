@@ -18,13 +18,13 @@ const PLAYER_SCREEN_Y: u8 = 0x3C;
 const PLAYER_SCREEN_X: u8 = 0x40;
 
 /// `hSpriteScreenYCoord` ($FFEB).
-const H_SPRITE_SCREEN_Y_COORD: u16 = 0xFFEB;
+pub const H_SPRITE_SCREEN_Y_COORD: u16 = 0xFFEB;
 /// `hSpriteScreenXCoord` ($FFEC).
-const H_SPRITE_SCREEN_X_COORD: u16 = 0xFFEC;
+pub const H_SPRITE_SCREEN_X_COORD: u16 = 0xFFEC;
 /// `hSpriteMapYCoord` ($FFED).
-const H_SPRITE_MAP_Y_COORD: u16 = 0xFFED;
+pub const H_SPRITE_MAP_Y_COORD: u16 = 0xFFED;
 /// `hSpriteMapXCoord` ($FFEE).
-const H_SPRITE_MAP_X_COORD: u16 = 0xFFEE;
+pub const H_SPRITE_MAP_X_COORD: u16 = 0xFFEE;
 
 /// Pozycja sprite'a `wSpriteIndex` (piksele ekranu i pole mapy) do `hSprite…Coord`.
 ///

@@ -121,7 +121,7 @@ pub async fn redraw_party_menu_(gb: &mut Gb) -> GameResult {
             }
             if menu_type == TMHM_PARTY_MENU || menu_type == EVO_STONE_PARTY_MENU {
                 gb.port
-                    .log("[R28] menu drużyny dla TM/HM i kamieni ewolucyjnych — kolejny etap");
+                    .log("[R29] menu drużyny dla TM/HM i kamieni ewolucyjnych — kolejny etap");
             } else {
                 print_status_condition(gb, hl.wrapping_add(14));
                 // ETAP R20: `BIT_PARTY_MENU_HP_BAR` w `hUILayoutFlags` na czas `DrawHP2` (widoczny w VBlank).

@@ -143,6 +143,30 @@ fn bity_przyciskow_i_flag_zgadzaja_sie_z_pokered() {
             i32::from(hw::EVENT_PALLET_AFTER_GETTING_POKEBALLS_2),
         ),
         ("EVENT_DAISY_WALKING", i32::from(hw::EVENT_DAISY_WALKING)),
+        ("EVENT_VIRIDIAN_GYM_OPEN", i32::from(hw::EVENT_VIRIDIAN_GYM_OPEN)),
+        ("EVENT_GOT_TM42", i32::from(hw::EVENT_GOT_TM42)),
+        ("EVENT_OAK_GOT_PARCEL", i32::from(hw::EVENT_OAK_GOT_PARCEL)),
+        ("EVENT_GOT_OAKS_PARCEL", i32::from(hw::EVENT_GOT_OAKS_PARCEL)),
+        (
+            "EVENT_BEAT_VIRIDIAN_GYM_GIOVANNI",
+            i32::from(hw::EVENT_BEAT_VIRIDIAN_GYM_GIOVANNI),
+        ),
+        (
+            "EVENT_1ST_ROUTE22_RIVAL_BATTLE",
+            i32::from(hw::EVENT_1ST_ROUTE22_RIVAL_BATTLE),
+        ),
+        (
+            "EVENT_2ND_ROUTE22_RIVAL_BATTLE",
+            i32::from(hw::EVENT_2ND_ROUTE22_RIVAL_BATTLE),
+        ),
+        (
+            "EVENT_BEAT_ROUTE22_RIVAL_1ST_BATTLE",
+            i32::from(hw::EVENT_BEAT_ROUTE22_RIVAL_1ST_BATTLE),
+        ),
+        (
+            "EVENT_ROUTE22_RIVAL_WANTS_BATTLE",
+            i32::from(hw::EVENT_ROUTE22_RIVAL_WANTS_BATTLE),
+        ),
         ("EVENT_GOT_TOWN_MAP", i32::from(hw::EVENT_GOT_TOWN_MAP)),
         (
             "EVENT_ENTERED_BLUES_HOUSE",
@@ -517,6 +541,21 @@ fn teksty_tabliczki_i_ukryte_obiekty_z_pokered() {
         .map(|(n, _)| n.as_str())
         .collect();
     eprintln!("teksty: {}, bez obsługi: {}", t.names.len(), unsupported.len());
+    // ETAP R26: tabela z `dw` (Viridian Mart) i druga tabela tekstów (`<Mapa>_TextPointers2`).
+    let name = |m: &rustred_core::data::MapText| match m {
+        rustred_core::data::MapText::Text(i) => t.names[usize::from(*i)].clone(),
+        rustred_core::data::MapText::Missing(l) => l.clone(),
+    };
+    let mart = data.map_by_label("ViridianMart").unwrap();
+    assert_eq!(mart.texts.len(), 5);
+    assert_eq!(name(&mart.texts[0]), "ViridianMartClerkSayHiToOakText");
+    assert_eq!(name(&mart.texts[4]), "ViridianMartClerkParcelQuestText");
+    assert_eq!(mart.texts2.len(), 3);
+    assert_eq!(name(&mart.texts2[0]), "ViridianMartClerkText");
+    let lab = data.map_by_label("OaksLab").unwrap();
+    assert_eq!((lab.texts.len(), lab.texts2.len()), (27, 11));
+    assert_eq!(lab.texts2[..], lab.texts[..11]);
+    assert_eq!(data.map_by_label("PalletTown").unwrap().texts2.len(), 0);
     // Tabliczki Pallet Town: 4 `bg_event` (OAK #MON RESEARCH LAB, PALLET TOWN, dom gracza, dom rywala).
     let pallet = data.map_by_label("PalletTown").unwrap();
     assert_eq!(pallet.signs.len(), 4);

@@ -1,5 +1,5 @@
 //! `home/map_objects.asm`: `StartSimulatingJoypadStates`, `SetSpriteFacingDirection(AndDelay)`, `DecodeRLEList`,
-//! `SetSpriteMovementBytesToFF` (ETAP R8a).
+//! `SetSpriteMovementBytesToFF` (ETAP R8a), `IsItemInBag` (ETAP R26).
 
 use crate::hw::{BIT_SCRIPTED_MOVEMENT_STATE, sprite2};
 use crate::mem::Gb;
@@ -79,4 +79,16 @@ pub fn set_sprite_movement_bytes_to_ff(gb: &mut Gb, sprite: u8) {
     if let Some(byte) = gb.wram.map_sprite_data.get_mut(index) {
         *byte = 0xFF; // NONE
     }
+}
+
+/// Czy przedmiot `item` jest w plecaku (`true` = flaga Z wyzerowana).
+///
+/// # Źródło asm
+/// `home/map_objects.asm` → `IsItemInBag` (`predef GetQuantityOfItemInBag`, `and a`).
+///
+/// # Uproszczenia
+/// Brak.
+#[must_use]
+pub fn is_item_in_bag(gb: &Gb, item: u8) -> bool {
+    crate::engine::items::get_bag_item_quantity::get_quantity_of_item_in_bag(gb, item) != 0
 }

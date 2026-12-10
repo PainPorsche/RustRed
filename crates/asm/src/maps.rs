@@ -343,6 +343,7 @@ pub fn load_maps(dir: &PokeredDir, consts: &Constants) -> AsmResult<Vec<MapData>
             warps,
             object_count,
             texts: Vec::new(),
+            texts2: Vec::new(),
             signs: Vec::new(),
             hidden_events: Vec::new(),
             objects: Vec::new(),

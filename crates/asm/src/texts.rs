@@ -343,28 +343,42 @@ pub fn collect_labels(
     Ok((labels, index))
 }
 
-/// `<Mapa>_TextPointers`: lista (stała `TEXT_…`, etykieta) z `dw_const Etykieta, TEXT_…`.
+/// `<Mapa>_TextPointers`: lista (stała `TEXT_…`, etykieta) z `dw_const Etykieta, TEXT_…` albo `dw Etykieta`
+/// (wpis bez stałej: stała = etykieta; ETAP R26 — `ViridianMart_TextPointers`).
 #[must_use]
 pub fn read_text_pointers(text: &str, map_label: &str) -> Vec<(String, String)> {
-    let start = format!("{map_label}_TextPointers:");
+    read_pointer_table(text, &format!("{map_label}_TextPointers:"))
+}
+
+/// `<Mapa>_TextPointers2`: druga tabela tekstów, którą skrypt mapy wpisuje do `wCurMapTextPtr` (ETAP R26:
+/// `ViridianMart_TextPointers2` po dostarczeniu paczki, `OaksLab_TextPointers2` po Poké Ballach od Oaka).
+#[must_use]
+pub fn read_text_pointers2(text: &str, map_label: &str) -> Vec<(String, String)> {
+    read_pointer_table(text, &format!("{map_label}_TextPointers2:"))
+}
+
+/// Wpisy tabeli wskaźników tekstów od etykiety `start` (`def_text_pointers` i `const_def` pomijane).
+fn read_pointer_table(text: &str, start: &str) -> Vec<(String, String)> {
     let mut inside = false;
     let mut entries = Vec::new();
     for raw in text.lines() {
         let line = strip_comment(raw).trim();
         if !inside {
-            inside = line.starts_with(&start);
+            inside = line.starts_with(start);
             continue;
         }
         if line.is_empty() || line == "def_text_pointers" {
             continue;
         }
         let (word, args) = keyword(line);
-        if word != "dw_const" {
-            break;
-        }
         let args = split_args(args);
-        if let (Some(target), Some(name)) = (args.first(), args.get(1)) {
-            entries.push(((*name).to_owned(), (*target).to_owned()));
+        match (word, args.first(), args.get(1)) {
+            ("dw_const", Some(target), Some(name)) => {
+                entries.push(((*name).to_owned(), (*target).to_owned()));
+            }
+            ("dw", Some(target), None) => entries.push(((*target).to_owned(), (*target).to_owned())),
+            ("const_def", ..) => {}
+            _ => break,
         }
     }
     entries
@@ -695,6 +709,19 @@ mod tests {
     fn wskazniki_tekstow_i_tabliczki() {
         let script = "Pallet_TextPointers:\n\tdef_text_pointers\n\tdw_const OakText, TEXT_OAK\n\tdw_const SignText, TEXT_SIGN\n\nOakText:\n";
         let pointers = read_text_pointers(script, "Pallet");
+        let mart = "Mart_TextPointers:\n\tdw HiText\n\tconst_def 2\n\tdw_const ParcelText, TEXT_PARCEL\n\n\
+                    Mart_TextPointers2:\n\tdef_text_pointers\n\tdw_const ClerkText, TEXT_CLERK\n";
+        assert_eq!(
+            read_text_pointers(mart, "Mart"),
+            vec![
+                ("HiText".to_owned(), "HiText".to_owned()),
+                ("TEXT_PARCEL".to_owned(), "ParcelText".to_owned())
+            ]
+        );
+        assert_eq!(
+            read_text_pointers2(mart, "Mart"),
+            vec![("TEXT_CLERK".to_owned(), "ClerkText".to_owned())]
+        );
         assert_eq!(pointers.len(), 2);
         let bg = vec![(7, 9, "TEXT_SIGN".to_owned())];
         assert_eq!(
@@ -719,6 +746,7 @@ mod tests {
                 let _ = enc.encode(commands);
             }
             let _ = read_text_pointers(&text, "X");
+            let _ = read_text_pointers2(&text, "X");
             let _ = read_bg_events(&text, &consts);
             let _ = read_hidden_events(&text, &consts);
         }

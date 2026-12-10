@@ -580,6 +580,8 @@ pub fn load_map_header(gb: &mut Gb) {
         return;
     };
     gb.wram.cur_map_tileset = map.tileset;
+    // `.copyFirstMapHeaderBytes`: `wCurMapTextPtr` z nagłówka — pierwsza tabela tekstów (ETAP R26).
+    gb.wram.cur_map_text_ptr = 0;
     gb.wram.cur_map_height = map.height;
     gb.wram.cur_map_width = map.width;
     let mut flags = 0;

@@ -19,6 +19,10 @@ use crate::mem::Gb;
 /// `wCurMapTextPtr` wskazuje `TextPredefs` (w ROM-ie adres tabeli; tu znacznik — tabela jest w danych).
 pub const TEXT_PREDEFS: u16 = 0xFFFF;
 
+/// `wCurMapTextPtr` wskazuje `<Mapa>_TextPointers2` (znacznik; ETAP R26 — Viridian Mart po paczce, laboratorium po
+/// Poké Ballach). Nagłówek mapy ([`crate::home::overworld_maps::load_map_header`]) wpisuje 0 = pierwsza tabela.
+pub const TEXT_POINTERS2: u16 = 0xFFFE;
+
 /// Pokazuje tekst `hTextID` (tabliczka, tekst predef) albo menu START (`hTextID = 0`).
 ///
 /// # Źródło asm
@@ -64,9 +68,11 @@ pub async fn display_text_id(gb: &mut Gb) -> GameResult {
         } else {
             text_id
         };
-        gb.data
-            .map(gb.wram.cur_map)
-            .and_then(|m| m.texts.get(usize::from(id).wrapping_sub(1)).cloned())
+        let second = gb.wram.cur_map_text_ptr == TEXT_POINTERS2;
+        gb.data.map(gb.wram.cur_map).and_then(|m| {
+            let table = if second { &m.texts2 } else { &m.texts };
+            table.get(usize::from(id).wrapping_sub(1)).cloned()
+        })
     };
     match text {
         Some(MapText::Text(index)) if gb.data.text.bytes(index).is_some() => {

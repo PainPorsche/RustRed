@@ -19,7 +19,7 @@ use crate::mem::Gb;
 /// ITEM — [`start_menu_item`].
 ///
 /// # Uproszczenia
-/// `POKéDEX`, karta trenera i SAVE — kolejne etapy (R26–R28): tu komunikat w konsoli i powrót do menu (na
+/// `POKéDEX`, karta trenera i SAVE — kolejne etapy (R27–R29): tu komunikat w konsoli i powrót do menu (na
 /// Game Boyu otworzyłyby się ich ekrany).
 ///
 /// # Errors
@@ -42,7 +42,7 @@ pub async fn start_sub_menu(gb: &mut Gb, item: u8) -> GameResult<bool> {
                 .get(usize::from(item))
                 .copied()
                 .unwrap_or("?");
-            gb.port.log(&format!("[MENU] {name} — kolejny etap (R26–R28)"));
+            gb.port.log(&format!("[MENU] {name} — kolejny etap (R27–R29)"));
         }
     }
     Ok(false)
@@ -85,7 +85,7 @@ const USABLE_ITEMS_PARTY_MENU: [u8; 35] = [
 ///
 /// # Uproszczenia
 /// Paleta Super Game Boya (`RunDefaultPaletteCommand`) pominięta; rower (`BICYCLE`) i przedmioty zamykające menu —
-/// użycie w [`crate::engine::items::item_effects::use_item_`] (etap R28).
+/// użycie w [`crate::engine::items::item_effects::use_item_`] (etap R29).
 ///
 /// # Errors
 /// Soft reset w menu i tekstach.
@@ -247,7 +247,7 @@ mod badge {
 /// `.choseOutOfBattleMove`, `.newBadgeRequired`), `SwitchPartyMon_InitVarOrSwapData`.
 ///
 /// # Uproszczenia
-/// Ruchy pola z odznaką (CUT, FLY, SURF, STRENGTH, FLASH) oraz DIG i TELEPORT — etap R28: zapis w konsoli
+/// Ruchy pola z odznaką (CUT, FLY, SURF, STRENGTH, FLASH) oraz DIG i TELEPORT — etap R29: zapis w konsoli
 /// i powrót do menu drużyny jak po nieudanym użyciu; bez odznaki „No! A new BADGE is required.” jak na Game Boyu,
 /// SOFTBOILED — jak na Game Boyu (ETAP R23).
 ///
@@ -375,7 +375,7 @@ async fn chose_out_of_battle_move(gb: &mut Gb, item: u8) -> GameResult {
         return softboiled(gb).await;
     }
     gb.port
-        .log(&format!("[R28] ruch pola {name} poza walką — kolejny etap"));
+        .log(&format!("[R29] ruch pola {name} poza walką — kolejny etap"));
     Ok(())
 }
 

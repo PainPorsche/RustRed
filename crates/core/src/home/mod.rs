@@ -3,8 +3,10 @@
 pub mod audio;
 pub mod clear_sprites;
 pub mod copy2;
+pub mod count_set_bits;
 pub mod delay;
 pub mod fade;
+pub mod give;
 pub mod hidden_events;
 pub mod init;
 pub mod item;

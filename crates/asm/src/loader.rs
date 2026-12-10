@@ -224,7 +224,8 @@ pub fn load_text_data(
 )> {
     use crate::texts::{
         TextEncoder, collect_labels, hidden_events, map_texts, predef_text_functions, read_bg_events,
-        read_bookshelves, read_charmap, read_hidden_events, read_text_pointers, read_text_predefs, signs,
+        read_bookshelves, read_charmap, read_hidden_events, read_text_pointers, read_text_pointers2,
+        read_text_predefs, signs,
     };
     let charmap_file = "constants/charmap.asm";
     let charmap = read_charmap(&dir.read_text(charmap_file, FileKind::Asm)?, consts)
@@ -285,6 +286,8 @@ pub fn load_text_data(
         object_consts.push((map.id, crate::objects::read_object_consts(&objects_text)));
         map.signs = signs(&bg, &pointers);
         map.texts = map_texts(&pointers, &index);
+        // ETAP R26: druga tabela tekstów (`wCurMapTextPtr` ze skryptu mapy).
+        map.texts2 = map_texts(&read_text_pointers2(&script, &map.label), &index);
         // ETAP R25: trenerzy mapy (nagłówki, rozmowa, prosty skrypt).
         map.trainers = crate::trainers::read_map_trainers(
             &crate::texts::read_labels(&script),

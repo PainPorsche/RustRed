@@ -1,10 +1,14 @@
 //! `scripts/*.asm`: skrypty map (`<Mapa>_Script`, wołane co obrót `OverworldLoop` przez `RunMapScript`).
 //!
-//! ETAP R7b: pokój Reda na start nowej gry; ETAP R8a: Pallet Town i początek laboratorium Oaka.
+//! ETAP R7b: pokój Reda na start nowej gry; ETAP R8a: Pallet Town i początek laboratorium Oaka; ETAP R26: paczka
+//! (Viridian Mart, Viridian City), Pokédex (laboratorium), leczenie u mamy (dom Reda).
 
 pub mod oaks_lab;
 pub mod pallet_town;
+pub mod reds_house_1f;
 pub mod reds_house_2f;
+pub mod viridian_city;
+pub mod viridian_mart;
 
 use crate::data::MapText;
 use crate::exec::GameResult;
@@ -49,6 +53,9 @@ pub async fn run_cur_map_script(gb: &mut Gb) -> GameResult {
         "RedsHouse2F" => reds_house_2f::reds_house_2f_script(gb),
         "PalletTown" => Box::pin(pallet_town::pallet_town_script(gb)).await?,
         "OaksLab" => Box::pin(oaks_lab::oaks_lab_script(gb)).await?,
+        "ViridianCity" => Box::pin(viridian_city::viridian_city_script(gb)).await?,
+        "ViridianMart" => Box::pin(viridian_mart::viridian_mart_script(gb)).await?,
+        "RedsHouse1F" => crate::home::window::enable_auto_text_box_drawing(gb),
         _ => {
             if let Some(var) = trainer_script {
                 Box::pin(crate::home::trainers::trainer_map_script(gb, &var)).await?;

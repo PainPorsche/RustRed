@@ -2205,7 +2205,7 @@ async fn print_move_failure_text(gb: &mut Gb) -> GameResult {
 /// `.skipReplacingBattleMon`, `ReplaceFaintedEnemyMon`), [`faint_enemy_pokemon`].
 ///
 /// # Uproszczenia
-/// EXP. ALL — R28 (przedmioty).
+/// EXP. ALL — R29 (przedmioty).
 ///
 /// # Errors
 /// Soft reset w tekstach.
@@ -2553,7 +2553,7 @@ async fn remove_fainted_player_mon(gb: &mut Gb) -> GameResult {
 /// w laboratorium Oaka bez porażki.
 ///
 /// # Uproszczenia
-/// Walka przez kabel nie istnieje. Paleta SGB — R28 (na DMG bez zmian).
+/// Walka przez kabel nie istnieje. Paleta SGB — R29 (na DMG bez zmian).
 ///
 /// # Errors
 /// Soft reset w tekście.

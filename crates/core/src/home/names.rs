@@ -48,7 +48,7 @@ const NAME_BUFFER_LENGTH: usize = 20;
 pub fn get_item_name(gb: &mut Gb) {
     let id = gb.r8(crate::ram::W_NAMED_OBJECT_INDEX);
     if id >= crate::engine::items::item_effects::HM01 {
-        gb.port.log("[R28] nazwa TM/HM — kolejny etap");
+        gb.port.log("[R29] nazwa TM/HM — kolejny etap");
         gb.w8(crate::ram::W_NAME_BUFFER, ch::TERMINATOR);
         return;
     }

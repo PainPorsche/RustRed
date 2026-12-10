@@ -1095,6 +1095,7 @@ mod tests {
             warps: Vec::new(),
             object_count: 0,
             texts: Vec::new(),
+            texts2: Vec::new(),
             signs: Vec::new(),
             hidden_events: Vec::new(),
             objects: Vec::new(),

@@ -7,7 +7,6 @@ use crate::home::copy2::save_screen_tiles_to_buffer2;
 use crate::home::joypad::joypad;
 use crate::home::load_font::load_text_box_tile_patterns;
 use crate::home::text_script::close_text_display;
-use crate::home::update_sprites::update_sprites;
 use crate::home::window::{erase_menu_cursor, handle_menu_input, place_unfilled_arrow_menu_cursor};
 use crate::hw::{EVENT_GOT_POKEDEX, PAD_A, PAD_B, PAD_DOWN, PAD_START, PAD_UP};
 use crate::mem::Gb;
@@ -33,7 +32,8 @@ pub async fn display_start_menu(gb: &mut Gb) -> GameResult {
     loop {
         // RedisplayStartMenu
         draw_start_menu(gb).await?;
-        update_sprites(gb);
+        // Dłuższe menu (z POKéDEX) kończy klatkę: VBlank przerywa `UpdateSprites` (ETAP R26, trace `pokedex`).
+        crate::home::update_sprites::update_sprites_split(gb).await;
         let b = loop {
             let b = handle_menu_input(gb).await?;
             let pokedex = gb.wram.event(EVENT_GOT_POKEDEX);

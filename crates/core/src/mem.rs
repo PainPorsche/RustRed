@@ -1490,6 +1490,10 @@ pub const ALIASES: &[(&str, u16)] = &[
     ("wNumStepsToTake", 0xCCA1),
     ("wPalletTownCurScript", 0xD5F1),
     ("wOaksLabCurScript", 0xD5F0),
+    // ETAP R26: paczka, Pokédex.
+    ("wViridianCityCurScript", 0xD5F4),
+    ("wViridianMartCurScript", 0xD60D),
+    ("wSavedNPCMovementDirections2Index", 0xD157),
     ("hSpriteFacingDirection", 0xFF8D),
     ("hSpriteAnimFrameCounter", 0xFFEA),
     // `wCurItem` to ten sam bajt co `wCurPartySpecies`.
