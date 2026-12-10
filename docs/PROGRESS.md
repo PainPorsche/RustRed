@@ -1,6 +1,6 @@
 # RustRed — postęp i zasady pracy (przekazanie do nowej sesji)
 
-Stan na 2026-12-10 (po R26, niewydany; wcześniej v0.19.0 — R25; wcześniej v0.18.0 — R24; wcześniej v0.17.0 — R23, v0.16.0 — R22, v0.15.0 — R21, v0.14.0 — R20, v0.13.0 — R19, v0.12.0 — R18, v0.11.0 — R17, v0.10.0 — R16, v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13,
+Stan na 2026-12-10 (po R26, wydanie v0.20.0 z R26; wcześniej v0.19.0 — R25; wcześniej v0.18.0 — R24; wcześniej v0.17.0 — R23, v0.16.0 — R22, v0.15.0 — R21, v0.14.0 — R20, v0.13.0 — R19, v0.12.0 — R18, v0.11.0 — R17, v0.10.0 — R16, v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13,
 v0.6.0 — R12, v0.5.0 — R11, v0.4.x — R9, R10, procesy D71 i D72). Plan kroków ze statusami: [PLAN.md](PLAN.md).
 Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered → 303 testy, 0 nieudanych; clippy
 (z cechami i bez), rustdoc, fmt, `cargo deny`, `cargo audit`, gitleaks bez uwag.
@@ -10,7 +10,7 @@ Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered
 **ETAP R26 (paczka, Pokédex, mama) jest UKOŃCZONY** z podziałem D90: kod `452ccbf`, raport [etapy/ETAP-R26.md](etapy/ETAP-R26.md);
 nowe golden `paczka` (2100 klatek), `pokedex` (4694 klatki), `mama` (819); Viridian City (starzec), Viridian Mart
 (paczka, druga tabela tekstów), kroki 15–17 laboratorium, leczenie u mamy (melodia 136 klatek). D90: R27 sklep
-i Pokédex z menu START, R28 `.sav`, R29 pełny launcher. Następny krok: **R27 — sklep i Pokédex z menu START**.
+i Pokédex z menu START, R28 `.sav`, R29 pełny launcher. Wydane jako v0.20.0. Następny krok: **R27 — sklep i Pokédex z menu START**.
 
 **ETAP R25 (trenerzy na mapie) jest UKOŃCZONY** bez podziału (D89): kod `4698eeb`, raport [etapy/ETAP-R25.md](etapy/ETAP-R25.md);
 nowe golden `trener_wzrok` (6882 klatki) i `trener_rozmowa` (10 904); ogólny skrypt trenerów dla 25 map, „Następny

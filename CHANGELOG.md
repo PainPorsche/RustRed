@@ -6,6 +6,8 @@
 
 ### [Unreleased]
 
+### [0.20.0] - 2026-12-10
+
 #### Dodano
 - ETAP R26: paczka, Pokédex, mama — fabuła po walce z rywalem. W Viridian City śpiący starzec zawraca gracza („You
   can't go through here!”), dopóki ten nie ma Pokédexu. W Viridian Mart sprzedawca zatrzymuje gracza przy wejściu,
@@ -432,6 +434,8 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 ## Wersja ENG
 
 ### [Unreleased]
+
+### [0.20.0] - 2026-12-10
 
 #### Added
 - Stage R26: the parcel, the Pokédex, mom — the story after the rival battle. In Viridian City the sleepy old man
