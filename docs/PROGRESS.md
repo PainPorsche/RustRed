@@ -1,15 +1,20 @@
 # RustRed — postęp i zasady pracy (przekazanie do nowej sesji)
 
-Stan na 2026-12-09 (po R25, wydanie v0.19.0 z R25; wcześniej v0.18.0 — R24; wcześniej v0.17.0 — R23, v0.16.0 — R22, v0.15.0 — R21, v0.14.0 — R20, v0.13.0 — R19, v0.12.0 — R18, v0.11.0 — R17, v0.10.0 — R16, v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13,
+Stan na 2026-12-10 (po R26, niewydany; wcześniej v0.19.0 — R25; wcześniej v0.18.0 — R24; wcześniej v0.17.0 — R23, v0.16.0 — R22, v0.15.0 — R21, v0.14.0 — R20, v0.13.0 — R19, v0.12.0 — R18, v0.11.0 — R17, v0.10.0 — R16, v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13,
 v0.6.0 — R12, v0.5.0 — R11, v0.4.x — R9, R10, procesy D71 i D72). Plan kroków ze statusami: [PLAN.md](PLAN.md).
-Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered → 297 testów, 0 nieudanych; clippy
+Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered → 303 testy, 0 nieudanych; clippy
 (z cechami i bez), rustdoc, fmt, `cargo deny`, `cargo audit`, gitleaks bez uwag.
 
 ## Stan
 
+**ETAP R26 (paczka, Pokédex, mama) jest UKOŃCZONY** z podziałem D90: kod `452ccbf`, raport [etapy/ETAP-R26.md](etapy/ETAP-R26.md);
+nowe golden `paczka` (2100 klatek), `pokedex` (4694 klatki), `mama` (819); Viridian City (starzec), Viridian Mart
+(paczka, druga tabela tekstów), kroki 15–17 laboratorium, leczenie u mamy (melodia 136 klatek). D90: R27 sklep
+i Pokédex z menu START, R28 `.sav`, R29 pełny launcher. Następny krok: **R27 — sklep i Pokédex z menu START**.
+
 **ETAP R25 (trenerzy na mapie) jest UKOŃCZONY** bez podziału (D89): kod `4698eeb`, raport [etapy/ETAP-R25.md](etapy/ETAP-R25.md);
 nowe golden `trener_wzrok` (6882 klatki) i `trener_rozmowa` (10 904); ogólny skrypt trenerów dla 25 map, „Następny
-przeciwnik” w launcherze, poprawka `rDIV` w grze. Wydane jako v0.19.0. Następny krok: **R26 — paczka, Pokédex, mama**.
+przeciwnik” w launcherze, poprawka `rDIV` w grze. Wydane jako v0.19.0.
 
 **ETAP R24 (walka z trenerem i rywal w laboratorium) jest UKOŃCZONY** z podziałem D88: kod `d9201a5`, raport
 [etapy/ETAP-R24.md](etapy/ETAP-R24.md); 292 testy, 60 golden (nowe `rywal_wygrana` 4625, `rywal_porazka` 5765,
@@ -103,30 +108,30 @@ Windows/Linux.
 | # | Decyzja | Stan w kodzie | Krok |
 |---|---|---|---|
 | 1 | jeden „Odpal grę”, tylko w panelu bocznym | ✅ pozycja menu, bez skrótu; start od ekranu copyright (R7a) | — |
-| 2, 3 | Zapisz / Wczytaj jako prawdziwy `.sav` | ❌ brak | R27 |
-| 4 | Walkthrough (okno niemodalne) | ❌ brak | R28 |
+| 2, 3 | Zapisz / Wczytaj jako prawdziwy `.sav` | ❌ brak | R28 |
+| 4 | Walkthrough (okno niemodalne) | ❌ brak | R29 |
 | 5 | jeden „Zatrzymaj grę” w panelu | ✅ | — |
 | 6 | „Pauza” / „Graj dalej” | ✅ etykietka pod ekranem | — |
 | 7, 8, 14, 15, 22, 26 | Usuń (Klatka, Wznów/`stan.json`, startery, Ulecz, miasta w menu, PŁYNNE 60) | ✅ nie ma ich; nic nie jest zapisywane po krokach | — |
 | 9 | prędkość ukryta w Ustawieniach, trzymana spacja = 4× | ✅ `Wspolne::predkosc`, `Wspolne::porsche` | — |
-| 10 | osobne okno z tą samą grą | ❌ brak | R28 |
-| 11, 17, 20 | kolejka „Następne kroki gry” + „Następna interakcja” | ❌ brak (wymaga intra i fabuły) | R28 |
+| 10 | osobne okno z tą samą grą | ❌ brak | R29 |
+| 11, 17, 20 | kolejka „Następne kroki gry” + „Następna interakcja” | ❌ brak (wymaga intra i fabuły) | R29 |
 | 12 | powiększenie domyślnie 3×, zmiana w Ustawieniach | ✅ | — |
-| 13 | nakładka debugowania F1 | ❌ brak | R28 |
+| 13 | nakładka debugowania F1 | ❌ brak | R29 |
 | 16 | Dzika walka przez `TryDoWildEncounter` | ✅ etykietka pod ekranem (`tools::force_wild_encounter`; tura do zwycięstwa — R9; statusy — R11; efekty jednoturowe — R12; wieloturowe — R13; kopiujące i nieposłuszeństwo — R14; Transform, Substitute — R15; nauka ruchu i ewolucja — R16) | — |
 | 17+ | „Następny przeciwnik” (trenerzy w lokacji) | ✅ R25 (25 map z przeniesionym skryptem trenerów; reszta — komunikat) | R25 |
 | 18 | Następny dziki — trawy bieżącej mapy w kółko | ✅ etykietka pod ekranem (`tools::next_grass`) | — |
-| 19, E1–E9 | edytor save'ów | ❌ brak | R28 |
-| 21 | LOKACJE z wyszukiwarką i teleportem | ✅ (220 pozycji, PyRed 221 — niesprawdzone) | R28 (sprawdzenie) |
+| 19, E1–E9 | edytor save'ów | ❌ brak | R29 |
+| 21 | LOKACJE z wyszukiwarką i teleportem | ✅ (220 pozycji, PyRed 221 — niesprawdzone) | R29 (sprawdzenie) |
 | 23 | konsola + Wyczyść, limit linii, czyszczenie znaków sterujących | ✅ limit 500, CWE-150 | — |
 | 24 | Szybki tekst (sam wył., włączany przez PORSCHE) | ✅ Ustawienia → Szybki tekst (`HostPort::set_porsche`) | — |
-| 25 | Jakość PAIN / BEST (dawniej OG / BEST) | ❌ brak | R28 |
+| 25 | Jakość PAIN / BEST (dawniej OG / BEST) | ❌ brak | R29 |
 | 27, 28, 29 | Szybkie walki, animacje 4×, A pomija — część PORSCHE | ✅ Ustawienia: Szybkie walki, przyspieszenie animacji 1×/2×/4×, A pomija (`porsche::Przyspieszacz`, D82) | — |
 | 30 | Wersja Red / Blue (D62, zadanie dodatkowe) | ❌ brak (dziś tylko Red) | RB (przy R9) |
 | — | **przełącznik PAIN \| PORSCHE** (domyślnie PORSCHE) | ✅ okno główne pod opisem (D44); ustawia #24, #27–#29 naraz, przy mieszanych żaden segment (R18) | — |
 | — | zatrzask klawiszy: stuknięcie krótsze niż klatka = jedna klatka | ✅ `HostPort::tapped` | — |
 | — | tryb ciemny, PL/EN, O projekcie, Zakończ | ✅ (etap W) | — |
-| — | zapamiętywanie ustawień | ❌ brak (wszystko do zamknięcia okna) | R27 |
+| — | zapamiętywanie ustawień | ❌ brak (wszystko do zamknięcia okna) | R28 |
 
 Repozytorium: `github.com/PainPorsche/RustRed` (publiczne od 2026-11-28, wydania v0.1.0–v0.4.2, D52; proces wydań — D71; pobieranie danych gry — D61).
 
@@ -296,7 +301,7 @@ Pełna lista z uzasadnieniami: [DECYZJE.md](DECYZJE.md) (D1–D51) i [DECYZJE-ME
   `hItemPrice` (asm czyta bajty ROM-u spod wskaźnika zero). Bez trace'u: FULL RESTORE, MAX POTION, HYPER POTION,
   napoje, BURN HEAL, ICE HEAL, AWAKENING, PARLYZ HEAL, FULL HEAL, MAX REVIVE, „This isn't the time…” (witaminy),
   łączenie pozycji ponad 99, lek przy wiązaniu (Wrap). Torba z menu START, Softboiled, witaminy i Rare Candy — R23
-  (zrobione); Poké Ball — R21 (zrobione); pozostałe przedmioty zapisują `[R27]`.
+  (zrobione); Poké Ball — R21 (zrobione); pozostałe przedmioty zapisują `[R29]`.
 - R21: nowe miejsca VBlank (`AddNTimes` w `GetMonName` po złapaniu, `CenterMonName` w HUD-zie przeciwnika) z wyroczni
   tylko w testach; w grze bez — przy innym gatunku gra może się różnić o klatkę. Wszystkie trace'y łapią RATTATĘ;
   bez trace'u: „You missed” i jedno potrząśnięcie (testy jednostkowe), MASTER BALL, status przeciwnika przy rzucie,
@@ -307,15 +312,15 @@ Pełna lista z uzasadnieniami: [DECYZJE.md](DECYZJE.md) (D1–D51) i [DECYZJE-ME
   `WaitForSoundToFinish` poza walką czeka też na perkusję muzyki (D86) — w grze tabela efektów, więc czekania mogą
   się różnić o klatkę lub kilka. Bez trace'u: zastępca albo Minimize przeciwnika po STATS w walce (błąd oryginału
   odtworzony), Pokémon z 0 HP lub statusem na ekranie statusu, poziom 100, `SWITCH` przy jednym Pokémonie, ruchy pola
-  z odznakami, DIG i TELEPORT (`[R27]`; SOFTBOILED — R23), ekran statusu z PC (pudełko, żłobek).
+  z odznakami, DIG i TELEPORT (`[R29]`; SOFTBOILED — R23), ekran statusu z PC (pudełko, żłobek).
 - R23: pętla `HandleMenuInput_` poza walką ≈ 68,9 obrotu na klatkę (D87) — w grze stała 69, więc ▼ na długiej liście
   może migać o klatkę wcześniej lub później niż na Game Boyu; w testach wyrocznia liczników migania. Poza walką
   emulator nie czekał na `SFX_PRESS_AB` przed `SFX_HEAL_HP` (przyczyna nieustalona; w grze tabela — leki z menu START
   mogą być o kilkanaście klatek wolniejsze). Nowe miejsca VBlank (drugie przerwanie `CalcStat`, `_Multiply`
   w `DrawHP2`, `CopyData` OAM ikon) tylko w testach. Bez trace'u: TOSS przedmiotu do zera, Softboiled „Not healthy
   enough.” i wybór samego siebie, witamina bez efektu i Rare Candy na poziomie 100, lek bez efektu poza walką,
-  „You can't use items here” (kabel), rower i przedmioty zamykające menu START (`[R27]`), X… poza walką,
-  `POKé FLUTE`, kamienie ewolucyjne (`[R27]`), ewolucja przerwana B po Rare Candy.
+  „You can't use items here” (kabel), rower i przedmioty zamykające menu START (`[R29]`), X… poza walką,
+  `POKé FLUTE`, kamienie ewolucyjne (`[R29]`), ewolucja przerwana B po Rare Candy.
 - R24: obrazki trenerów w grze z tabeli `TRAINER_UNCOMPRESS_FRAMES` (Rival1Pic 31, BugCatcherPic 32 klatki; po walce
   emulator mierzy o 2 więcej, w grze ta sama wartość), inne klasy bez pomiaru (0 klatek — gra szybsza). Obrazek
   Pokémona w walce z trenerem, przeplatanie obrazka z tyłu i nowe miejsca VBlank (D88) tylko z wyroczni w testach.
@@ -332,7 +337,13 @@ Pełna lista z uzasadnieniami: [DECYZJE.md](DECYZJE.md) (D1–D51) i [DECYZJE-ME
   Bez trace'u: trener patrzący w górę/dół i z zasięgiem > 1 pola w pionie, trener na najwyższym polu (Y = $FC),
   porażka z trenerem na mapie (`EndTrainerBattle` z `wIsInBattle` = $FF), Voltorby-przedmioty w Power Plant, walka
   przy „Następny przeciwnik” w oknie launchera (sprawdzona testem bez wyroczni).
-- Nieprzeniesione: skrypty map poza pokojem Reda, Pallet Town, laboratorium i 25 mapami trenerów (R26: paczka, Pokédex, mama), dźwięk, rower, Surf, lot, czas pracy przy wyłączonym LCD.
+- R26: melodia leczenia u mamy w grze ze stałej (136 klatek), w testach z wyroczni; sprzedawca po paczce
+  i `DisplayDexRating` — komunikat `[R27]`; pokaz łapania starca w Viridian (kroki 1–2) i TM42 rybaka — bez portu.
+  Bez trace'u: zamknięta sala w Viridian (32, 8), otwarcie sali siedmioma odznakami, droga rywala przy graczu nad
+  Oakiem albo z boku (`OaksLabCalcRivalMovementScript` — trace tylko pod Oakiem), `OaksLabOak1Text` z Poké Ballami
+  (Route 22), krok Daisy po Pokédexie (Pallet Town, port z R8a).
+- Nieprzeniesione: skrypty map poza pokojem Reda, parterem domu Reda, Pallet Town, laboratorium, Viridian City,
+  Viridian Mart i 25 mapami trenerów, dźwięk, rower, Surf, lot, czas pracy przy wyłączonym LCD.
 - Tylko wersja Red: `_RED` na stałe w parserze; wybór Red/Blue — zadanie dodatkowe RB (D62, z R9).
 - Tryb PAIN/PORSCHE, zapis/odczyt `.sav`, Walkthrough, nakładka F1, kolejka kroków, edytor save'ów, osobne okno —
   jeszcze nie ma (kroki 9, 11, 12).

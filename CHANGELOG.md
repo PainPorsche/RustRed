@@ -6,6 +6,18 @@
 
 ### [Unreleased]
 
+#### Dodano
+- ETAP R26: paczka, Pokédex, mama — fabuła po walce z rywalem. W Viridian City śpiący starzec zawraca gracza („You
+  can't go through here!”), dopóki ten nie ma Pokédexu. W Viridian Mart sprzedawca zatrzymuje gracza przy wejściu,
+  prowadzi do lady i daje paczkę dla Oaka. Oak odbiera paczkę, wbiega rywal („Gramps!”), obaj dostają Pokédex
+  (znikają ze stołu; w menu START pojawia się POKéDEX — jego ekran w R27), rywal odchodzi, starzec w Viridian się budzi, a rywal czeka
+  na Route 22. Mama w domu Reda leczy drużynę (ściemnienie, melodia, „looking great!”). Klatka w klatkę: trzy nowe
+  golden trace'y. Opis: [docs/etapy/ETAP-R26.md](docs/etapy/ETAP-R26.md).
+
+#### Poprawiono
+- Viridian Mart nie miał tekstów (tabela wskaźników z `dw` zamiast `dw_const`); druga tabela tekstów mapy
+  (`<Mapa>_TextPointers2`) działa jak w oryginale.
+
 ### [0.19.0] - 2026-12-09
 
 #### Dodano
@@ -420,6 +432,19 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 ## Wersja ENG
 
 ### [Unreleased]
+
+#### Added
+- Stage R26: the parcel, the Pokédex, mom — the story after the rival battle. In Viridian City the sleepy old man
+  turns you back (“You can't go through here!”) until you have the Pokédex. In Viridian Mart the clerk stops you at
+  the door, walks you to the counter and hands you Oak's parcel. Oak takes the parcel, the rival runs in
+  (“Gramps!”), both get a Pokédex (gone from the desk; POKéDEX shows up in the START menu — its screen comes in R27), the rival leaves, the old man in
+  Viridian wakes up and the rival waits on Route 22. Mom in Red's house heals your team (fade, jingle, “looking
+  great!”). Frame for frame: three new golden traces. Details (Polish):
+  [docs/etapy/ETAP-R26.md](docs/etapy/ETAP-R26.md).
+
+#### Fixed
+- Viridian Mart had no texts (a pointer table with `dw` instead of `dw_const`); a map's second text table
+  (`<Map>_TextPointers2`) works as in the original.
 
 ### [0.19.0] - 2026-12-09
 

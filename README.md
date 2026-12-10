@@ -13,7 +13,7 @@ RustRed zastępuje projekt PyRed [Hardware] (Python), który służy tylko jako 
 
 ![RustRed — okno w trybie jasnym (PL)](assets/zrzut_pl.png)
 
-> **Stan: ETAP R25 — trenerzy na mapie (v0.19.0).** „Odpal grę” włącza konsolę: ekran copyright, logo Game Freak, walka
+> **Stan: ETAP R26 — paczka, Pokédex, mama.** „Odpal grę” włącza konsolę: ekran copyright, logo Game Freak, walka
 > Nidorino z Gengarem, ekran tytułowy i menu główne, a po NEW GAME — przemowa profesora Oaka, imiona, pokój Reda, Oak
 > prowadzący do laboratorium i wybór startera. Można chodzić po całym świecie (schody, drzwi, przejścia map, LOKACJE),
 > czytać tabliczki, rozmawiać z NPC, otwierać menu START i OPTION, a w trawie walczyć z dzikimi Pokémonami: uciec albo
@@ -35,8 +35,9 @@ RustRed zastępuje projekt PyRed [Hardware] (Python), który służy tylko jako 
 > „Will … change #MON?”, nagroda, a po porażce z rywalem gra toczy się dalej. Trenerzy na mapie (R25, np. Viridian
 > Forest, Route 3): trener widzi gracza, wykrzyknik, podchodzi i wyzywa, można też zagadać (A), pokonany zostaje
 > w pamięci i odpowiada tekstem „po walce”; przycisk „Następny przeciwnik” stawia gracza przed kolejnym
-> niepokonanym trenerem w bieżącej lokacji. Plan:
-> [docs/PLAN.md](docs/PLAN.md).
+> niepokonanym trenerem w bieżącej lokacji. Fabuła idzie dalej (R26): śpiący starzec zawraca gracza w Viridian City,
+> sprzedawca w Viridian Mart daje paczkę dla Oaka, Oak odbiera ją i daje Pokédex (rywal „Gramps!”), a mama leczy
+> drużynę. Plan: [docs/PLAN.md](docs/PLAN.md).
 
 ### Funkcje
 
@@ -125,9 +126,10 @@ porównującymi pamięć z emulatorem klatka po klatce.
 | R23 | Torba z menu START: USE / TOSS, leki, witaminy, Rare Candy z ewolucją, Softboiled | ✅ 2026-12-07 (v0.17.0) |
 | R24 | Walka z trenerem (drużyna, obrazek, AI, zmiana Pokémona, nagroda) i walka z rywalem w laboratorium | ✅ 2026-12-08 (v0.18.0) |
 | R25 | Trenerzy na mapie (`CheckTrainerSight`, rozmowa z trenerem); w launcherze „Następny przeciwnik” | ✅ 2026-12-09 (v0.19.0) |
-| R26 | Paczka z Viridian, Pokédex, leczenie u mamy | planowany |
-| R27 | Prawdziwe pliki `.sav`: Zapisz, Wczytaj, CONTINUE (walidacja); zapamiętywanie ustawień launchera | planowany |
-| R28 | Pełny launcher: kolejka kroków gry, Walkthrough, nakładka F1, edytor save'ów, osobne okno, jakość PAIN / BEST | planowany |
+| R26 | Paczka z Viridian Mart, Pokédex od Oaka, starzec na drodze w Viridian City, leczenie u mamy | ✅ 2026-12-10 |
+| R27 | Sklep (Viridian Mart i inne: BUY / SELL, ceny) i Pokédex z menu START (lista, strony, ocena Oaka) | planowany |
+| R28 | Prawdziwe pliki `.sav`: Zapisz, Wczytaj, CONTINUE (walidacja); zapamiętywanie ustawień launchera | planowany |
+| R29 | Pełny launcher: kolejka kroków gry, Walkthrough, nakładka F1, edytor save'ów, osobne okno, jakość PAIN / BEST | planowany |
 | RB | Wybór wersji Red / Blue (zadanie dodatkowe) | planowany |
 
 ### Instalacja
@@ -244,7 +246,7 @@ RustRed replaces the PyRed [Hardware] project (Python), which serves only as an 
 
 ![RustRed — window in dark mode (EN)](assets/zrzut_en.png)
 
-> **Status: stage R25 — trainers on the map (v0.19.0).** “Run game” powers on the console: copyright screen, Game Freak logo,
+> **Status: stage R26 — the parcel, the Pokédex, mom.** “Run game” powers on the console: copyright screen, Game Freak logo,
 > Nidorino vs Gengar fight, title screen and main menu, and after NEW GAME — Professor Oak's speech, names, Red's room,
 > Oak leading you to the lab and choosing a starter. You can walk around the whole world (stairs, doors, map
 > transitions, LOCATIONS), read signs, talk to NPCs, open the START menu and OPTION, and fight wild Pokémon in the
@@ -267,7 +269,9 @@ RustRed replaces the PyRed [Hardware] project (Python), which serves only as an 
 > losing to the rival the game goes on. Trainers on the map (R25, e.g. Viridian Forest, Route 3): a trainer spots you,
 > an exclamation mark appears, they walk up and challenge you, or you can talk to them (A); a defeated trainer is
 > remembered and answers with the after-battle text; the “Next opponent” button puts you in front of the next
-> undefeated trainer in the current location.
+> undefeated trainer in the current location. The story goes on (R26): the sleepy old man turns you back in Viridian
+> City, the Viridian Mart clerk hands you Oak's parcel, Oak takes it and gives you the Pokédex (rival: “Gramps!”),
+> and mom heals your team.
 > Plan (Polish): [docs/PLAN.md](docs/PLAN.md).
 
 ### Features
@@ -357,9 +361,10 @@ compare memory with an emulator frame by frame.
 | R23 | Bag from the START menu: USE / TOSS, medicine, vitamins, Rare Candy with evolution, Softboiled | ✅ 2026-12-07 (v0.17.0) |
 | R24 | Trainer battles (party, picture, AI, switching Pokémon, prize money) and the rival battle in the lab | ✅ 2026-12-08 (v0.18.0) |
 | R25 | Trainers on the map (`CheckTrainerSight`, talking to trainers); “Next opponent” in the launcher | ✅ 2026-12-09 (v0.19.0) |
-| R26 | The Viridian parcel, Pokédex, healing at mom's | planned |
-| R27 | Real `.sav` files: Save, Load, CONTINUE (validated); remembered launcher settings | planned |
-| R28 | Full launcher: game-steps queue, Walkthrough, F1 overlay, save editor, separate window, PAIN / BEST quality | planned |
+| R26 | The parcel from Viridian Mart, Oak's Pokédex, the old man blocking Viridian City, healing at mom's | ✅ 2026-12-10 |
+| R27 | Shops (Viridian Mart and others: BUY / SELL, prices) and the Pokédex from the START menu (list, pages, Oak's rating) | planned |
+| R28 | Real `.sav` files: Save, Load, CONTINUE (validated); remembered launcher settings | planned |
+| R29 | Full launcher: game-steps queue, Walkthrough, F1 overlay, save editor, separate window, PAIN / BEST quality | planned |
 | RB | Choosing the Red / Blue version (additional task) | planned |
 
 ### Installation
