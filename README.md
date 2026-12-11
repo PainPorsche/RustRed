@@ -13,7 +13,7 @@ RustRed zastępuje projekt PyRed [Hardware] (Python), który służy tylko jako 
 
 ![RustRed — okno w trybie jasnym (PL)](assets/zrzut_pl.png)
 
-> **Stan: ETAP R27 — sklep i Pokédex z menu START (v0.21.0).** „Odpal grę” włącza konsolę: ekran copyright, logo Game Freak, walka
+> **Stan: ETAP R28 — AREA w Pokédexie (po v0.21.0).** „Odpal grę” włącza konsolę: ekran copyright, logo Game Freak, walka
 > Nidorino z Gengarem, ekran tytułowy i menu główne, a po NEW GAME — przemowa profesora Oaka, imiona, pokój Reda, Oak
 > prowadzący do laboratorium i wybór startera. Można chodzić po całym świecie (schody, drzwi, przejścia map, LOKACJE),
 > czytać tabliczki, rozmawiać z NPC, otwierać menu START i OPTION, a w trawie walczyć z dzikimi Pokémonami: uciec albo
@@ -39,7 +39,8 @@ RustRed zastępuje projekt PyRed [Hardware] (Python), który służy tylko jako 
 > sprzedawca w Viridian Mart daje paczkę dla Oaka, Oak odbiera ją i daje Pokédex (rywal „Gramps!”), a mama leczy
 > drużynę. Sklepy działają (R27): BUY / SELL / QUIT, lista z cenami, ilość z ceną, „You don't have enough money.”,
 > sprzedaż za pół ceny, przedmiotów kluczowych nie da się sprzedać; `POKéDEX` z menu START pokazuje listę z SEEN/OWN,
-> stronę danych (DATA) i krzyk (CRY), a Oak ocenia postępy Pokédexu. Plan: [docs/PLAN.md](docs/PLAN.md).
+> stronę danych (DATA), krzyk (CRY) i mapę regionu z migającymi gniazdami gatunku (AREA, R28), a Oak ocenia postępy
+> Pokédexu. Plan: [docs/PLAN.md](docs/PLAN.md).
 
 ### Funkcje
 
@@ -130,7 +131,7 @@ porównującymi pamięć z emulatorem klatka po klatce.
 | R25 | Trenerzy na mapie (`CheckTrainerSight`, rozmowa z trenerem); w launcherze „Następny przeciwnik” | ✅ 2026-12-09 (v0.19.0) |
 | R26 | Paczka z Viridian Mart, Pokédex od Oaka, starzec na drodze w Viridian City, leczenie u mamy | ✅ 2026-12-10 (v0.20.0) |
 | R27 | Sklep (BUY / SELL / QUIT, ceny, pół ceny przy sprzedaży), Pokédex z menu START (lista, DATA, CRY), ocena Pokédexu u Oaka | ✅ 2026-12-10 (v0.21.0) |
-| R28 | AREA w Pokédexie: mapa regionu z gniazdami gatunku (`LoadTownMap_Nest`) | planowany |
+| R28 | AREA w Pokédexie: mapa regionu z gniazdami gatunku (`LoadTownMap_Nest`) | ✅ 2026-12-11 |
 | R29 | Prawdziwe pliki `.sav`: Zapisz, Wczytaj, CONTINUE (walidacja); zapamiętywanie ustawień launchera | planowany |
 | R30 | Pełny launcher: kolejka kroków gry, Walkthrough, nakładka F1, edytor save'ów, osobne okno, jakość PAIN / BEST | planowany |
 | RB | Wybór wersji Red / Blue (zadanie dodatkowe) | planowany |
@@ -249,7 +250,7 @@ RustRed replaces the PyRed [Hardware] project (Python), which serves only as an 
 
 ![RustRed — window in dark mode (EN)](assets/zrzut_en.png)
 
-> **Status: stage R27 — shops and the Pokédex from the START menu (v0.21.0).** “Run game” powers on the console: copyright screen, Game Freak logo,
+> **Status: stage R28 — AREA in the Pokédex (after v0.21.0).** “Run game” powers on the console: copyright screen, Game Freak logo,
 > Nidorino vs Gengar fight, title screen and main menu, and after NEW GAME — Professor Oak's speech, names, Red's room,
 > Oak leading you to the lab and choosing a starter. You can walk around the whole world (stairs, doors, map
 > transitions, LOCATIONS), read signs, talk to NPCs, open the START menu and OPTION, and fight wild Pokémon in the
@@ -276,7 +277,8 @@ RustRed replaces the PyRed [Hardware] project (Python), which serves only as an 
 > City, the Viridian Mart clerk hands you Oak's parcel, Oak takes it and gives you the Pokédex (rival: “Gramps!”),
 > and mom heals your team. Shops work (R27): BUY / SELL / QUIT, a price list, quantity with the total, “You don't have
 > enough money.”, selling for half price, key items can't be sold; `POKéDEX` in the START menu shows the list with
-> SEEN/OWN, the data page (DATA) and the cry (CRY), and Oak rates your Pokédex.
+> SEEN/OWN, the data page (DATA), the cry (CRY) and the region map with the species' blinking nests (AREA, R28), and
+> Oak rates your Pokédex.
 > Plan (Polish): [docs/PLAN.md](docs/PLAN.md).
 
 ### Features
@@ -368,7 +370,7 @@ compare memory with an emulator frame by frame.
 | R25 | Trainers on the map (`CheckTrainerSight`, talking to trainers); “Next opponent” in the launcher | ✅ 2026-12-09 (v0.19.0) |
 | R26 | The parcel from Viridian Mart, Oak's Pokédex, the old man blocking Viridian City, healing at mom's | ✅ 2026-12-10 (v0.20.0) |
 | R27 | Shops (BUY / SELL / QUIT, prices, half price when selling), the Pokédex from the START menu (list, DATA, CRY), Oak's Pokédex rating | ✅ 2026-12-10 (v0.21.0) |
-| R28 | AREA in the Pokédex: the region map with the species' nests (`LoadTownMap_Nest`) | planned |
+| R28 | AREA in the Pokédex: the region map with the species' nests (`LoadTownMap_Nest`) | ✅ 2026-12-11 |
 | R29 | Real `.sav` files: Save, Load, CONTINUE (validated); remembered launcher settings | planned |
 | R30 | Full launcher: game-steps queue, Walkthrough, F1 overlay, save editor, separate window, PAIN / BEST quality | planned |
 | RB | Choosing the Red / Blue version (additional task) | planned |

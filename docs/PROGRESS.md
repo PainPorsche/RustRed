@@ -1,17 +1,21 @@
 # RustRed — postęp i zasady pracy (przekazanie do nowej sesji)
 
-Stan na 2026-12-10 (po R27, wydanie v0.21.0 z R27; wcześniej v0.20.0 — R26; wcześniej v0.19.0 — R25; wcześniej v0.18.0 — R24; wcześniej v0.17.0 — R23, v0.16.0 — R22, v0.15.0 — R21, v0.14.0 — R20, v0.13.0 — R19, v0.12.0 — R18, v0.11.0 — R17, v0.10.0 — R16, v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13,
+Stan na 2026-12-11 (po R28 — niewydany; wydanie v0.21.0 z R27; wcześniej v0.20.0 — R26; wcześniej v0.19.0 — R25; wcześniej v0.18.0 — R24; wcześniej v0.17.0 — R23, v0.16.0 — R22, v0.15.0 — R21, v0.14.0 — R20, v0.13.0 — R19, v0.12.0 — R18, v0.11.0 — R17, v0.10.0 — R16, v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13,
 v0.6.0 — R12, v0.5.0 — R11, v0.4.x — R9, R10, procesy D71 i D72). Plan kroków ze statusami: [PLAN.md](PLAN.md).
-Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered → 310 testów, 0 nieudanych; clippy
+Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered → 318 testów, 0 nieudanych; clippy
 (z cechami i bez), rustdoc, fmt, `cargo deny`, `cargo audit`, gitleaks bez uwag.
 
 ## Stan
 
+**ETAP R28 (AREA w Pokédexie) jest UKOŃCZONY** bez podziału (D92): kod `bf17ecc`, raport
+[etapy/ETAP-R28.md](etapy/ETAP-R28.md); nowe golden `area_nieznany` (389 klatek) i `area_gniazda` (599); mapa regionu
+z RLE, gniazda gatunku z danych dzikich Pokémonów migające co 25 klatek, gracz, „AREA UNKNOWN”; VBlank w długiej
+pracy z zegara cykli (w testach z wyroczni). Niewydany. Następny krok: **R29 — prawdziwe `.sav`**.
+
 **ETAP R27 (sklep i Pokédex z menu START) jest UKOŃCZONY** z podziałem D91: kod `3df441d`, raport
 [etapy/ETAP-R27.md](etapy/ETAP-R27.md); nowe golden `sklep` (1554 klatki), `pokedex_menu` (716), `ocena` (962); sklep
 (BUY / SELL / QUIT, ceny, pół ceny, za mało pieniędzy), Pokédex z menu START (lista, DATA, CRY, QUIT), ocena Oaka. D91:
-R28 AREA (mapa gniazd), R29 `.sav`, R30 pełny launcher. Wydane jako v0.21.0. Następny krok: **R28 — AREA
-w Pokédexie**.
+R28 AREA (mapa gniazd), R29 `.sav`, R30 pełny launcher. Wydane jako v0.21.0.
 
 **ETAP R26 (paczka, Pokédex, mama) jest UKOŃCZONY** z podziałem D90: kod `452ccbf`, raport [etapy/ETAP-R26.md](etapy/ETAP-R26.md);
 nowe golden `paczka` (2100 klatek), `pokedex` (4694 klatki), `mama` (819); Viridian City (starzec), Viridian Mart
@@ -351,9 +355,15 @@ Pełna lista z uzasadnieniami: [DECYZJE.md](DECYZJE.md) (D1–D51) i [DECYZJE-ME
 - R27: VBlank w pętli ceny × ilość (`.addLoop`), w `UpdateSprites` ramek sklepu i w rysowaniu listy Pokédexu
   (`FlagAction`, `PokedexToIndex`, `AddNTimes`, `CopyData`) w testach z wyroczni, w grze przybliżenia (D91: co 73
   obroty pętli, dwa VBlanki na 7 wierszy listy) — sklep i lista mogą różnić się o klatkę. `SFX_PURCHASE` 19 klatek;
-  krzyk w CRY i dźwięk oceny nie grają. AREA — R28. Bez trace'u: pełna torba w sklepie, NO w YES/NO, B w wyborze
+  krzyk w CRY i dźwięk oceny nie grają. AREA — od R28. Bez trace'u: pełna torba w sklepie, NO w YES/NO, B w wyborze
   ilości i w menu bocznym, gatunek niewidziany, sklepy z TM (ceny i nazwy TM `[R30]`), ocena po Hall of Fame, pusta
   torba przy SELL.
+- R28: VBlank w `DisplayWildLocations` w grze z zegara cykli M (D92, kalibracja z PIDGEYA i BULBASAURA) — dla
+  gatunków o bardzo długiej liście gniazd albo innej fazie przerwania przed pracą (inna muzyka, sprite'y) gra może
+  różnić się o klatkę; nowe miejsca VBlank listy Pokédexu (`GetMonName`, `.skipGettingName`, `Predef`) tylko
+  w testach. Czekanie na linię `LY` = 145 w `DisableLCD` bez czasu (jak dotąd). Bez trace'u: gniazda w wodzie
+  (`def_water_wildmons`), pominięcie Cerulean Cave, AREA z mapy wewnętrznej poza Pallet Town, 64 gniazda (zawinięcie
+  wskaźnika OAM). TOWN MAP z torby (`DisplayTownMap`) i FLY (`LoadTownMap_Fly`) — bez kroku w planie (D92).
 - Nieprzeniesione: skrypty map poza pokojem Reda, parterem domu Reda, Pallet Town, laboratorium, Viridian City,
   Viridian Mart i 25 mapami trenerów, dźwięk, rower, Surf, lot, czas pracy przy wyłączonym LCD.
 - Tylko wersja Red: `_RED` na stałe w parserze; wybór Red/Blue — zadanie dodatkowe RB (D62, z R9).

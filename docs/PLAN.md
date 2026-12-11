@@ -164,8 +164,10 @@ kolejności z raportu po R3 (R4–R12); właściciel nie zatwierdził jej formal
     „Thank you!”, za mało pieniędzy, pełna torba, pół ceny, przedmioty kluczowe nie do sprzedania; sprzedawca
     w Viridian Mart po paczce), `POKéDEX` z menu START (`ShowPokedexMenu`: lista, SEEN/OWN, DATA, CRY, QUIT) i ocena
     Oaka (`DisplayDexRating`). — commit `3df441d` + dokumentacja, raport [etapy/ETAP-R27.md](etapy/ETAP-R27.md).
-28. [ ] **R28 — AREA w Pokédexie** (D91: część dawnego R27). `LoadTownMap_Nest` (`engine/items/town_map.asm`: mapa
-    regionu, gniazda gatunku z danych dzikich Pokémonów, migające ikony), powrót do menu Pokédexu.
+28. [x] **R28 — AREA w Pokédexie** (D91: część dawnego R27; D92: bez podziału). `LoadTownMap_Nest`
+    (`engine/items/town_map.asm`: mapa regionu z RLE, gniazda gatunku z danych dzikich Pokémonów, migające ikony,
+    gracz, „AREA UNKNOWN”), powrót do menu Pokédexu. — commit `bf17ecc` + dokumentacja, raport
+    [etapy/ETAP-R28.md](etapy/ETAP-R28.md).
 29. [ ] **R29 — Prawdziwe `.sav` (Zapisz, Wczytaj, CONTINUE)** (D68: R15; dawniej R11; D83: było R22; D84: było R24; D86: było R25; D88: było R26; D90: było R27; D91: było R28). **#2 Zapisz grę** i SAVE z menu START (`SaveMainData`,
     `CalcCheckSum`, zapis atomowy 0600), **#3 Wczytaj grę** i CONTINUE (walidacja sumy i zakresów); **zapamiętywanie
     ustawień launchera** (motyw, język, prędkość, powiększenie, PAIN/PORSCHE, przyspieszacze) — zapis atomowy, walidacja.

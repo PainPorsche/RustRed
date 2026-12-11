@@ -6,6 +6,12 @@
 
 ### [Unreleased]
 
+#### Dodano
+- ETAP R28: AREA w Pokédexie. W menu bocznym Pokédexu AREA pokazuje mapę regionu (Kanto) z gniazdami gatunku
+  — miejscami z danych dzikich Pokémonów (trawa i woda), migającymi co 25 klatek — oraz graczem nad bieżącą mapą
+  i napisem „<NAZWA>'s NEST”; gatunek bez gniazd dostaje ramkę „AREA UNKNOWN”. A albo B wraca do listy Pokédexu.
+  Klatka w klatkę: dwa nowe golden trace'y. Opis: [docs/etapy/ETAP-R28.md](docs/etapy/ETAP-R28.md).
+
 ### [0.21.0] - 2026-12-10
 
 #### Dodano
@@ -444,6 +450,13 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 ## Wersja ENG
 
 ### [Unreleased]
+
+#### Added
+- Stage R28: AREA in the Pokédex. AREA in the Pokédex side menu shows the region map (Kanto) with the species'
+  nests — places taken from the wild Pokémon data (grass and water), blinking every 25 frames — plus the player
+  above the current map and the “<NAME>'s NEST” caption; a species without nests gets an “AREA UNKNOWN” box. A or B
+  goes back to the Pokédex list. Frame by frame: two new golden traces. Details (Polish):
+  [docs/etapy/ETAP-R28.md](docs/etapy/ETAP-R28.md).
 
 ### [0.21.0] - 2026-12-10
 
