@@ -1817,6 +1817,7 @@ pub(crate) mod tests {
             intro: crate::data::IntroData::default(),
             oak_speech: crate::data::OakSpeechData::default(),
             pokemon: crate::data::PokemonData::default(),
+            town_map: crate::data::TownMapData::default(),
         }
     }
 

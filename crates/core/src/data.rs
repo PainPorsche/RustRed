@@ -50,6 +50,34 @@ pub struct GameData {
     pub pokemon: PokemonData,
     /// Dane walk: dzikie Pokémony, przejścia, grafiki HUD (ETAP R9a).
     pub battle: BattleData,
+    /// Mapa regionu: grafika, RLE i położenie map (ETAP R28).
+    pub town_map: TownMapData,
+}
+
+/// Wpis mapy regionu: położenie (`dn y, x` — starszy półbajt y, młodszy x) i nazwa z `data/maps/names.asm`.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct TownMapEntry {
+    /// Współrzędne kratki mapy regionu (`y << 4 | x`).
+    pub coords: u8,
+    /// Nazwa miejsca (bez `@`).
+    pub name: String,
+}
+
+/// Mapa regionu (ETAP R28): `engine/items/town_map.asm` (`LoadTownMap`, `CompressedMap`, `MonNestIcon`),
+/// `gfx/font.asm` (`WorldMapTileGraphics`), `data/maps/town_map_entries.asm`, `data/maps/names.asm`.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct TownMapData {
+    /// `CompressedMap` (`gfx/town_map/town_map.rle`) z bajtem 0 na końcu: starszy półbajt = kafelek − $60,
+    /// młodszy = długość serii.
+    pub compressed_map: Vec<u8>,
+    /// `WorldMapTileGraphics` (`gfx/town_map/town_map.png`) — kafelki do `vChars2` od $60.
+    pub tiles: Vec<Tile>,
+    /// `MonNestIcon` (`gfx/town_map/mon_nest_icon.png`, 1bpp powielone jak w `FarCopyDataDouble`) — 1 kafelek.
+    pub nest_icon: Vec<Tile>,
+    /// `ExternalMapEntries`: wpisy map przed `FIRST_INDOOR_MAP` (indeks = numer mapy).
+    pub external: Vec<TownMapEntry>,
+    /// `InternalMapEntries`: (pierwsza mapa za grupą `INDOORGROUP_*`, wpis) w kolejności tabeli.
+    pub internal: Vec<(u8, TownMapEntry)>,
 }
 
 /// Dzikie Pokémony jednej mapy (`def_grass_wildmons`, `def_water_wildmons`): częstość i 10 slotów (poziom,

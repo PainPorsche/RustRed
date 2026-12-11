@@ -55,6 +55,7 @@ pub fn load_game_data(dir: &PokeredDir) -> AsmResult<GameData> {
         oak_speech: crate::oak_speech::load_oak_speech_data(dir, &consts)?,
         pokemon: crate::pokemon::load_pokemon_data(dir, &consts)?,
         battle: crate::battle::load_battle_data(dir, &consts)?,
+        town_map: crate::town_map::load_town_map_data(dir, &consts)?,
     })
 }
 

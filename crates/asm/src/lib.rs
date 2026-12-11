@@ -37,4 +37,5 @@ pub mod symbole;
 pub mod tables;
 pub mod text;
 pub mod texts;
+pub mod town_map;
 pub mod trainers;

@@ -916,10 +916,11 @@ const fn blink_step((c1, c2, arrow): (u8, u8, bool)) -> (u8, u8, bool) {
 ///
 /// # Zgodność ze sprzętem
 /// Pętla bez `DelayFrame`: w każdej klatce pierwszy obrót widzi nowe przyciski, pozostałe (do
-/// [`LOOP_ITERATIONS_PER_FRAME`]) tylko odliczają miganie.
+/// [`LOOP_ITERATIONS_PER_FRAME`]) tylko odliczają miganie. Przy `wTownMapSpriteBlinkingEnabled` (mapa regionu,
+/// ETAP R28) obrót zaczyna `TownMapSpriteBlinkingAnimation` z `DelayFrame` — jeden obrót na klatkę.
 ///
 /// # Uproszczenia
-/// `TownMapSpriteBlinkingAnimation` i `CableClub_Run` (mapa miasta, kabel) — poza zakresem.
+/// `CableClub_Run` (kabel) — poza zakresem.
 ///
 /// # Errors
 /// Soft reset z `Joypad`.
@@ -933,6 +934,21 @@ pub async fn wait_for_text_scroll_button_press(gb: &mut Gb) -> GameResult {
     // PORSCHE #27 (D82): w walce znacznik dla przyspieszacza hosta, który po pauzie naciska A — pamięci nie zmienia.
     let poprzedni = (gb.wram.is_in_battle != 0)
         .then(|| gb.port.zacznij_odcinek(crate::port::Odcinek::CzekanieNaPrzycisk));
+    let town_map = crate::engine::items::town_map::W_TOWN_MAP_SPRITE_BLINKING_ENABLED;
+    // ETAP R28: przy migającej mapie regionu każdy obrót kończy `DelayFrame` z `TownMapSpriteBlinkingAnimation`.
+    while gb.r8(town_map) != 0 {
+        crate::engine::items::town_map::town_map_sprite_blinking_animation(gb).await;
+        handle_down_arrow_blink_timing(gb, coord(18, 16));
+        joypad_low_sensitivity(gb).await?;
+        if gb.hram.joy5 & (PAD_A | PAD_B) != 0 {
+            *gb.hram.down_arrow_blink_count2() = saved.1;
+            *gb.hram.down_arrow_blink_count1() = saved.0;
+            if let Some(poprzedni) = poprzedni {
+                gb.port.zakoncz_odcinek(poprzedni);
+            }
+            return Ok(());
+        }
+    }
     loop {
         handle_down_arrow_blink_timing(gb, coord(18, 16));
         joypad_low_sensitivity(gb).await?;

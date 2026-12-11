@@ -192,7 +192,7 @@ const POKEBALL_TILE: u8 = 0x72;
 /// `GBPalWhiteOutWithDelay3`, `ReloadMapData`).
 ///
 /// # Uproszczenia
-/// Palety SGB (`RunPaletteCommand`, `RunDefaultPaletteCommand`) pominięte; AREA — w [`handle_pokedex_side_menu`].
+/// Palety SGB (`RunPaletteCommand`, `RunDefaultPaletteCommand`) pominięte.
 ///
 /// # Errors
 /// Soft reset z `Joypad`.
@@ -245,11 +245,10 @@ pub async fn show_pokedex_menu(gb: &mut Gb) -> GameResult {
 /// `engine/menus/pokedex.asm` → `HandlePokedexSideMenu` (`PlaceUnfilledArrowMenuCursor`, zapis i odtworzenie
 /// `wCurrentMenuItem`, `wLastMenuItem`, `wListScrollOffset`, `wPokedexNum`, `wDexMaxSeenMon`, `IsPokemonBitSet`,
 /// `PokedexToIndex`, `.handleMenuInput`, `.choseData` → `ShowPokedexDataInternal`, `.choseCry` → `GetCryData`
-/// i `PlaySound`, `.buttonBPressed`, `.exitSideMenu` z `DrawTileLine`).
+/// i `PlaySound`, `.choseArea` → `LoadTownMap_Nest` (ETAP R28), `.buttonBPressed`, `.exitSideMenu` z `DrawTileLine`).
 ///
 /// # Uproszczenia
-/// AREA (`LoadTownMap_Nest`, mapa gniazd) — kolejny etap (R28): komunikat w konsoli i powrót do menu bocznego. Krzyk
-/// w CRY nie gra (dźwięk pominięty), zapisuje tylko modyfikatory z `GetCryData`.
+/// Krzyk w CRY nie gra (dźwięk pominięty), zapisuje tylko modyfikatory z `GetCryData`.
 ///
 /// # Errors
 /// Soft reset z `Joypad`.
@@ -287,7 +286,10 @@ pub async fn handle_pokedex_side_menu(gb: &mut Gb) -> GameResult<u8> {
                     let index = gb.wram.pokedex_num;
                     crate::audio::engine_2::get_cry_data(gb, index);
                 }
-                2 => gb.port.log("[R28] AREA (mapa gniazd) — kolejny etap"),
+                2 => {
+                    crate::engine::items::town_map::load_town_map_nest(gb).await?;
+                    break 0;
+                }
                 _ => break 1,
             }
         };
@@ -373,6 +375,8 @@ pub async fn handle_pokedex_list_menu(gb: &mut Gb) -> GameResult<bool> {
             let row = row_oracle(gb, num);
             if row {
                 work_vblank_at_hl(gb, "FlagAction", W_POKEDEX_OWNED, false).await;
+                // ETAP R28: także w skoku `Predef` do `FlagActionPredef`.
+                crate::home::update_sprites::work_vblank_at(gb, "Predef", false).await;
             }
             let ball = if is_pokemon_bit_set(gb, W_POKEDEX_OWNED) {
                 POKEBALL_TILE
@@ -392,6 +396,15 @@ pub async fn handle_pokedex_list_menu(gb: &mut Gb) -> GameResult<bool> {
                 gb.wram.pokedex_num = index;
                 let allow = row_oracle(gb, index);
                 crate::home::names::get_mon_name_split(gb, allow).await;
+                if allow {
+                    // ETAP R28: VBlank także po nazwie, przed `PlaceString` (`.skipGettingName`).
+                    crate::home::update_sprites::work_vblank_at(
+                        gb,
+                        "HandlePokedexListMenu.skipGettingName",
+                        false,
+                    )
+                    .await;
+                }
                 Src::Ram(Gb::address_of("wNameBuffer").unwrap_or(0xCD6D))
             } else {
                 fixed(gb, "----------@")

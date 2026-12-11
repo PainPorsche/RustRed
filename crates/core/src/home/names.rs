@@ -16,8 +16,8 @@ pub fn get_mon_name(gb: &mut Gb) {
     }
 }
 
-/// [`get_mon_name`] z możliwym VBlank w `AddNTimes` (szukanie wpisu) i w `CopyData` (wyrocznie `# pc` w testach,
-/// w grze bez; ETAP R27 — lista Pokédexu); `allow = false` — bez VBlank (wyrocznia wskazuje inne wywołanie).
+/// [`get_mon_name`] z możliwym VBlank w `AddNTimes` (szukanie wpisu), w `CopyData` i na końcu (wyrocznie `# pc`
+/// w testach, w grze bez; ETAP R27 — lista Pokédexu, R28 — koniec procedury); `allow = false` — bez VBlank (wyrocznia wskazuje inne wywołanie).
 ///
 /// # Źródło asm
 /// `home/names.asm` → `GetMonName` (`AddNTimes`, `CopyData` `NAME_LENGTH − 1`, `@` w `wNameBuffer + 10`).
@@ -36,6 +36,13 @@ pub async fn get_mon_name_split(gb: &mut Gb, allow: bool) {
     let buffer = Gb::address_of("wNameBuffer").unwrap_or(0xCD6D);
     crate::home::update_sprites::copy_data_split(gb, buffer, &bytes).await;
     gb.w8(buffer + 10, ch::TERMINATOR);
+    // ETAP R28: VBlank na końcu `GetMonName` (po `ld [hl], '@'`, przesunięcie PC ≥ 40).
+    let at_end = crate::home::update_sprites::oracle(gb).is_some_and(|(label, _, regs)| {
+        label == "GetMonName" && regs.is_some_and(|(_, _, offset)| offset >= 40)
+    });
+    if at_end {
+        crate::home::update_sprites::work_vblank(gb, false).await;
+    }
 }
 
 /// `GetPartyMonName` z `wPartyMonNicks`: przezwisko Pokémona `which` do `wNameBuffer` (`NAME_LENGTH` bajtów).

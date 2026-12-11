@@ -799,6 +799,26 @@ fn ocena_pokedexu_klatka_w_klatke() {
     check(include_str!("golden/ocena.wej"), include_str!("golden/ocena.csv"));
 }
 
+/// AREA w Pokédexie, gatunek bez gniazd (ETAP R28): mapa regionu z RLE, „BULBASAUR's NEST”, ramka „AREA UNKNOWN”,
+/// A wraca do listy.
+#[test]
+fn area_nieznany_klatka_w_klatke() {
+    check(
+        include_str!("golden/area_nieznany.wej"),
+        include_str!("golden/area_nieznany.csv"),
+    );
+}
+
+/// AREA w Pokédexie, PIDGEY (ETAP R28): gniazda z danych dzikich Pokémonów, gracz nad Pallet Town, miganie co 25
+/// klatek, `VBlank` w `FindWildLocationsOfMon` i `ZeroOutDuplicatesInList`, B wraca do listy.
+#[test]
+fn area_gniazda_klatka_w_klatke() {
+    check(
+        include_str!("golden/area_gniazda.wej"),
+        include_str!("golden/area_gniazda.csv"),
+    );
+}
+
 /// Łapanie (ETAP R21): Ultra, Great i Poké Ball nieudane (2 i 3 potrząśnięcia), Poké Ball łapie RATTATĘ — strona
 /// Pokédexu, NO na przezwisko, drugi Pokémon w drużynie, koniec walki.
 #[test]
@@ -1463,4 +1483,68 @@ fn sklep_pokedex_ocena_bez_wyroczni() {
     mash_a_facing_up(&mut gb, &port, "OaksLab", 5, 3, 2400);
     assert_eq!(gb.read_address(0xFFDB), Some(12));
     assert_eq!(gb.read_address(0xFFDC), Some(11));
+}
+
+/// AREA w grze (ETAP R28, bez wyroczni testów): model cykli `DisplayWildLocations` daje tyle klatek od wygaszenia
+/// palety do pierwszej klatki migania co emulator (PIDGEY — 11, BULBASAUR — 10, trace'y `area_*`); gniazda PIDGEYA
+/// w OAM, ramka „AREA UNKNOWN” dla BULBASAURA, miganie co 25 klatek, B kończy i przywraca `wUpdateSpritesEnabled`.
+#[test]
+fn area_bez_wyroczni() {
+    use rustred_core::engine::items::town_map::load_town_map_nest;
+    use rustred_core::hw::PAD_B;
+    let Some(data) = game_data() else { return };
+    let data = Rc::new(data);
+    for (species, frames, nests) in [(0x24_u8, 11_usize, true), (0x99, 10, false)] {
+        let port = Rc::new(HostPort::new());
+        let mut gb = start_without_oracle(&data, &port, include_str!("golden/area_gniazda.csv"));
+        gb.wram.pokedex_num = species;
+        gb.hram.joy7 = 1;
+        let enabled = gb.wram.update_sprites_enabled;
+        gb.start_trace(&["wAnimCounter", "rBGP"]);
+        let mut task = Task::new(load_town_map_nest(&mut gb));
+        let mut finished = false;
+        for i in 0..200_u32 {
+            port.set_exact(if (150..152).contains(&i) { PAD_B } else { 0 });
+            if task.step() != Step::Running {
+                finished = true;
+                break;
+            }
+        }
+        drop(task);
+        assert!(finished, "{species:#04X}: B nie zamknęło mapy");
+        assert_eq!(gb.wram.update_sprites_enabled, enabled);
+        let rows = gb.trace.take().unwrap().rows;
+        let first_blink = rows.iter().position(|r| r[0] == Some(1)).unwrap();
+        assert_eq!(first_blink, frames, "{species:#04X}: klatki do migania");
+        let hidden = rows.iter().position(|r| r[0] == Some(25)).unwrap();
+        assert_eq!(hidden, frames + 24);
+        // Stan w 30. klatce migania: sprite'y 0–35 schowane, gracz (36–39) widoczny; ekran z nazwą albo ramką.
+        let port = Rc::new(HostPort::new());
+        let mut gb = start_without_oracle(&data, &port, include_str!("golden/area_gniazda.csv"));
+        gb.wram.pokedex_num = species;
+        gb.hram.joy7 = 1;
+        let mut task = Task::new(load_town_map_nest(&mut gb));
+        for _ in 0..frames + 30 {
+            port.set_exact(0);
+            assert_eq!(task.step(), Step::Running);
+        }
+        drop(task);
+        let oam = gb.wram.shadow_oam;
+        assert!(
+            oam.chunks(4).take(36).all(|e| e[0] == 160),
+            "{species:#04X}: miganie"
+        );
+        let text = |t: &str| gb.data.text.encode(t).unwrap();
+        let row = |y: usize| gb.wram.tile_map[y * 20..y * 20 + 20].to_vec();
+        if nests {
+            assert_eq!(
+                &oam[36 * 4..36 * 4 + 4],
+                &[109, 36, 0, 0],
+                "gracz nad Pallet Town"
+            );
+            assert_eq!(&row(0)[1..13], text("PIDGEY's NEST").as_slice());
+        } else {
+            assert_eq!(&row(9)[2..15], text(" AREA UNKNOWN").as_slice());
+        }
+    }
 }

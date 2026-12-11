@@ -19,7 +19,7 @@ pub enum FileKind {
     Asm,
     /// Grafika `.png` — do 1 MiB.
     Png,
-    /// Bloki mapy `.blk`, zestawy bloków `.bst` i tilemapy `.tilemap` — do 64 KiB.
+    /// Bloki mapy `.blk`, zestawy bloków `.bst`, tilemapy `.tilemap` i RLE mapy regionu `.rle` — do 64 KiB.
     Blocks,
     /// Tabela symboli `pokered.sym` — do 4 MiB.
     Sym,

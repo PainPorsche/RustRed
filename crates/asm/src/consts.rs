@@ -197,6 +197,14 @@ impl Constants {
                 }
                 Ok(())
             }
+            // `end_indoor_group X`: `DEF INDOORGROUP_X EQU const_value` (ETAP R28, mapa regionu).
+            "END_INDOOR_GROUP" => {
+                if let Some(name) = split_args(args).first() {
+                    self.values
+                        .insert(format!("INDOORGROUP_{name}"), self.const_value);
+                }
+                Ok(())
+            }
             "TRAINER_CONST" => {
                 // `macros` w `constants/trainer_constants.asm`: `const \1` + `DEF OPP_\1 EQU OPP_ID_OFFSET + \1`.
                 let name = split_args(args).first().copied();
@@ -342,7 +350,7 @@ mod tests {
         c.read(
             "\tconst_def\n\tconst A0\n\tconst A1\n\tconst_skip 2\n\tconst A4\n\tconst_def 1, 2\n\tconst B1\n\tconst B3\n\
              \tconst_next 10\n\tconst B10\n\tconst_def\n\tshift_const F1\n\tshift_const F2\n\tdw_const Label, TEXT_X\n\
-             \tmap_const PALLET_TOWN, 10, 9\n",
+             \tmap_const PALLET_TOWN, 10, 9\n\tend_indoor_group PALLET_TOWN\n",
         )
         .unwrap();
         assert_eq!(
@@ -368,6 +376,7 @@ mod tests {
             ),
             (Some(3), Some(10), Some(9))
         );
+        assert_eq!(c.get("INDOORGROUP_PALLET_TOWN"), Some(4));
     }
 
     #[test]
