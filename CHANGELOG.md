@@ -6,6 +6,8 @@
 
 ### [Unreleased]
 
+### [0.23.0] - 2026-12-12
+
 #### Dodano
 - ETAP R29: zapis i wczytanie gry. SAVE z menu START: ekran z imieniem, odznakami, Pokédexem i czasem gry, „Would
   you like to SAVE the game?”, „Now saving...”, „RED saved the game!”, a przy pliku innej gry „The older file will be
@@ -465,6 +467,8 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 ## Wersja ENG
 
 ### [Unreleased]
+
+### [0.23.0] - 2026-12-12
 
 #### Added
 - Stage R29: saving and loading the game. SAVE in the START menu: the screen with the name, badges, Pokédex and play

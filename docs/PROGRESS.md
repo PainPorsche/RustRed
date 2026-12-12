@@ -1,6 +1,6 @@
 # RustRed — postęp i zasady pracy (przekazanie do nowej sesji)
 
-Stan na 2026-12-12 (po R29 — niewydany; ostatnie wydanie v0.22.0 z R28; wcześniej v0.21.0 — R27; wcześniej v0.20.0 — R26; wcześniej v0.19.0 — R25; wcześniej v0.18.0 — R24; wcześniej v0.17.0 — R23, v0.16.0 — R22, v0.15.0 — R21, v0.14.0 — R20, v0.13.0 — R19, v0.12.0 — R18, v0.11.0 — R17, v0.10.0 — R16, v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13,
+Stan na 2026-12-12 (po R29, wydanie v0.23.0 z R29; wcześniej v0.22.0 — R28; wcześniej v0.21.0 — R27; wcześniej v0.20.0 — R26; wcześniej v0.19.0 — R25; wcześniej v0.18.0 — R24; wcześniej v0.17.0 — R23, v0.16.0 — R22, v0.15.0 — R21, v0.14.0 — R20, v0.13.0 — R19, v0.12.0 — R18, v0.11.0 — R17, v0.10.0 — R16, v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13,
 v0.6.0 — R12, v0.5.0 — R11, v0.4.x — R9, R10, procesy D71 i D72). Plan kroków ze statusami: [PLAN.md](PLAN.md).
 Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered → 329 testów, 0 nieudanych; clippy
 (z cechami i bez), rustdoc, fmt, `cargo deny`, `cargo audit`, gitleaks bez uwag.
@@ -11,7 +11,7 @@ Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered
 [etapy/ETAP-R29.md](etapy/ETAP-R29.md); nowe golden `zapis` (1246 klatek) i `wczytaj` (1777); SAVE z menu START (także
 „older file will be erased”), SRAM 32 KiB w `Gb::sram`, CONTINUE po soft resecie, przyciski #2 „Zapisz grę” i #3
 „Wczytaj grę” (`RustRed.sav` w katalogu danych, zapis atomowy 0600, walidacja). D93: **R30** zapamiętywanie ustawień
-launchera, **R31** pełny launcher. Niewydany (rekomendacja: v0.23.0 z samym R29).
+launchera, **R31** pełny launcher. Wydane jako v0.23.0.
 
 **ETAP R28 (AREA w Pokédexie) jest UKOŃCZONY** bez podziału (D92): kod `bf17ecc`, raport
 [etapy/ETAP-R28.md](etapy/ETAP-R28.md); nowe golden `area_nieznany` (389 klatek) i `area_gniazda` (599); mapa regionu
