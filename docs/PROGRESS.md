@@ -1,11 +1,17 @@
 # RustRed — postęp i zasady pracy (przekazanie do nowej sesji)
 
-Stan na 2026-12-12 (po R30, wydanie v0.24.0 z R30; wcześniej v0.23.0 — R29; wcześniej v0.22.0 — R28; wcześniej v0.21.0 — R27; wcześniej v0.20.0 — R26; wcześniej v0.19.0 — R25; wcześniej v0.18.0 — R24; wcześniej v0.17.0 — R23, v0.16.0 — R22, v0.15.0 — R21, v0.14.0 — R20, v0.13.0 — R19, v0.12.0 — R18, v0.11.0 — R17, v0.10.0 — R16, v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13,
+Stan na 2026-12-13 (po R31 — niewydany; wydanie v0.24.0 z R30; wcześniej v0.23.0 — R29; wcześniej v0.22.0 — R28; wcześniej v0.21.0 — R27; wcześniej v0.20.0 — R26; wcześniej v0.19.0 — R25; wcześniej v0.18.0 — R24; wcześniej v0.17.0 — R23, v0.16.0 — R22, v0.15.0 — R21, v0.14.0 — R20, v0.13.0 — R19, v0.12.0 — R18, v0.11.0 — R17, v0.10.0 — R16, v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13,
 v0.6.0 — R12, v0.5.0 — R11, v0.4.x — R9, R10, procesy D71 i D72). Plan kroków ze statusami: [PLAN.md](PLAN.md).
-Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered → 339 testów, 0 nieudanych; clippy
+Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered → 353 testy, 0 nieudanych; clippy
 (z cechami i bez), rustdoc, fmt, `cargo deny`, `cargo audit`, gitleaks bez uwag.
 
 ## Stan
+
+**ETAP R31 (edytor save'ów #19) jest UKOŃCZONY** z podziałem D95: kod `9e66569`, raport
+[etapy/ETAP-R31.md](etapy/ETAP-R31.md); okno niemodalne „Podgląd save'ów” (E1–E9): „Gra na żywo” (migawka WRAM,
+`HostRequest::{EditorRead, EditorWrite}`) i „Plik .sav…” (pole ścieżki), imiona, pieniądze, drużyna (zastosuj, dodaj,
+ulecz, usuń), listy z wyszukiwarką, walidacja przed wczytaniem do gry. Golden bez zmian. D95: **R32** kolejka kroków,
+**R33** Walkthrough, **R34** F1, osobne okno, PAIN/BEST, LOKACJE. Niewydany.
 
 **ETAP R30 (zapamiętywanie ustawień launchera) jest UKOŃCZONY** bez podziału (D94): kod `755f493`, raport
 [etapy/ETAP-R30.md](etapy/ETAP-R30.md); `ustawienia.txt` (`klucz=wartość`, bez nowych zależności) w katalogu danych —
@@ -131,23 +137,23 @@ Windows/Linux.
 |---|---|---|---|
 | 1 | jeden „Odpal grę”, tylko w panelu bocznym | ✅ pozycja menu, bez skrótu; start od ekranu copyright (R7a) | — |
 | 2, 3 | Zapisz / Wczytaj jako prawdziwy `.sav` | ✅ `RustRed.sav` (SRAM 32 KiB), zapis atomowy, walidacja | R29 |
-| 4 | Walkthrough (okno niemodalne) | ❌ brak | R31 |
+| 4 | Walkthrough (okno niemodalne) | ❌ brak | R33 |
 | 5 | jeden „Zatrzymaj grę” w panelu | ✅ | — |
 | 6 | „Pauza” / „Graj dalej” | ✅ etykietka pod ekranem | — |
 | 7, 8, 14, 15, 22, 26 | Usuń (Klatka, Wznów/`stan.json`, startery, Ulecz, miasta w menu, PŁYNNE 60) | ✅ nie ma ich; nic nie jest zapisywane po krokach | — |
 | 9 | prędkość ukryta w Ustawieniach, trzymana spacja = 4× | ✅ `Wspolne::predkosc`, `Wspolne::porsche` | — |
-| 10 | osobne okno z tą samą grą | ❌ brak | R31 |
-| 11, 17, 20 | kolejka „Następne kroki gry” + „Następna interakcja” | ❌ brak (wymaga intra i fabuły) | R31 |
+| 10 | osobne okno z tą samą grą | ❌ brak | R34 |
+| 11, 17, 20 | kolejka „Następne kroki gry” + „Następna interakcja” | ❌ brak (wymaga intra i fabuły) | R32 |
 | 12 | powiększenie domyślnie 3×, zmiana w Ustawieniach | ✅ | — |
-| 13 | nakładka debugowania F1 | ❌ brak | R31 |
+| 13 | nakładka debugowania F1 | ❌ brak | R34 |
 | 16 | Dzika walka przez `TryDoWildEncounter` | ✅ etykietka pod ekranem (`tools::force_wild_encounter`; tura do zwycięstwa — R9; statusy — R11; efekty jednoturowe — R12; wieloturowe — R13; kopiujące i nieposłuszeństwo — R14; Transform, Substitute — R15; nauka ruchu i ewolucja — R16) | — |
 | 17+ | „Następny przeciwnik” (trenerzy w lokacji) | ✅ R25 (25 map z przeniesionym skryptem trenerów; reszta — komunikat) | R25 |
 | 18 | Następny dziki — trawy bieżącej mapy w kółko | ✅ etykietka pod ekranem (`tools::next_grass`) | — |
-| 19, E1–E9 | edytor save'ów | ❌ brak | R31 |
-| 21 | LOKACJE z wyszukiwarką i teleportem | ✅ (220 pozycji, PyRed 221 — niesprawdzone) | R31 (sprawdzenie) |
+| 19, E1–E9 | edytor save'ów | ✅ okno niemodalne „Podgląd save'ów”: Gra na żywo / Plik .sav…, imiona, pieniądze, drużyna, listy z wyszukiwarką | R31 |
+| 21 | LOKACJE z wyszukiwarką i teleportem | ✅ (220 pozycji, PyRed 221 — niesprawdzone) | R34 (sprawdzenie) |
 | 23 | konsola + Wyczyść, limit linii, czyszczenie znaków sterujących | ✅ limit 500, CWE-150 | — |
 | 24 | Szybki tekst (sam wył., włączany przez PORSCHE) | ✅ Ustawienia → Szybki tekst (`HostPort::set_porsche`) | — |
-| 25 | Jakość PAIN / BEST (dawniej OG / BEST) | ❌ brak | R31 |
+| 25 | Jakość PAIN / BEST (dawniej OG / BEST) | ❌ brak | R34 |
 | 27, 28, 29 | Szybkie walki, animacje 4×, A pomija — część PORSCHE | ✅ Ustawienia: Szybkie walki, przyspieszenie animacji 1×/2×/4×, A pomija (`porsche::Przyspieszacz`, D82) | — |
 | 30 | Wersja Red / Blue (D62, zadanie dodatkowe) | ❌ brak (dziś tylko Red) | RB (przy R9) |
 | — | **przełącznik PAIN \| PORSCHE** (domyślnie PORSCHE) | ✅ okno główne pod opisem (D44); ustawia #24, #27–#29 naraz, przy mieszanych żaden segment (R18) | — |
@@ -323,7 +329,7 @@ Pełna lista z uzasadnieniami: [DECYZJE.md](DECYZJE.md) (D1–D51) i [DECYZJE-ME
   `hItemPrice` (asm czyta bajty ROM-u spod wskaźnika zero). Bez trace'u: FULL RESTORE, MAX POTION, HYPER POTION,
   napoje, BURN HEAL, ICE HEAL, AWAKENING, PARLYZ HEAL, FULL HEAL, MAX REVIVE, „This isn't the time…” (witaminy),
   łączenie pozycji ponad 99, lek przy wiązaniu (Wrap). Torba z menu START, Softboiled, witaminy i Rare Candy — R23
-  (zrobione); Poké Ball — R21 (zrobione); pozostałe przedmioty zapisują `[R31]`.
+  (zrobione); Poké Ball — R21 (zrobione); pozostałe przedmioty zapisują `[R34]`.
 - R21: nowe miejsca VBlank (`AddNTimes` w `GetMonName` po złapaniu, `CenterMonName` w HUD-zie przeciwnika) z wyroczni
   tylko w testach; w grze bez — przy innym gatunku gra może się różnić o klatkę. Wszystkie trace'y łapią RATTATĘ;
   bez trace'u: „You missed” i jedno potrząśnięcie (testy jednostkowe), MASTER BALL, status przeciwnika przy rzucie,
@@ -334,15 +340,15 @@ Pełna lista z uzasadnieniami: [DECYZJE.md](DECYZJE.md) (D1–D51) i [DECYZJE-ME
   `WaitForSoundToFinish` poza walką czeka też na perkusję muzyki (D86) — w grze tabela efektów, więc czekania mogą
   się różnić o klatkę lub kilka. Bez trace'u: zastępca albo Minimize przeciwnika po STATS w walce (błąd oryginału
   odtworzony), Pokémon z 0 HP lub statusem na ekranie statusu, poziom 100, `SWITCH` przy jednym Pokémonie, ruchy pola
-  z odznakami, DIG i TELEPORT (`[R31]`; SOFTBOILED — R23), ekran statusu z PC (pudełko, żłobek).
+  z odznakami, DIG i TELEPORT (`[R34]`; SOFTBOILED — R23), ekran statusu z PC (pudełko, żłobek).
 - R23: pętla `HandleMenuInput_` poza walką ≈ 68,9 obrotu na klatkę (D87) — w grze stała 69, więc ▼ na długiej liście
   może migać o klatkę wcześniej lub później niż na Game Boyu; w testach wyrocznia liczników migania. Poza walką
   emulator nie czekał na `SFX_PRESS_AB` przed `SFX_HEAL_HP` (przyczyna nieustalona; w grze tabela — leki z menu START
   mogą być o kilkanaście klatek wolniejsze). Nowe miejsca VBlank (drugie przerwanie `CalcStat`, `_Multiply`
   w `DrawHP2`, `CopyData` OAM ikon) tylko w testach. Bez trace'u: TOSS przedmiotu do zera, Softboiled „Not healthy
   enough.” i wybór samego siebie, witamina bez efektu i Rare Candy na poziomie 100, lek bez efektu poza walką,
-  „You can't use items here” (kabel), rower i przedmioty zamykające menu START (`[R31]`), X… poza walką,
-  `POKé FLUTE`, kamienie ewolucyjne (`[R31]`), ewolucja przerwana B po Rare Candy.
+  „You can't use items here” (kabel), rower i przedmioty zamykające menu START (`[R34]`), X… poza walką,
+  `POKé FLUTE`, kamienie ewolucyjne (`[R34]`), ewolucja przerwana B po Rare Candy.
 - R24: obrazki trenerów w grze z tabeli `TRAINER_UNCOMPRESS_FRAMES` (Rival1Pic 31, BugCatcherPic 32 klatki; po walce
   emulator mierzy o 2 więcej, w grze ta sama wartość), inne klasy bez pomiaru (0 klatek — gra szybsza). Obrazek
   Pokémona w walce z trenerem, przeplatanie obrazka z tyłu i nowe miejsca VBlank (D88) tylko z wyroczni w testach.
@@ -368,7 +374,7 @@ Pełna lista z uzasadnieniami: [DECYZJE.md](DECYZJE.md) (D1–D51) i [DECYZJE-ME
   (`FlagAction`, `PokedexToIndex`, `AddNTimes`, `CopyData`) w testach z wyroczni, w grze przybliżenia (D91: co 73
   obroty pętli, dwa VBlanki na 7 wierszy listy) — sklep i lista mogą różnić się o klatkę. `SFX_PURCHASE` 19 klatek;
   krzyk w CRY i dźwięk oceny nie grają. AREA — od R28. Bez trace'u: pełna torba w sklepie, NO w YES/NO, B w wyborze
-  ilości i w menu bocznym, gatunek niewidziany, sklepy z TM (ceny i nazwy TM `[R31]`), ocena po Hall of Fame, pusta
+  ilości i w menu bocznym, gatunek niewidziany, sklepy z TM (ceny i nazwy TM `[R34]`), ocena po Hall of Fame, pusta
   torba przy SELL.
 - R28: VBlank w `DisplayWildLocations` w grze z zegara cykli M (D92, kalibracja z PIDGEYA i BULBASAURA) — dla
   gatunków o bardzo długiej liście gniazd albo innej fazie przerwania przed pracą (inna muzyka, sprite'y) gra może
@@ -379,7 +385,14 @@ Pełna lista z uzasadnieniami: [DECYZJE.md](DECYZJE.md) (D1–D51) i [DECYZJE-ME
 - Nieprzeniesione: skrypty map poza pokojem Reda, parterem domu Reda, Pallet Town, laboratorium, Viridian City,
   Viridian Mart i 25 mapami trenerów, dźwięk, rower, Surf, lot, czas pracy przy wyłączonym LCD.
 - Tylko wersja Red: `_RED` na stałe w parserze; wybór Red/Blue — zadanie dodatkowe RB (D62, z R9).
-- Walkthrough, nakładka F1, kolejka kroków, edytor save'ów, osobne okno — jeszcze nie ma (R31).
+- Walkthrough (R33), nakładka F1 i osobne okno (R34), kolejka kroków (R32) — jeszcze nie ma.
+- Edytor save'ów (R31, D95): wybór pliku przez pole ścieżki (bez systemowego okna — brak zależności `rfd`); w slotach
+  bez obrazków gatunków; nowy Pokémon ma DV trenera `$98/$88` zamiast losowych, PP bez PP Up; komunikaty walidacji
+  pliku (`sprawdz_do_gry`, `validate_sav`) tylko po polsku. „Gra na żywo” odświeża migawkę co 0,5 s, a zmiany
+  wykonuje gra, gdy gracz stoi na mapie — inny przycisk launchera (#2, #16…) może zastąpić prośbę edytora w jedynym
+  miejscu na prośbę (edytor ponawia zapis przy następnym odczycie). Klikanie w prawdziwym oknie (listy, pola, zapis
+  pliku, gra na żywo) nie uruchomione — logika w testach (`edytor_na_zywo`, model, ścieżki w `tempfile`), wygląd
+  w zrzutach `zrzuty/r31_*` (poza gitem).
 - Ustawienia launchera (R30): wczytanie ciemnego motywu/EN z pliku sprawdzone tylko testami i próbą dymną okna
   (bez zrzutu — tryb zrzutów celowo używa ustawień domyślnych); położenie i rozmiar okna nie są zapamiętywane.
 - R29: VBlank w pracy zapisu i wczytania w grze z zegara cykli (`save::WorkClock`; zapis 14 przerwań, wczytanie 13,
@@ -387,7 +400,7 @@ Pełna lista z uzasadnieniami: [DECYZJE.md](DECYZJE.md) (D1–D51) i [DECYZJE-ME
   inne miejsce na mapie) może się różnić o klatkę; `SFX_SAVE` 42 klatki (w trace'ach 44 i 40 — perkusja muzyki).
   Bez trace'u: „The file data is destroyed!”, CONTINUE w Hall of Fame, NO w pytaniach SAVE, B na ekranie CONTINUE,
   `.sav` z prawdziwego Game Boya (układ zgodny z `ram/sram.asm`, paski połączeń liczone z danych mapy). Rejestry MBC
-  (`rRAMG`/`rBMODE`/`rRAMB`) nie są modelowane, pudełka 2–12 w SRAM nie są używane (zmiana pudełka — R31).
+  (`rRAMG`/`rBMODE`/`rRAMB`) nie są modelowane, pudełka 2–12 w SRAM nie są używane (zmiana pudełka — R34).
 - R29 UI: panel boczny ma dwie nowe pozycje (#2, #3, ikony `zapis`/`folder` jak SF:379/385); przy domyślnej
   wysokości okna „Zakończ” jest tuż przy dolnej krawędzi (zrzuty `zrzuty/r29_*`: jasny/ciemny × PL/EN, poza gitem).
 - egui nie odróżnia prawego Shift — SELECT to każdy Shift.

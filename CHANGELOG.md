@@ -6,6 +6,15 @@
 
 ### [Unreleased]
 
+#### Dodano
+- ETAP R31: „Podgląd save'ów” (edytor zapisów, okno niemodalne — gra działa dalej). Dwa źródła: „Gra na żywo”
+  (zmiany od razu w uruchomionej grze, gdy gracz stoi na mapie) i „Plik .sav…” (tylko zwykły plik 32 KiB, suma
+  kontrolna pokazana). Imię gracza i rywala (do 7 znaków alfabetu gry), pieniądze (0–999999), sześć slotów drużyny;
+  „Zastosuj” / „Dodaj do slotu” (gatunek z listy według Pokédexu, poziom, ruchy — listy z wyszukiwarką; statystyki
+  jak `CalcStat`, PP z danych ruchów), „Ulecz”, „Usuń”. „Zapisz” zapisuje plik atomowo (0600) z nową sumą kontrolną
+  albo — w grze na żywo — zapisuje grę jak „Zapisz grę”; „Wczytaj do gry” sprawdza sumę, gatunki, ruchy, poziomy
+  i pozycję na mapie. Opis: [docs/etapy/ETAP-R31.md](docs/etapy/ETAP-R31.md).
+
 ### [0.24.0] - 2026-12-12
 
 #### Dodano
@@ -480,6 +489,15 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 ## Wersja ENG
 
 ### [Unreleased]
+
+#### Added
+- Stage R31: “Save viewer” (save editor in a non-modal window — the game keeps running). Two sources: “Live game”
+  (changes apply to the running game at once, while the player stands on the map) and “.sav file…” (regular 32 KiB
+  file only, checksum shown). Player and rival names (up to 7 characters of the game alphabet), money (0–999999), six
+  party slots; “Apply” / “Add to slot” (species from a list sorted by Pokédex number, level, moves — searchable
+  lists; stats as in `CalcStat`, PP from move data), “Heal”, “Delete”. “Save” writes the file atomically (0600) with
+  a fresh checksum or — for the live game — saves the game like “Save game”; “Load into game” validates the checksum,
+  species, moves, levels and map position. Details (Polish): [docs/etapy/ETAP-R31.md](docs/etapy/ETAP-R31.md).
 
 ### [0.24.0] - 2026-12-12
 

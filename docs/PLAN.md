@@ -174,13 +174,18 @@ kolejności z raportu po R3 (R4–R12); właściciel nie zatwierdził jej formal
     #27–#29; zapis atomowy po każdej zmianie, walidacja przy odczycie (wartości spoza zakresu → domyślne); `validate_sav`
     dla `RustRed.sav` przy starcie (przegląd v0.23.0). Wydane jako v0.24.0. — commit `755f493` + dokumentacja, raport
     [etapy/ETAP-R30.md](etapy/ETAP-R30.md).
-31. [ ] **R31 — Pełny launcher** (D68: R16; dawniej R12; D83: było R23; D84: było R25; D86: było R26; D88: było R27; D90: było R28; D91: było R29; D93: było R30). **#11 + #17 + #20 kolejka „Następne kroki gry”** (etapy intra, potem wszystkie kroki do
-    Hall of Fame; kliknięty krok znika do „Wykonane”, „od nowa”; teleport + flagi `EVENT_*`; kroki jeszcze nieobsługiwane
-    oznaczone) i **„Następna interakcja”** (pierwszy krok kolejki); **#4 Walkthrough** (40 kroków, 12 rozdziałów,
-    teleport, odhaczanie, siatka „contributions”, okno niemodalne); **#13 nakładka debugowania F1**; **#19 edytor save'ów**
-    (E1 źródła „Gra na żywo”/„Plik .sav…”, E2 Wczytaj do gry, E3 Zapisz, E4 Zastosuj/Dodaj, E5 Ulecz, E6 Usuń, E7 lista
-    gatunków wg Pokédexu, E8 pola z walidacją, E9 listy z wyszukiwarką bez blokowania); **#10 osobne okno** (ta sama gra,
-    ten sam proces); **#25 Jakość PAIN / BEST** (palety SGB); sprawdzenie LOKACJI 220 vs 221.
+31. [x] **R31 — Edytor save'ów #19** (D95: część dawnego R31 „pełny launcher”). E1 źródła „Gra na żywo” / „Plik .sav…”,
+    E2 Wczytaj do gry (walidacja), E3 Zapisz (atomowo, 0600, `CalcCheckSum`), E4 Zastosuj / Dodaj, E5 Ulecz, E6 Usuń,
+    E7 gatunki według Pokédexu, E8 pola z walidacją, E9 listy z wyszukiwarką. — commit `9e66569` + dokumentacja, raport
+    [etapy/ETAP-R31.md](etapy/ETAP-R31.md).
+32. [ ] **R32 — Kolejka „Następne kroki gry”** (D95: część dawnego R31). **#11 + #17 + #20** (etapy intra, potem wszystkie
+    kroki do Hall of Fame; kliknięty krok znika do „Wykonane”, „od nowa”; teleport + flagi `EVENT_*`; kroki jeszcze
+    nieobsługiwane oznaczone) i **„Następna interakcja”** (pierwszy krok kolejki); pełną listę kroków pokazać
+    właścicielowi przed użyciem (`DECYZJE-MENU.md`).
+33. [ ] **R33 — Walkthrough #4** (D95). 40 kroków, 12 rozdziałów, teleport, odhaczanie, siatka „contributions”, okno
+    niemodalne.
+34. [ ] **R34 — Reszta launchera** (D95). **#13 nakładka debugowania F1**, **#10 osobne okno** (ta sama gra, ten sam
+    proces), **#25 Jakość PAIN / BEST** (palety SGB), sprawdzenie LOKACJI 220 vs 221.
 
 Każdy element launchera z `DECYZJE-MENU.md`, którego jeszcze nie ma, jest przypisany do kroku powyżej (stan w
 [PROGRESS.md](PROGRESS.md) → „Decyzje R0b w kodzie”). Szczegółowy zakres powstaje na początku każdego kroku.

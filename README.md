@@ -13,7 +13,7 @@ RustRed zastępuje projekt PyRed [Hardware] (Python), który służy tylko jako 
 
 ![RustRed — okno w trybie jasnym (PL)](assets/zrzut_pl.png)
 
-> **Stan: ETAP R30 — zapamiętywanie ustawień launchera (v0.24.0).** „Odpal grę” włącza konsolę: ekran copyright, logo Game Freak, walka
+> **Stan: ETAP R31 — edytor save'ów (niewydany; ostatnie wydanie v0.24.0).** „Odpal grę” włącza konsolę: ekran copyright, logo Game Freak, walka
 > Nidorino z Gengarem, ekran tytułowy i menu główne, a po NEW GAME — przemowa profesora Oaka, imiona, pokój Reda, Oak
 > prowadzący do laboratorium i wybór startera. Można chodzić po całym świecie (schody, drzwi, przejścia map, LOKACJE),
 > czytać tabliczki, rozmawiać z NPC, otwierać menu START i OPTION, a w trawie walczyć z dzikimi Pokémonami: uciec albo
@@ -43,7 +43,9 @@ RustRed zastępuje projekt PyRed [Hardware] (Python), który służy tylko jako 
 > Pokédexu. Grę można zapisać (R29): SAVE z menu START albo przycisk „Zapisz grę” zapisuje prawdziwy plik `.sav`
 > (SRAM Game Boya, 32 KiB, `RustRed.sav` w katalogu danych), a po włączeniu konsoli CONTINUE w menu głównym albo
 > „Wczytaj grę” wraca do zapisanej gry. Launcher pamięta motyw, język, prędkość, powiększenie, tryb PAIN/PORSCHE
-> i przyspieszacze (R30, `ustawienia.txt` w katalogu danych). Plan: [docs/PLAN.md](docs/PLAN.md).
+> i przyspieszacze (R30, `ustawienia.txt` w katalogu danych). „Podgląd save'ów” (R31) pokazuje i zmienia imiona,
+> pieniądze i drużynę — w działającej grze albo w wybranym pliku `.sav` (sprawdzanym przed wczytaniem do gry).
+> Plan: [docs/PLAN.md](docs/PLAN.md).
 
 ### Funkcje
 
@@ -137,7 +139,10 @@ porównującymi pamięć z emulatorem klatka po klatce.
 | R28 | AREA w Pokédexie: mapa regionu z gniazdami gatunku (`LoadTownMap_Nest`) | ✅ 2026-12-11 (v0.22.0) |
 | R29 | Prawdziwe pliki `.sav`: Zapisz, Wczytaj, CONTINUE (walidacja) | ✅ 2026-12-12 (v0.23.0) |
 | R30 | Zapamiętywanie ustawień launchera; walidacja `RustRed.sav` przy starcie | ✅ 2026-12-12 (v0.24.0) |
-| R31 | Pełny launcher: kolejka kroków gry, Walkthrough, nakładka F1, edytor save'ów, osobne okno, jakość PAIN / BEST | planowany |
+| R31 | Edytor save'ów: Gra na żywo i plik `.sav`, imiona, pieniądze, drużyna (zastosuj, dodaj, ulecz, usuń) | ✅ 2026-12-13 |
+| R32 | Kolejka „Następne kroki gry” i „Następna interakcja” | planowany |
+| R33 | Walkthrough (40 kroków, okno niemodalne) | planowany |
+| R34 | Nakładka F1, osobne okno, jakość PAIN / BEST, sprawdzenie LOKACJI | planowany |
 | RB | Wybór wersji Red / Blue (zadanie dodatkowe) | planowany |
 
 ### Instalacja
@@ -199,7 +204,8 @@ emulatora `boytacean` (nie trafia do wydań). Każda zależność jest opisana w
 
 ### Cofanie zmian
 
-Okno zapisuje tylko `ustawienia.txt` (po zmianie ustawień) i `RustRed.sav` (po SAVE), a `rustred-headless` zapisuje tylko plik PNG wskazany
+Okno zapisuje tylko `ustawienia.txt` (po zmianie ustawień), `RustRed.sav` (po SAVE) i plik `.sav`, który wskażesz
+w „Podglądzie save'ów” (przycisk „Zapisz”), a `rustred-headless` zapisuje tylko plik PNG wskazany
 w `--out`. Pobrane dane gry są w katalogu danych (`~/Library/Application Support/RustRed` na macOS,
 `%APPDATA%\RustRed` na Windows, `~/.local/share/RustRed` na Linuksie) — usunięcie tego katalogu cofa wszystko. Trwałe
 ustawienia i zapisy też są tylko tam. Program nie zmienia ustawień systemu, nie instaluje usług ani
@@ -254,7 +260,7 @@ RustRed replaces the PyRed [Hardware] project (Python), which serves only as an 
 
 ![RustRed — window in dark mode (EN)](assets/zrzut_en.png)
 
-> **Status: stage R30 — remembered launcher settings (v0.24.0).** “Run game” powers on the console: copyright screen, Game Freak logo,
+> **Status: stage R31 — save editor (unreleased; latest release v0.24.0).** “Run game” powers on the console: copyright screen, Game Freak logo,
 > Nidorino vs Gengar fight, title screen and main menu, and after NEW GAME — Professor Oak's speech, names, Red's room,
 > Oak leading you to the lab and choosing a starter. You can walk around the whole world (stairs, doors, map
 > transitions, LOCATIONS), read signs, talk to NPCs, open the START menu and OPTION, and fight wild Pokémon in the
@@ -285,7 +291,8 @@ RustRed replaces the PyRed [Hardware] project (Python), which serves only as an 
 > Oak rates your Pokédex. The game can be saved (R29): SAVE in the START menu or the “Save game” button writes a real
 > `.sav` file (Game Boy SRAM, 32 KiB, `RustRed.sav` in the data folder), and after powering on CONTINUE in the main
 > menu or “Load game” brings the saved game back. The launcher remembers the theme, language, speed, zoom, PAIN/PORSCHE
-> mode and accelerators (R30, `ustawienia.txt` in the data folder).
+> mode and accelerators (R30, `ustawienia.txt` in the data folder). The “Save viewer” (R31) shows and changes the
+> names, money and party — in the running game or in a chosen `.sav` file (validated before loading it into the game).
 > Plan (Polish): [docs/PLAN.md](docs/PLAN.md).
 
 ### Features
@@ -380,7 +387,10 @@ compare memory with an emulator frame by frame.
 | R28 | AREA in the Pokédex: the region map with the species' nests (`LoadTownMap_Nest`) | ✅ 2026-12-11 (v0.22.0) |
 | R29 | Real `.sav` files: Save, Load, CONTINUE (validated) | ✅ 2026-12-12 (v0.23.0) |
 | R30 | Remembered launcher settings; `RustRed.sav` validated at startup | ✅ 2026-12-12 (v0.24.0) |
-| R31 | Full launcher: game-steps queue, Walkthrough, F1 overlay, save editor, separate window, PAIN / BEST quality | planned |
+| R31 | Save editor: live game and `.sav` file, names, money, party (apply, add, heal, delete) | ✅ 2026-12-13 |
+| R32 | “Next game steps” queue and “Next interaction” | planned |
+| R33 | Walkthrough (40 steps, non-modal window) | planned |
+| R34 | F1 overlay, separate window, PAIN / BEST quality, LOCATIONS check | planned |
 | RB | Choosing the Red / Blue version (additional task) | planned |
 
 ### Installation
@@ -445,7 +455,8 @@ manually) does `git clone` from github.com (pret/pokered).
 
 ### Undoing changes
 
-The window writes only `ustawienia.txt` (when a setting changes) and `RustRed.sav` (after SAVE), and `rustred-headless` only writes the PNG file given to
+The window writes only `ustawienia.txt` (when a setting changes), `RustRed.sav` (after SAVE) and the `.sav` file you
+choose in the “Save viewer” (“Save” button), and `rustred-headless` only writes the PNG file given to
 `--out`. The downloaded game data lives in the data directory (`~/Library/Application Support/RustRed` on macOS,
 `%APPDATA%\RustRed` on Windows, `~/.local/share/RustRed` on Linux) — removing that directory undoes everything.
 Persistent settings and saves live there too. The program does not change system settings and
