@@ -142,6 +142,107 @@ pub struct Teksty {
     pub opis: &'static str,
     /// Przycisk zamykający okno „O projekcie”.
     pub ok: &'static str,
+    /// Edytor save'ów #19 (ETAP R31).
+    pub edytor: TekstyEdytora,
+}
+
+/// Napisy edytora save'ów #19 (ETAP R31; nazwy jak w PyRed `save_editor.py`).
+#[derive(Debug)]
+pub struct TekstyEdytora {
+    /// Etykietka pod obrazem gry i pierwsza część tytułu okna.
+    pub podglad: &'static str,
+    /// Tytuł okna (pierwsza część).
+    pub tytul: &'static str,
+    /// Tytuł okna (druga część, w kolorze akcentu).
+    pub tytul_akcent: &'static str,
+    /// E1: źródło „Gra na żywo”.
+    pub na_zywo: &'static str,
+    /// E1: źródło „Plik .sav…”.
+    pub plik: &'static str,
+    /// E2.
+    pub wczytaj_do_gry: &'static str,
+    /// E3.
+    pub zapisz: &'static str,
+    /// Podpowiedź pola ścieżki pliku.
+    pub sciezka: &'static str,
+    /// Otwarcie pliku z pola ścieżki.
+    pub otworz: &'static str,
+    /// E8: pole imienia gracza.
+    pub gracz: &'static str,
+    /// E8: pole imienia rywala.
+    pub rywal: &'static str,
+    /// E8: pole pieniędzy.
+    pub pieniadze: &'static str,
+    /// Pozycja gracza.
+    pub pozycja: &'static str,
+    /// Liczba odznak (po liczbie).
+    pub odznaki: &'static str,
+    /// Suma kontrolna poprawna.
+    pub suma_ok: &'static str,
+    /// Suma kontrolna niepoprawna.
+    pub suma_zla: &'static str,
+    /// W pliku nie ma zapisu (brak imienia).
+    pub brak_zapisu: &'static str,
+    /// Nagłówek drużyny.
+    pub druzyna: &'static str,
+    /// Nagłówek edycji.
+    pub edycja: &'static str,
+    /// Pusty slot drużyny.
+    pub pusty_slot: &'static str,
+    /// Skrót poziomu.
+    pub poz: &'static str,
+    /// Pole gatunku (E7, E9).
+    pub gatunek: &'static str,
+    /// Pole poziomu.
+    pub poziom: &'static str,
+    /// Pole ruchu (po napisie numer).
+    pub ruch: &'static str,
+    /// E4: zastosuj do zajętego slotu.
+    pub zastosuj: &'static str,
+    /// E4: dodaj do pustego slotu.
+    pub dodaj: &'static str,
+    /// E5.
+    pub ulecz: &'static str,
+    /// E6.
+    pub usun: &'static str,
+    /// Opis przy źródle „Gra na żywo”.
+    pub opis_na_zywo: &'static str,
+    /// Opis przy źródle „Plik .sav…”.
+    pub opis_plik: &'static str,
+    /// Podpowiedź wyszukiwarki list (E9).
+    pub szukaj: &'static str,
+    /// Dane pokered się wczytują.
+    pub ladowanie: &'static str,
+    /// Błąd danych pokered (po napisie opis).
+    pub blad_danych: &'static str,
+    /// Akcja wymaga działającej gry.
+    pub najpierw_gra: &'static str,
+    /// Czekanie na migawkę z gry.
+    pub czekam: &'static str,
+    /// Wybór pliku.
+    pub wybierz_plik: &'static str,
+    /// „Wczytaj do gry” tylko ze źródła plikowego.
+    pub tylko_plik: &'static str,
+    /// Plik zapisany (po napisie ścieżka).
+    pub zapisano: &'static str,
+    /// Plik otwarty (po napisie ścieżka).
+    pub otwarto: &'static str,
+    /// Zapis wysłany do gry.
+    pub wyslano: &'static str,
+    /// Błąd (po napisie opis).
+    pub blad: &'static str,
+    /// E8: złe imię.
+    pub blad_imie: &'static str,
+    /// E8: złe pieniądze.
+    pub blad_pieniadze: &'static str,
+    /// Zły gatunek.
+    pub blad_gatunek: &'static str,
+    /// Zły poziom.
+    pub blad_poziom: &'static str,
+    /// Zły ruch.
+    pub blad_ruch: &'static str,
+    /// Drużyna pełna albo pusty slot.
+    pub blad_slot: &'static str,
 }
 
 /// Napisy polskie.
@@ -217,6 +318,55 @@ const PL: Teksty = Teksty {
            Dane gry są czytane z dekompilacji pret/pokered — dziękujemy zespołowi pret.\n\
            Interfejs na wzór Strings Finder i MacPeach.",
     ok: "OK",
+    edytor: TekstyEdytora {
+        podglad: "Podgląd save'ów",
+        tytul: "Podgląd",
+        tytul_akcent: "save'ów",
+        na_zywo: "Gra na żywo",
+        plik: "Plik .sav…",
+        wczytaj_do_gry: "Wczytaj do gry",
+        zapisz: "Zapisz",
+        sciezka: "Ścieżka pliku .sav",
+        otworz: "Otwórz",
+        gracz: "Gracz",
+        rywal: "Rywal",
+        pieniadze: "Pieniądze ¥",
+        pozycja: "Pozycja",
+        odznaki: "odznaki",
+        suma_ok: "suma kontrolna OK",
+        suma_zla: "suma kontrolna NIEPOPRAWNA",
+        brak_zapisu: "brak zapisu w pliku",
+        druzyna: "DRUŻYNA",
+        edycja: "EDYCJA",
+        pusty_slot: "— pusty slot —",
+        poz: "poz.",
+        gatunek: "Gatunek",
+        poziom: "Poziom",
+        ruch: "Ruch ",
+        zastosuj: "Zastosuj",
+        dodaj: "Dodaj do slotu",
+        ulecz: "Ulecz",
+        usun: "Usuń",
+        opis_na_zywo: "Zmiany działają od razu w uruchomionej grze (gdy gracz stoi na mapie).",
+        opis_plik: "Zmiany trafią do pliku po kliknięciu „Zapisz”.",
+        szukaj: "Szukaj…",
+        ladowanie: "Wczytuję dane pokered…",
+        blad_danych: "Błąd danych pokered: ",
+        najpierw_gra: "Najpierw uruchom grę (▶ Odpal grę).",
+        czekam: "Czekam na grę — gracz musi stać na mapie…",
+        wybierz_plik: "Wpisz ścieżkę pliku .sav (32 KiB) i kliknij „Otwórz”.",
+        tylko_plik: "„Wczytaj do gry” przenosi zapis z pliku — wybierz „Plik .sav…”.",
+        zapisano: "Zapisano: ",
+        otwarto: "Otwarto: ",
+        wyslano: "Wysłano do gry — wykona się, gdy gracz stoi na mapie.",
+        blad: "Błąd: ",
+        blad_imie: "imię: 1–7 znaków z alfabetu gry",
+        blad_pieniadze: "pieniądze: 0–999999",
+        blad_gatunek: "nieznany gatunek",
+        blad_poziom: "poziom: 1–100",
+        blad_ruch: "wybierz co najmniej jeden ruch z listy",
+        blad_slot: "drużyna pełna albo pusty slot",
+    },
 };
 
 /// Napisy angielskie.
@@ -292,6 +442,55 @@ const EN: Teksty = Teksty {
            Game data is read from the pret/pokered disassembly — thanks to the pret team.\n\
            Interface modelled on Strings Finder and MacPeach.",
     ok: "OK",
+    edytor: TekstyEdytora {
+        podglad: "Save viewer",
+        tytul: "Save",
+        tytul_akcent: "Viewer",
+        na_zywo: "Live game",
+        plik: ".sav file…",
+        wczytaj_do_gry: "Load into game",
+        zapisz: "Save",
+        sciezka: "Path to the .sav file",
+        otworz: "Open",
+        gracz: "Player",
+        rywal: "Rival",
+        pieniadze: "Money ¥",
+        pozycja: "Position",
+        odznaki: "badges",
+        suma_ok: "checksum OK",
+        suma_zla: "checksum INVALID",
+        brak_zapisu: "no save in the file",
+        druzyna: "PARTY",
+        edycja: "EDIT",
+        pusty_slot: "— empty slot —",
+        poz: "Lv.",
+        gatunek: "Species",
+        poziom: "Level",
+        ruch: "Move ",
+        zastosuj: "Apply",
+        dodaj: "Add to slot",
+        ulecz: "Heal",
+        usun: "Delete",
+        opis_na_zywo: "Changes apply to the running game at once (while the player stands on the map).",
+        opis_plik: "Changes go to the file when you click “Save”.",
+        szukaj: "Search…",
+        ladowanie: "Loading pokered data…",
+        blad_danych: "pokered data error: ",
+        najpierw_gra: "Start the game first (▶ Run game).",
+        czekam: "Waiting for the game — the player must stand on the map…",
+        wybierz_plik: "Type the path of a .sav file (32 KiB) and click “Open”.",
+        tylko_plik: "“Load into game” loads a save from a file — choose “.sav file…”.",
+        zapisano: "Saved: ",
+        otwarto: "Opened: ",
+        wyslano: "Sent to the game — it runs while the player stands on the map.",
+        blad: "Error: ",
+        blad_imie: "name: 1–7 characters of the game alphabet",
+        blad_pieniadze: "money: 0–999999",
+        blad_gatunek: "unknown species",
+        blad_poziom: "level: 1–100",
+        blad_ruch: "choose at least one move from the list",
+        blad_slot: "party full or empty slot",
+    },
 };
 
 impl Jezyk {

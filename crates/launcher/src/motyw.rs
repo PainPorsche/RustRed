@@ -143,6 +143,22 @@ pub const OKNO_MIN: [f32; 2] = [760.0, 520.0];
 pub const OKNO_USTAWIEN: [f32; 2] = [560.0, 460.0];
 /// Okno „O projekcie” (okno komunikatu macOS).
 pub const OKNO_O_PROJEKCIE: [f32; 2] = [300.0, 420.0];
+/// Okno edytora save'ów #19 (`self.geometry("900x780")`, PyRed `save_editor.py`).
+pub const OKNO_EDYTORA: [f32; 2] = [900.0, 780.0];
+/// Edytor: wcięcie treści okna (`tresc.pack(padx=16, pady=12)` + `padx=10` etykiet) — poziomo, pionowo.
+pub const BRZEG_EDYTORA: (f32, f32) = (26.0, 12.0);
+/// Edytor: wcięcie kart trenera i edycji (`Karta(odstep=12)`) i karty drużyny (`odstep=10`).
+pub const KARTY_EDYTORA: (f32, f32) = (12.0, 10.0);
+/// Edytor: slot drużyny — wysokość, odstęp (`padx=4, pady=4` × 2), promień, grubość obrysu wybranego.
+pub const SLOT_DRUZYNY: (f32, f32, f32, f32) = (92.0, 8.0, 8.0, 2.0);
+/// Edytor: pasek HP w slocie (`Canvas(width=110, height=6)`).
+pub const PASEK_HP: [f32; 2] = [110.0, 6.0];
+/// Edytor: szerokości pól — imię, pieniądze, gatunek, poziom, ruch; odstęp kolumn (`padx=(16, 0)`).
+pub const POLA_EDYTORA: (f32, f32, f32, f32, f32, f32) = (150.0, 120.0, 160.0, 64.0, 118.0, 16.0);
+/// Edytor: pole ścieżki pliku `.sav`.
+pub const POLE_SCIEZKI: f32 = 460.0;
+/// Lista z wyszukiwarką (E9): wysokość wiersza, największa wysokość listy, promień pola wyboru.
+pub const LISTA_WYBORU: (f32, f32, f32) = (24.0, 200.0, 11.0);
 /// Lewy/prawy brzeg treści obszaru głównego: `padx=36 - m` + `padx=m`.
 pub const BRZEG: f32 = 36.0;
 /// Wcięcie etykiety tkintera (`padx=3`).

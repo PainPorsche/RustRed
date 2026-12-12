@@ -1708,3 +1708,54 @@ fn przyciski_zapisz_i_wczytaj() {
     );
     assert_eq!(inna.wram.player_name, gb.wram.player_name);
 }
+
+/// Edytor save'ów #19 (ETAP R31), źródło „Gra na żywo”: `EditorRead` na mapie oddaje migawkę bez zmiany SRAM gry,
+/// `EditorWrite` zapisuje pieniądze i drużynę z obrazu w WRAM i oddaje nową migawkę; zły obraz jest odrzucany.
+#[test]
+fn edytor_na_zywo() {
+    use rustred_core::engine::menus::save::{
+        S_MAIN_DATA, S_PARTY_DATA, W_MAIN_DATA_START, W_PARTY_DATA_START, sram_index,
+    };
+    use rustred_core::port::HostRequest;
+    let Some(data) = game_data() else { return };
+    let data = Rc::new(data);
+    let port = Rc::new(HostPort::new());
+    let mut gb = start_without_oracle(&data, &port, include_str!("golden/zapis.csv"));
+    let sram_gry = gb.sram.clone();
+    let pieniadze = sram_index(S_MAIN_DATA + (0xD347 - W_MAIN_DATA_START));
+    let poziom = sram_index(S_PARTY_DATA + (0xD16B + 33 - W_PARTY_DATA_START));
+    let mut obraz;
+    {
+        let mut task = Task::new(overworld_loop(&mut gb));
+        port.request(HostRequest::EditorRead);
+        for _ in 0..3 {
+            port.set_exact(0);
+            assert_eq!(task.step(), Step::Running);
+        }
+        obraz = port.take_editor_snapshot().expect("EditorRead oddaje migawkę");
+        obraz[pieniadze] = 0x99;
+        obraz[poziom] = 42;
+        port.editor_write(obraz.clone());
+        port.request(HostRequest::EditorWrite);
+        for _ in 0..3 {
+            port.set_exact(0);
+            assert_eq!(task.step(), Step::Running);
+        }
+        let po = port
+            .take_editor_snapshot()
+            .expect("EditorWrite oddaje nową migawkę");
+        assert_eq!((po[pieniadze], po[poziom]), (0x99, 42));
+        let mut zly = po;
+        zly[sram_index(S_PARTY_DATA)] = 9; // wPartyCount
+        port.editor_write(zly);
+        port.request(HostRequest::EditorWrite);
+        for _ in 0..3 {
+            port.set_exact(0);
+            assert_eq!(task.step(), Step::Running);
+        }
+    }
+    assert_eq!((gb.wram.player_money[0], gb.r8(0xD16B + 33)), (0x99, 42));
+    assert!(gb.wram.party_count <= 6);
+    assert_eq!(gb.sram, sram_gry, "edytor nie zmienia SRAM gry");
+    assert!(port.take_messages().iter().any(|m| m.contains("Odrzucono")));
+}

@@ -80,6 +80,8 @@ pub struct Okno {
     ustawienia: bool,
     /// Czy okno „O projekcie” jest otwarte.
     o_projekcie: bool,
+    /// Edytor save'ów #19 (ETAP R31, osobne niemodalne okno).
+    edytor: crate::okno_edytora::Edytor,
     /// Tekst wyszukiwarki LOKACJI.
     szukaj: String,
     /// Obraz nagłówka panelu dla motywu jasnego i ciemnego.
@@ -132,6 +134,7 @@ impl Okno {
             ciemny: ustawienia.ciemny,
             ustawienia: false,
             o_projekcie: false,
+            edytor: crate::okno_edytora::Edytor::default(),
             szukaj: String::new(),
             naglowki: [None, None],
             stan: None,
@@ -161,6 +164,9 @@ impl Okno {
                 okno.jezyk = if plan.pl { Jezyk::Pl } else { Jezyk::En };
                 okno.ustawienia = plan.cel == crate::zrzuty::Cel::Ustawienia;
                 okno.o_projekcie = plan.cel == crate::zrzuty::Cel::OProjekcie;
+                if plan.cel == crate::zrzuty::Cel::Edytor {
+                    okno.edytor.przyklad();
+                }
                 if plan.cel != crate::zrzuty::Cel::Glowne {
                     // Integracja glow nie robi zrzutu osobnego okna „immediate” — w trybie zrzutów okna Ustawień
                     // i „O projekcie” są osadzone w oknie głównym (ta sama treść, bez ramki systemowej).
@@ -874,6 +880,7 @@ impl Okno {
             }
         }
         let mut otworz_ustawienia = false;
+        let mut otworz_edytor = false;
         let mut pobierz = false;
         let pokaz_pobierz = self.brak_danych()
             && self
@@ -908,6 +915,8 @@ impl Okno {
                     }
                 }
             }
+            // #19 Podgląd save'ów (ETAP R31): także bez gry — źródło „Plik .sav…”.
+            otworz_edytor = kontrolki::etykietka(ui, p, t.edytor.podglad, Czcionka::Tekst, false).clicked();
             otworz_ustawienia = kontrolki::etykietka_z_ikona(
                 ui,
                 p,
@@ -920,6 +929,9 @@ impl Okno {
         });
         if otworz_ustawienia {
             self.ustawienia = true;
+        }
+        if otworz_edytor {
+            self.edytor.otworz(self.gra.as_ref());
         }
         if pobierz {
             let ctx = ui.ctx().clone();
@@ -1143,6 +1155,23 @@ impl Okno {
         });
     }
 
+    /// Okno edytora save'ów #19 (ETAP R31).
+    fn okno_edytora(&mut self, ctx: &egui::Context) {
+        let p = *self.paleta();
+        let t = self.t();
+        let budzik = ctx.clone();
+        #[cfg(feature = "zrzuty")]
+        self.edytor.przyklad_krok();
+        self.edytor
+            .pokaz(ctx, &p, t, self.gra.as_ref(), move || budzik.request_repaint());
+        #[cfg(feature = "zrzuty")]
+        if let Some(plan) = &mut self.zrzut
+            && self.edytor.gotowy()
+        {
+            plan.krok(ctx, crate::zrzuty::Cel::Edytor, self.klatki_okna);
+        }
+    }
+
     /// Okno „O projekcie” jak `messagebox.showinfo` PyRed: logo, pogrubiony tekst z `\n` × 7 i „PainPorsche”, OK.
     fn okno_o_projekcie(&mut self, ctx: &egui::Context) {
         if !self.o_projekcie {
@@ -1254,6 +1283,7 @@ impl eframe::App for Okno {
         egui::CentralPanel::no_frame().show(ui, |ui| self.obszar_glowny(ui));
         self.okno_ustawien(&ctx);
         self.okno_o_projekcie(&ctx);
+        self.okno_edytora(&ctx);
         self.zapamietaj_ustawienia();
         #[cfg(feature = "zrzuty")]
         if let Some(plan) = &mut self.zrzut {

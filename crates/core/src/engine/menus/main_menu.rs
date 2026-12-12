@@ -321,7 +321,7 @@ pub async fn start_new_game(gb: &mut Gb) -> GameResult {
 /// `ResetPlayerSpriteData`, `DelayFrames(20)`, `wEnteringCableClub` → powrót, inaczej `jp EnterMap`).
 ///
 /// # Uproszczenia
-/// Klub kablowy (`wEnteringCableClub`) — R31; port zawsze wchodzi na mapę.
+/// Klub kablowy (`wEnteringCableClub`) — R34; port zawsze wchodzi na mapę.
 pub async fn special_enter_map(gb: &mut Gb) {
     special_enter_map_prepare(gb).await;
     enter_map(gb).await;

@@ -42,15 +42,15 @@ pub const S_MAIN_DATA_CHECK_SUM: u16 = 0xB523;
 /// `wPlayerName`.
 pub const W_PLAYER_NAME: u16 = 0xD158;
 /// `NAME_LENGTH`.
-const NAME_LENGTH: u16 = 11;
+pub const NAME_LENGTH: u16 = 11;
 /// `wMainDataStart` (= `wPokedexOwned`, `wPartyDataEnd`).
 pub const W_MAIN_DATA_START: u16 = 0xD2F7;
 /// `wMainDataEnd` (= `wBoxDataStart`).
 pub const W_MAIN_DATA_END: u16 = 0xDA80;
 /// `wSpriteDataStart`.
-const W_SPRITE_DATA_START: u16 = 0xC100;
+pub const W_SPRITE_DATA_START: u16 = 0xC100;
 /// `wSpriteDataEnd`.
-const W_SPRITE_DATA_END: u16 = 0xC300;
+pub const W_SPRITE_DATA_END: u16 = 0xC300;
 /// `wPartyDataStart`.
 pub const W_PARTY_DATA_START: u16 = 0xD163;
 /// `wBoxDataStart`.
@@ -92,7 +92,8 @@ pub fn game_data_bytes(gb: &Gb) -> &[u8] {
 }
 
 /// Indeks bajtu SRAM banku danych gry pod adresem `address` ($A000–$BFFF).
-const fn sram_index(address: u16) -> usize {
+#[must_use]
+pub const fn sram_index(address: u16) -> usize {
     SAVE_BANK * BANK_SIZE + (address as usize).saturating_sub(SRAM_START as usize)
 }
 

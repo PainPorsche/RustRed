@@ -5,15 +5,18 @@
 //!
 //! Dane gry program czyta z lokalnej kopii pokered (`POKERED_DIR` albo `pokered/` w katalogu bieżącym).
 //! Nie uruchamia innych programów; sieć tylko w przycisku „Pobierz dane gry” (D61). Zapisuje wyłącznie w katalogu
-//! danych użytkownika: `RustRed.sav` (R29) i `ustawienia.txt` (R30).
+//! danych użytkownika: `RustRed.sav` (R29) i `ustawienia.txt` (R30), a edytor save'ów (R31) — w pliku `.sav` wskazanym
+//! przez użytkownika.
 
 #![forbid(unsafe_code)]
 
+mod edytor_zapisu;
 mod gra;
 mod kontrolki;
 mod logo;
 mod motyw;
 mod okno;
+mod okno_edytora;
 mod pliki;
 mod pobieranie;
 mod rysunek;

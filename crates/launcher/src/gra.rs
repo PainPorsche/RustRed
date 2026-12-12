@@ -75,6 +75,23 @@ pub struct Wspolne {
     pub prosba: Mutex<Option<HostRequest>>,
     /// #3 Wczytaj grę: wątek gry czyta i sprawdza plik `.sav`, potem prosi grę o wczytanie (ETAP R29).
     pub wczytaj: AtomicBool,
+    /// Prośba edytora save'ów #19 do wątku gry (ETAP R31).
+    pub edytor: Mutex<Option<ProsbaEdytora>>,
+    /// Migawka działającej gry dla edytora save'ów (obraz SRAM 32 KiB), jeszcze nieodebrana przez okno.
+    pub migawka: Mutex<Option<Vec<u8>>>,
+}
+
+/// Prośba edytora save'ów #19 (ETAP R31); obraz SRAM sprawdza okno przed wysłaniem, gra sprawdza go jeszcze raz.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ProsbaEdytora {
+    /// Źródło „Gra na żywo”: migawka WRAM w układzie SRAM (gdy gracz stoi na mapie).
+    Odczyt,
+    /// Imiona, pieniądze i drużyna z obrazu do działającej gry.
+    Zastosuj(Vec<u8>),
+    /// E3 przy źródle „Gra na żywo”: zmiany do gry, potem zapis gry jak #2 (`RustRed.sav`).
+    Zapisz(Vec<u8>),
+    /// E2 „Wczytaj do gry”: obraz (po walidacji) wczytany jak #3 — gra wchodzi na mapę z zapisu.
+    WczytajDoGry(Vec<u8>),
 }
 
 /// Mapa i pozycja gracza w postaci do wyświetlenia (etykiety map z `MapHeaderPointers`).
@@ -167,7 +184,7 @@ impl Drop for Gra {
 }
 
 /// Katalog pokered: `POKERED_DIR` albo `pokered/` w katalogu bieżącym.
-fn katalog_pokered() -> PathBuf {
+pub(crate) fn katalog_pokered() -> PathBuf {
     rustred_asm::fs::find_pokered_dir(std::env::var_os("POKERED_DIR").map(PathBuf::from))
 }
 
@@ -285,6 +302,68 @@ fn prosba_wczytania(wspolne: &Wspolne, port: &HostPort, dane: &GameData, sram: &
     }
 }
 
+/// Stan próśb edytora save'ów w wątku gry (jedna prośba hosta naraz w [`HostPort`]).
+#[derive(Debug, Default)]
+struct StanEdycji {
+    /// Wysłano zmiany do gry, migawki po nich jeszcze nie ma — odczyt nie może wtedy zastąpić prośby zapisu.
+    czeka: bool,
+    /// Po migawce z wykonanych zmian zapisać grę (E3 przy źródle „Gra na żywo”).
+    zapisz_potem: bool,
+}
+
+/// Przekazuje prośbę edytora save'ów do gry (wykona ją, gdy gracz stoi na mapie).
+fn prosba_edytora(
+    wspolne: &Wspolne,
+    port: &HostPort,
+    prosba: ProsbaEdytora,
+    sram: &mut Vec<u8>,
+    edycja: &mut StanEdycji,
+) {
+    match prosba {
+        // W trakcie czekania na wykonanie zmian odczyt ponawia prośbę zapisu (inny przycisk launchera mógł ją
+        // zastąpić w jedynym miejscu na prośbę hosta).
+        ProsbaEdytora::Odczyt if edycja.czeka => port.request(HostRequest::EditorWrite),
+        ProsbaEdytora::Odczyt => port.request(HostRequest::EditorRead),
+        ProsbaEdytora::Zastosuj(obraz) => {
+            // Nowszy obraz zastępuje niewykonany (zawiera oba zestawy zmian).
+            port.editor_write(obraz);
+            port.request(HostRequest::EditorWrite);
+            edycja.czeka = true;
+        }
+        ProsbaEdytora::Zapisz(obraz) => {
+            port.editor_write(obraz);
+            port.request(HostRequest::EditorWrite);
+            edycja.czeka = true;
+            edycja.zapisz_potem = true;
+        }
+        ProsbaEdytora::WczytajDoGry(obraz) => {
+            sram.clone_from(&obraz);
+            port.load_sram(obraz);
+            port.request(HostRequest::LoadGame);
+            wspolne.loguj(
+                "[EDYTOR] Wczytuję zapis z edytora — gra wejdzie na mapę z zapisu, gdy gracz stoi na mapie.",
+            );
+        }
+    }
+}
+
+/// Po partii klatek: migawka dla edytora save'ów (a po niej ewentualny zapis gry) i SRAM po `SaveGameData` do pliku.
+fn odbierz_z_gry(wspolne: &Wspolne, port: &HostPort, sram: &mut Vec<u8>, edycja: &mut StanEdycji) {
+    if let Some(migawka) = port.take_editor_snapshot() {
+        if let Ok(mut m) = wspolne.migawka.lock() {
+            *m = Some(migawka);
+        }
+        edycja.czeka = false;
+        if std::mem::take(&mut edycja.zapisz_potem) {
+            port.request(HostRequest::SaveGame);
+        }
+    }
+    if let Some(nowy) = port.take_saved_sram() {
+        zapisz_sav(wspolne, &nowy);
+        *sram = nowy;
+    }
+}
+
 /// Miejsce startu sesji.
 #[derive(Debug, Clone)]
 enum Start {
@@ -366,6 +445,7 @@ fn sesja(
     let mut zegar = FrameClock::new();
     let mut przyspieszacz = Przyspieszacz::new();
     let mut ostatnio = Instant::now();
+    let mut edycja = StanEdycji::default();
     loop {
         if wspolne.stop.load(Ordering::Relaxed) {
             return Koniec::Stop;
@@ -396,6 +476,9 @@ fn sesja(
         if wspolne.wczytaj.swap(false, Ordering::Relaxed) {
             prosba_wczytania(wspolne, &port, dane, sram);
         }
+        if let Some(prosba) = wspolne.edytor.lock().ok().and_then(|mut e| e.take()) {
+            prosba_edytora(wspolne, &port, prosba, sram, &mut edycja);
+        }
         while do_policzenia > 0 {
             do_policzenia -= 1;
             let porsche = wspolne.porsche();
@@ -416,10 +499,7 @@ fn sesja(
         for komunikat in port.take_messages() {
             wspolne.loguj(&komunikat);
         }
-        if let Some(nowy) = port.take_saved_sram() {
-            zapisz_sav(wspolne, &nowy);
-            *sram = nowy;
-        }
+        odbierz_z_gry(wspolne, &port, sram, &mut edycja);
         if let Some(klatka) = port.take_frame() {
             if let Ok(mut obraz) = wspolne.obraz.lock() {
                 *obraz = Some(klatka);

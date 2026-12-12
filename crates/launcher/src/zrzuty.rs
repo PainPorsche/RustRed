@@ -4,7 +4,7 @@
 //! - `RUSTRED_ZRZUT=<nazwa>` — nazwa pliku (litery, cyfry, `_`, `-`); obraz trafia do `zrzuty/<nazwa>.png`
 //!   (katalog w `.gitignore`, bo zrzut z grą zawiera grafikę Nintendo);
 //! - `RUSTRED_MOTYW=jasny|ciemny`, `RUSTRED_JEZYK=pl|en`;
-//! - `RUSTRED_OKNO=glowne|ustawienia|o_projekcie` — które okno sfotografować;
+//! - `RUSTRED_OKNO=glowne|ustawienia|o_projekcie|edytor` — które okno sfotografować;
 //! - `RUSTRED_GRA=1` — uruchom grę przed zrzutem;
 //! - `RUSTRED_PRZEWIN=1` — przewiń obszar główny na dół (konsola i LOKACJE).
 //!
@@ -24,6 +24,8 @@ pub enum Cel {
     Ustawienia,
     /// Okno „O projekcie”.
     OProjekcie,
+    /// Okno edytora save'ów z przykładowym zapisem (ETAP R31).
+    Edytor,
 }
 
 /// Plan jednego zrzutu.
@@ -68,6 +70,7 @@ impl Plan {
         let cel = match zmienna("RUSTRED_OKNO").as_str() {
             "ustawienia" => Cel::Ustawienia,
             "o_projekcie" => Cel::OProjekcie,
+            "edytor" => Cel::Edytor,
             _ => Cel::Glowne,
         };
         Some(Self {
@@ -83,7 +86,12 @@ impl Plan {
 
     /// Wołane w każdej klatce okna `cel`; gdy nadejdzie pora, prosi o zrzut tego okna.
     pub fn krok(&mut self, ctx: &egui::Context, cel: Cel, klatka: u64) {
-        let pora = if self.gra { PO_KLATKACH_Z_GRA } else { PO_KLATKACH };
+        // Edytor czeka na dane pokered (osobny wątek) tak jak zrzut z grą.
+        let pora = if self.gra || self.cel == Cel::Edytor {
+            PO_KLATKACH_Z_GRA
+        } else {
+            PO_KLATKACH
+        };
         if self.wyslano || cel != self.cel || klatka < pora {
             return;
         }

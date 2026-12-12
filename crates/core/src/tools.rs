@@ -459,3 +459,204 @@ pub fn force_wild_encounter(gb: &mut Gb) -> bool {
     gb.w8(W_ENEMY_MON_SPECIES2, species);
     true
 }
+
+/// Bloki WRAM zapisywane w SRAM przez `SaveGameData`: (adres WRAM, adres SRAM, długość).
+const SAVE_BLOCKS: [(u16, u16, u16); 5] = {
+    use crate::engine::menus::save::{
+        NAME_LENGTH, S_CUR_BOX_DATA, S_GAME_DATA, S_MAIN_DATA, S_PARTY_DATA, S_SPRITE_DATA, W_BOX_DATA_END,
+        W_BOX_DATA_START, W_MAIN_DATA_END, W_MAIN_DATA_START, W_PARTY_DATA_START, W_PLAYER_NAME,
+        W_SPRITE_DATA_END, W_SPRITE_DATA_START,
+    };
+    [
+        (W_PLAYER_NAME, S_GAME_DATA, NAME_LENGTH),
+        (
+            W_MAIN_DATA_START,
+            S_MAIN_DATA,
+            W_MAIN_DATA_END - W_MAIN_DATA_START,
+        ),
+        (
+            W_SPRITE_DATA_START,
+            S_SPRITE_DATA,
+            W_SPRITE_DATA_END - W_SPRITE_DATA_START,
+        ),
+        (
+            W_PARTY_DATA_START,
+            S_PARTY_DATA,
+            W_MAIN_DATA_START - W_PARTY_DATA_START,
+        ),
+        (
+            W_BOX_DATA_START,
+            S_CUR_BOX_DATA,
+            W_BOX_DATA_END - W_BOX_DATA_START,
+        ),
+    ]
+};
+
+/// `wRivalName`.
+const W_RIVAL_NAME: u16 = 0xD34A;
+/// `wPlayerMoney` (3 bajty BCD).
+const W_PLAYER_MONEY: u16 = 0xD347;
+
+/// Migawka działającej gry w układzie pliku `.sav` (edytor save'ów launchera, źródło „Gra na żywo”, ETAP R31):
+/// bloki WRAM jak w `SaveGameData`, `hTileAnimations` i suma kontrolna; pozostałe bajty z SRAM gry.
+///
+/// # Źródło asm
+/// `engine/menus/save.asm` → `SaveMainData`, `SaveCurrentBoxData`, `SavePartyAndDexData` (te same bloki), bez pracy
+/// rozłożonej na klatki i bez zmiany SRAM gry.
+///
+/// # Uproszczenia
+/// Narzędzie hosta spoza ROM-u: liczone od razu, w jednej klatce.
+#[must_use]
+pub fn editor_snapshot(gb: &Gb) -> Vec<u8> {
+    use crate::engine::menus::save::{
+        S_MAIN_DATA_CHECK_SUM, S_TILE_ANIMATIONS, SRAM_SIZE, game_data_check_sum, sram_index,
+    };
+    let mut sram = gb.sram.clone();
+    sram.resize(SRAM_SIZE, 0);
+    for (wram, at, len) in SAVE_BLOCKS {
+        for i in 0..len {
+            if let Some(slot) = sram.get_mut(sram_index(at + i)) {
+                *slot = gb.r8(wram + i);
+            }
+        }
+    }
+    let animations = Gb::address_of("hTileAnimations").map_or(0, |a| gb.r8(a));
+    if let Some(slot) = sram.get_mut(sram_index(S_TILE_ANIMATIONS)) {
+        *slot = animations;
+    }
+    let sum = game_data_check_sum(&sram).unwrap_or(0);
+    if let Some(slot) = sram.get_mut(sram_index(S_MAIN_DATA_CHECK_SUM)) {
+        *slot = sum;
+    }
+    sram
+}
+
+/// Zapisuje w działającej grze pola edytora save'ów z obrazu SRAM (ETAP R31): imię gracza, imię rywala,
+/// pieniądze i cały blok drużyny (`wPartyDataStart`…`wPartyDataEnd`).
+///
+/// # Uproszczenia
+/// Narzędzie hosta spoza ROM-u (zmiana od razu, gdy gracz stoi na mapie — jak „Gra na żywo” w PyRed).
+///
+/// # Errors
+/// Opis pierwszego złego pola (zły rozmiar, imię bez `@`, drużyna poza zakresem) — wtedy WRAM bez zmian.
+pub fn editor_apply(gb: &mut Gb, sram: &[u8]) -> Result<(), &'static str> {
+    use crate::engine::menus::save::{
+        NAME_LENGTH, S_GAME_DATA, S_MAIN_DATA, S_PARTY_DATA, SRAM_SIZE, W_MAIN_DATA_START,
+        W_PARTY_DATA_START, W_PLAYER_NAME, sram_index,
+    };
+    if sram.len() != SRAM_SIZE {
+        return Err("zły rozmiar obrazu SRAM");
+    }
+    let byte = |at: u16| sram.get(sram_index(at)).copied().unwrap_or(0);
+    let main = |w: u16| S_MAIN_DATA + (w - W_MAIN_DATA_START);
+    let party = |w: u16| S_PARTY_DATA + (w - W_PARTY_DATA_START);
+    let named = |at: u16| (0..NAME_LENGTH).any(|i| byte(at + i) == crate::hw::ch::TERMINATOR);
+    if !named(S_GAME_DATA) || !named(main(W_RIVAL_NAME)) {
+        return Err("imię bez znaku końca");
+    }
+    let count = byte(party(W_PARTY_DATA_START));
+    if count > 6 || byte(party(W_PARTY_DATA_START + 1 + u16::from(count))) != 0xFF {
+        return Err("liczba Pokémonów w drużynie poza zakresem");
+    }
+    for i in 0..u16::from(count) {
+        let species = byte(party(W_PARTY_DATA_START + 1 + i));
+        let level = byte(party(0xD16B) + i * 44 + 33);
+        if species == 0 || species > 190 || !(1..=100).contains(&level) {
+            return Err("gatunek albo poziom poza zakresem");
+        }
+    }
+    let blocks = [
+        (W_PLAYER_NAME, S_GAME_DATA, NAME_LENGTH),
+        (W_RIVAL_NAME, main(W_RIVAL_NAME), NAME_LENGTH),
+        (W_PLAYER_MONEY, main(W_PLAYER_MONEY), 3),
+        (
+            W_PARTY_DATA_START,
+            S_PARTY_DATA,
+            W_MAIN_DATA_START - W_PARTY_DATA_START,
+        ),
+    ];
+    for (wram, at, len) in blocks {
+        for i in 0..len {
+            gb.w8(wram + i, byte(at + i));
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::engine::menus::save::{
+        S_GAME_DATA, S_MAIN_DATA, S_MAIN_DATA_CHECK_SUM, S_PARTY_DATA, W_MAIN_DATA_START,
+        game_data_check_sum, sram_index,
+    };
+    use crate::mem::{DivModel, tests::test_data};
+    use std::rc::Rc;
+
+    /// Gra z imieniem „AB”, rywalem „C”, 1234 ¥ i jednym Pokémonem poz. 5.
+    fn gra() -> Gb {
+        let mut gb = Gb::after_init(Rc::default(), Rc::new(test_data()), DivModel::default());
+        for (i, b) in [0x80_u8, 0x81, 0x50].into_iter().enumerate() {
+            gb.w8(0xD158 + u16::try_from(i).unwrap(), b);
+        }
+        gb.w8(W_RIVAL_NAME, 0x82);
+        gb.w8(W_RIVAL_NAME + 1, 0x50);
+        gb.w8(W_PLAYER_MONEY + 1, 0x12);
+        gb.w8(W_PLAYER_MONEY + 2, 0x34);
+        gb.w8(0xD163, 1); // wPartyCount
+        gb.w8(0xD164, 0xB0);
+        gb.w8(0xD165, 0xFF);
+        gb.w8(0xD16B + 33, 5);
+        gb
+    }
+
+    #[test]
+    fn migawka_w_ukladzie_sram_bez_zmiany_gry() {
+        let gb = gra();
+        let sram_gry = gb.sram.clone();
+        let migawka = editor_snapshot(&gb);
+        assert_eq!(gb.sram, sram_gry, "migawka nie zmienia SRAM gry");
+        assert_eq!(
+            migawka[sram_index(S_GAME_DATA)..sram_index(S_GAME_DATA) + 3],
+            [0x80, 0x81, 0x50]
+        );
+        let main = |w: u16| sram_index(S_MAIN_DATA + (w - W_MAIN_DATA_START));
+        assert_eq!(migawka[main(W_PLAYER_MONEY) + 2], 0x34);
+        assert_eq!(migawka[sram_index(S_PARTY_DATA) + 1], 0xB0);
+        assert_eq!(
+            game_data_check_sum(&migawka),
+            Some(migawka[sram_index(S_MAIN_DATA_CHECK_SUM)])
+        );
+    }
+
+    #[test]
+    fn zapis_pol_edytora_do_wram() {
+        let mut gb = gra();
+        let mut obraz = editor_snapshot(&gb);
+        let main = |w: u16| sram_index(S_MAIN_DATA + (w - W_MAIN_DATA_START));
+        obraz[sram_index(S_GAME_DATA)] = 0x83;
+        obraz[main(W_PLAYER_MONEY)] = 0x99;
+        obraz[sram_index(S_PARTY_DATA) + (0xD16B - 0xD163) + 33] = 50;
+        // Pole spoza edytora (wCurMap) nie trafia do gry.
+        obraz[main(0xD35E)] = 7;
+        editor_apply(&mut gb, &obraz).unwrap();
+        assert_eq!(
+            (gb.r8(0xD158), gb.r8(W_PLAYER_MONEY), gb.r8(0xD16B + 33)),
+            (0x83, 0x99, 50)
+        );
+        assert_eq!(gb.r8(0xD35E), 0);
+        // Złe obrazy: WRAM bez zmian.
+        let przed = editor_snapshot(&gb);
+        let mut zly = obraz.clone();
+        zly[sram_index(S_PARTY_DATA)] = 7; // wPartyCount > 6
+        assert!(editor_apply(&mut gb, &zly).is_err());
+        let mut bez_konca = obraz.clone();
+        bez_konca[sram_index(S_GAME_DATA)..sram_index(S_GAME_DATA) + 11].fill(0x80);
+        assert!(editor_apply(&mut gb, &bez_konca).is_err());
+        let mut poziom = obraz;
+        poziom[sram_index(S_PARTY_DATA) + (0xD16B - 0xD163) + 33] = 0;
+        assert!(editor_apply(&mut gb, &poziom).is_err());
+        assert!(editor_apply(&mut gb, &[0; 10]).is_err());
+        assert_eq!(editor_snapshot(&gb), przed);
+    }
+}

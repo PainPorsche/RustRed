@@ -6,8 +6,8 @@ use eframe::egui::{
 };
 
 use crate::motyw::{
-    BIALY, CIEN_KARTY, CZARNY, Czcionka, ETYKIETKA, MARGINES_CIENIA, POLE_TEKSTOWE, PROMIEN_KARTY,
-    PRZELACZNIK_JEZYKA, PRZYCISK_MOTYWU, Paleta, WCIECIE_ETYKIETY, zmieszaj,
+    BIALY, CIEN_KARTY, CZARNY, Czcionka, ETYKIETKA, LISTA_WYBORU, MARGINES_CIENIA, POLE_TEKSTOWE,
+    PROMIEN_KARTY, PRZELACZNIK_JEZYKA, PRZYCISK_MOTYWU, Paleta, WCIECIE_ETYKIETY, zmieszaj,
 };
 use crate::rysunek::{self, Cien, Ikona};
 
@@ -339,4 +339,141 @@ pub fn przycisk_motywu(ui: &mut Ui, p: &Paleta, rect: Rect, ciemny: bool) -> boo
     ui.interact(rect, ui.make_persistent_id("motyw"), Sense::click())
         .on_hover_cursor(CursorIcon::PointingHand)
         .clicked()
+}
+
+/// Kolumna o stałej szerokości z opisem nad polem (`grid(row=0)` opis, `grid(row=1)` pole w edytorze PyRed).
+pub fn kolumna_pola<R>(
+    ui: &mut Ui,
+    p: &Paleta,
+    szer: f32,
+    opis: &str,
+    tresc: impl FnOnce(&mut Ui) -> R,
+) -> R {
+    let wys = wysokosc_wiersza(ui, Czcionka::Opis) + POLE_TEKSTOWE.0;
+    ui.allocate_ui_with_layout(vec2(szer, wys), egui::Layout::top_down(egui::Align::Min), |ui| {
+        ui.set_width(szer);
+        ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
+        let (rect, _) =
+            ui.allocate_exact_size(vec2(szer, wysokosc_wiersza(ui, Czcionka::Opis)), Sense::hover());
+        ui.painter().text(
+            pos2(rect.min.x + 1.0, rect.center().y),
+            Align2::LEFT_CENTER,
+            opis,
+            Czcionka::Opis.id(),
+            p.tekst_drugi,
+        );
+        tresc(ui)
+    })
+    .inner
+}
+
+/// Pole wyboru z listy (E9): wygląd pola tekstowego z wartością i strzałką; kliknięcie otwiera listę
+/// z wyszukiwarką ([`wybor_z_listy`]) pod wierszem pól — bez modalnego okna i bez globalnego „grab”.
+pub fn pole_wyboru(ui: &mut Ui, p: &Paleta, tekst: &str, otwarte: bool) -> Response {
+    let (wys_plotna, wys_pola, promien, wciecie) = POLE_TEKSTOWE;
+    let (rect, odp) = ui.allocate_exact_size(vec2(ui.available_width(), wys_plotna), Sense::click());
+    let pole = Rect::from_min_max(
+        pos2(rect.min.x + 1.0, rect.min.y + 1.0),
+        pos2(rect.max.x - 1.0, rect.min.y + 1.0 + wys_pola),
+    );
+    let mut ksztalty = rysunek::ksztalty_cienia(
+        pole,
+        promien,
+        Cien {
+            tlo: p.karta,
+            kolor: CZARNY,
+            krycie: p.krycie_cienia,
+            rozmycie: 4.0,
+            przesuniecie: 2.0,
+        },
+    );
+    ksztalty.push(Shape::rect_filled(pole, promien, p.tlo));
+    if otwarte || odp.hovered() {
+        ksztalty.push(Shape::rect_stroke(
+            pole,
+            promien,
+            egui::Stroke::new(1.0, p.akcent),
+            egui::StrokeKind::Inside,
+        ));
+    }
+    ui.painter().extend(ksztalty);
+    let miejsce_strzalki = 14.0;
+    let napis = skroc(
+        ui,
+        tekst,
+        Czcionka::Kod,
+        pole.width() - 2.0 * wciecie - miejsce_strzalki,
+    );
+    ui.painter().text(
+        pos2(pole.min.x + wciecie, pole.center().y),
+        Align2::LEFT_CENTER,
+        napis,
+        Czcionka::Kod.id(),
+        p.tekst,
+    );
+    rysunek::ikona(
+        ui.painter(),
+        Ikona::Strzalka,
+        pos2(pole.max.x - wciecie / 2.0 - 4.0, pole.center().y),
+        10.0,
+        if otwarte { p.akcent } else { p.tekst_drugi },
+        p.tlo,
+    );
+    odp.on_hover_cursor(CursorIcon::PointingHand)
+}
+
+/// Lista z wyszukiwarką (E9): pole „Szukaj…” (fokus od razu) i przewijana lista pozycji zawierających szukany
+/// tekst (bez względu na wielkość liter). Zwraca indeks klikniętej pozycji w `opcje`.
+pub fn wybor_z_listy(
+    ui: &mut Ui,
+    p: &Paleta,
+    opcje: &[String],
+    wybrana: Option<usize>,
+    szukaj: &mut String,
+    podpowiedz: &str,
+) -> Option<usize> {
+    let (wiersz, max_wys, promien) = LISTA_WYBORU;
+    let pole = pole_tekstowe(ui, p, szukaj, podpowiedz);
+    if !pole.has_focus() && szukaj.is_empty() {
+        pole.request_focus();
+    }
+    let fraza = szukaj.to_lowercase();
+    let pasujace: Vec<usize> = opcje
+        .iter()
+        .enumerate()
+        .filter(|(_, o)| fraza.is_empty() || o.to_lowercase().contains(&fraza))
+        .map(|(i, _)| i)
+        .collect();
+    let mut wynik = None;
+    egui::ScrollArea::vertical()
+        .id_salt(("lista_wyboru", opcje.len()))
+        .max_height(max_wys)
+        .auto_shrink([false, true])
+        .show_rows(ui, wiersz, pasujace.len(), |ui, zakres| {
+            ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
+            for &i in pasujace.get(zakres).unwrap_or(&[]) {
+                let tekst = opcje.get(i).map_or("", String::as_str);
+                let (rect, odp) = ui.allocate_exact_size(vec2(ui.available_width(), wiersz), Sense::click());
+                let zaznaczona = wybrana == Some(i);
+                let tlo = if zaznaczona {
+                    p.akcent_tlo
+                } else if odp.hovered() {
+                    zmieszaj(p.karta, p.akcent_tlo, 0.6)
+                } else {
+                    p.karta
+                };
+                rysunek::prostokat(ui.painter(), rect, promien / 2.0, tlo);
+                ui.painter().text(
+                    pos2(rect.min.x + WCIECIE_ETYKIETY * 3.0, rect.center().y),
+                    Align2::LEFT_CENTER,
+                    tekst,
+                    Czcionka::Kod.id(),
+                    if zaznaczona { p.akcent } else { p.tekst },
+                );
+                if odp.on_hover_cursor(CursorIcon::PointingHand).clicked() {
+                    wynik = Some(i);
+                }
+            }
+        });
+    wynik
 }

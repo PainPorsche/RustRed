@@ -358,10 +358,13 @@ pub fn calc_stat_value(header: &[u8; 28], dvs: [u8; 2], stat: u8, level: u8) -> 
 /// całkowity pierwszego składnika, wynik 3 bajty).
 #[must_use]
 pub fn calc_experience(gb: &Gb, growth: u8, level: u8) -> u32 {
-    let [cube_num, cube_den, square, linear, constant] = gb
-        .data
-        .pokemon
-        .growth_rates
+    experience_for_level(&gb.data.pokemon.growth_rates, growth, level)
+}
+
+/// [`calc_experience`] z samej tabeli `GrowthRateTable` (bez stanu gry; edytor save'ów launchera, ETAP R31).
+#[must_use]
+pub fn experience_for_level(growth_rates: &[[i32; 5]], growth: u8, level: u8) -> u32 {
+    let [cube_num, cube_den, square, linear, constant] = growth_rates
         .get(usize::from(growth))
         .copied()
         .unwrap_or([1, 1, 0, 0, 0]);
@@ -393,9 +396,13 @@ pub fn write_moves(gb: &Gb, moves: &mut [u8; 4], species: u8, level: u8) {
         .pokemon
         .learnsets
         .get(usize::from(species.wrapping_sub(1)))
-        .cloned()
-        .unwrap_or_default();
-    for (move_level, id) in learnset {
+        .map_or(&[][..], Vec::as_slice);
+    write_moves_from_learnset(learnset, moves, level);
+}
+
+/// [`write_moves`] z samej listy ruchów z poziomami (bez stanu gry; edytor save'ów launchera, ETAP R31).
+pub fn write_moves_from_learnset(learnset: &[(u8, u8)], moves: &mut [u8; 4], level: u8) {
+    for &(move_level, id) in learnset {
         if level < move_level {
             break;
         }

@@ -129,7 +129,8 @@ async fn calc_level_from_experience(gb: &mut Gb, growth: u8, exp: u32) -> u8 {
 
 /// `CalcStat` z punktami doświadczenia statystyk (`b = 1`): ⌈√EXP statystyki⌉ (najwyżej 255) / 4 dodane do
 /// (baza + DV) × 2, × poziom / 100, + 5 (HP: + poziom + 10), limit 999.
-pub(crate) fn calc_stat_with_exp(header: &[u8; 28], dvs: [u8; 2], stat_exp: u16, stat: u8, level: u8) -> u16 {
+#[must_use]
+pub fn calc_stat_with_exp(header: &[u8; 28], dvs: [u8; 2], stat_exp: u16, stat: u8, level: u8) -> u16 {
     let mut b: u32 = 0;
     loop {
         b += 1;

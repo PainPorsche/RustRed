@@ -324,6 +324,19 @@ async fn overworld_iteration(gb: &mut Gb, lag: &mut bool) -> GameResult<Next> {
                             return Ok(Next::EnterMap);
                         }
                     }
+                    Some(crate::port::HostRequest::EditorRead) => {
+                        // #19 edytor save'ów (ETAP R31): migawka bez zmiany pamięci gry.
+                        gb.port.editor_snapshot(crate::tools::editor_snapshot(gb));
+                    }
+                    Some(crate::port::HostRequest::EditorWrite) => {
+                        if let Some(sram) = gb.port.take_editor_write() {
+                            match crate::tools::editor_apply(gb, &sram) {
+                                Ok(()) => gb.port.log("[EDYTOR] Zmiany zapisane w działającej grze."),
+                                Err(blad) => gb.port.log(&format!("[EDYTOR] Odrzucono zmiany: {blad}.")),
+                            }
+                        }
+                        gb.port.editor_snapshot(crate::tools::editor_snapshot(gb));
+                    }
                     None => {}
                 }
             }

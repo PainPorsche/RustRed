@@ -42,6 +42,10 @@ pub struct HostPort {
     saved_sram: Cell<Option<Vec<u8>>>,
     /// SRAM z pliku `.sav` (już sprawdzony przez hosta) do wczytania prośbą [`HostRequest::LoadGame`].
     loaded_sram: Cell<Option<Vec<u8>>>,
+    /// Migawka WRAM w układzie SRAM dla edytora save'ów (ETAP R31), jeszcze nieodebrana przez hosta.
+    editor_snapshot: Cell<Option<Vec<u8>>>,
+    /// Obraz SRAM z edytora save'ów do zapisania w WRAM prośbą [`HostRequest::EditorWrite`] (ETAP R31).
+    editor_write: Cell<Option<Vec<u8>>>,
 }
 
 /// Odcinek gry oznaczony przez silnik dla przyspieszaczy PORSCHE (D82). Znacznik nie zmienia pamięci gry:
@@ -76,6 +80,12 @@ pub enum HostRequest {
     SaveGame,
     /// #3 Wczytaj grę (ETAP R29): SRAM z [`HostPort::load_sram`], `TryLoadSaveFile` i wejście na mapę jak CONTINUE.
     LoadGame,
+    /// #19 edytor save'ów, źródło „Gra na żywo” (ETAP R31): migawka WRAM w układzie SRAM do hosta
+    /// ([`HostPort::take_editor_snapshot`]).
+    EditorRead,
+    /// #19 edytor save'ów (ETAP R31): imiona, pieniądze i drużyna z [`HostPort::editor_write`] do WRAM, potem nowa
+    /// migawka.
+    EditorWrite,
 }
 
 /// Przyspieszacze trybu PORSCHE (`docs/DECYZJE-MENU.md`, D82). Domyślnie wszystkie wyłączone — zachowanie 1:1 z GB
@@ -177,6 +187,26 @@ impl HostPort {
     /// Gra odbiera SRAM z pliku `.sav`.
     pub fn take_loaded_sram(&self) -> Option<Vec<u8>> {
         self.loaded_sram.take()
+    }
+
+    /// Gra oddaje migawkę WRAM w układzie SRAM (edytor save'ów, ETAP R31).
+    pub fn editor_snapshot(&self, sram: Vec<u8>) {
+        self.editor_snapshot.set(Some(sram));
+    }
+
+    /// Host odbiera migawkę dla edytora save'ów.
+    pub fn take_editor_snapshot(&self) -> Option<Vec<u8>> {
+        self.editor_snapshot.take()
+    }
+
+    /// Host podaje obraz SRAM z edytora save'ów do prośby [`HostRequest::EditorWrite`].
+    pub fn editor_write(&self, sram: Vec<u8>) {
+        self.editor_write.set(Some(sram));
+    }
+
+    /// Gra odbiera obraz SRAM z edytora save'ów.
+    pub fn take_editor_write(&self) -> Option<Vec<u8>> {
+        self.editor_write.take()
     }
 
     /// Klawisz (albo klawisze) wciśnięty: bity `PAD_*`.
