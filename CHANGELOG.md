@@ -6,6 +6,8 @@
 
 ### [Unreleased]
 
+### [0.24.0] - 2026-12-12
+
 #### Dodano
 - ETAP R30: launcher pamięta ustawienia między uruchomieniami — motyw (jasny/ciemny), język (PL/EN), prędkość
   (1×/2×/4×), powiększenie, tryb PAIN/PORSCHE oraz Szybki tekst, Szybkie walki, przyspieszenie animacji i „A pomija”.
@@ -478,6 +480,8 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 ## Wersja ENG
 
 ### [Unreleased]
+
+### [0.24.0] - 2026-12-12
 
 #### Added
 - Stage R30: the launcher remembers its settings between runs — theme (light/dark), language (PL/EN), speed

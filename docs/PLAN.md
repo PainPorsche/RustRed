@@ -172,7 +172,7 @@ kolejności z raportu po R3 (R4–R12); właściciel nie zatwierdził jej formal
 30. [x] **R30 — Zapamiętywanie ustawień launchera** (D93: część dawnego R29; D94: bez podziału). `ustawienia.txt`
     (`klucz=wartość`) w katalogu danych: motyw, język, prędkość, powiększenie, PAIN/PORSCHE, przyspieszacze #24,
     #27–#29; zapis atomowy po każdej zmianie, walidacja przy odczycie (wartości spoza zakresu → domyślne); `validate_sav`
-    dla `RustRed.sav` przy starcie (przegląd v0.23.0). — commit `755f493` + dokumentacja, raport
+    dla `RustRed.sav` przy starcie (przegląd v0.23.0). Wydane jako v0.24.0. — commit `755f493` + dokumentacja, raport
     [etapy/ETAP-R30.md](etapy/ETAP-R30.md).
 31. [ ] **R31 — Pełny launcher** (D68: R16; dawniej R12; D83: było R23; D84: było R25; D86: było R26; D88: było R27; D90: było R28; D91: było R29; D93: było R30). **#11 + #17 + #20 kolejka „Następne kroki gry”** (etapy intra, potem wszystkie kroki do
     Hall of Fame; kliknięty krok znika do „Wykonane”, „od nowa”; teleport + flagi `EVENT_*`; kroki jeszcze nieobsługiwane

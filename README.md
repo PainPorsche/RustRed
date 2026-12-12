@@ -13,7 +13,7 @@ RustRed zastępuje projekt PyRed [Hardware] (Python), który służy tylko jako 
 
 ![RustRed — okno w trybie jasnym (PL)](assets/zrzut_pl.png)
 
-> **Stan: ETAP R30 — zapamiętywanie ustawień launchera (ostatnie wydanie v0.23.0).** „Odpal grę” włącza konsolę: ekran copyright, logo Game Freak, walka
+> **Stan: ETAP R30 — zapamiętywanie ustawień launchera (v0.24.0).** „Odpal grę” włącza konsolę: ekran copyright, logo Game Freak, walka
 > Nidorino z Gengarem, ekran tytułowy i menu główne, a po NEW GAME — przemowa profesora Oaka, imiona, pokój Reda, Oak
 > prowadzący do laboratorium i wybór startera. Można chodzić po całym świecie (schody, drzwi, przejścia map, LOKACJE),
 > czytać tabliczki, rozmawiać z NPC, otwierać menu START i OPTION, a w trawie walczyć z dzikimi Pokémonami: uciec albo
@@ -136,7 +136,7 @@ porównującymi pamięć z emulatorem klatka po klatce.
 | R27 | Sklep (BUY / SELL / QUIT, ceny, pół ceny przy sprzedaży), Pokédex z menu START (lista, DATA, CRY), ocena Pokédexu u Oaka | ✅ 2026-12-10 (v0.21.0) |
 | R28 | AREA w Pokédexie: mapa regionu z gniazdami gatunku (`LoadTownMap_Nest`) | ✅ 2026-12-11 (v0.22.0) |
 | R29 | Prawdziwe pliki `.sav`: Zapisz, Wczytaj, CONTINUE (walidacja) | ✅ 2026-12-12 (v0.23.0) |
-| R30 | Zapamiętywanie ustawień launchera; walidacja `RustRed.sav` przy starcie | ✅ 2026-12-12 |
+| R30 | Zapamiętywanie ustawień launchera; walidacja `RustRed.sav` przy starcie | ✅ 2026-12-12 (v0.24.0) |
 | R31 | Pełny launcher: kolejka kroków gry, Walkthrough, nakładka F1, edytor save'ów, osobne okno, jakość PAIN / BEST | planowany |
 | RB | Wybór wersji Red / Blue (zadanie dodatkowe) | planowany |
 
@@ -254,7 +254,7 @@ RustRed replaces the PyRed [Hardware] project (Python), which serves only as an 
 
 ![RustRed — window in dark mode (EN)](assets/zrzut_en.png)
 
-> **Status: stage R30 — remembered launcher settings (latest release v0.23.0).** “Run game” powers on the console: copyright screen, Game Freak logo,
+> **Status: stage R30 — remembered launcher settings (v0.24.0).** “Run game” powers on the console: copyright screen, Game Freak logo,
 > Nidorino vs Gengar fight, title screen and main menu, and after NEW GAME — Professor Oak's speech, names, Red's room,
 > Oak leading you to the lab and choosing a starter. You can walk around the whole world (stairs, doors, map
 > transitions, LOCATIONS), read signs, talk to NPCs, open the START menu and OPTION, and fight wild Pokémon in the
@@ -379,7 +379,7 @@ compare memory with an emulator frame by frame.
 | R27 | Shops (BUY / SELL / QUIT, prices, half price when selling), the Pokédex from the START menu (list, DATA, CRY), Oak's Pokédex rating | ✅ 2026-12-10 (v0.21.0) |
 | R28 | AREA in the Pokédex: the region map with the species' nests (`LoadTownMap_Nest`) | ✅ 2026-12-11 (v0.22.0) |
 | R29 | Real `.sav` files: Save, Load, CONTINUE (validated) | ✅ 2026-12-12 (v0.23.0) |
-| R30 | Remembered launcher settings; `RustRed.sav` validated at startup | ✅ 2026-12-12 |
+| R30 | Remembered launcher settings; `RustRed.sav` validated at startup | ✅ 2026-12-12 (v0.24.0) |
 | R31 | Full launcher: game-steps queue, Walkthrough, F1 overlay, save editor, separate window, PAIN / BEST quality | planned |
 | RB | Choosing the Red / Blue version (additional task) | planned |
 
