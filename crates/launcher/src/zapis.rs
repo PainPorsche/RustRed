@@ -2,13 +2,12 @@
 //!
 //! Dane z pliku są niezaufane (model zagrożeń: „Pliki `.sav`”): odczyt tylko zwykłego pliku o rozmiarze dokładnie
 //! 32 KiB ([`rustred_asm::fs::read_regular_file`]), zakresy pól sprawdza [`rustred_core::engine::menus::save::validate_sav`]
-//! przed wczytaniem do działającej gry. Zapis: plik tymczasowy w tym samym katalogu (uprawnienia 0600), `sync`,
-//! potem `rename` — przerwany zapis nie niszczy poprzedniego pliku.
+//! przed wczytaniem do działającej gry (przy przycisku #3 i, od ETAPU R30, przy starcie gry). Zapis:
+//! [`crate::pliki::zapisz_atomowo`] — przerwany zapis nie niszczy poprzedniego pliku.
 
-use std::io::Write as _;
 use std::path::{Path, PathBuf};
 
-use rustred_core::engine::menus::save::SRAM_SIZE;
+use rustred_core::engine::menus::save::{SRAM_SIZE, SavError, validate_sav};
 
 /// Nazwa pliku zapisu w katalogu danych użytkownika.
 pub const PLIK_SAV: &str = "RustRed.sav";
@@ -32,54 +31,17 @@ pub fn wczytaj(sciezka: &Path) -> Result<Vec<u8>, String> {
     Ok(dane)
 }
 
-/// Zapisuje plik atomowo: katalog (0700), plik tymczasowy 0600 obok celu, `sync_all`, `rename` na cel.
+/// SRAM do startu gry z pliku `.sav` (ETAP R30, przegląd v0.23.0): pola poza zakresem, których gra nie sprawdza,
+/// a które indeksują tablice ([`SavError::Zakres`]), odrzucają plik; brak imienia i zła suma kontrolna zostają
+/// w SRAM — gra sama nie pokaże CONTINUE albo powie „The file data is destroyed!”, jak na Game Boyu.
 ///
 /// # Errors
-/// Opis błędu wejścia-wyjścia; plik tymczasowy jest wtedy usuwany.
-pub fn zapisz_atomowo(sciezka: &Path, dane: &[u8]) -> Result<(), String> {
-    let katalog = sciezka.parent().ok_or("brak katalogu pliku")?;
-    let nazwa = sciezka
-        .file_name()
-        .and_then(|n| n.to_str())
-        .ok_or("zła nazwa pliku")?;
-    utworz_katalog(katalog)?;
-    let tymczasowy = katalog.join(format!(".{nazwa}.tmp"));
-    let wynik = (|| {
-        let mut plik = otworz_nowy(&tymczasowy)?;
-        plik.write_all(dane).map_err(|e| e.to_string())?;
-        plik.sync_all().map_err(|e| e.to_string())?;
-        drop(plik);
-        std::fs::rename(&tymczasowy, sciezka).map_err(|e| e.to_string())
-    })();
-    if wynik.is_err() {
-        let _ = std::fs::remove_file(&tymczasowy);
+/// Opis błędu walidacji (pole poza zakresem albo zły rozmiar).
+pub fn sram_na_start(dane: Vec<u8>, liczba_map: usize) -> Result<Vec<u8>, String> {
+    match validate_sav(&dane, liczba_map) {
+        Ok(()) | Err(SavError::BrakZapisu | SavError::SumaKontrolna) => Ok(dane),
+        Err(blad) => Err(blad.to_string()),
     }
-    wynik
-}
-
-/// Tworzy katalog (z rodzicami); na Uniksie z prawami 0700.
-fn utworz_katalog(katalog: &Path) -> Result<(), String> {
-    let mut budowniczy = std::fs::DirBuilder::new();
-    budowniczy.recursive(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::DirBuilderExt as _;
-        budowniczy.mode(0o700);
-    }
-    budowniczy.create(katalog).map_err(|e| e.to_string())
-}
-
-/// Otwiera plik tymczasowy do zapisu od zera; na Uniksie z prawami 0600 (stary plik tymczasowy jest zastępowany).
-fn otworz_nowy(sciezka: &Path) -> Result<std::fs::File, String> {
-    let _ = std::fs::remove_file(sciezka);
-    let mut opcje = std::fs::OpenOptions::new();
-    opcje.write(true).create_new(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt as _;
-        opcje.mode(0o600);
-    }
-    opcje.open(sciezka).map_err(|e| e.to_string())
 }
 
 #[cfg(test)]
@@ -91,10 +53,10 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let sciezka = dir.path().join("dane").join(PLIK_SAV);
         let dane = vec![0xA5_u8; SRAM_SIZE];
-        zapisz_atomowo(&sciezka, &dane).unwrap();
+        crate::pliki::zapisz_atomowo(&sciezka, &dane).unwrap();
         assert_eq!(wczytaj(&sciezka).unwrap(), dane);
         // Nadpisanie istniejącego pliku, bez pozostawionego pliku tymczasowego.
-        zapisz_atomowo(&sciezka, &vec![1; SRAM_SIZE]).unwrap();
+        crate::pliki::zapisz_atomowo(&sciezka, &vec![1; SRAM_SIZE]).unwrap();
         assert_eq!(wczytaj(&sciezka).unwrap()[0], 1);
         let pliki: Vec<_> = std::fs::read_dir(sciezka.parent().unwrap()).unwrap().collect();
         assert_eq!(pliki.len(), 1);
@@ -117,5 +79,40 @@ mod tests {
         assert!(wczytaj(&duzy).is_err());
         assert!(wczytaj(dir.path()).is_err());
         assert!(wczytaj(&dir.path().join("brak.sav")).is_err());
+    }
+
+    /// Indeks bajtu SRAM banku 1 (`$A000`–`$BFFF` → `$2000`–`$3FFF`).
+    fn i(adres: u16) -> usize {
+        0x2000 + usize::from(adres - 0xA000)
+    }
+
+    /// Plik z imieniem „A”, pustą drużyną, mapą `mapa` i poprawną sumą kontrolną.
+    fn plik(mapa: u8) -> Vec<u8> {
+        use rustred_core::engine::menus::save::{
+            S_GAME_DATA, S_MAIN_DATA, S_MAIN_DATA_CHECK_SUM, S_PARTY_DATA, W_MAIN_DATA_START,
+            game_data_check_sum,
+        };
+        let mut s = vec![0_u8; SRAM_SIZE];
+        s[i(S_GAME_DATA)] = 0x80;
+        s[i(S_GAME_DATA + 1)] = 0x50;
+        s[i(S_MAIN_DATA + (0xD35E - W_MAIN_DATA_START))] = mapa; // wCurMap
+        s[i(S_PARTY_DATA + 1)] = 0xFF; // koniec listy gatunków
+        s[i(S_MAIN_DATA_CHECK_SUM)] = game_data_check_sum(&s).unwrap();
+        s
+    }
+
+    #[test]
+    fn sram_na_start_odrzuca_tylko_zakresy() {
+        assert!(sram_na_start(plik(0), 248).is_ok());
+        // Pusty SRAM (brak imienia) zostaje: gra nie pokaże CONTINUE.
+        assert!(sram_na_start(vec![0; SRAM_SIZE], 248).is_ok());
+        // Zła suma zostaje: gra powie „The file data is destroyed!”.
+        let mut suma = plik(0);
+        suma[i(rustred_core::engine::menus::save::S_MAIN_DATA_CHECK_SUM)] ^= 1;
+        assert!(sram_na_start(suma, 248).is_ok());
+        // Mapa poza listą map (indeks tablicy) — plik odrzucony.
+        let blad = sram_na_start(plik(250), 248).unwrap_err();
+        assert!(blad.contains("wCurMap"), "{blad}");
+        assert!(sram_na_start(vec![0; 100], 248).is_err());
     }
 }

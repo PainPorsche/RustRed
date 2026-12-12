@@ -204,7 +204,7 @@ fn watek_gry(wspolne: &Wspolne, odswiez: &dyn Fn()) {
         l.clone_from(&lista);
     }
     odswiez();
-    let mut sram = wczytaj_sav_na_start(wspolne);
+    let mut sram = wczytaj_sav_na_start(wspolne, dane.maps.len());
     let mut start = Start::Wlaczenie;
     while !wspolne.stop.load(Ordering::Relaxed) {
         match sesja(wspolne, &dane, &start, &mut sram, odswiez) {
@@ -221,9 +221,10 @@ fn watek_gry(wspolne: &Wspolne, odswiez: &dyn Fn()) {
     }
 }
 
-/// SRAM z pliku `.sav` w katalogu danych (ETAP R29): plik o złym rozmiarze albo nie zwykły — pusty SRAM (gra
-/// zaczyna bez CONTINUE); sumę kontrolną sprawdza gra w menu głównym („The file data is destroyed!”), jak na Game Boyu.
-fn wczytaj_sav_na_start(wspolne: &Wspolne) -> Vec<u8> {
+/// SRAM z pliku `.sav` w katalogu danych (ETAP R29): plik o złym rozmiarze, nie zwykły albo z polami poza zakresem
+/// ([`crate::zapis::sram_na_start`], ETAP R30) — pusty SRAM (gra zaczyna bez CONTINUE); sumę kontrolną sprawdza gra
+/// w menu głównym („The file data is destroyed!”), jak na Game Boyu.
+fn wczytaj_sav_na_start(wspolne: &Wspolne, liczba_map: usize) -> Vec<u8> {
     let pusty = vec![0; rustred_core::engine::menus::save::SRAM_SIZE];
     let Some(sciezka) = crate::zapis::sciezka_sav() else {
         return pusty;
@@ -231,7 +232,7 @@ fn wczytaj_sav_na_start(wspolne: &Wspolne) -> Vec<u8> {
     if !sciezka.exists() {
         return pusty;
     }
-    match crate::zapis::wczytaj(&sciezka) {
+    match crate::zapis::wczytaj(&sciezka).and_then(|dane| crate::zapis::sram_na_start(dane, liczba_map)) {
         Ok(dane) => {
             wspolne.loguj(&format!(
                 "[ZAPIS] Wczytano {} z katalogu danych.",
@@ -250,7 +251,7 @@ fn wczytaj_sav_na_start(wspolne: &Wspolne) -> Vec<u8> {
 fn zapisz_sav(wspolne: &Wspolne, dane: &[u8]) {
     let wynik = crate::zapis::sciezka_sav()
         .ok_or_else(|| "brak katalogu danych użytkownika".to_owned())
-        .and_then(|sciezka| crate::zapis::zapisz_atomowo(&sciezka, dane));
+        .and_then(|sciezka| crate::pliki::zapisz_atomowo(&sciezka, dane));
     match wynik {
         Ok(()) => wspolne.loguj(&format!(
             "[ZAPIS] Zapisano grę do {} w katalogu danych.",

@@ -25,6 +25,7 @@ use crate::motyw::{
 };
 use crate::rysunek::{self, Cien, Ikona};
 use crate::teksty::{Jezyk, Teksty};
+use crate::ustawienia::Ustawienia;
 
 /// Klawisze komputera → przyciski Game Boya (prośba właściciela w specyfikacji ETAPU R3).
 const KLAWISZE: &[(egui::Key, u8)] = &[
@@ -91,6 +92,10 @@ pub struct Okno {
     rozmiar_dopasowany: bool,
     /// Licznik narysowanych klatek okna.
     klatki_okna: u64,
+    /// Plik ustawień (R30, D94); `None` — ustawienia tylko do zamknięcia okna (brak katalogu danych, tryb zrzutów).
+    plik_ustawien: Option<std::path::PathBuf>,
+    /// Ostatnio zapisane (albo wczytane) ustawienia — zapis tylko po zmianie.
+    zapisane: Ustawienia,
     /// Plan zrzutu ekranu (tylko build deweloperski z funkcją `zrzuty`).
     #[cfg(feature = "zrzuty")]
     zrzut: Option<crate::zrzuty::Plan>,
@@ -100,6 +105,8 @@ impl Okno {
     /// Nowe okno bez uruchomionej gry.
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
         motyw::ustaw_czcionki(&cc.egui_ctx);
+        let plik_ustawien = crate::ustawienia::sciezka_ustawien();
+        let (ustawienia, komunikat) = wczytaj_ustawienia(plik_ustawien.as_deref());
         #[cfg_attr(not(feature = "zrzuty"), allow(unused_mut))] // zmieniane tylko w trybie zrzutów
         let mut okno = Self {
             gra: None,
@@ -118,11 +125,11 @@ impl Okno {
                 cc.egui_ctx.load_texture("logo", kolory, opcje)
             }),
             konsola: Vec::new(),
-            jezyk: Jezyk::Pl,
-            powiekszenie: 3,
-            predkosc: 1,
-            porsche: Porsche::PORSCHE,
-            ciemny: false,
+            jezyk: ustawienia.jezyk,
+            powiekszenie: ustawienia.powiekszenie,
+            predkosc: ustawienia.predkosc,
+            porsche: ustawienia.porsche,
+            ciemny: ustawienia.ciemny,
             ustawienia: false,
             o_projekcie: false,
             szukaj: String::new(),
@@ -131,12 +138,25 @@ impl Okno {
             liczba_map: 0,
             rozmiar_dopasowany: false,
             klatki_okna: 0,
+            plik_ustawien,
+            zapisane: ustawienia,
             #[cfg(feature = "zrzuty")]
             zrzut: None,
         };
+        if let Some(komunikat) = komunikat {
+            let t = okno.t();
+            okno.konsola.push(match komunikat {
+                Komunikat::Pominiete(n) => format!("{}{n}", t.ustawienia_pominiete),
+                Komunikat::Blad(blad) => format!("{}{blad}", t.ustawienia_blad),
+            });
+        }
         #[cfg(feature = "zrzuty")]
         {
             if let Some(plan) = crate::zrzuty::Plan::z_srodowiska() {
+                // Zrzuty porównywane ze wzorcami: zawsze ustawienia domyślne, bez odczytu i zapisu pliku ustawień.
+                okno.zastosuj(Ustawienia::default());
+                okno.plik_ustawien = None;
+                okno.konsola.clear();
                 okno.ciemny = plan.ciemny;
                 okno.jezyk = if plan.pl { Jezyk::Pl } else { Jezyk::En };
                 okno.ustawienia = plan.cel == crate::zrzuty::Cel::Ustawienia;
@@ -214,6 +234,54 @@ impl Okno {
         let liczba = gra.wspolne.liczba_map.load(Ordering::Relaxed);
         if liczba > 0 {
             self.liczba_map = liczba;
+        }
+    }
+
+    /// Bieżące ustawienia okna do zapamiętania (R30).
+    fn ustawienia(&self) -> Ustawienia {
+        Ustawienia {
+            ciemny: self.ciemny,
+            jezyk: self.jezyk,
+            predkosc: self.predkosc,
+            powiekszenie: self.powiekszenie,
+            porsche: self.porsche,
+        }
+    }
+
+    /// Ustawia pola okna z zapamiętanych ustawień (tylko tryb zrzutów: powrót do domyślnych).
+    #[cfg(feature = "zrzuty")]
+    fn zastosuj(&mut self, u: Ustawienia) {
+        self.ciemny = u.ciemny;
+        self.jezyk = u.jezyk;
+        self.predkosc = u.predkosc;
+        self.powiekszenie = u.powiekszenie;
+        self.porsche = u.porsche;
+        self.zapisane = u;
+    }
+
+    /// Zapisuje ustawienia po każdej zmianie w oknie (D94): raz na klatkę okna porównanie z ostatnio zapisanymi,
+    /// zapis atomowy małego pliku w wątku okna — wątek gry działa dalej bez czekania. Błąd zapisu trafia do konsoli
+    /// raz na zmianę (bez ponawiania co klatkę).
+    fn zapamietaj_ustawienia(&mut self) {
+        let biezace = self.ustawienia();
+        if biezace == self.zapisane {
+            return;
+        }
+        self.zapisane = biezace;
+        let Some(sciezka) = &self.plik_ustawien else {
+            return;
+        };
+        if let Err(blad) = crate::ustawienia::zapisz(sciezka, biezace) {
+            let linia = format!("{}{blad}", self.t().ustawienia_blad);
+            self.loguj(linia);
+        }
+    }
+
+    /// Dopisuje linię do konsoli: działającej gry albo okna.
+    fn loguj(&mut self, linia: String) {
+        match &self.gra {
+            Some(gra) => gra.wspolne.loguj(&linia),
+            None => self.konsola.push(linia),
         }
     }
 
@@ -1186,6 +1254,7 @@ impl eframe::App for Okno {
         egui::CentralPanel::no_frame().show(ui, |ui| self.obszar_glowny(ui));
         self.okno_ustawien(&ctx);
         self.okno_o_projekcie(&ctx);
+        self.zapamietaj_ustawienia();
         #[cfg(feature = "zrzuty")]
         if let Some(plan) = &mut self.zrzut {
             plan.krok(&ctx, crate::zrzuty::Cel::Glowne, self.klatki_okna);
@@ -1194,7 +1263,29 @@ impl eframe::App for Okno {
     }
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        self.zapamietaj_ustawienia();
         self.zatrzymaj();
+    }
+}
+
+/// Komunikat konsoli po odczycie pliku ustawień.
+#[derive(Debug)]
+enum Komunikat {
+    /// Liczba pominiętych linii (wartości domyślne).
+    Pominiete(usize),
+    /// Plik nieczytelny (cały pominięty).
+    Blad(String),
+}
+
+/// Ustawienia przy starcie okna (R30): z pliku po walidacji albo domyślne; komunikat, gdy coś pominięto.
+fn wczytaj_ustawienia(sciezka: Option<&std::path::Path>) -> (Ustawienia, Option<Komunikat>) {
+    let Some(sciezka) = sciezka else {
+        return (Ustawienia::default(), None);
+    };
+    match crate::ustawienia::wczytaj(sciezka) {
+        Ok(odczyt) if odczyt.pominiete == 0 => (odczyt.ustawienia, None),
+        Ok(odczyt) => (odczyt.ustawienia, Some(Komunikat::Pominiete(odczyt.pominiete))),
+        Err(blad) => (Ustawienia::default(), Some(Komunikat::Blad(blad))),
     }
 }
 

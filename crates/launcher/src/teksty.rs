@@ -28,6 +28,10 @@ pub struct Teksty {
     pub wczytaj_opis: &'static str,
     /// Komunikat konsoli: #2/#3 bez działającej gry.
     pub zapis_bez_gry: &'static str,
+    /// Konsola: ustawienia z pliku częściowo pominięte (po napisie liczba linii).
+    pub ustawienia_pominiete: &'static str,
+    /// Konsola: błąd odczytu albo zapisu pliku ustawień (po napisie opis błędu).
+    pub ustawienia_blad: &'static str,
     /// Opis pozycji „Zatrzymaj grę”.
     pub zatrzymaj_opis: &'static str,
     /// Pauza (#6).
@@ -150,6 +154,8 @@ const PL: Teksty = Teksty {
     wczytaj: "Wczytaj grę",
     wczytaj_opis: "Z pliku RustRed.sav",
     zapis_bez_gry: "Zapis i wczytanie działają w uruchomionej grze — najpierw ▶ Odpal grę.",
+    ustawienia_pominiete: "[USTAWIENIA] Pominięte linie pliku ustawień (wartości domyślne): ",
+    ustawienia_blad: "[USTAWIENIA] Plik ustawień: ",
     zatrzymaj_opis: "Zakończ działającą grę",
     pauza: "Pauza",
     graj_dalej: "Graj dalej",
@@ -223,6 +229,8 @@ const EN: Teksty = Teksty {
     wczytaj: "Load game",
     wczytaj_opis: "From RustRed.sav",
     zapis_bez_gry: "Save and load work in a running game — click ▶ Run game first.",
+    ustawienia_pominiete: "[SETTINGS] Skipped lines in the settings file (defaults used): ",
+    ustawienia_blad: "[SETTINGS] Settings file: ",
     zatrzymaj_opis: "End the running game",
     pauza: "Pause",
     graj_dalej: "Continue",

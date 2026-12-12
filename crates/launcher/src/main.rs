@@ -4,7 +4,8 @@
 //! warpy, LOKACJE, przyciski z decyzji R0b, które działają na tym etapie.
 //!
 //! Dane gry program czyta z lokalnej kopii pokered (`POKERED_DIR` albo `pokered/` w katalogu bieżącym).
-//! Nie łączy się z siecią, nie uruchamia innych programów i niczego nie zapisuje.
+//! Nie uruchamia innych programów; sieć tylko w przycisku „Pobierz dane gry” (D61). Zapisuje wyłącznie w katalogu
+//! danych użytkownika: `RustRed.sav` (R29) i `ustawienia.txt` (R30).
 
 #![forbid(unsafe_code)]
 
@@ -13,9 +14,11 @@ mod kontrolki;
 mod logo;
 mod motyw;
 mod okno;
+mod pliki;
 mod pobieranie;
 mod rysunek;
 mod teksty;
+mod ustawienia;
 mod zapis;
 #[cfg(feature = "zrzuty")]
 mod zrzuty;
