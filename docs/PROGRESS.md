@@ -1,11 +1,17 @@
 # RustRed — postęp i zasady pracy (przekazanie do nowej sesji)
 
-Stan na 2026-12-12 (po R29, wydanie v0.23.0 z R29; wcześniej v0.22.0 — R28; wcześniej v0.21.0 — R27; wcześniej v0.20.0 — R26; wcześniej v0.19.0 — R25; wcześniej v0.18.0 — R24; wcześniej v0.17.0 — R23, v0.16.0 — R22, v0.15.0 — R21, v0.14.0 — R20, v0.13.0 — R19, v0.12.0 — R18, v0.11.0 — R17, v0.10.0 — R16, v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13,
+Stan na 2026-12-12 (po R30 — niewydany; wydanie v0.23.0 z R29; wcześniej v0.22.0 — R28; wcześniej v0.21.0 — R27; wcześniej v0.20.0 — R26; wcześniej v0.19.0 — R25; wcześniej v0.18.0 — R24; wcześniej v0.17.0 — R23, v0.16.0 — R22, v0.15.0 — R21, v0.14.0 — R20, v0.13.0 — R19, v0.12.0 — R18, v0.11.0 — R17, v0.10.0 — R16, v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13,
 v0.6.0 — R12, v0.5.0 — R11, v0.4.x — R9, R10, procesy D71 i D72). Plan kroków ze statusami: [PLAN.md](PLAN.md).
-Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered → 329 testów, 0 nieudanych; clippy
+Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered → 339 testów, 0 nieudanych; clippy
 (z cechami i bez), rustdoc, fmt, `cargo deny`, `cargo audit`, gitleaks bez uwag.
 
 ## Stan
+
+**ETAP R30 (zapamiętywanie ustawień launchera) jest UKOŃCZONY** bez podziału (D94): kod `755f493`, raport
+[etapy/ETAP-R30.md](etapy/ETAP-R30.md); `ustawienia.txt` (`klucz=wartość`, bez nowych zależności) w katalogu danych —
+motyw, język, #9, #12, PAIN/PORSCHE, #24, #27–#29; zapis atomowy po każdej zmianie (`pliki.rs`, wspólny z `.sav`);
+`RustRed.sav` przy starcie przez `validate_sav` (zakresy → pusty SRAM). Golden bez zmian. Następny krok: **R31 —
+pełny launcher**. Niewydane.
 
 **ETAP R29 (zapis i wczytanie gry) jest UKOŃCZONY** z podziałem D93: kod `3636a9a`, raport
 [etapy/ETAP-R29.md](etapy/ETAP-R29.md); nowe golden `zapis` (1246 klatek) i `wczytaj` (1777); SAVE z menu START (także
@@ -147,7 +153,7 @@ Windows/Linux.
 | — | **przełącznik PAIN \| PORSCHE** (domyślnie PORSCHE) | ✅ okno główne pod opisem (D44); ustawia #24, #27–#29 naraz, przy mieszanych żaden segment (R18) | — |
 | — | zatrzask klawiszy: stuknięcie krótsze niż klatka = jedna klatka | ✅ `HostPort::tapped` | — |
 | — | tryb ciemny, PL/EN, O projekcie, Zakończ | ✅ (etap W) | — |
-| — | zapamiętywanie ustawień | ❌ brak (wszystko do zamknięcia okna) | R30 |
+| — | zapamiętywanie ustawień | ✅ `ustawienia.txt` w katalogu danych (motyw, język, #9, #12, PAIN/PORSCHE, #24, #27–#29) | R30 |
 
 Repozytorium: `github.com/PainPorsche/RustRed` (publiczne od 2026-11-28, wydania v0.1.0–v0.4.2, D52; proces wydań — D71; pobieranie danych gry — D61).
 
@@ -374,7 +380,8 @@ Pełna lista z uzasadnieniami: [DECYZJE.md](DECYZJE.md) (D1–D51) i [DECYZJE-ME
   Viridian Mart i 25 mapami trenerów, dźwięk, rower, Surf, lot, czas pracy przy wyłączonym LCD.
 - Tylko wersja Red: `_RED` na stałe w parserze; wybór Red/Blue — zadanie dodatkowe RB (D62, z R9).
 - Walkthrough, nakładka F1, kolejka kroków, edytor save'ów, osobne okno — jeszcze nie ma (R31).
-- Ustawienia launchera nie są zapisywane (do zamknięcia okna) — R30.
+- Ustawienia launchera (R30): wczytanie ciemnego motywu/EN z pliku sprawdzone tylko testami i próbą dymną okna
+  (bez zrzutu — tryb zrzutów celowo używa ustawień domyślnych); położenie i rozmiar okna nie są zapamiętywane.
 - R29: VBlank w pracy zapisu i wczytania w grze z zegara cykli (`save::WorkClock`; zapis 14 przerwań, wczytanie 13,
   zgodne z emulatorem w `zapis_bez_wyroczni`/`wczytaj_bez_wyroczni`) — przy innej fazie klatki (#2 z launchera,
   inne miejsce na mapie) może się różnić o klatkę; `SFX_SAVE` 42 klatki (w trace'ach 44 i 40 — perkusja muzyki).

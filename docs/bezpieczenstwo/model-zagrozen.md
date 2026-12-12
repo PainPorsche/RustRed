@@ -28,7 +28,7 @@ to nowy kod, więc wymagania poniżej obowiązują od pierwszego commita.
    ogromne pliki, symlinki poza katalog, pliki specjalne.
 2. **Pliki `.sav`** — mogą pochodzić z internetu: zły rozmiar, zła suma kontrolna, wartości poza zakresem, imiona ze znakami
    sterującymi.
-3. **JSON** z ustawieniami i postępem w katalogu danych aplikacji — mogą być uszkodzone albo zmienione.
+3. **Plik ustawień** (`ustawienia.txt`, `klucz=wartość`, R30: limit 4 KiB, UTF-8, wartości spoza zakresu → domyślne) i postęp w katalogu danych aplikacji — mogą być uszkodzone albo zmienione.
 4. **Zmienne środowiskowe i ścieżki** z okien wyboru pliku.
 5. **Łańcuch dostaw:** crates.io, GitHub Actions, narzędzie golden trace (emulator tylko w narzędziu deweloperskim,
    nie w binarce aplikacji; `release.yml` pakuje jawną listę binarek).

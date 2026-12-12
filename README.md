@@ -13,7 +13,7 @@ RustRed zastępuje projekt PyRed [Hardware] (Python), który służy tylko jako 
 
 ![RustRed — okno w trybie jasnym (PL)](assets/zrzut_pl.png)
 
-> **Stan: ETAP R29 — zapis i wczytanie gry (v0.23.0).** „Odpal grę” włącza konsolę: ekran copyright, logo Game Freak, walka
+> **Stan: ETAP R30 — zapamiętywanie ustawień launchera (ostatnie wydanie v0.23.0).** „Odpal grę” włącza konsolę: ekran copyright, logo Game Freak, walka
 > Nidorino z Gengarem, ekran tytułowy i menu główne, a po NEW GAME — przemowa profesora Oaka, imiona, pokój Reda, Oak
 > prowadzący do laboratorium i wybór startera. Można chodzić po całym świecie (schody, drzwi, przejścia map, LOKACJE),
 > czytać tabliczki, rozmawiać z NPC, otwierać menu START i OPTION, a w trawie walczyć z dzikimi Pokémonami: uciec albo
@@ -42,7 +42,8 @@ RustRed zastępuje projekt PyRed [Hardware] (Python), który służy tylko jako 
 > stronę danych (DATA), krzyk (CRY) i mapę regionu z migającymi gniazdami gatunku (AREA, R28), a Oak ocenia postępy
 > Pokédexu. Grę można zapisać (R29): SAVE z menu START albo przycisk „Zapisz grę” zapisuje prawdziwy plik `.sav`
 > (SRAM Game Boya, 32 KiB, `RustRed.sav` w katalogu danych), a po włączeniu konsoli CONTINUE w menu głównym albo
-> „Wczytaj grę” wraca do zapisanej gry. Plan: [docs/PLAN.md](docs/PLAN.md).
+> „Wczytaj grę” wraca do zapisanej gry. Launcher pamięta motyw, język, prędkość, powiększenie, tryb PAIN/PORSCHE
+> i przyspieszacze (R30, `ustawienia.txt` w katalogu danych). Plan: [docs/PLAN.md](docs/PLAN.md).
 
 ### Funkcje
 
@@ -135,7 +136,7 @@ porównującymi pamięć z emulatorem klatka po klatce.
 | R27 | Sklep (BUY / SELL / QUIT, ceny, pół ceny przy sprzedaży), Pokédex z menu START (lista, DATA, CRY), ocena Pokédexu u Oaka | ✅ 2026-12-10 (v0.21.0) |
 | R28 | AREA w Pokédexie: mapa regionu z gniazdami gatunku (`LoadTownMap_Nest`) | ✅ 2026-12-11 (v0.22.0) |
 | R29 | Prawdziwe pliki `.sav`: Zapisz, Wczytaj, CONTINUE (walidacja) | ✅ 2026-12-12 (v0.23.0) |
-| R30 | Zapamiętywanie ustawień launchera | planowany |
+| R30 | Zapamiętywanie ustawień launchera; walidacja `RustRed.sav` przy starcie | ✅ 2026-12-12 |
 | R31 | Pełny launcher: kolejka kroków gry, Walkthrough, nakładka F1, edytor save'ów, osobne okno, jakość PAIN / BEST | planowany |
 | RB | Wybór wersji Red / Blue (zadanie dodatkowe) | planowany |
 
@@ -191,22 +192,22 @@ archiwum `https://codeload.github.com/pret/pokered/tar.gz/3c814341c81307b3193a9e
 bez telemetrii, bez połączeń w tle (D61). Każdy plik jest sprawdzany SHA-256 z listą wbudowaną w program, zanim trafi na
 dysk. Poza tym program nie łączy się z siecią; `deny.toml` (sprawdzany w CI) pozwala na `ureq`/`rustls` tylko w oknie
 programu i zakazuje innych crate'ów sieciowych. Budowanie pobiera zależności z crates.io przez `cargo`: w programie są
-`png` (dekoder/koder PNG), `eframe`/`egui` (okno; bez schowka, linków i zapisu ustawień) oraz `ureq`, `rustls`, `flate2`,
+`png` (dekoder/koder PNG), `eframe`/`egui` (okno; bez schowka, linków i własnego zapisu stanu egui) oraz `ureq`, `rustls`, `flate2`,
 `tar`, `sha2` (pobieranie danych gry); do testów `proptest` i `tempfile`; narzędzie deweloperskie `rustred-golden` używa
 emulatora `boytacean` (nie trafia do wydań). Każda zależność jest opisana w [docs/DECYZJE.md](docs/DECYZJE.md). Skrypt
 `scripts/pobierz-pokered.sh` (uruchamiany ręcznie) robi `git clone` z github.com (pret/pokered).
 
 ### Cofanie zmian
 
-Okno niczego nie zapisuje (ustawienia działają do zamknięcia), a `rustred-headless` zapisuje tylko plik PNG wskazany
+Okno zapisuje tylko `ustawienia.txt` (po zmianie ustawień) i `RustRed.sav` (po SAVE), a `rustred-headless` zapisuje tylko plik PNG wskazany
 w `--out`. Pobrane dane gry są w katalogu danych (`~/Library/Application Support/RustRed` na macOS,
 `%APPDATA%\RustRed` na Windows, `~/.local/share/RustRed` na Linuksie) — usunięcie tego katalogu cofa wszystko. Trwałe
-ustawienia i zapisy, gdy się pojawią, też będą tylko tam. Program nie zmienia ustawień systemu, nie instaluje usług ani
+ustawienia i zapisy też są tylko tam. Program nie zmienia ustawień systemu, nie instaluje usług ani
 rozszerzeń.
 
 ### Bezpieczeństwo i standardy
 
-Pliki pokered, pliki `.sav`, JSON z ustawieniami i ścieżki wybrane w oknie są traktowane jako **niezaufane**.
+Pliki pokered, pliki `.sav`, plik ustawień i ścieżki wybrane w oknie są traktowane jako **niezaufane**.
 
 | Zagrożenie | Zabezpieczenie |
 |---|---|
@@ -253,7 +254,7 @@ RustRed replaces the PyRed [Hardware] project (Python), which serves only as an 
 
 ![RustRed — window in dark mode (EN)](assets/zrzut_en.png)
 
-> **Status: stage R29 — saving and loading the game (v0.23.0).** “Run game” powers on the console: copyright screen, Game Freak logo,
+> **Status: stage R30 — remembered launcher settings (latest release v0.23.0).** “Run game” powers on the console: copyright screen, Game Freak logo,
 > Nidorino vs Gengar fight, title screen and main menu, and after NEW GAME — Professor Oak's speech, names, Red's room,
 > Oak leading you to the lab and choosing a starter. You can walk around the whole world (stairs, doors, map
 > transitions, LOCATIONS), read signs, talk to NPCs, open the START menu and OPTION, and fight wild Pokémon in the
@@ -283,7 +284,8 @@ RustRed replaces the PyRed [Hardware] project (Python), which serves only as an 
 > SEEN/OWN, the data page (DATA), the cry (CRY) and the region map with the species' blinking nests (AREA, R28), and
 > Oak rates your Pokédex. The game can be saved (R29): SAVE in the START menu or the “Save game” button writes a real
 > `.sav` file (Game Boy SRAM, 32 KiB, `RustRed.sav` in the data folder), and after powering on CONTINUE in the main
-> menu or “Load game” brings the saved game back.
+> menu or “Load game” brings the saved game back. The launcher remembers the theme, language, speed, zoom, PAIN/PORSCHE
+> mode and accelerators (R30, `ustawienia.txt` in the data folder).
 > Plan (Polish): [docs/PLAN.md](docs/PLAN.md).
 
 ### Features
@@ -377,7 +379,7 @@ compare memory with an emulator frame by frame.
 | R27 | Shops (BUY / SELL / QUIT, prices, half price when selling), the Pokédex from the START menu (list, DATA, CRY), Oak's Pokédex rating | ✅ 2026-12-10 (v0.21.0) |
 | R28 | AREA in the Pokédex: the region map with the species' nests (`LoadTownMap_Nest`) | ✅ 2026-12-11 (v0.22.0) |
 | R29 | Real `.sav` files: Save, Load, CONTINUE (validated) | ✅ 2026-12-12 (v0.23.0) |
-| R30 | Remembered launcher settings | planned |
+| R30 | Remembered launcher settings; `RustRed.sav` validated at startup | ✅ 2026-12-12 |
 | R31 | Full launcher: game-steps queue, Walkthrough, F1 overlay, save editor, separate window, PAIN / BEST quality | planned |
 | RB | Choosing the Red / Blue version (additional task) | planned |
 
@@ -436,22 +438,22 @@ redirects, no telemetry, no background connections (D61). Every file is checked 
 the program before it reaches the disk. Otherwise the program does not connect to the network; `deny.toml` (checked in CI)
 allows `ureq`/`rustls` only in the program window and bans other network crates. Building downloads dependencies from
 crates.io through `cargo`: the program uses `png` (PNG decoder/encoder), `eframe`/`egui` (the window; without clipboard,
-links or saved settings) and `ureq`, `rustls`, `flate2`, `tar`, `sha2` (downloading the game data); the tests also use
+links or egui's own state saving) and `ureq`, `rustls`, `flate2`, `tar`, `sha2` (downloading the game data); the tests also use
 `proptest` and `tempfile`; the `rustred-golden` developer tool uses the `boytacean` emulator (not shipped in releases).
 Every dependency is justified in [docs/DECYZJE.md](docs/DECYZJE.md). The `scripts/pobierz-pokered.sh` script (run
 manually) does `git clone` from github.com (pret/pokered).
 
 ### Undoing changes
 
-The window writes nothing (settings last until it is closed), and `rustred-headless` only writes the PNG file given to
+The window writes only `ustawienia.txt` (when a setting changes) and `RustRed.sav` (after SAVE), and `rustred-headless` only writes the PNG file given to
 `--out`. The downloaded game data lives in the data directory (`~/Library/Application Support/RustRed` on macOS,
 `%APPDATA%\RustRed` on Windows, `~/.local/share/RustRed` on Linux) — removing that directory undoes everything.
-Persistent settings and saves, once they exist, will live there too. The program does not change system settings and
+Persistent settings and saves live there too. The program does not change system settings and
 does not install services or extensions.
 
 ### Security and standards
 
-pokered files, `.sav` files, settings JSON and paths chosen in a dialog are treated as **untrusted**.
+pokered files, `.sav` files, the settings file and paths chosen in a dialog are treated as **untrusted**.
 
 | Threat | Protection |
 |---|---|

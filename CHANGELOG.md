@@ -6,6 +6,17 @@
 
 ### [Unreleased]
 
+#### Dodano
+- ETAP R30: launcher pamięta ustawienia między uruchomieniami — motyw (jasny/ciemny), język (PL/EN), prędkość
+  (1×/2×/4×), powiększenie, tryb PAIN/PORSCHE oraz Szybki tekst, Szybkie walki, przyspieszenie animacji i „A pomija”.
+  Plik `ustawienia.txt` (`klucz=wartość`) w katalogu danych użytkownika, zapisywany atomowo (0600) po każdej zmianie;
+  uszkodzone albo zmienione wpisy są pomijane (wartości domyślne, komunikat w konsoli). Opis:
+  [docs/etapy/ETAP-R30.md](docs/etapy/ETAP-R30.md).
+
+#### Poprawiono
+- `RustRed.sav` wczytywany przy starcie jest sprawdzany jak przy „Wczytaj grę”: pola poza zakresem → gra bez
+  CONTINUE i komunikat (zła suma kontrolna nadal daje „The file data is destroyed!”, jak na Game Boyu).
+
 ### [0.23.0] - 2026-12-12
 
 #### Dodano
@@ -467,6 +478,17 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 ## Wersja ENG
 
 ### [Unreleased]
+
+#### Added
+- Stage R30: the launcher remembers its settings between runs — theme (light/dark), language (PL/EN), speed
+  (1×/2×/4×), zoom, PAIN/PORSCHE mode and Fast text, Fast battles, animation speed-up and “A skips”. The
+  `ustawienia.txt` file (`key=value`) in the user data folder is written atomically (0600) after every change; damaged
+  or edited entries are skipped (defaults, a console message). Details (Polish):
+  [docs/etapy/ETAP-R30.md](docs/etapy/ETAP-R30.md).
+
+#### Fixed
+- `RustRed.sav` loaded at startup is validated like “Load game”: out-of-range fields → no CONTINUE and a message
+  (a bad checksum still gives “The file data is destroyed!”, as on a Game Boy).
 
 ### [0.23.0] - 2026-12-12
 
