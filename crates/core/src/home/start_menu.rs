@@ -63,6 +63,10 @@ pub async fn display_start_menu(gb: &mut Gb) -> GameResult {
         if item >= 6 {
             break; // EXIT
         }
+        if item == 4 {
+            // StartMenu_SaveReset kończy przez `HoldTextDisplayOpen`, nie przez `CloseStartMenu` (ETAP R29).
+            return crate::engine::menus::start_sub_menus::start_menu_save_reset(gb).await;
+        }
         if start_sub_menu(gb, item).await? {
             break; // CloseStartMenu (przedmiot z `UsableItems_CloseMenu`)
         }

@@ -1,0 +1,97 @@
+# Golden trace: SAVE z menu START (ETAP R29) — przygotowanie jak mama.wej do Viridian, `start pelny` (cała WRAM i HRAM
+# z emulatora, kolumna SRAM `#sGameData`). Pierwszy zapis bez pliku: „Would you like to SAVE the game?”, YES,
+# „Now saving...”, „<PLAYER> saved the game!”, SFX_SAVE. Potem inny wPlayerID (`poke`) i drugi zapis: „The older
+# file will be erased to save. Okay?”, YES.
+# Nagranie: rustred-golden nagraj --skrypt crates/core/tests/golden/zapis.wej --out crates/core/tests/golden/zapis.csv
+- 330
+A 2, - 45
+A 2, - 300
+START 2, - 200
+A 2, - 15
+A 2, - 58 x 28
+DOWN 2, - 18
+A 2, - 58
+A 2, - 58 x 11
+DOWN 2, - 8
+DOWN 2, - 8
+A 2, - 58
+A 2, - 58 x 9
+- 1
+A 2, - 57
+A 2, - 58 x 2
+- 250
+- 20
+RIGHT 32, - 10
+UP 80, - 10
+RIGHT 32, - 120
+DOWN 16, - 10
+LEFT 96, - 10
+DOWN 64, - 10
+RIGHT 16, - 10
+DOWN 48, - 150
+RIGHT 64, - 10
+UP 64, - 10
+RIGHT 16, - 10
+UP 16, - 30
+A 2, - 58 x 7
+- 1
+A 2, - 57
+A 2, - 58 x 21
+- 1
+A 2, - 57
+A 2, - 58 x 13
+- 1
+A 2, - 57
+A 2, - 58 x 3
+- 1
+A 2, - 57
+A 2, - 58 x 2
+- 1
+A 2, - 57
+- 1
+A 2, - 57
+A 2, - 58 x 2
+- 40
+DOWN 16, - 10
+RIGHT 16, - 10
+UP 4, - 30
+A 2, - 58 x 5
+- 1
+A 2, - 57
+A 2, - 58 x 4
+- 1
+A 2, - 57
+A 2, - 58 x 4
+DOWN 2, - 8
+A 2, - 48
+A 2, - 58 x 11
+- 40
+DOWN 24, - 10
+LEFT 20, - 10
+DOWN 20, - 30
+A 2, - 58 x 6
+- 98
+A 2, - 30 x 175
+DOWN 100, - 120
+LEFT 48, - 10
+UP 160, - 10
+RIGHT 16, - 10
+UP 48, - 60
+start pelny
+- 10
+START 2, - 40
+DOWN 2, - 10
+DOWN 2, - 10
+DOWN 2, - 10
+A 2, - 134
+# YES
+A 2, - 330
+# Inny identyfikator gracza: plik w SRAM należy do „innej gry”
+poke wPlayerID $12
+START 2, - 40
+A 2, - 135
+# YES, potem „The older file will be erased to save. Okay?” (▼ po drugim wierszu)
+A 2, - 118
+A 2, - 47
+# YES — zapis, powrót na mapę
+A 2, - 340

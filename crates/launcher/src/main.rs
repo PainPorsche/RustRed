@@ -16,6 +16,7 @@ mod okno;
 mod pobieranie;
 mod rysunek;
 mod teksty;
+mod zapis;
 #[cfg(feature = "zrzuty")]
 mod zrzuty;
 

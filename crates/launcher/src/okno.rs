@@ -375,27 +375,32 @@ impl Okno {
         self.karta_stanu(ui, &p, x, y, &tlo);
         y += WYSOKOSC_KARTY_STANU + 18.0;
         let (wys, przerwa, _) = POZYCJA_MENU;
-        if pozycja_menu(
-            ui,
-            &p,
-            pos2(x, y),
-            (Ikona::Graj, t.odpal, t.odpal_opis),
-            true,
-            &tlo,
-        ) {
-            let ctx = ui.ctx().clone();
-            self.odpal(&ctx);
+        // #1, #2, #3 i #5 (`docs/DECYZJE-MENU.md`); #2 i #3 od ETAPU R29 — zapis prawdziwego `.sav` i wczytanie do
+        // działającej gry.
+        let pozycje = [
+            (Ikona::Graj, t.odpal, t.odpal_opis, Pozycja::Odpal),
+            (Ikona::Zapis, t.zapisz, t.zapisz_opis, Pozycja::Zapisz),
+            (Ikona::Folder, t.wczytaj, t.wczytaj_opis, Pozycja::Wczytaj),
+            (Ikona::Stop, t.zatrzymaj, t.zatrzymaj_opis, Pozycja::Zatrzymaj),
+        ];
+        let mut wybrana = None;
+        for (numer, (ikona, napis, opis, pozycja)) in pozycje.into_iter().enumerate() {
+            if numer > 0 {
+                y += wys + przerwa;
+            }
+            if pozycja_menu(ui, &p, pos2(x, y), (ikona, napis, opis), numer == 0, &tlo) {
+                wybrana = Some(pozycja);
+            }
         }
-        y += wys + przerwa;
-        if pozycja_menu(
-            ui,
-            &p,
-            pos2(x, y),
-            (Ikona::Stop, t.zatrzymaj, t.zatrzymaj_opis),
-            false,
-            &tlo,
-        ) {
-            self.zatrzymaj();
+        match wybrana {
+            Some(Pozycja::Odpal) => {
+                let ctx = ui.ctx().clone();
+                self.odpal(&ctx);
+            }
+            Some(Pozycja::Zapisz) => self.zapisz_gre(),
+            Some(Pozycja::Wczytaj) => self.wczytaj_gre(),
+            Some(Pozycja::Zatrzymaj) => self.zatrzymaj(),
+            None => {}
         }
         y += wys + przerwa + 12.0;
         ui.painter().line_segment(
@@ -412,6 +417,26 @@ impl Okno {
         y += POZYCJA_DOLNA.0 + przerwa;
         if pozycja_dolna(ui, &p, pos2(x, y), Ikona::Wyjscie, t.zakoncz, &tlo) {
             ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
+        }
+    }
+
+    /// #2 Zapisz grę: prośba `SaveGame` do gry (zapis, gdy gracz stoi na mapie; plik zapisuje wątek gry).
+    fn zapisz_gre(&mut self) {
+        match &self.gra {
+            Some(gra) => {
+                if let Ok(mut p) = gra.wspolne.prosba.lock() {
+                    *p = Some(HostRequest::SaveGame);
+                }
+            }
+            None => self.konsola.push(self.t().zapis_bez_gry.to_owned()),
+        }
+    }
+
+    /// #3 Wczytaj grę: wątek gry czyta i sprawdza `.sav`, potem gra wchodzi na mapę z zapisu.
+    fn wczytaj_gre(&mut self) {
+        match &self.gra {
+            Some(gra) => gra.wspolne.wczytaj.store(true, Ordering::Relaxed),
+            None => self.konsola.push(self.t().zapis_bez_gry.to_owned()),
         }
     }
 
@@ -1186,6 +1211,19 @@ fn kolor_tla_panelu(p: &Paleta, y: f32, wysokosc: f32) -> Color32 {
         dol,
         f64::from((y - WYSOKOSC_NAGLOWKA_PANELU) / (wysokosc - WYSOKOSC_NAGLOWKA_PANELU).max(1.0)),
     )
+}
+
+/// Pozycja menu panelu bocznego (przyciski #1, #2, #3, #5).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Pozycja {
+    /// #1 Odpal grę.
+    Odpal,
+    /// #2 Zapisz grę.
+    Zapisz,
+    /// #3 Wczytaj grę.
+    Wczytaj,
+    /// #5 Zatrzymaj grę.
+    Zatrzymaj,
 }
 
 /// Pozycja menu panelu (`rysuj_pozycje_menu`): bąbel z ikoną, tytuł, opis, chevron; aktywna = różowy gradient.

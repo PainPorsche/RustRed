@@ -18,6 +18,16 @@ pub struct Teksty {
     pub odpal_opis: &'static str,
     /// Pozycja menu: zatrzymanie gry (#5).
     pub zatrzymaj: &'static str,
+    /// #2 Zapisz grę (ETAP R29).
+    pub zapisz: &'static str,
+    /// Opis #2.
+    pub zapisz_opis: &'static str,
+    /// #3 Wczytaj grę (ETAP R29).
+    pub wczytaj: &'static str,
+    /// Opis #3.
+    pub wczytaj_opis: &'static str,
+    /// Komunikat konsoli: #2/#3 bez działającej gry.
+    pub zapis_bez_gry: &'static str,
     /// Opis pozycji „Zatrzymaj grę”.
     pub zatrzymaj_opis: &'static str,
     /// Pauza (#6).
@@ -135,6 +145,11 @@ const PL: Teksty = Teksty {
     odpal: "Odpal grę",
     odpal_opis: "Od ekranu copyright",
     zatrzymaj: "Zatrzymaj grę",
+    zapisz: "Zapisz grę",
+    zapisz_opis: "SAVE do RustRed.sav",
+    wczytaj: "Wczytaj grę",
+    wczytaj_opis: "Z pliku RustRed.sav",
+    zapis_bez_gry: "Zapis i wczytanie działają w uruchomionej grze — najpierw ▶ Odpal grę.",
     zatrzymaj_opis: "Zakończ działającą grę",
     pauza: "Pauza",
     graj_dalej: "Graj dalej",
@@ -203,6 +218,11 @@ const EN: Teksty = Teksty {
     odpal: "Run game",
     odpal_opis: "From the copyright screen",
     zatrzymaj: "Stop game",
+    zapisz: "Save game",
+    zapisz_opis: "SAVE to RustRed.sav",
+    wczytaj: "Load game",
+    wczytaj_opis: "From RustRed.sav",
+    zapis_bez_gry: "Save and load work in a running game — click ▶ Run game first.",
     zatrzymaj_opis: "End the running game",
     pauza: "Pause",
     graj_dalej: "Continue",

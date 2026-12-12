@@ -189,7 +189,11 @@ fn run_port_with(
     let mut pomiar = PomiarPorsche::default();
     {
         let mut przyspieszacz = Przyspieszacz::new();
-        let mut task = Task::new(overworld_loop(&mut gb));
+        // ETAP R29: soft reset (CONTINUE po zapisie) na tej samej pamięci — SRAM i WRAM1 zostają.
+        let mut task = Task::new(async {
+            let wynik = overworld_loop(&mut gb).await;
+            rustred_core::home::init::soft_reset_loop(&mut gb, wynik).await
+        });
         assert_eq!(task.step(), Step::Running); // kod do pierwszego DelayFrame
         for buttons in &inputs {
             let mut wejscie = *buttons;
@@ -215,7 +219,7 @@ fn run_port_with(
 /// Zapisuje bloki pamięci stanu startowego (`# pamiec`): kafelki VRAM jako 2bpp, OAM bezpośrednio, resztę po adresie.
 fn apply_start_memory(gb: &mut Gb, golden: &TraceFile) {
     for (address, bytes) in &golden.start_memory {
-        for (address, byte) in (*address..).zip(bytes) {
+        for (byte, address) in bytes.iter().zip(*address..) {
             match address {
                 0x8000..=0x97FF => gb.vram.set_byte_2bpp(usize::from(address - 0x8000), *byte),
                 0xFE00..=0xFE9F => {
@@ -811,6 +815,19 @@ fn area_nieznany_klatka_w_klatke() {
 
 /// AREA w Pokédexie, PIDGEY (ETAP R28): gniazda z danych dzikich Pokémonów, gracz nad Pallet Town, miganie co 25
 /// klatek, `VBlank` w `FindWildLocationsOfMon` i `ZeroOutDuplicatesInList`, B wraca do listy.
+#[test]
+fn zapis_z_menu_start_klatka_w_klatke() {
+    check(include_str!("golden/zapis.wej"), include_str!("golden/zapis.csv"));
+}
+
+#[test]
+fn wczytaj_continue_po_soft_resecie_klatka_w_klatke() {
+    check(
+        include_str!("golden/wczytaj.wej"),
+        include_str!("golden/wczytaj.csv"),
+    );
+}
+
 #[test]
 fn area_gniazda_klatka_w_klatke() {
     check(
@@ -1547,4 +1564,147 @@ fn area_bez_wyroczni() {
             assert_eq!(&row(9)[2..15], text(" AREA UNKNOWN").as_slice());
         }
     }
+}
+
+/// Zapis z menu START w grze (ETAP R29, bez wyroczni `# pc`): stan i losowania z trace'u `zapis`, przerwania `VBlank` w pracy
+/// zapisu z zegara cykli — SRAM ma ostateczną zawartość w tej samej klatce co w emulatorze (14 przerwań na zapis,
+/// 3 w `CheckPreviousSaveFile`), a na końcu jest bajt w bajt taki jak w emulatorze.
+#[test]
+fn zapis_bez_wyroczni() {
+    let Some(data) = game_data() else { return };
+    let data = Rc::new(data);
+    let csv = include_str!("golden/zapis.csv");
+    let golden = TraceFile::parse(csv).unwrap();
+    let script = Script::parse(include_str!("golden/zapis.wej")).unwrap();
+    let port = Rc::new(HostPort::new());
+    let mut gb = start_without_oracle(&data, &port, csv);
+    gb.random_script = Some(RandomScript {
+        values: golden.randoms.iter().map(|&(_, add, sub)| (add, sub)).collect(),
+        next: 0,
+        frames: golden.randoms.iter().map(|&(frame, _, _)| frame).collect(),
+        interrupted: golden.random_interrupts.clone(),
+    });
+    gb.trace_pokes = Some(
+        script
+            .recorded_pokes()
+            .into_iter()
+            .map(|(frame, target, value)| (frame, Gb::address_of(&target).unwrap(), value))
+            .collect(),
+    );
+    gb.start_trace(&["#sGameData"]);
+    {
+        let mut task = Task::new(overworld_loop(&mut gb));
+        assert_eq!(task.step(), Step::Running);
+        for buttons in script.recorded_inputs() {
+            port.set_exact(buttons);
+            assert_eq!(task.step(), Step::Running);
+        }
+    }
+    let column = golden.columns.iter().position(|c| c == "#sGameData").unwrap();
+    let want: Vec<u32> = golden.rows.iter().map(|r| r[column]).collect();
+    let got: Vec<u32> = gb.trace.unwrap().rows.iter().map(|r| r[0].unwrap()).collect();
+    // Klatki, w których SRAM osiąga zawartość z końca każdego zapisu.
+    let done = |v: &[u32], from: usize| (from..v.len()).find(|&k| v[k] == v[v.len().min(from + 200) - 1]);
+    for from in [230, 900] {
+        assert_eq!(
+            done(&got, from),
+            done(&want, from),
+            "koniec zapisu od klatki {from}"
+        );
+    }
+    assert_eq!(got.last(), want.last());
+}
+
+/// CONTINUE po zapisie w grze (ETAP R29, bez wyroczni `# pc`): zapis, soft reset, intro, menu główne — wczytanie
+/// z SRAM kończy się (`wSaveFileStatus` = 2) w tej samej klatce co w emulatorze (13 przerwań z zegara cykli), a gracz
+/// wraca na mapę i pole z zapisu.
+#[test]
+fn wczytaj_bez_wyroczni() {
+    let Some(data) = game_data() else { return };
+    let data = Rc::new(data);
+    let csv = include_str!("golden/wczytaj.csv");
+    let golden = TraceFile::parse(csv).unwrap();
+    let script = Script::parse(include_str!("golden/wczytaj.wej")).unwrap();
+    let port = Rc::new(HostPort::new());
+    let mut gb = start_without_oracle(&data, &port, csv);
+    gb.random_script = Some(RandomScript {
+        values: golden.randoms.iter().map(|&(_, add, sub)| (add, sub)).collect(),
+        next: 0,
+        frames: golden.randoms.iter().map(|&(frame, _, _)| frame).collect(),
+        interrupted: golden.random_interrupts.clone(),
+    });
+    let columns = ["wSaveFileStatus", "wCurMap", "wXCoord", "wYCoord", "#sGameData"];
+    gb.start_trace(&columns);
+    {
+        let mut task = Task::new(async {
+            let wynik = overworld_loop(&mut gb).await;
+            rustred_core::home::init::soft_reset_loop(&mut gb, wynik).await
+        });
+        assert_eq!(task.step(), Step::Running);
+        for buttons in script.recorded_inputs() {
+            port.set_exact(buttons);
+            assert_eq!(task.step(), Step::Running);
+        }
+    }
+    let rows = gb.trace.unwrap().rows;
+    let want = |name: &str| {
+        let i = golden.columns.iter().position(|c| c == name).unwrap();
+        golden.rows.iter().map(|r| r[i]).collect::<Vec<u32>>()
+    };
+    let got = |i: usize| rows.iter().map(|r| r[i].unwrap()).collect::<Vec<u32>>();
+    // Klatka, od której `wSaveFileStatus` = 2 po soft resecie (zeruje go `Init`).
+    let loaded = |v: &[u32]| (600..v.len()).find(|&k| v[k] == 2);
+    assert_eq!(
+        loaded(&got(0)),
+        loaded(&want("wSaveFileStatus")),
+        "koniec TryLoadSaveFile"
+    );
+    for (i, name) in columns.iter().enumerate().skip(1) {
+        assert_eq!(got(i).last(), want(name).last(), "{name} na końcu");
+    }
+}
+
+/// Przyciski launchera #2 „Zapisz grę” i #3 „Wczytaj grę” (ETAP R29): prośba `SaveGame` na mapie oddaje SRAM
+/// z poprawną sumą kontrolną (plik przechodzi walidację), a `LoadGame` w innej grze wczytuje go i wchodzi na mapę
+/// i pole z zapisu.
+#[test]
+fn przyciski_zapisz_i_wczytaj() {
+    use rustred_core::engine::menus::save::validate_sav;
+    use rustred_core::port::HostRequest;
+    let Some(data) = game_data() else { return };
+    let data = Rc::new(data);
+    let port = Rc::new(HostPort::new());
+    let mut gb = start_without_oracle(&data, &port, include_str!("golden/zapis.csv"));
+    let (map, x, y) = (gb.wram.cur_map, gb.wram.x_coord, gb.wram.y_coord);
+    {
+        let mut task = Task::new(overworld_loop(&mut gb));
+        port.request(HostRequest::SaveGame);
+        for _ in 0..40 {
+            port.set_exact(0);
+            assert_eq!(task.step(), Step::Running);
+        }
+    }
+    let sram = port.take_saved_sram().expect("SaveGame oddaje SRAM");
+    assert_eq!(sram, gb.sram);
+    assert_eq!(validate_sav(&sram, data.maps.len()), Ok(()));
+
+    let port = Rc::new(HostPort::new());
+    let mut inna = Gb::after_init(port.clone(), data.clone(), DivModel::default());
+    rustred_core::tools::init_new_game(&mut inna);
+    place_player(&mut inna, "PalletTown", 5, 6).unwrap();
+    {
+        let mut task = Task::new(overworld_loop(&mut inna));
+        port.load_sram(sram);
+        port.request(HostRequest::LoadGame);
+        for _ in 0..120 {
+            port.set_exact(0);
+            assert_eq!(task.step(), Step::Running);
+        }
+    }
+    assert_eq!(inna.wram.save_file_status, 2);
+    assert_eq!(
+        (inna.wram.cur_map, inna.wram.x_coord, inna.wram.y_coord),
+        (map, x, y)
+    );
+    assert_eq!(inna.wram.player_name, gb.wram.player_name);
 }

@@ -255,6 +255,10 @@ pub enum Ikona {
     Zebatka,
     /// Pauza (w PyRed znak „⏸”).
     Pauza,
+    /// `folder` — Wczytaj grę (SF:379).
+    Folder,
+    /// `zapis` — Zapisz grę (SF:385).
+    Zapis,
 }
 
 #[allow(clippy::too_many_lines)] // jedna tablica kształtów jak `rysuj_ikone` w Strings Finder
@@ -361,6 +365,32 @@ pub fn ikona(p: &Painter, ikona: Ikona, c: Pos2, rozmiar: f32, kolor: Color32, k
                     kolor,
                 );
             }
+        }
+        Ikona::Folder => {
+            p.add(Shape::convex_polygon(
+                [
+                    (-1.0, -0.65),
+                    (-0.2, -0.65),
+                    (0.0, -0.4),
+                    (1.0, -0.4),
+                    (1.0, 0.7),
+                    (-1.0, 0.7),
+                ]
+                .iter()
+                .map(|&(x, y)| pt(x, y))
+                .collect(),
+                kolor,
+                linia,
+            ));
+            p.line_segment(
+                [pt(-0.95, -0.15), pt(0.95, -0.15)],
+                Stroke::new((gr * 0.7).max(1.0), kolor_tla),
+            );
+        }
+        Ikona::Zapis => {
+            lamana(&[(0.0, -1.0), (0.0, 0.3)]);
+            lamana(&[(-0.45, -0.15), (0.0, 0.3), (0.45, -0.15)]);
+            lamana(&[(-0.95, 0.1), (-0.95, 0.9), (0.95, 0.9), (0.95, 0.1)]);
         }
         Ikona::Wyjscie => {
             lamana(&[

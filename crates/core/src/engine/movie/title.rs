@@ -2,7 +2,7 @@
 
 use std::rc::Rc;
 
-use crate::engine::menus::main_menu::{main_menu, start_new_game};
+use crate::engine::menus::main_menu::{MainMenuChoice, continue_game, main_menu, start_new_game};
 use crate::engine::movie::title2::{scroll_between, title_screen_animate_ball_if_starter_out, title_scroll};
 use crate::exec::GameResult;
 use crate::home::clear_sprites::clear_sprites;
@@ -99,8 +99,10 @@ pub async fn prepare_title_screen(gb: &mut Gb) -> GameResult {
     gb.wram.elite4_flags = 0;
     loop {
         display_title_screen(gb).await?;
-        if main_menu(gb).await? {
-            return start_new_game(gb).await;
+        match main_menu(gb).await? {
+            MainMenuChoice::NewGame => return start_new_game(gb).await,
+            MainMenuChoice::Continue => return continue_game(gb).await,
+            MainMenuChoice::Title => {}
         }
     }
 }
@@ -233,7 +235,7 @@ pub async fn display_title_screen(gb: &mut Gb) -> GameResult {
     title_screen_copy_tile_map_to_vram(gb, 0x9C).await;
     delay3(gb).await;
     load_gb_pal(gb);
-    // UP+SELECT+B → DoClearSaveDialogue (R29); `_DEBUG` + SELECT → DebugMenu (tylko wersja debug).
+    // UP+SELECT+B → DoClearSaveDialogue (R31); `_DEBUG` + SELECT → DebugMenu (tylko wersja debug).
     Ok(())
 }
 

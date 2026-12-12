@@ -34,10 +34,27 @@ pub async fn soft_reset(gb: &mut Gb) -> GameResult {
     init(gb).await
 }
 
+/// Wykonuje grę po wyniku `result` dalej przez kolejne soft resety (A+B+START+SELECT), na tej samej pamięci —
+/// SRAM (zapis) zostaje jak na Game Boyu.
+///
+/// # Źródło asm
+/// `home/init.asm` → `SoftReset` (wołany z `Joypad`).
+///
+/// # Errors
+/// Każdy wynik inny niż soft reset (koniec gry nie występuje).
+pub async fn soft_reset_loop(gb: &mut Gb, mut result: GameResult) -> GameResult {
+    while result == Err(crate::exec::Interrupt::SoftReset) {
+        gb.port
+            .log("Soft reset (A+B+START+SELECT) — powrót do ekranu tytułowego.");
+        result = soft_reset(gb).await;
+    }
+    result
+}
+
 /// Włączenie konsoli: czyszczenie pamięci, `LoadSGB`, intro, ekran tytułowy, menu główne i nowa gra.
 ///
 /// # Źródło asm
-/// `home/init.asm` → `Init` (zerowanie `rIF`…`rOBP1`, `LCDC_ON` + `DisableLCD`, czyszczenie WRAM0, `ClearVram`,
+/// `home/init.asm` → `Init` (zerowanie `rIF`…`rOBP1`, `LCDC_ON` + `DisableLCD`, czyszczenie WRAM0 ($C000–$DFFF), `ClearVram`,
 /// `FillMemory` HRAM, `ClearSprites`, `hTileAnimations = 0`, `hWY = rWY = 144`, `rWX = 7`,
 /// `hSerialConnectionStatus = CONNECTION_NOT_ESTABLISHED`, `ClearBgMap` obu map, `rLCDC = LCDC_DEFAULT`,
 /// `hSoftReset = 16`, `LoadSGB`, `hAutoBGTransferDest = vBGMap1`, `wUpdateSpritesEnabled = $FF`, `PlayIntro`,
@@ -49,9 +66,9 @@ pub async fn soft_reset(gb: &mut Gb) -> GameResult {
 ///
 /// # Uproszczenia
 /// Rejestry bez modelu (`rIF`, `rIE`, `rSB`, `rSC`, `rTMA`, `rTAC`, `rSTAT`), kod DMA w HRAM
-/// (`WriteDMACodeToHRAM`), numer banku ROM i dźwięk (`StopAllSounds`, `wAudioROMBank`) są pominięte. WRAM1 (od
-/// $D000) na sprzęcie nie jest zerowany — port zaczyna z zerami (na DMG po włączeniu zawartość jest przypadkowa,
-/// a gra jej nie czyta przed zapisaniem).
+/// (`WriteDMACodeToHRAM`), numer banku ROM i dźwięk (`StopAllSounds`, `wAudioROMBank`) są pominięte. Czyszczona
+/// jest cała WRAM $C000–$DFFF (w trybie DMG sekcja `WRAM0` ma 8 KiB — potwierdza to trace `wczytaj` po soft
+/// resecie, ETAP R29) i HRAM; SRAM zostaje.
 ///
 /// # Errors
 /// [`crate::exec::Interrupt::SoftReset`] (A+B+START+SELECT w trakcie intro, tytułu albo menu).
@@ -61,15 +78,17 @@ pub async fn init(gb: &mut Gb) -> GameResult {
         ..Io::default()
     };
     disable_lcd(gb);
-    // Cała pamięć od zera (WRAM1 na sprzęcie nie jest czyszczona, emulator startuje z zerami — D48).
+    // Cała pamięć od zera: `Init` czyści całą WRAM (sekcja WRAM0 w trybie DMG = $C000–$DFFF, ETAP R29).
     gb.wram = Wram {
         player_name: [0; 11],
         rival_name: [0; 11],
         sprite_set: [0; 11],
         ..Wram::default()
     };
+    gb.ram_rest.fill(0);
     clear_vram(gb);
     gb.hram = Hram::default();
+    gb.hram_rest.fill(0);
     clear_sprites(gb);
     gb.hram.wy = WINDOW_OFF_SCREEN;
     gb.io.wy = WINDOW_OFF_SCREEN;

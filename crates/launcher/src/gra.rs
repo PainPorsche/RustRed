@@ -16,8 +16,8 @@ use rustred_asm::loader::load_game_data;
 use rustred_core::clock::FrameClock;
 use rustred_core::data::GameData;
 use rustred_core::exec::GameResult;
-use rustred_core::exec::{Interrupt, Step, Task};
-use rustred_core::home::init::{init, soft_reset};
+use rustred_core::exec::{Step, Task};
+use rustred_core::home::init::{init, soft_reset_loop};
 use rustred_core::home::overworld::overworld_loop;
 use rustred_core::mem::{DivModel, Gb};
 use rustred_core::porsche::{POMIJANIE, Przyspieszacz};
@@ -73,6 +73,8 @@ pub struct Wspolne {
     pub liczba_map: AtomicUsize,
     /// Prośba do gry z przycisków #16 „Dzika walka” i #18 „Następny dziki” (wykonuje ją gra, gdy gracz stoi).
     pub prosba: Mutex<Option<HostRequest>>,
+    /// #3 Wczytaj grę: wątek gry czyta i sprawdza plik `.sav`, potem prosi grę o wczytanie (ETAP R29).
+    pub wczytaj: AtomicBool,
 }
 
 /// Mapa i pozycja gracza w postaci do wyświetlenia (etykiety map z `MapHeaderPointers`).
@@ -202,13 +204,10 @@ fn watek_gry(wspolne: &Wspolne, odswiez: &dyn Fn()) {
         l.clone_from(&lista);
     }
     odswiez();
+    let mut sram = wczytaj_sav_na_start(wspolne);
     let mut start = Start::Wlaczenie;
     while !wspolne.stop.load(Ordering::Relaxed) {
-        match sesja(wspolne, &dane, &start, odswiez) {
-            Koniec::SoftReset => {
-                wspolne.loguj("Soft reset (A+B+START+SELECT) — powrót do ekranu tytułowego.");
-                start = Start::SoftReset;
-            }
+        match sesja(wspolne, &dane, &start, &mut sram, odswiez) {
             Koniec::Teleport(indeks) => {
                 if let Some(lokacja) = lista.get(indeks)
                     && let Some(nowy) = start_lokacji(&dane, lokacja)
@@ -222,13 +221,74 @@ fn watek_gry(wspolne: &Wspolne, odswiez: &dyn Fn()) {
     }
 }
 
+/// SRAM z pliku `.sav` w katalogu danych (ETAP R29): plik o złym rozmiarze albo nie zwykły — pusty SRAM (gra
+/// zaczyna bez CONTINUE); sumę kontrolną sprawdza gra w menu głównym („The file data is destroyed!”), jak na Game Boyu.
+fn wczytaj_sav_na_start(wspolne: &Wspolne) -> Vec<u8> {
+    let pusty = vec![0; rustred_core::engine::menus::save::SRAM_SIZE];
+    let Some(sciezka) = crate::zapis::sciezka_sav() else {
+        return pusty;
+    };
+    if !sciezka.exists() {
+        return pusty;
+    }
+    match crate::zapis::wczytaj(&sciezka) {
+        Ok(dane) => {
+            wspolne.loguj(&format!(
+                "[ZAPIS] Wczytano {} z katalogu danych.",
+                crate::zapis::PLIK_SAV
+            ));
+            dane
+        }
+        Err(blad) => {
+            wspolne.loguj(&format!("[ZAPIS] Pomijam {}: {blad}", crate::zapis::PLIK_SAV));
+            pusty
+        }
+    }
+}
+
+/// Zapisuje SRAM oddany przez grę po `SaveGameData` do pliku `.sav` (zapis atomowy, 0600).
+fn zapisz_sav(wspolne: &Wspolne, dane: &[u8]) {
+    let wynik = crate::zapis::sciezka_sav()
+        .ok_or_else(|| "brak katalogu danych użytkownika".to_owned())
+        .and_then(|sciezka| crate::zapis::zapisz_atomowo(&sciezka, dane));
+    match wynik {
+        Ok(()) => wspolne.loguj(&format!(
+            "[ZAPIS] Zapisano grę do {} w katalogu danych.",
+            crate::zapis::PLIK_SAV
+        )),
+        Err(blad) => wspolne.loguj(&format!("[ZAPIS] Błąd zapisu {}: {blad}", crate::zapis::PLIK_SAV)),
+    }
+}
+
+/// #3 Wczytaj grę: plik `.sav` z katalogu danych, walidacja (rozmiar, imię, suma, zakresy) i prośba do gry.
+fn prosba_wczytania(wspolne: &Wspolne, port: &HostPort, dane: &GameData, sram: &mut Vec<u8>) {
+    let wynik = crate::zapis::sciezka_sav()
+        .ok_or_else(|| "brak katalogu danych użytkownika".to_owned())
+        .and_then(|sciezka| crate::zapis::wczytaj(&sciezka))
+        .and_then(|plik| {
+            rustred_core::engine::menus::save::validate_sav(&plik, dane.maps.len())
+                .map(|()| plik)
+                .map_err(|e| e.to_string())
+        });
+    match wynik {
+        Ok(plik) => {
+            sram.clone_from(&plik);
+            port.load_sram(plik);
+            port.request(HostRequest::LoadGame);
+            wspolne.loguj("[ZAPIS] Wczytuję zapis — gra wejdzie na mapę z pliku, gdy gracz stoi na mapie.");
+        }
+        Err(blad) => wspolne.loguj(&format!(
+            "[ZAPIS] Nie wczytano {}: {blad}",
+            crate::zapis::PLIK_SAV
+        )),
+    }
+}
+
 /// Miejsce startu sesji.
 #[derive(Debug, Clone)]
 enum Start {
     /// Włączenie konsoli: `Init`, ekran copyright, intro, ekran tytułowy (przycisk „Odpal grę”).
     Wlaczenie,
-    /// `SoftReset` (A+B+START+SELECT): biel, 32 klatki i `Init`.
-    SoftReset,
     /// Mapa i pole (X, Y).
     Mapa(String, u8, u8),
     /// Mapa, numer warpu wejściowego, `wLastMap`.
@@ -250,31 +310,39 @@ fn start_lokacji(dane: &GameData, lokacja: &Location) -> Option<Start> {
 enum Koniec {
     /// Zatrzymanie gry albo błąd startu.
     Stop,
-    /// Soft reset z gry.
-    SoftReset,
     /// Teleport do LOKACJI.
     Teleport(usize),
 }
 
-/// Gra od włączenia konsoli albo soft resetu: intro, tytuł, menu główne, a po NEW GAME przemowa Oaka, imiona
-/// i pokój Reda — jak w ROM-ie (ETAP R7b, `StartNewGame`).
-async fn od_wlaczenia(gb: &mut Gb, reset: bool) -> GameResult {
-    if reset {
-        soft_reset(gb).await
-    } else {
-        init(gb).await
-    }
+/// Gra od włączenia konsoli: intro, tytuł, menu główne, a po NEW GAME przemowa Oaka, imiona i pokój Reda — jak
+/// w ROM-ie (ETAP R7b, `StartNewGame`); soft reset na tej samej pamięci (SRAM i WRAM1 zostają, ETAP R29).
+async fn od_wlaczenia(gb: &mut Gb) -> GameResult {
+    let wynik = init(gb).await;
+    soft_reset_loop(gb, wynik).await
+}
+
+/// Chodzenie od miejsca na mapie (LOKACJE), dalej przez soft resety.
+async fn od_mapy(gb: &mut Gb) -> GameResult {
+    let wynik = overworld_loop(gb).await;
+    soft_reset_loop(gb, wynik).await
 }
 
 /// Jedna sesja klatka po klatce w tempie Game Boya — od włączenia konsoli albo od miejsca na mapie (LOKACJE) — do
 /// zatrzymania, soft resetu albo teleportu.
-fn sesja(wspolne: &Wspolne, dane: &Rc<GameData>, start: &Start, odswiez: &dyn Fn()) -> Koniec {
+fn sesja(
+    wspolne: &Wspolne,
+    dane: &Rc<GameData>,
+    start: &Start,
+    sram: &mut Vec<u8>,
+    odswiez: &dyn Fn(),
+) -> Koniec {
     let port = Rc::new(HostPort::new());
     port.set_lcd_enabled(true);
     let mut gb = Gb::after_init(Rc::clone(&port), Rc::clone(dane), DivModel::default());
+    gb.sram.clone_from(sram);
     let w_grze = Rc::new(std::cell::Cell::new(false));
     let wynik = match start {
-        Start::Wlaczenie | Start::SoftReset => Ok(()),
+        Start::Wlaczenie => Ok(()),
         Start::Mapa(mapa, x, y) => {
             init_new_game(&mut gb);
             w_grze.set(true);
@@ -291,9 +359,8 @@ fn sesja(wspolne: &Wspolne, dane: &Rc<GameData>, start: &Start, odswiez: &dyn Fn
         return Koniec::Stop;
     }
     let mut zadanie = match start {
-        Start::Wlaczenie => Task::new(od_wlaczenia(&mut gb, false)),
-        Start::SoftReset => Task::new(od_wlaczenia(&mut gb, true)),
-        Start::Mapa(..) | Start::Warp(..) => Task::new(overworld_loop(&mut gb)),
+        Start::Wlaczenie => Task::new(od_wlaczenia(&mut gb)),
+        Start::Mapa(..) | Start::Warp(..) => Task::new(od_mapy(&mut gb)),
     };
     let mut zegar = FrameClock::new();
     let mut przyspieszacz = Przyspieszacz::new();
@@ -325,6 +392,9 @@ fn sesja(wspolne: &Wspolne, dane: &Rc<GameData>, start: &Start, odswiez: &dyn Fn
         if let Some(prosba) = wspolne.prosba.lock().ok().and_then(|mut p| p.take()) {
             port.request(prosba);
         }
+        if wspolne.wczytaj.swap(false, Ordering::Relaxed) {
+            prosba_wczytania(wspolne, &port, dane, sram);
+        }
         while do_policzenia > 0 {
             do_policzenia -= 1;
             let porsche = wspolne.porsche();
@@ -332,12 +402,8 @@ fn sesja(wspolne: &Wspolne, dane: &Rc<GameData>, start: &Start, odswiez: &dyn Fn
             let stukniete = wspolne.stukniete.swap(0, Ordering::Relaxed);
             let fizyczne = wspolne.trzymane.load(Ordering::Relaxed) | stukniete;
             port.set_exact(przyspieszacz.przyciski(&port, porsche, fizyczne));
-            if let Step::Finished(wynik) = zadanie.step() {
-                return if wynik == Err(Interrupt::SoftReset) {
-                    Koniec::SoftReset
-                } else {
-                    Koniec::Stop
-                };
+            if let Step::Finished(_) = zadanie.step() {
+                return Koniec::Stop;
             }
             wspolne.klatki.fetch_add(1, Ordering::Relaxed);
             // Nowe tempo (początek albo koniec odcinka, A pomija): reszta partii wraca do zegara.
@@ -348,6 +414,10 @@ fn sesja(wspolne: &Wspolne, dane: &Rc<GameData>, start: &Start, odswiez: &dyn Fn
         }
         for komunikat in port.take_messages() {
             wspolne.loguj(&komunikat);
+        }
+        if let Some(nowy) = port.take_saved_sram() {
+            zapisz_sav(wspolne, &nowy);
+            *sram = nowy;
         }
         if let Some(klatka) = port.take_frame() {
             if let Ok(mut obraz) = wspolne.obraz.lock() {

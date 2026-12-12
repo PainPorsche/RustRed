@@ -118,7 +118,21 @@ pub fn copy_map_blocks_and_strips(gb: &mut Gb) -> bool {
         } else {
             header.width
         };
-        let mut source = usize::from(header.strip_src);
+        // `…ConnectionStripSrc` to w ROM-ie adres bloków sąsiada; port liczy przesunięcie z danych mapy (ETAP R29:
+        // nagłówki wczytane z `.sav` zawierają adresy ROM-u Game Boya, port nie zna adresów ROM-u).
+        let direction = [
+            crate::data::ConnectionDirection::North,
+            crate::data::ConnectionDirection::South,
+            crate::data::ConnectionDirection::West,
+            crate::data::ConnectionDirection::East,
+        ]
+        .get(index)
+        .copied();
+        let mut source = map
+            .connections
+            .iter()
+            .find(|c| Some(c.direction) == direction && c.map == header.map)
+            .map_or(usize::from(header.strip_src), |c| usize::from(c.source));
         let mut dest = usize::from(header.strip_dest.wrapping_sub(W_OVERWORLD_MAP));
         for _ in 0..rows {
             for i in 0..columns {
@@ -296,6 +310,20 @@ async fn overworld_iteration(gb: &mut Gb, lag: &mut bool) -> GameResult<Next> {
                     }
                     Some(crate::port::HostRequest::NextGrass) => crate::tools::next_grass(gb),
                     Some(crate::port::HostRequest::NextTrainer) => crate::tools::next_trainer(gb),
+                    Some(crate::port::HostRequest::SaveGame) => {
+                        // #2 Zapisz grę (ETAP R29): `SaveGameData` bez menu, praca od początku klatki.
+                        let mut clock = crate::engine::menus::save::WorkClock::new(
+                            crate::engine::menus::save::HOST_SAVE_FIRST_VBLANK,
+                            crate::engine::menus::save::SAVE_VBLANK_PERIOD,
+                        );
+                        crate::engine::menus::save::save_game_data_with(gb, &mut clock).await;
+                    }
+                    Some(crate::port::HostRequest::LoadGame) => {
+                        // #3 Wczytaj grę (ETAP R29): jak CONTINUE z menu głównego.
+                        if crate::engine::menus::save::host_load_game(gb).await? {
+                            return Ok(Next::EnterMap);
+                        }
+                    }
                     None => {}
                 }
             }

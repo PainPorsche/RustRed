@@ -597,6 +597,7 @@ fn build_plan(
     consts: &rustred_asm::consts::Constants,
     power_on: bool,
     battle: bool,
+    full: bool,
 ) -> Result<RecordPlan, String> {
     let mut plan = RecordPlan {
         init: resolve(symbols, "Init")?,
@@ -736,6 +737,14 @@ fn build_plan(
             }
         }
     }
+    if full {
+        // ETAP R29 (`start pelny`): cała WRAM i HRAM jako stan startowy — zapis gry kopiuje do SRAM ~5 KiB WRAM,
+        // więc port musi mieć każdy bajt jak emulator; kolumna SRAM danych gry (sGameData … sMainDataCheckSum).
+        plan.start_memory.push((0xC000, 0x2000));
+        plan.start_memory.push((0xFF80, 0x7F));
+        plan.columns
+            .push(("#sGameData".to_owned(), emu::Source::Sram(0x2598, 0xF8C)));
+    }
     for name in state_names {
         let address = resolve(symbols, &name)?;
         plan.start_state.push((name, address));
@@ -801,6 +810,7 @@ fn add_vblank_labels(
 }
 
 /// Główna praca: wczytanie, emulacja, zapis.
+#[allow(clippy::too_many_lines)] // kolejne kroki narzędzia jedno po drugim (od ETAPU R29 także `start pelny`)
 fn run() -> Result<String, String> {
     let args = parse_args()?;
     let script_text = String::from_utf8(
@@ -841,7 +851,13 @@ fn run() -> Result<String, String> {
         ))
     };
 
-    let plan = build_plan(&symbols, &consts, script.power_on(), script.battle())?;
+    let plan = build_plan(
+        &symbols,
+        &consts,
+        script.power_on(),
+        script.battle(),
+        script.full(),
+    )?;
     if args.pomiar {
         return pomiar(&args, &dir, &rom, &script, &plan, &symbols, &consts);
     }

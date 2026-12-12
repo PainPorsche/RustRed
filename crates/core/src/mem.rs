@@ -1100,6 +1100,9 @@ pub struct Gb {
     pub ram_rest: Vec<u8>,
     /// Bajty HRAM ($FF80–$FFFE) bez nazwanego pola w modelu (D63).
     pub hram_rest: Vec<u8>,
+    /// SRAM kartridża: 4 banki po 8 KiB ($A000–$BFFF), układ `ram/sram.asm` (ETAP R29). Przeżywa soft reset;
+    /// host wczytuje i zapisuje go jako plik `.sav` (32 KiB, jak bateria Game Boya).
+    pub sram: Vec<u8>,
 }
 
 /// Pole modelu do odczytu: bajt, słowo (little endian jak w pamięci GB) albo tablica.
@@ -1558,6 +1561,7 @@ impl Gb {
             sound_end: 0,
             ram_rest: vec![0; 0x2000],
             hram_rest: vec![0; 0x80],
+            sram: vec![0; crate::engine::menus::save::SRAM_SIZE],
         }
     }
 
@@ -1730,6 +1734,9 @@ impl Gb {
             "#vBGMap0" => Some(fnv1a(self.vram.bg_map0)),
             "#vBGMap1" => Some(fnv1a(self.vram.bg_map1)),
             "#oam" => Some(fnv1a(self.vram.oam)),
+            "#sGameData" => Some(fnv1a(
+                crate::engine::menus::save::game_data_bytes(self).iter().copied(),
+            )),
             "#wPlayerName" => Some(fnv1a(
                 crate::golden::name_bytes(&self.wram.player_name).iter().copied(),
             )),

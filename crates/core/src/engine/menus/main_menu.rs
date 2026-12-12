@@ -3,12 +3,15 @@
 use crate::engine::movie::oak_speech::oak_speech::oak_speech;
 use crate::exec::GameResult;
 use crate::home::copy2::clear_screen;
+use crate::home::count_set_bits::count_set_bits;
 use crate::home::delay::delay_frames;
+use crate::home::joypad::joypad;
 use crate::home::joypad2::joypad_low_sensitivity;
 use crate::home::load_font::{load_font_tile_patterns, load_text_box_tile_patterns};
 use crate::home::overworld::overworld_loop;
 use crate::home::overworld_maps::enter_map;
-use crate::home::palettes::{delay3, run_palette_command};
+use crate::home::palettes::{delay3, gb_pal_white_out_with_delay3, run_palette_command};
+use crate::home::print_num::{LEADING_ZEROES, print_number};
 use crate::home::reset_player_sprite::reset_player_sprite_data;
 use crate::home::text::{Src, coord, place_string, poke, text_box_border};
 use crate::home::update_sprites::update_sprites;
@@ -42,25 +45,40 @@ fn fixed(gb: &Gb, text: &str) -> Src {
     )
 }
 
-/// Menu główne bez zapisu (NEW GAME / OPTION): `true` = wybrano NEW GAME, `false` = B (powrót do tytułu).
+/// Wybór w menu głównym.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MainMenuChoice {
+    /// B — powrót do ekranu tytułowego (`jp nz, DisplayTitleScreen`).
+    Title,
+    /// NEW GAME (`jp z, StartNewGame`).
+    NewGame,
+    /// CONTINUE potwierdzone A na ekranie informacji — wywołujący wchodzi na mapę ([`continue_game`]).
+    Continue,
+}
+
+/// Menu główne: wczytanie zapisu z SRAM, CONTINUE / NEW GAME / OPTION (bez zapisu NEW GAME / OPTION).
 ///
 /// # Źródło asm
 /// `engine/menus/main_menu.asm` → `MainMenu` (`InitOptions`, `wOptionsInitialized = 0`, `wSaveFileStatus = 1`,
-/// `.mainMenuLoop`: `DelayFrames(20)`, `wLinkState = 0`, `wPartyAndBillsPCSavedMenuItem…` = 0, `wDefaultMap = 0`,
-/// `res BIT_LINK_CONNECTED`, `ClearScreen`, `RunDefaultPaletteCommand`, `LoadTextBoxTilePatterns`,
-/// `LoadFontTilePatterns`, `.noSaveFile`: ramka 13×4 i `NewGameText`, `UpdateSprites`, `HandleMenuInput` z A/B/START,
-/// `DelayFrames(20)`, `inc b` bez zapisu, `jp StartNewGame` albo `DisplayOptionMenu` i znów pętla).
+/// `CheckForPlayerNameInSRAM` → `TryLoadSaveFile`, `.mainMenuLoop`: `DelayFrames(20)`, `wLinkState = 0`,
+/// `wPartyAndBillsPCSavedMenuItem…` = 0, `wDefaultMap = 0`, `res BIT_LINK_CONNECTED`, `ClearScreen`,
+/// `RunDefaultPaletteCommand`, `LoadTextBoxTilePatterns`, `LoadFontTilePatterns`, ramka 13×6 z `ContinueText`
+/// albo `.noSaveFile`: 13×4 z `NewGameText`, `UpdateSprites`, `HandleMenuInput` z A/B/START, `DelayFrames(20)`,
+/// `inc b` bez zapisu, `.choseContinue`: `DisplayContinueGameInfo`, `set BIT_CUR_MAP_LOADED_1`, `.inputLoop` (A —
+/// `.pressedA`, B — znów menu), `jp StartNewGame` albo `DisplayOptionMenu` i znów pętla).
 ///
-/// # Uproszczenia
-/// Zapis (`CheckForPlayerNameInSRAM`, `TryLoadSaveFile`, CONTINUE, `DisplayContinueGameInfo`) — ETAP R29: port nie
-/// ma SRAM, więc zawsze „brak zapisu”. Przy NEW GAME (wynik `true`) wywołujący przechodzi do [`start_new_game`].
+/// # Zgodność ze sprzętem
+/// `.inputLoop` kręci się bez `DelayFrame` — tu jeden obrót na klatkę (jak `HoldTextDisplayOpen`).
 ///
 /// # Errors
 /// [`crate::exec::Interrupt::SoftReset`].
-pub async fn main_menu(gb: &mut Gb) -> GameResult<bool> {
+pub async fn main_menu(gb: &mut Gb) -> GameResult<MainMenuChoice> {
     init_options(gb);
     gb.wram.options_initialized = 0;
     gb.wram.save_file_status = 1;
+    if crate::engine::menus::save::check_for_player_name_in_sram(gb) {
+        crate::engine::menus::save::try_load_save_file(gb).await?;
+    }
     loop {
         delay_frames(gb, 20).await;
         gb.wram.link_state = 0;
@@ -76,8 +94,14 @@ pub async fn main_menu(gb: &mut Gb) -> GameResult<bool> {
         load_text_box_tile_patterns(gb).await;
         load_font_tile_patterns(gb).await;
         gb.wram.status_flags5 |= 1 << BIT_NO_TEXT_DELAY;
-        text_box_border(gb, coord(0, 0), 4, 13);
-        place_string(gb, fixed(gb, "NEW GAME<NEXT>OPTION@"), coord(2, 2)).await?;
+        let save = gb.wram.save_file_status != 1;
+        if save {
+            text_box_border(gb, coord(0, 0), 6, 13);
+            place_string(gb, fixed(gb, "CONTINUE<NEXT>NEW GAME<NEXT>OPTION@"), coord(2, 2)).await?;
+        } else {
+            text_box_border(gb, coord(0, 0), 4, 13);
+            place_string(gb, fixed(gb, "NEW GAME<NEXT>OPTION@"), coord(2, 2)).await?;
+        }
         gb.wram.status_flags5 &= !(1 << BIT_NO_TEXT_DELAY);
         update_sprites(gb);
         gb.wram.current_menu_item = 0;
@@ -89,17 +113,183 @@ pub async fn main_menu(gb: &mut Gb) -> GameResult<bool> {
         gb.wram.max_menu_item = gb.wram.save_file_status;
         let a = handle_menu_input(gb).await?;
         if a & PAD_B != 0 {
-            return Ok(false); // jp nz, DisplayTitleScreen
+            return Ok(MainMenuChoice::Title); // jp nz, DisplayTitleScreen
         }
         delay_frames(gb, 20).await;
         // Bez zapisu numer pozycji rośnie o 1, żeby numery były takie same jak z CONTINUE.
-        let b = gb.wram.current_menu_item.wrapping_add(1);
-        if b == 1 {
-            return Ok(true); // jp z, StartNewGame
+        let mut b = gb.wram.current_menu_item;
+        if gb.wram.save_file_status != 2 {
+            b = b.wrapping_add(1);
         }
-        display_option_menu(gb, OPTION_LAG_FROM_MAIN_MENU).await?;
-        gb.wram.options_initialized = 1;
+        match b {
+            0 => {
+                display_continue_game_info(gb).await;
+                gb.wram.current_map_script_flags |= 1 << crate::hw::BIT_CUR_MAP_LOADED_1;
+                if continue_input_loop(gb).await? {
+                    return Ok(MainMenuChoice::Continue);
+                }
+            }
+            1 => return Ok(MainMenuChoice::NewGame), // jp z, StartNewGame
+            _ => {
+                display_option_menu(gb, OPTION_LAG_FROM_MAIN_MENU).await?;
+                gb.wram.options_initialized = 1;
+            }
+        }
     }
+}
+
+/// Czeka na A (`true`) albo B (`false`, powrót do menu) na ekranie informacji CONTINUE.
+///
+/// # Źródło asm
+/// `engine/menus/main_menu.asm` → `MainMenu.inputLoop` (`hJoyPressed = hJoyReleased = hJoyHeld = 0`, `Joypad`,
+/// `hJoyHeld` bit A / B).
+///
+/// # Errors
+/// Soft reset z `Joypad`.
+async fn continue_input_loop(gb: &mut Gb) -> GameResult<bool> {
+    loop {
+        gb.hram.joy_pressed = 0;
+        gb.hram.joy_released = 0;
+        gb.hram.joy_held = 0;
+        joypad(gb).await?;
+        let held = gb.hram.joy_held;
+        if held & PAD_A != 0 {
+            return Ok(true);
+        }
+        if held & PAD_B != 0 {
+            return Ok(false);
+        }
+        // Kolejne obroty w tej samej klatce: `hJoyLast` = stan przycisków, więc `hJoyPressed`/`hJoyReleased` = 0.
+        gb.hram.joy_pressed = 0;
+        gb.hram.joy_released = 0;
+        gb.hram.joy_held = 0;
+        joypad(gb).await?;
+        delay_frame(gb).await;
+    }
+}
+
+/// CONTINUE po A: wybielenie, kierunek gracza w dół, 10 klatek, (po Hall of Fame — warp do Pallet Town),
+/// wejście na mapę i chodzenie (nie wraca, poza soft resetem).
+///
+/// # Źródło asm
+/// `engine/menus/main_menu.asm` → `MainMenu.pressedA` (`GBPalWhiteOutWithDelay3`, `ClearScreen`,
+/// `wPlayerDirection = PLAYER_DIR_DOWN`, `DelayFrames(10)`, `wNumHoFTeams` i `wCurMap == HALL_OF_FAME` →
+/// `wDestinationMap = 0`, `set BIT_FLY_OR_DUNGEON_WARP`, `PrepareForSpecialWarp`), `SpecialEnterMap`, dalej
+/// `home/overworld.asm` → `EnterMap` i `OverworldLoop`.
+///
+/// # Errors
+/// [`crate::exec::Interrupt::SoftReset`].
+pub async fn continue_game(gb: &mut Gb) -> GameResult {
+    gb_pal_white_out_with_delay3(gb).await;
+    clear_screen(gb).await;
+    gb.wram.player_direction = crate::hw::PLAYER_DIR_DOWN;
+    delay_frames(gb, 10).await;
+    enter_saved_game(gb).await;
+    overworld_loop(gb).await
+}
+
+/// `.pressedA` od `wNumHoFTeams` do `SpecialEnterMap` włącznie.
+///
+/// # Źródło asm
+/// `engine/menus/main_menu.asm` → `MainMenu.pressedA` (od `ld a, [wNumHoFTeams]`), `SpecialEnterMap`.
+pub async fn enter_saved_game(gb: &mut Gb) {
+    enter_saved_game_prepare(gb).await;
+    enter_map(gb).await;
+}
+
+/// [`enter_saved_game`] bez `jp EnterMap` (przycisk launchera #3 wraca do pętli przez
+/// [`crate::home::overworld_maps::Next::EnterMap`]).
+///
+/// # Źródło asm
+/// `engine/menus/main_menu.asm` → `MainMenu.pressedA` (od `ld a, [wNumHoFTeams]`), `SpecialEnterMap` bez
+/// `jp EnterMap`.
+pub async fn enter_saved_game_prepare(gb: &mut Gb) {
+    if gb.r8(W_NUM_HOF_TEAMS) != 0 && gb.wram.cur_map == HALL_OF_FAME {
+        gb.w8(W_DESTINATION_MAP, 0);
+        gb.wram.status_flags6 |= 1 << crate::hw::BIT_FLY_OR_DUNGEON_WARP;
+        crate::engine::overworld::special_warps::prepare_for_special_warp(gb).await;
+    }
+    special_enter_map_prepare(gb).await;
+}
+
+/// `wDestinationMap`.
+const W_DESTINATION_MAP: u16 = 0xD71A;
+/// `wNumHoFTeams`.
+const W_NUM_HOF_TEAMS: u16 = 0xD5A2;
+/// `HALL_OF_FAME` (numer mapy).
+const HALL_OF_FAME: u8 = 0x76;
+/// `wObtainedBadges`.
+const W_OBTAINED_BADGES: u16 = 0xD356;
+/// `wPokedexOwned`.
+const W_POKEDEX_OWNED: u16 = 0xD2F7;
+/// `wPokedexOwnedEnd - wPokedexOwned`.
+const POKEDEX_OWNED_LEN: u8 = 19;
+/// `wPlayTimeHours`.
+const W_PLAY_TIME_HOURS: u16 = 0xDA41;
+/// `wPlayTimeMinutes`.
+const W_PLAY_TIME_MINUTES: u16 = 0xDA43;
+
+/// Ekran informacji o zapisie przy CONTINUE: ramka w (4, 7), PLAYER, BADGES, `POKéDEX`, TIME, 30 klatek.
+///
+/// # Źródło asm
+/// `engine/menus/main_menu.asm` → `DisplayContinueGameInfo` (`hAutoBGTransferEnabled = 0`, `TextBoxBorder` 14×8,
+/// `SaveScreenInfoText`, `wPlayerName`, `PrintNumBadges`, `PrintNumOwnedMons`, `PrintPlayTime`,
+/// `hAutoBGTransferEnabled = 1`, `DelayFrames(30)`).
+pub async fn display_continue_game_info(gb: &mut Gb) {
+    gb.hram.auto_bg_transfer_enabled = 0;
+    text_box_border(gb, coord(4, 7), 8, 14);
+    save_screen_info(gb, 9).await;
+    gb.hram.auto_bg_transfer_enabled = 1;
+    delay_frames(gb, 30).await;
+}
+
+/// Ekran informacji przed zapisem (menu SAVE): ramka w (4, 0), PLAYER, BADGES, `POKéDEX`, TIME, 30 klatek.
+///
+/// # Źródło asm
+/// `engine/menus/main_menu.asm` → `PrintSaveScreenText` (`hAutoBGTransferEnabled = 0`, `TextBoxBorder` 14×8,
+/// `LoadTextBoxTilePatterns`, `UpdateSprites`, napisy jak w `DisplayContinueGameInfo`, `DelayFrames(30)`).
+///
+/// # Errors
+/// Bez błędów w praktyce (sygnatura jak inne procedury z napisami).
+pub async fn print_save_screen_text(gb: &mut Gb) -> GameResult {
+    gb.hram.auto_bg_transfer_enabled = 0;
+    text_box_border(gb, coord(4, 0), 8, 14);
+    load_text_box_tile_patterns(gb).await;
+    update_sprites(gb);
+    save_screen_info(gb, 2).await;
+    gb.hram.auto_bg_transfer_enabled = 1;
+    delay_frames(gb, 30).await;
+    Ok(())
+}
+
+/// Napisy ekranu informacji od wiersza `y`: `SaveScreenInfoText`, imię, odznaki, złapane gatunki, czas gry.
+///
+/// # Źródło asm
+/// `engine/menus/main_menu.asm` → `SaveScreenInfoText`, `PrintNumBadges` (`CountSetBits` 1 bajtu, 2 cyfry),
+/// `PrintNumOwnedMons` (19 bajtów, 3 cyfry), `PrintPlayTime` (godziny na 3 cyfrach, `$6D` = „:”, minuty
+/// `LEADING_ZEROES` na 2).
+async fn save_screen_info(gb: &mut Gb, y: u8) {
+    let _ = place_string(
+        gb,
+        fixed(gb, "PLAYER<NEXT>BADGES    <NEXT>#DEX    <NEXT>TIME@"),
+        coord(5, y),
+    )
+    .await;
+    let _ = place_string(
+        gb,
+        Src::Ram(crate::engine::menus::save::W_PLAYER_NAME),
+        coord(12, y),
+    )
+    .await;
+    let badges = count_set_bits(gb, W_OBTAINED_BADGES, 1);
+    print_number(gb, coord(17, y + 2), u32::from(badges), 2, 0);
+    let owned = count_set_bits(gb, W_POKEDEX_OWNED, POKEDEX_OWNED_LEN);
+    print_number(gb, coord(16, y + 4), u32::from(owned), 3, 0);
+    let hours = gb.r8(W_PLAY_TIME_HOURS);
+    let hl = print_number(gb, coord(13, y + 6), u32::from(hours), 3, 0);
+    poke(gb, hl, 0x6D);
+    let minutes = gb.r8(W_PLAY_TIME_MINUTES);
+    print_number(gb, hl.wrapping_add(1), u32::from(minutes), 2, LEADING_ZEROES);
 }
 
 /// Nowa gra: przemowa Oaka, 20 klatek i wejście do pokoju Reda, potem chodzenie po mapie (nie wraca, poza soft
@@ -131,7 +321,7 @@ pub async fn start_new_game(gb: &mut Gb) -> GameResult {
 /// `ResetPlayerSpriteData`, `DelayFrames(20)`, `wEnteringCableClub` → powrót, inaczej `jp EnterMap`).
 ///
 /// # Uproszczenia
-/// Klub kablowy (`wEnteringCableClub`) — R30; port zawsze wchodzi na mapę.
+/// Klub kablowy (`wEnteringCableClub`) — R31; port zawsze wchodzi na mapę.
 pub async fn special_enter_map(gb: &mut Gb) {
     special_enter_map_prepare(gb).await;
     enter_map(gb).await;

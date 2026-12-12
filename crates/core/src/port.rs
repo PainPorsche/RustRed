@@ -37,6 +37,11 @@ pub struct HostPort {
     odcinek: Cell<Odcinek>,
     /// Numer kolejnego ustawienia odcinka (odróżnia dwie animacje następujące po sobie).
     odcinek_numer: Cell<u32>,
+    /// SRAM po ostatnim `SaveGameData` (32 KiB), jeszcze nieodebrany przez hosta — host zapisuje go jako `.sav`
+    /// (ETAP R29).
+    saved_sram: Cell<Option<Vec<u8>>>,
+    /// SRAM z pliku `.sav` (już sprawdzony przez hosta) do wczytania prośbą [`HostRequest::LoadGame`].
+    loaded_sram: Cell<Option<Vec<u8>>>,
 }
 
 /// Odcinek gry oznaczony przez silnik dla przyspieszaczy PORSCHE (D82). Znacznik nie zmienia pamięci gry:
@@ -67,6 +72,10 @@ pub enum HostRequest {
     NextGrass,
     /// #17+ Następny przeciwnik (ETAP R25): gracz przed kolejnym niepokonanym trenerem bieżącej mapy.
     NextTrainer,
+    /// #2 Zapisz grę (ETAP R29): `SaveGameData` bez menu, SRAM do hosta ([`HostPort::take_saved_sram`]).
+    SaveGame,
+    /// #3 Wczytaj grę (ETAP R29): SRAM z [`HostPort::load_sram`], `TryLoadSaveFile` i wejście na mapę jak CONTINUE.
+    LoadGame,
 }
 
 /// Przyspieszacze trybu PORSCHE (`docs/DECYZJE-MENU.md`, D82). Domyślnie wszystkie wyłączone — zachowanie 1:1 z GB
@@ -148,6 +157,26 @@ impl HostPort {
     /// Odbiera prośbę hosta (gra — w bezpiecznym miejscu pętli `OverworldLoop`).
     pub fn take_request(&self) -> Option<HostRequest> {
         self.request.take()
+    }
+
+    /// Gra oddaje SRAM po zapisie (`SaveGameData`, ETAP R29).
+    pub fn save_sram(&self, sram: Vec<u8>) {
+        self.saved_sram.set(Some(sram));
+    }
+
+    /// Host odbiera SRAM ostatniego zapisu (do pliku `.sav`).
+    pub fn take_saved_sram(&self) -> Option<Vec<u8>> {
+        self.saved_sram.take()
+    }
+
+    /// Host podaje SRAM z pliku `.sav` (po walidacji) do wczytania prośbą [`HostRequest::LoadGame`].
+    pub fn load_sram(&self, sram: Vec<u8>) {
+        self.loaded_sram.set(Some(sram));
+    }
+
+    /// Gra odbiera SRAM z pliku `.sav`.
+    pub fn take_loaded_sram(&self) -> Option<Vec<u8>> {
+        self.loaded_sram.take()
     }
 
     /// Klawisz (albo klawisze) wciśnięty: bity `PAD_*`.

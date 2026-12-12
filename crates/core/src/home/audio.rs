@@ -48,6 +48,8 @@ pub enum Sfx {
     DexPageAdded,
     /// `SFX_PURCHASE` (kupno i sprzedaż w sklepie; ETAP R27).
     Purchase,
+    /// `SFX_SAVE` (zapis gry, ETAP R29).
+    Save,
 }
 
 impl Sfx {
@@ -73,6 +75,7 @@ impl Sfx {
             Self::CaughtMon => "SFX_CAUGHT_MON",
             Self::DexPageAdded => "SFX_DEX_PAGE_ADDED",
             Self::Purchase => "SFX_PURCHASE",
+            Self::Save => "SFX_SAVE",
         }
     }
 
@@ -105,9 +108,14 @@ impl Sfx {
             Self::NotVeryEffective => 34,
             Self::PressAb => 17,
             Self::Purchase => 19,
+            Self::Save => SFX_SAVE_FRAMES,
         }
     }
 }
+
+/// Klatki `SFX_SAVE` poza walką (golden trace `zapis`, ETAP R29: pętla `WaitForSoundToFinish` 44 i 40 klatek —
+/// kanał 8 sprawdza też perkusję muzyki; port bierze środek).
+const SFX_SAVE_FRAMES: u8 = 42;
 
 /// Uruchamia efekt dźwiękowy: w walce przez silnik czasu `Audio2` ([`crate::audio::engine_2`], ETAP R17), poza
 /// walką — koniec za [`Sfx::frames`] klatek.

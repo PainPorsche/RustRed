@@ -70,8 +70,8 @@ pub fn far_text(gb: &Gb, parts: &[&str]) -> Src {
 /// kodu `LoadMonData_`; port wpisuje tam zera (jak D50). Imiona nadpisuje potem wybór w przemowie.
 ///
 /// # Uproszczenia
-/// Miejsca przerwań z czasu pętli, nie z licznika cykli (D53); błąd z `BIT_ALWAYS_ON_BIKE` z poprzedniego zapisu
-/// nie występuje (zapis — R29).
+/// Miejsca przerwań z czasu pętli, nie z licznika cykli (D53). Błąd z `BIT_ALWAYS_ON_BIKE` z wczytanego zapisu
+/// (`wStatusFlags6` zachowany) występuje jak w oryginale (ETAP R29).
 pub async fn prepare_oak_speech(gb: &mut Gb) {
     let (delay_flags, options, flags6) = (
         gb.wram.letter_printing_delay_flags,

@@ -20,6 +20,8 @@
 //!                         poleceniem — po nim tylko przyciski
 //! start walka             jak `start`, ale z kolumnami VRAM i walki; stan startowy obejmuje wszystkie kolumny
 //!                         i bloki pamięci (`# pamiec`), w tym całą VRAM (ETAP R9a)
+//! start pelny              jak `start walka`, a stan startowy to cała WRAM i HRAM; kolumna `#sGameData` — skrót
+//!                         danych gry w SRAM (ETAP R29: zapis, CONTINUE po soft resecie)
 //! ```
 //! Przyciski: `A`, `B`, `SELECT`, `START`, `RIGHT`, `LEFT`, `UP`, `DOWN`; `-` = nic.
 
@@ -96,6 +98,9 @@ pub enum Command {
     /// Początek nagrania walki (`start walka`, ETAP R9a): jak [`Command::Start`], z kolumnami VRAM i walki oraz
     /// pełniejszym stanem startowym.
     StartBattle,
+    /// Początek nagrania z pełnym stanem (`start pelny`, ETAP R29): jak [`Command::StartBattle`], a stan startowy
+    /// obejmuje całą WRAM ($C000–$DFFF) i HRAM; kolumna SRAM `#sGameData`.
+    StartFull,
 }
 
 /// Skrypt wejść: polecenia przed `start` (przygotowanie, tylko emulator) i wejścia nagrywane.
@@ -201,6 +206,13 @@ impl Script {
                     started = true;
                     commands.push(Command::StartBattle);
                 }
+                ["start", "pelny"] => {
+                    if started {
+                        return err(line_no, "drugi `start`");
+                    }
+                    started = true;
+                    commands.push(Command::StartFull);
+                }
                 ["start", "wlaczenie"] => {
                     if started || !commands.is_empty() {
                         return err(line_no, "`start wlaczenie` musi być pierwszym poleceniem");
@@ -209,8 +221,14 @@ impl Script {
                     commands.push(Command::StartPowerOn);
                 }
                 ["poke", target, value] => {
-                    if started && !commands.contains(&Command::StartBattle) {
-                        return err(line_no, "`poke` po `start` tylko w nagraniu `start walka`");
+                    if started
+                        && !commands.contains(&Command::StartBattle)
+                        && !commands.contains(&Command::StartFull)
+                    {
+                        return err(
+                            line_no,
+                            "`poke` po `start` tylko w nagraniu `start walka` albo `start pelny`",
+                        );
                     }
                     if !is_label(target) {
                         return err(line_no, format!("zła etykieta: {target}"));
@@ -298,7 +316,13 @@ impl Script {
     /// Czy to nagranie walki (`start walka`).
     #[must_use]
     pub fn battle(&self) -> bool {
-        self.commands.contains(&Command::StartBattle)
+        self.commands.contains(&Command::StartBattle) || self.full()
+    }
+
+    /// Czy to nagranie z pełnym stanem (`start pelny`, ETAP R29).
+    #[must_use]
+    pub fn full(&self) -> bool {
+        self.commands.contains(&Command::StartFull)
     }
 
     /// Zapisy `poke` nagrywanej części (po `start walka`, ETAP R24): numer klatki (wiersza trace'u), w której VBlank
@@ -310,7 +334,9 @@ impl Script {
         let mut frame: usize = 0;
         for command in &self.commands {
             match command {
-                Command::Start | Command::StartPowerOn | Command::StartBattle => started = true,
+                Command::Start | Command::StartPowerOn | Command::StartBattle | Command::StartFull => {
+                    started = true;
+                }
                 Command::Frames { count, .. } if started => {
                     frame = frame.saturating_add(usize::try_from(*count).unwrap_or(0));
                 }
@@ -330,7 +356,9 @@ impl Script {
         let mut started = false;
         for command in &self.commands {
             match command {
-                Command::Start | Command::StartPowerOn | Command::StartBattle => started = true,
+                Command::Start | Command::StartPowerOn | Command::StartBattle | Command::StartFull => {
+                    started = true;
+                }
                 Command::Frames { buttons, count } if started => {
                     inputs.extend(std::iter::repeat_n(
                         *buttons,
@@ -771,6 +799,9 @@ mod tests {
         assert!(battle.battle());
         assert_eq!(battle.recorded_inputs(), vec![PAD_B]);
         assert!(Script::parse("start walka\nstart\n").is_err());
+        let full = Script::parse("A 2\nstart pelny\npoke wPlayerID 1\nB 1\n").unwrap();
+        assert!(full.full() && full.battle() && !full.power_on());
+        assert_eq!(full.recorded_inputs(), vec![PAD_B]);
     }
 
     #[test]

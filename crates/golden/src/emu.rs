@@ -26,6 +26,9 @@ pub enum Source {
     /// Skrót imienia (11 bajtów od adresu) do pierwszego `@` ($50) włącznie — dalsze bajty po `CopyDebugName` to kod
     /// ROM-u (D50).
     Name(u16),
+    /// Skrót FNV-1a z `n` bajtów SRAM kartridża od przesunięcia w pliku `.sav` (bank × $2000 + adres − $A000; ETAP
+    /// R29) — bez względu na włączenie SRAM przez MBC.
+    Sram(usize, usize),
 }
 
 /// Co nagrywać: kolumny na klatkę, stan startowy i adresy potrzebne do wykrycia `start`.
@@ -425,6 +428,10 @@ impl Emulator {
                 let bytes: Vec<u8> = (0..11).map(|i| self.read(address.wrapping_add(i))).collect();
                 fnv1a(name_bytes(&bytes).iter().copied())
             }
+            Source::Sram(offset, len) => {
+                let ram = self.gb.rom_i().ram_data();
+                fnv1a((offset..offset + len).map(|i| ram.get(i).copied().unwrap_or(0)))
+            }
             Source::WindowMap => {
                 let mut map = [0_u8; 1024];
                 for (i, byte) in (0_u16..).zip(map.iter_mut()) {
@@ -517,7 +524,7 @@ impl Emulator {
                     let value = self.read(address) | bit;
                     self.gb.mmu().write(address, value);
                 }
-                Command::Start | Command::StartBattle => {
+                Command::Start | Command::StartBattle | Command::StartFull => {
                     self.set_buttons(0);
                     self.wait_for_overworld_loop(plan)?;
                     trace.start_state = plan
