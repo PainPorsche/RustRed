@@ -168,10 +168,9 @@ kolejności z raportu po R3 (R4–R12); właściciel nie zatwierdził jej formal
     (`engine/items/town_map.asm`: mapa regionu z RLE, gniazda gatunku z danych dzikich Pokémonów, migające ikony,
     gracz, „AREA UNKNOWN”), powrót do menu Pokédexu. — commit `bf17ecc` + dokumentacja, raport
     [etapy/ETAP-R28.md](etapy/ETAP-R28.md).
-29. [ ] **R29 — Prawdziwe `.sav` (Zapisz, Wczytaj, CONTINUE)** (D68: R15; dawniej R11; D83: było R22; D84: było R24; D86: było R25; D88: było R26; D90: było R27; D91: było R28). **#2 Zapisz grę** i SAVE z menu START (`SaveMainData`,
-    `CalcCheckSum`, zapis atomowy 0600), **#3 Wczytaj grę** i CONTINUE (walidacja sumy i zakresów); **zapamiętywanie
-    ustawień launchera** (motyw, język, prędkość, powiększenie, PAIN/PORSCHE, przyspieszacze) — zapis atomowy, walidacja.
-30. [ ] **R30 — Pełny launcher** (D68: R16; dawniej R12; D83: było R23; D84: było R25; D86: było R26; D88: było R27; D90: było R28; D91: było R29). **#11 + #17 + #20 kolejka „Następne kroki gry”** (etapy intra, potem wszystkie kroki do
+29. [x] **R29 — Prawdziwe `.sav` (Zapisz, Wczytaj, CONTINUE)** (D68: R15; dawniej R11; D83: było R22; D84: było R24; D86: było R25; D88: było R26; D90: było R27; D91: było R28; D93: bez ustawień launchera). SAVE z menu START (`SaveMenu`, `SaveGameData`, `CalcCheckSum`, „older file will be erased”), CONTINUE w menu głównym (`TryLoadSaveFile`, `DisplayContinueGameInfo`, „The file data is destroyed!”), soft reset z zachowanym SRAM, **#2 Zapisz grę** i **#3 Wczytaj grę** (plik `RustRed.sav`, zapis atomowy 0600, walidacja sumy i zakresów). — commit `3636a9a` + dokumentacja, raport [etapy/ETAP-R29.md](etapy/ETAP-R29.md).
+30. [ ] **R30 — Zapamiętywanie ustawień launchera** (D93: część dawnego R29). Motyw, język, prędkość, powiększenie, PAIN/PORSCHE, przyspieszacze — plik ustawień w katalogu danych, zapis atomowy, walidacja przy odczycie (wartości spoza zakresu → domyślne).
+31. [ ] **R31 — Pełny launcher** (D68: R16; dawniej R12; D83: było R23; D84: było R25; D86: było R26; D88: było R27; D90: było R28; D91: było R29; D93: było R30). **#11 + #17 + #20 kolejka „Następne kroki gry”** (etapy intra, potem wszystkie kroki do
     Hall of Fame; kliknięty krok znika do „Wykonane”, „od nowa”; teleport + flagi `EVENT_*`; kroki jeszcze nieobsługiwane
     oznaczone) i **„Następna interakcja”** (pierwszy krok kolejki); **#4 Walkthrough** (40 kroków, 12 rozdziałów,
     teleport, odhaczanie, siatka „contributions”, okno niemodalne); **#13 nakładka debugowania F1**; **#19 edytor save'ów**

@@ -75,6 +75,11 @@ kategorii jest wąska.
 - Wszystkie indeksy z danych przez `get()`; złe dane → `Result` z czytelnym błędem w UI.
 - Zapis: plik tymczasowy w tym samym katalogu + `rename`, uprawnienia `0600` (CWE-377, 732).
 - Napisy z `.sav`/JSON czyszczone ze znaków sterujących i ANSI przed wypisaniem (CWE-150).
+- Od ETAPU R29 (`.sav`): odczyt `launcher/zapis.rs` przez `read_regular_file` (tylko zwykły plik, limit i dokładnie
+  32 KiB), przed wczytaniem do gry `engine::menus::save::validate_sav` (imię, suma `CalcCheckSum`, `wCurMap`, drużyna,
+  gatunki, poziomy, torba, pudełko; `proptest` bez paniki); zapis atomowy (plik tymczasowy 0600, `sync_all`,
+  `rename`, katalog 0700). Bajty z pliku trafiają tylko do pamięci gry (dostęp przez `get()`/`w8`), imiona są
+  rysowane kafelkami na ekranie gry — do konsoli nie trafia żaden napis z pliku.
 
 ## Znaleziska w poprzedniej wersji (PyRed, Python) — powód tych wymagań
 

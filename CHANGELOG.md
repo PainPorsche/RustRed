@@ -6,6 +6,19 @@
 
 ### [Unreleased]
 
+#### Dodano
+- ETAP R29: zapis i wczytanie gry. SAVE z menu START: ekran z imieniem, odznakami, Pokédexem i czasem gry, „Would
+  you like to SAVE the game?”, „Now saving...”, „RED saved the game!”, a przy pliku innej gry „The older file will be
+  erased to save. Okay?”. Zapis to prawdziwy plik `.sav` (SRAM Game Boya, 32 KiB, układ jak w kartridżu)
+  `RustRed.sav` w katalogu danych użytkownika — zapis atomowy, uprawnienia 0600. Po włączeniu konsoli menu główne
+  pokazuje CONTINUE z ekranem informacji o zapisie; uszkodzony plik daje „The file data is destroyed!”. Przyciski
+  launchera „Zapisz grę” i „Wczytaj grę” (plik sprawdzany: rozmiar, suma kontrolna, zakresy pól). Soft reset
+  (A+B+START+SELECT) zachowuje zapis. Klatka w klatkę: dwa nowe golden trace'y (zapis, CONTINUE po soft resecie).
+  Opis: [docs/etapy/ETAP-R29.md](docs/etapy/ETAP-R29.md).
+
+#### Poprawiono
+- Po wczytaniu zapisu paski połączeń map liczone z danych mapy (w `.sav` z Game Boya są tam adresy ROM-u).
+
 ### [0.22.0] - 2026-12-12
 
 #### Dodano
@@ -452,6 +465,19 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 ## Wersja ENG
 
 ### [Unreleased]
+
+#### Added
+- Stage R29: saving and loading the game. SAVE in the START menu: the screen with the name, badges, Pokédex and play
+  time, “Would you like to SAVE the game?”, “Now saving...”, “RED saved the game!”, and for another game's file “The
+  older file will be erased to save. Okay?”. The save is a real `.sav` file (Game Boy SRAM, 32 KiB, cartridge layout)
+  `RustRed.sav` in the user data folder — atomic write, 0600 permissions. After powering on, the main menu shows
+  CONTINUE with the save info screen; a corrupted file gives “The file data is destroyed!”. Launcher buttons “Save
+  game” and “Load game” (the file is checked: size, checksum, field ranges). A soft reset (A+B+START+SELECT) keeps the
+  save. Frame for frame: two new golden traces (save, CONTINUE after a soft reset).
+  Details (Polish): [docs/etapy/ETAP-R29.md](docs/etapy/ETAP-R29.md).
+
+#### Fixed
+- After loading a save, map connection strips are computed from map data (a Game Boy `.sav` holds ROM addresses there).
 
 ### [0.22.0] - 2026-12-12
 
