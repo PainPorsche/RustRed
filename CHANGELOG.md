@@ -6,6 +6,8 @@
 
 ### [Unreleased]
 
+### [0.22.0] - 2026-12-12
+
 #### Dodano
 - ETAP R28: AREA w Pokédexie. W menu bocznym Pokédexu AREA pokazuje mapę regionu (Kanto) z gniazdami gatunku
   — miejscami z danych dzikich Pokémonów (trawa i woda), migającymi co 25 klatek — oraz graczem nad bieżącą mapą
@@ -450,6 +452,8 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 ## Wersja ENG
 
 ### [Unreleased]
+
+### [0.22.0] - 2026-12-12
 
 #### Added
 - Stage R28: AREA in the Pokédex. AREA in the Pokédex side menu shows the region map (Kanto) with the species'

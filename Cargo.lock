@@ -2336,7 +2336,7 @@ dependencies = [
 
 [[package]]
 name = "rustred-asm"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "png",
  "proptest",
@@ -2346,7 +2346,7 @@ dependencies = [
 
 [[package]]
 name = "rustred-core"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "proptest",
  "rustred-asm",
@@ -2354,7 +2354,7 @@ dependencies = [
 
 [[package]]
 name = "rustred-golden"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "boytacean",
  "png",
@@ -2364,7 +2364,7 @@ dependencies = [
 
 [[package]]
 name = "rustred-headless"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "png",
  "rustred-asm",
@@ -2373,7 +2373,7 @@ dependencies = [
 
 [[package]]
 name = "rustred-launcher"
-version = "0.21.0"
+version = "0.22.0"
 dependencies = [
  "eframe",
  "flate2",
