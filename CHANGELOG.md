@@ -6,6 +6,8 @@
 
 ### [Unreleased]
 
+### [0.25.0] - 2026-12-15
+
 #### Dodano
 - ETAP R31: „Podgląd save'ów” (edytor zapisów, okno niemodalne — gra działa dalej). Dwa źródła: „Gra na żywo”
   (zmiany od razu w uruchomionej grze, gdy gracz stoi na mapie) i „Plik .sav…” (tylko zwykły plik 32 KiB, suma
@@ -489,6 +491,8 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 ## Wersja ENG
 
 ### [Unreleased]
+
+### [0.25.0] - 2026-12-15
 
 #### Added
 - Stage R31: “Save viewer” (save editor in a non-modal window — the game keeps running). Two sources: “Live game”

@@ -176,7 +176,7 @@ kolejności z raportu po R3 (R4–R12); właściciel nie zatwierdził jej formal
     [etapy/ETAP-R30.md](etapy/ETAP-R30.md).
 31. [x] **R31 — Edytor save'ów #19** (D95: część dawnego R31 „pełny launcher”). E1 źródła „Gra na żywo” / „Plik .sav…”,
     E2 Wczytaj do gry (walidacja), E3 Zapisz (atomowo, 0600, `CalcCheckSum`), E4 Zastosuj / Dodaj, E5 Ulecz, E6 Usuń,
-    E7 gatunki według Pokédexu, E8 pola z walidacją, E9 listy z wyszukiwarką. — commit `9e66569` + dokumentacja, raport
+    E7 gatunki według Pokédexu, E8 pola z walidacją, E9 listy z wyszukiwarką. Wydane jako v0.25.0. — commit `9e66569` + dokumentacja, raport
     [etapy/ETAP-R31.md](etapy/ETAP-R31.md).
 32. [ ] **R32 — Kolejka „Następne kroki gry”** (D95: część dawnego R31). **#11 + #17 + #20** (etapy intra, potem wszystkie
     kroki do Hall of Fame; kliknięty krok znika do „Wykonane”, „od nowa”; teleport + flagi `EVENT_*`; kroki jeszcze
