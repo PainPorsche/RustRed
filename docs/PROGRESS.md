@@ -1,6 +1,6 @@
 # RustRed — postęp i zasady pracy (przekazanie do nowej sesji)
 
-Stan na 2026-12-15 (po R33 — niewydany; wydanie v0.26.0 z R32; wcześniej v0.25.0 — R31; wcześniej v0.24.0 — R30; wcześniej v0.23.0 — R29; wcześniej v0.22.0 — R28; wcześniej v0.21.0 — R27; wcześniej v0.20.0 — R26; wcześniej v0.19.0 — R25; wcześniej v0.18.0 — R24; wcześniej v0.17.0 — R23, v0.16.0 — R22, v0.15.0 — R21, v0.14.0 — R20, v0.13.0 — R19, v0.12.0 — R18, v0.11.0 — R17, v0.10.0 — R16, v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13,
+Stan na 2026-12-15 (po R33, wydanie v0.27.0 z R33; wcześniej v0.26.0 — R32; wcześniej v0.25.0 — R31; wcześniej v0.24.0 — R30; wcześniej v0.23.0 — R29; wcześniej v0.22.0 — R28; wcześniej v0.21.0 — R27; wcześniej v0.20.0 — R26; wcześniej v0.19.0 — R25; wcześniej v0.18.0 — R24; wcześniej v0.17.0 — R23, v0.16.0 — R22, v0.15.0 — R21, v0.14.0 — R20, v0.13.0 — R19, v0.12.0 — R18, v0.11.0 — R17, v0.10.0 — R16, v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13,
 v0.6.0 — R12, v0.5.0 — R11, v0.4.x — R9, R10, procesy D71 i D72). Plan kroków ze statusami: [PLAN.md](PLAN.md).
 Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered → 394 testy, 0 nieudanych; clippy
 (z cechami i bez), rustdoc, fmt, `cargo deny`, `cargo audit`, gitleaks bez uwag.
@@ -14,7 +14,7 @@ rozdziałach (`rustred_core::walkthrough`, klucze kolejki `STORY_STEPS`), warunk
 w `walkthrough.txt`. Na polecenie właściciela (D98): każdy zapis to nowy `RustRed-NNNN.sav`, start z najnowszego,
 „Wczytaj grę” = okno wyboru zapisu. 394 testy, golden bez zmian. Zrzuty okien: `zrzuty/r33_*` (jasny/ciemny × PL/EN:
 główne, walkthrough, wczytaj) — zgodne ze stylem `docs/design/` (karty, etykietki, paleta z `motyw.rs`); znaki ▾ ▸ ✓
-rysowane wektorowo. Niewydany (następne wydanie: v0.27.0 z R33).
+rysowane wektorowo. Wydane jako v0.27.0 (przegląd: znalezisko niskie `nastepna_sciezka` > 1000 wpisów → R34).
 
 **ETAP R32 (kolejka „Następne kroki gry”) jest UKOŃCZONY** bez podziału (D96): kod `63b0e42`, raport
 [etapy/ETAP-R32.md](etapy/ETAP-R32.md); 61 kroków (intro 1–6 + fabuła do Hall of Fame, 26 działa, 35 „jeszcze nie

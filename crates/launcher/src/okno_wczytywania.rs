@@ -357,7 +357,7 @@ fn czysty(tekst: &str) -> String {
 impl WyborZapisu {
     /// Trzy zapisy i katalog, bez dostępu do dysku.
     pub fn przyklad(&mut self) {
-        let katalog = PathBuf::from("/Users/gracz/Library/Application Support/RustRed");
+        let katalog = PathBuf::from("~/Library/Application Support/RustRed");
         let godzina = std::time::Duration::from_secs(3600);
         let teraz = SystemTime::now();
         let plik = |numer: u32, temu: u32| Wpis {

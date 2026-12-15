@@ -6,6 +6,8 @@
 
 ### [Unreleased]
 
+### [0.27.0] - 2026-12-15
+
 #### Dodano
 - ETAP R33: Walkthrough (pozycja w panelu bocznym, okno niemodalne) — 40 kroków fabuły w 12 zwijanych rozdziałach
   jak w PyRed. Krok zalicza się sam, gdy gra ustawi jego flagę zdarzenia albo gracz wejdzie na mapę (miasta także
@@ -516,6 +518,8 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 ## Wersja ENG
 
 ### [Unreleased]
+
+### [0.27.0] - 2026-12-15
 
 #### Added
 - Stage R33: Walkthrough (sidebar item, non-modal window) — 40 story steps in 12 collapsible chapters as in PyRed. A
