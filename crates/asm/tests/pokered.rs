@@ -981,3 +981,21 @@ fn trenerzy_map_z_pokered() {
             .is_none()
     );
 }
+
+/// ETAP R32: wszystkie kroki kolejki „Następne kroki gry” rozwiązują się z pokered (flagi, obiekty, przedmioty,
+/// mapy, pola i warpy), z numerami znanymi z asm.
+#[test]
+fn kolejka_krokow_z_pokered() {
+    let Some(dir) = pokered() else { return };
+    let data = load_game_data(&dir).unwrap();
+    assert_eq!(data.story.len(), 61);
+    let krok = |klucz: &str| data.story.iter().find(|s| s.key == klucz).unwrap();
+    assert_eq!(krok("pokedex").events[0], hw::EVENT_GOT_POKEDEX);
+    assert_eq!(krok("starter").events, vec![hw::EVENT_GOT_STARTER]);
+    assert_eq!(krok("starter").hide, vec![0x2B, 0x2C]); // TOGGLE_STARTER_BALL_1/2
+    assert_eq!(krok("starter").starters, Some((0xB0, 0xB1))); // CHARMANDER, SQUIRTLE
+    assert_eq!(krok("paczka").give, vec![0x46]); // OAKS_PARCEL
+    assert_eq!(krok("giovanni").badge, Some(7));
+    let dzialajace = data.story.iter().filter(|s| s.works).count();
+    assert_eq!(dzialajace, 26);
+}

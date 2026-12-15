@@ -52,6 +52,8 @@ pub struct GameData {
     pub battle: BattleData,
     /// Mapa regionu: grafika, RLE i położenie map (ETAP R28).
     pub town_map: TownMapData,
+    /// Kolejka „Następne kroki gry” (ETAP R32) po sprawdzeniu z danymi pokered.
+    pub story: Vec<crate::story::StoryStep>,
 }
 
 /// Wpis mapy regionu: położenie (`dn y, x` — starszy półbajt y, młodszy x) i nazwa z `data/maps/names.asm`.
@@ -811,7 +813,7 @@ impl GameData {
 }
 
 /// Mapa z pokered: wymiary, tileset, blok obramowania i numery bloków (`maps/<Mapa>.blk`).
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct MapData {
     /// Etykieta mapy, np. `PalletTown`.
     pub label: String,

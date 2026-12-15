@@ -73,6 +73,15 @@ pub async fn soft_reset_loop(gb: &mut Gb, mut result: GameResult) -> GameResult 
 /// # Errors
 /// [`crate::exec::Interrupt::SoftReset`] (A+B+START+SELECT w trakcie intro, tytułu albo menu).
 pub async fn init(gb: &mut Gb) -> GameResult {
+    init_until_intro(gb).await;
+    play_intro(gb).await?;
+    init_after_intro(gb);
+    prepare_title_screen(gb).await
+}
+
+/// `Init` do `PlayIntro`: czyszczenie pamięci, `LoadSGB` i ustawienia ekranu (wspólne z etapami intro kolejki
+/// kroków gry, ETAP R32).
+pub(crate) async fn init_until_intro(gb: &mut Gb) {
     gb.io = Io {
         lcdc: LCDC_ON,
         ..Io::default()
@@ -101,13 +110,15 @@ pub async fn init(gb: &mut Gb) -> GameResult {
     load_sgb(gb).await;
     gb.hram.auto_bg_transfer_dest = crate::mem::V_BG_MAP0 + 0x400; // HIGH(vBGMap1)
     gb.wram.update_sprites_enabled = 0xFF;
-    play_intro(gb).await?;
+}
+
+/// `Init` po `PlayIntro`, przed `jp PrepareTitleScreen`.
+pub(crate) fn init_after_intro(gb: &mut Gb) {
     disable_lcd(gb);
     clear_vram(gb);
     gb_pal_normal(gb);
     clear_sprites(gb);
     gb.io.lcdc = LCDC_DEFAULT;
-    prepare_title_screen(gb).await
 }
 
 /// Zeruje całą pamięć obrazu ($8000–$9FFF).

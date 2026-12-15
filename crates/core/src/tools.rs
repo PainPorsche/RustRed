@@ -297,7 +297,8 @@ pub fn next_grass(gb: &mut Gb) {
 
 /// Czy pole (`x`, `y`) mapy `map` jest przejezdne: lewy dolny kafelek pola 2×2 na liście kolizji tilesetu (jak
 /// `CheckTilePassable` dla kafelka (8, 9)).
-fn passable(data: &GameData, map: &MapData, x: u8, y: u8) -> bool {
+#[must_use]
+pub fn passable(data: &GameData, map: &MapData, x: u8, y: u8) -> bool {
     if x >= map.width.saturating_mul(2) || y >= map.height.saturating_mul(2) {
         return false;
     }

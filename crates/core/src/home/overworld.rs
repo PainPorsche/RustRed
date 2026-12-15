@@ -337,6 +337,12 @@ async fn overworld_iteration(gb: &mut Gb, lag: &mut bool) -> GameResult<Next> {
                         }
                         gb.port.editor_snapshot(crate::tools::editor_snapshot(gb));
                     }
+                    Some(crate::port::HostRequest::StoryStep(n)) => {
+                        // Kolejka kroków gry (ETAP R32): po teleporcie wejście na mapę jak po warpie.
+                        if crate::story::story_step(gb, usize::from(n)) {
+                            return Ok(Next::EnterMap);
+                        }
+                    }
                     None => {}
                 }
             }

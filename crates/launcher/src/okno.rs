@@ -15,9 +15,11 @@ use rustred_core::render::{Frame, SCREEN_HEIGHT_PX, SCREEN_WIDTH_PX};
 use rustred_core::tools::Location;
 
 use crate::gra::{Gra, StanMapy};
-use crate::kontrolki::{self, akapit, etykietka, karta, naglowek_sekcji, odstep, przeplyw, wysokosc_wiersza};
+use crate::kontrolki::{
+    self, akapit, etykietka, karta, naglowek_sekcji, odstep, przeplyw, przeplyw_z_wierszem, wysokosc_wiersza,
+};
 use crate::motyw::{
-    self, BIALY, BOK_PANELU, BRZEG, CZARNY, Czcionka, DOL, GORA, KARTA_KONSOLI, KARTA_LOKACJI,
+    self, BIALY, BOK_PANELU, BRZEG, CZARNY, Czcionka, DOL, GORA, KARTA_KONSOLI, KARTA_KROKOW, KARTA_LOKACJI,
     MARGINES_CIENIA, ODSTEP_KARTY, ODSTEP_KARTY_USTAWIEN, ODSTEP_PODPOWIEDZI, ODSTEP_PODTYTULU,
     ODSTEP_SEKCJI, OKNO, OKNO_O_PROJEKCIE, OKNO_USTAWIEN, OKNO_ZAPAS, POZYCJA_DOLNA, POZYCJA_MENU,
     PRZELACZNIK_JEZYKA, PRZYCISK_MOTYWU, Paleta, RAMKA_EKRANU, SZEROKOSC_PANELU, WCIECIE_ETYKIETY,
@@ -98,6 +100,10 @@ pub struct Okno {
     plik_ustawien: Option<std::path::PathBuf>,
     /// Ostatnio zapisane (albo wczytane) ustawienia — zapis tylko po zmianie.
     zapisane: Ustawienia,
+    /// Kolejka „Następne kroki gry” (ETAP R32): które kroki są „Wykonane”.
+    kolejka: crate::kroki::Kolejka,
+    /// Plik stanu kolejki (`kroki.txt`); `None` — stan tylko do zamknięcia okna (brak katalogu danych, zrzuty).
+    plik_krokow: Option<std::path::PathBuf>,
     /// Plan zrzutu ekranu (tylko build deweloperski z funkcją `zrzuty`).
     #[cfg(feature = "zrzuty")]
     zrzut: Option<crate::zrzuty::Plan>,
@@ -109,6 +115,12 @@ impl Okno {
         motyw::ustaw_czcionki(&cc.egui_ctx);
         let plik_ustawien = crate::ustawienia::sciezka_ustawien();
         let (ustawienia, komunikat) = wczytaj_ustawienia(plik_ustawien.as_deref());
+        let plik_krokow = crate::kroki::sciezka_krokow();
+        let (kolejka, blad_krokow) = match plik_krokow.as_deref().map(crate::kroki::wczytaj) {
+            Some(Ok(kolejka)) => (kolejka, None),
+            Some(Err(blad)) => (crate::kroki::Kolejka::default(), Some(blad)),
+            None => (crate::kroki::Kolejka::default(), None),
+        };
         #[cfg_attr(not(feature = "zrzuty"), allow(unused_mut))] // zmieniane tylko w trybie zrzutów
         let mut okno = Self {
             gra: None,
@@ -143,6 +155,8 @@ impl Okno {
             klatki_okna: 0,
             plik_ustawien,
             zapisane: ustawienia,
+            kolejka,
+            plik_krokow,
             #[cfg(feature = "zrzuty")]
             zrzut: None,
         };
@@ -153,12 +167,18 @@ impl Okno {
                 Komunikat::Blad(blad) => format!("{}{blad}", t.ustawienia_blad),
             });
         }
+        if let Some(blad) = blad_krokow {
+            let linia = format!("{}{blad}", okno.t().kroki.blad_pliku);
+            okno.konsola.push(linia);
+        }
         #[cfg(feature = "zrzuty")]
         {
             if let Some(plan) = crate::zrzuty::Plan::z_srodowiska() {
                 // Zrzuty porównywane ze wzorcami: zawsze ustawienia domyślne, bez odczytu i zapisu pliku ustawień.
                 okno.zastosuj(Ustawienia::default());
                 okno.plik_ustawien = None;
+                okno.plik_krokow = None;
+                okno.kolejka = crate::kroki::Kolejka::default();
                 okno.konsola.clear();
                 okno.ciemny = plan.ciemny;
                 okno.jezyk = if plan.pl { Jezyk::Pl } else { Jezyk::En };
@@ -307,6 +327,31 @@ impl Okno {
         self.gra = Some(Gra::uruchom(self.predkosc, self.porsche, move || {
             ctx.request_repaint();
         }));
+    }
+
+    /// Krok `n` kolejki „Następne kroki gry” (ETAP R32): gra (uruchomiona, gdy nie działa) dostaje prośbę o krok;
+    /// `do_wykonanych` — krok od razu przechodzi do „Wykonane” i stan trafia do `kroki.txt`.
+    fn wykonaj_krok(&mut self, ctx: &egui::Context, n: usize, do_wykonanych: bool) {
+        self.odpal(ctx);
+        if let Some(gra) = &self.gra
+            && let Ok(mut krok) = gra.wspolne.krok.lock()
+        {
+            *krok = Some(n);
+        }
+        if do_wykonanych && self.kolejka.wykonaj(n) {
+            self.zapisz_kolejke();
+        }
+    }
+
+    /// Zapisuje stan kolejki kroków (zapis atomowy); błąd trafia do konsoli.
+    fn zapisz_kolejke(&mut self) {
+        let Some(sciezka) = &self.plik_krokow else {
+            return;
+        };
+        if let Err(blad) = crate::kroki::zapisz(sciezka, &self.kolejka) {
+            let linia = format!("{}{blad}", self.t().kroki.blad_pliku);
+            self.loguj(linia);
+        }
     }
 
     /// Czy gra stoi, bo nie ma danych pokered.
@@ -720,6 +765,12 @@ impl Okno {
         });
 
         odstep(ui, ODSTEP_SEKCJI);
+        naglowek_sekcji(ui, p, t.kroki.naglowek, None);
+        odstep(ui, ODSTEP_PODPOWIEDZI);
+        akapit(ui, t.kroki.opis, Czcionka::Opis, p.tekst_drugi);
+        karta(ui, p, KARTA_KROKOW.0, None, |ui| self.karta_krokow(ui, p));
+
+        odstep(ui, ODSTEP_SEKCJI);
         let lokacje = self.gra.as_ref().map_or_else(Vec::new, |g| {
             g.wspolne
                 .lokacje
@@ -881,6 +932,7 @@ impl Okno {
         }
         let mut otworz_ustawienia = false;
         let mut otworz_edytor = false;
+        let mut interakcja = false;
         let mut pobierz = false;
         let pokaz_pobierz = self.brak_danych()
             && self
@@ -906,13 +958,20 @@ impl Okno {
                 for (napis, prosba) in [
                     (t.dzika_walka, HostRequest::WildBattle),
                     (t.nastepny_dziki, HostRequest::NextGrass),
-                    (t.nastepny_przeciwnik, HostRequest::NextTrainer),
                 ] {
                     if kontrolki::etykietka(ui, p, napis, Czcionka::Tekst, false).clicked()
                         && let Ok(mut p) = w.prosba.lock()
                     {
                         *p = Some(prosba);
                     }
+                }
+                // #17 Następna interakcja (ETAP R32): pierwszy krok kolejki „Następne kroki gry”.
+                interakcja = kontrolki::etykietka(ui, p, t.kroki.nastepna_interakcja, Czcionka::Tekst, false)
+                    .clicked();
+                if kontrolki::etykietka(ui, p, t.nastepny_przeciwnik, Czcionka::Tekst, false).clicked()
+                    && let Ok(mut p) = w.prosba.lock()
+                {
+                    *p = Some(HostRequest::NextTrainer);
                 }
             }
             // #19 Podgląd save'ów (ETAP R31): także bez gry — źródło „Plik .sav…”.
@@ -932,6 +991,15 @@ impl Okno {
         }
         if otworz_edytor {
             self.edytor.otworz(self.gra.as_ref());
+        }
+        if interakcja {
+            match self.kolejka.pierwszy() {
+                Some(n) => {
+                    let ctx = ui.ctx().clone();
+                    self.wykonaj_krok(&ctx, n, true);
+                }
+                None => self.loguj(t.kroki.koniec.to_owned()),
+            }
         }
         if pobierz {
             let ctx = ui.ctx().clone();
@@ -989,6 +1057,53 @@ impl Okno {
                 }
                 odstep(ui, 8.0);
             });
+    }
+
+    /// Kolejka „Następne kroki gry” (#11 + #20, ETAP R32) jak karta teleportów PyRed (`wypelnij_teleporty`): następne
+    /// kroki (pierwszy aktywny), pod nimi „Wykonane:” z ostatnimi krokami i „od nowa”.
+    fn karta_krokow(&mut self, ui: &mut Ui, p: &Paleta) {
+        let t = self.t();
+        let mut klik: Option<(usize, bool)> = None;
+        let mut od_nowa = false;
+        let nastepne = self.kolejka.nastepne(crate::kroki::NASTEPNE);
+        przeplyw(ui, |ui| {
+            if nastepne.is_empty() {
+                akapit(ui, t.kroki.koniec, Czcionka::Opis, p.tekst_drugi);
+            }
+            for (i, &n) in nastepne.iter().enumerate() {
+                let nazwa = t.kroki.nazwy.get(n).copied().unwrap_or("?");
+                let dziala = rustred_core::story::STORY_STEPS.get(n).is_some_and(|s| s.works);
+                let napis = if dziala {
+                    format!("{}. {nazwa}", n + 1)
+                } else {
+                    format!("{}. {nazwa} ({})", n + 1, t.kroki.nie_dziala)
+                };
+                if kontrolki::etykietka(ui, p, &napis, Czcionka::Tekst, i == 0).clicked() {
+                    klik = Some((n, true));
+                }
+            }
+        });
+        if self.kolejka.ma_wykonane() {
+            odstep(ui, KARTA_KROKOW.1);
+            przeplyw_z_wierszem(ui, KARTA_KROKOW.2, |ui| {
+                akapit_w_rzedzie(ui, t.kroki.wykonane, p);
+                for &n in self.kolejka.ostatnie_wykonane(crate::kroki::OSTATNIE_WYKONANE) {
+                    let nazwa = t.kroki.nazwy.get(n).copied().unwrap_or("?");
+                    if kontrolki::etykietka(ui, p, nazwa, Czcionka::Maly, false).clicked() {
+                        klik = Some((n, false));
+                    }
+                }
+                od_nowa = kontrolki::etykietka(ui, p, t.kroki.od_nowa, Czcionka::Maly, false).clicked();
+            });
+        }
+        if let Some((n, do_wykonanych)) = klik {
+            let ctx = ui.ctx().clone();
+            self.wykonaj_krok(&ctx, n, do_wykonanych);
+        }
+        if od_nowa {
+            self.kolejka.od_nowa();
+            self.zapisz_kolejke();
+        }
     }
 
     /// LOKACJE (#21): wyszukiwarka i lista z grupami jak w PyRed (`utworz_liste_lokacji`, `wypelnij_lokacje`).
@@ -1577,6 +1692,15 @@ struct WierszLokacji<'a> {
     lokacja: &'a Location,
     /// Czy pasuje do wyszukiwania (nagłówki grup mogą być widoczne bez dopasowania).
     pasuje: bool,
+}
+
+/// Krótki opis w rzędzie etykietek (PyRed `etykieta(…, "opis", tekst_drugi)` w `Przeplyw`).
+fn akapit_w_rzedzie(ui: &mut Ui, tekst: &str, p: &Paleta) {
+    ui.label(
+        egui::RichText::new(tekst)
+            .font(Czcionka::Opis.id())
+            .color(p.tekst_drugi),
+    );
 }
 
 /// Wiersze do pokazania: pasujące miejsca razem z nagłówkiem ich mapy zewnętrznej (PyRed `wypelnij_lokacje`).

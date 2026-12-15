@@ -43,6 +43,7 @@ pub fn load_game_data(dir: &PokeredDir) -> AsmResult<GameData> {
     let (text, toggleable) = load_text_data(dir, &consts, &mut maps)?;
     let mut sprites = crate::sprites::load_sprite_data(dir, &consts)?;
     sprites.toggleable = toggleable;
+    let story = crate::story::resolve_story(&consts, &maps)?;
     Ok(GameData {
         fade_palettes: read_fade_palettes(&fade).map_err(|e| e.in_file("home/fade.asm"))?,
         normal_palette: read_normal_palette(&palettes).map_err(|e| e.in_file("home/palettes.asm"))?,
@@ -56,6 +57,7 @@ pub fn load_game_data(dir: &PokeredDir) -> AsmResult<GameData> {
         pokemon: crate::pokemon::load_pokemon_data(dir, &consts)?,
         battle: crate::battle::load_battle_data(dir, &consts)?,
         town_map: crate::town_map::load_town_map_data(dir, &consts)?,
+        story,
     })
 }
 

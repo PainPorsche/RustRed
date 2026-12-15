@@ -74,6 +74,12 @@ pub async fn load_copyright_and_text_box_tiles(gb: &mut Gb) -> GameResult {
 /// # Errors
 /// [`crate::exec::Interrupt::SoftReset`].
 pub async fn prepare_title_screen(gb: &mut Gb) -> GameResult {
+    prepare_title_screen_names(gb);
+    title_screen_and_main_menu(gb, false).await
+}
+
+/// `PrepareTitleScreen` do `DisplayTitleScreen`: imiona debugowe i zerowanie flag.
+pub(crate) fn prepare_title_screen_names(gb: &mut Gb) {
     let debug = gb.data.text.encode("NINTEN@SONY@").unwrap_or_default();
     for (slot, byte) in gb
         .wram
@@ -97,8 +103,15 @@ pub async fn prepare_title_screen(gb: &mut Gb) -> GameResult {
     gb.wram.status_flags6 = 0;
     gb.wram.status_flags7 = 0;
     gb.wram.elite4_flags = 0;
+}
+
+/// `DisplayTitleScreen` i `MainMenu` w pętli (B w menu wraca do tytułu); `from_menu` = pierwszy obrót od razu od
+/// menu głównego (etap „Menu” kolejki kroków gry, ETAP R32).
+pub(crate) async fn title_screen_and_main_menu(gb: &mut Gb, mut from_menu: bool) -> GameResult {
     loop {
-        display_title_screen(gb).await?;
+        if !std::mem::take(&mut from_menu) {
+            display_title_screen(gb).await?;
+        }
         match main_menu(gb).await? {
             MainMenuChoice::NewGame => return start_new_game(gb).await,
             MainMenuChoice::Continue => return continue_game(gb).await,

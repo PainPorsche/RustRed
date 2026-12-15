@@ -28,4 +28,5 @@ pub mod port;
 pub mod ram;
 pub mod render;
 pub mod scripts;
+pub mod story;
 pub mod tools;

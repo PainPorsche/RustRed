@@ -181,6 +181,11 @@ pub const ODSTEP_KARTY: f32 = 16.0;
 pub const CIEN_KARTY: (f32, f32) = (8.0, 3.0);
 /// Karta konsoli: wcięcie i wysokość płótna (`odstep=6, wysokosc=200`).
 pub const KARTA_KONSOLI: (f32, f32) = (6.0, 200.0);
+/// Karta kolejki „Następne kroki gry” (PyRed karta teleportów `odstep=12`), odstęp listy „Wykonane” nad nią
+/// (`pady=(8, 0)`) i wysokość jej wiersza (`wysokosc_wiersza=30`).
+pub const KARTA_KROKOW: (f32, f32, f32) = (12.0, 8.0, 30.0);
+/// Wysokość wiersza przepływu etykietek (`class Przeplyw`, `wysokosc_wiersza=34`).
+pub const WIERSZ_PRZEPLYWU: f32 = 34.0;
 /// Karta lokacji: wcięcie i wysokość płótna (`odstep=10, wysokosc=440`).
 pub const KARTA_LOKACJI: (f32, f32) = (10.0, 440.0);
 /// Karta Ustawień: wcięcie (`odstep=14`).

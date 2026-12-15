@@ -22,6 +22,7 @@ use crate::home::tilemap::fill_memory;
 use crate::home::vblank::{delay_frame, vblank_interrupt};
 use crate::hw::{BIT_DEBUG_MODE, ch};
 use crate::mem::{Gb, V_CHARS2};
+use crate::story::IntroStage;
 
 /// `wPlayerName` — początek obszaru zerowanego przez `PrepareOakSpeech` (do `wBoxDataEnd`).
 const W_PLAYER_NAME: u16 = 0xD158;
@@ -144,6 +145,18 @@ pub async fn prepare_oak_speech(gb: &mut Gb) {
 /// # Errors
 /// [`crate::exec::Interrupt::SoftReset`].
 pub async fn oak_speech(gb: &mut Gb) -> GameResult {
+    oak_speech_from(gb, IntroStage::Oak).await
+}
+
+/// [`oak_speech`] od etapu `from` (kolejka kroków gry, ETAP R32): [`IntroStage::PlayerName`] — od obrazka gracza
+/// i wyboru jego imienia, [`IntroStage::RivalName`] — od obrazka rywala; inne etapy — od początku.
+///
+/// # Uproszczenia
+/// Narzędzie hosta: pominięte części przemowy nie zmieniają stanu gry (tylko ekran i tekst).
+///
+/// # Errors
+/// [`crate::exec::Interrupt::SoftReset`].
+pub async fn oak_speech_from(gb: &mut Gb, from: IntroStage) -> GameResult {
     clear_screen(gb).await;
     load_text_box_tile_patterns(gb).await;
     prepare_oak_speech(gb).await;
@@ -158,26 +171,30 @@ pub async fn oak_speech(gb: &mut Gb) -> GameResult {
     prepare_for_special_warp(gb).await;
     gb.hram.tile_animations = 0;
     if gb.wram.status_flags6 & (1 << BIT_DEBUG_MODE) == 0 {
-        intro_display_pic_centered_or_upper_right(gb, "ProfOakPic", false).await;
-        fade_in_intro_pic(gb).await;
-        print_text(gb, far_text(gb, &["_OakSpeechText1"])).await?;
-        gb_fade_out_to_white(gb).await;
-        clear_screen(gb).await;
-        let nidorino = gb.data.oak_speech.nidorino;
-        gb.wram.cur_species = nidorino;
-        gb.wram.cur_party_species = nidorino;
-        load_flipped_front_sprite_by_mon_index(gb, coord(6, 4)).await;
-        move_pic_left(gb).await;
-        let text2 = far_text(gb, &["_OakSpeechText2A", "$14", "_OakSpeechText2B"]);
-        print_text(gb, text2).await?;
-        gb_fade_out_to_white(gb).await;
-        clear_screen(gb).await;
-        intro_display_pic_centered_or_upper_right(gb, "RedPicFront", false).await;
-        move_pic_left(gb).await;
-        print_text(gb, far_text(gb, &["_IntroducePlayerText"])).await?;
-        choose_player_name(gb).await?;
-        gb_fade_out_to_white(gb).await;
-        clear_screen(gb).await;
+        if from != IntroStage::PlayerName && from != IntroStage::RivalName {
+            intro_display_pic_centered_or_upper_right(gb, "ProfOakPic", false).await;
+            fade_in_intro_pic(gb).await;
+            print_text(gb, far_text(gb, &["_OakSpeechText1"])).await?;
+            gb_fade_out_to_white(gb).await;
+            clear_screen(gb).await;
+            let nidorino = gb.data.oak_speech.nidorino;
+            gb.wram.cur_species = nidorino;
+            gb.wram.cur_party_species = nidorino;
+            load_flipped_front_sprite_by_mon_index(gb, coord(6, 4)).await;
+            move_pic_left(gb).await;
+            let text2 = far_text(gb, &["_OakSpeechText2A", "$14", "_OakSpeechText2B"]);
+            print_text(gb, text2).await?;
+            gb_fade_out_to_white(gb).await;
+            clear_screen(gb).await;
+        }
+        if from != IntroStage::RivalName {
+            intro_display_pic_centered_or_upper_right(gb, "RedPicFront", false).await;
+            move_pic_left(gb).await;
+            print_text(gb, far_text(gb, &["_IntroducePlayerText"])).await?;
+            choose_player_name(gb).await?;
+            gb_fade_out_to_white(gb).await;
+            clear_screen(gb).await;
+        }
         intro_display_pic_centered_or_upper_right(gb, "Rival1Pic", false).await;
         fade_in_intro_pic(gb).await;
         print_text(gb, far_text(gb, &["_IntroduceRivalText"])).await?;

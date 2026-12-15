@@ -144,7 +144,35 @@ pub struct Teksty {
     pub ok: &'static str,
     /// Edytor save'ów #19 (ETAP R31).
     pub edytor: TekstyEdytora,
+    /// Kolejka „Następne kroki gry” (ETAP R32).
+    pub kroki: TekstyKrokow,
 }
+
+/// Napisy kolejki „Następne kroki gry” (#11 + #17 + #20, ETAP R32; nazwy jak w PyRed `app.py` „TELEPORTY”).
+#[derive(Debug)]
+pub struct TekstyKrokow {
+    /// Nagłówek sekcji.
+    pub naglowek: &'static str,
+    /// Podpowiedź pod nagłówkiem.
+    pub opis: &'static str,
+    /// Etykieta listy wykonanych kroków.
+    pub wykonane: &'static str,
+    /// Wyczyszczenie listy wykonanych.
+    pub od_nowa: &'static str,
+    /// Dopisek przy kroku, którego logiki gra jeszcze nie ma.
+    pub nie_dziala: &'static str,
+    /// #17 „Następna interakcja” (pierwszy krok kolejki).
+    pub nastepna_interakcja: &'static str,
+    /// Wszystkie kroki wykonane.
+    pub koniec: &'static str,
+    /// Konsola: błąd odczytu albo zapisu `kroki.txt` (po napisie opis).
+    pub blad_pliku: &'static str,
+    /// Nazwy kroków w kolejności `rustred_core::story::STORY_STEPS`.
+    pub nazwy: [&'static str; LICZBA_KROKOW],
+}
+
+/// Liczba kroków kolejki (`rustred_core::story::STORY_STEPS`; zgodność sprawdza test).
+pub const LICZBA_KROKOW: usize = 61;
 
 /// Napisy edytora save'ów #19 (ETAP R31; nazwy jak w PyRed `save_editor.py`).
 #[derive(Debug)]
@@ -367,6 +395,79 @@ const PL: Teksty = Teksty {
         blad_ruch: "wybierz co najmniej jeden ruch z listy",
         blad_slot: "drużyna pełna albo pusty slot",
     },
+    kroki: TekstyKrokow {
+        naglowek: "NASTĘPNE KROKI GRY",
+        opis: "Kliknij — teleport na miejsce kroku z flagami wcześniejszych; krok przechodzi do „Wykonane”, pojawia się następny",
+        wykonane: "Wykonane:",
+        od_nowa: "od nowa",
+        nie_dziala: "jeszcze nie działa",
+        nastepna_interakcja: "Następna interakcja",
+        koniec: "Wszystkie kroki wykonane — „od nowa” zaczyna listę od początku.",
+        blad_pliku: "[KROKI] Błąd pliku kroki.txt: ",
+        nazwy: [
+            "Tytuł",
+            "Menu",
+            "Oak",
+            "Imię",
+            "Rywal",
+            "Pokój Reda",
+            "Wyjdź z domu",
+            "Oak zatrzymuje cię w trawie",
+            "Wybierz startera",
+            "Walka z rywalem w laboratorium",
+            "Route 1 do Viridian City",
+            "Paczka w Viridian Mart",
+            "Paczka dla Oaka",
+            "Pokédex",
+            "Mapa od Daisy",
+            "Rywal na Route 22",
+            "Viridian Forest",
+            "Pewter City",
+            "Brock — Boulder Badge",
+            "Mt. Moon",
+            "Skamielina w Mt. Moon",
+            "Cerulean City",
+            "Rywal w Cerulean City",
+            "Misty — Cascade Badge",
+            "Nugget Bridge",
+            "Bill — S.S. Ticket",
+            "Złodziej Rocket w Cerulean",
+            "Vermilion City",
+            "S.S. Anne — HM01 Cut",
+            "Lt. Surge — Thunder Badge",
+            "Rock Tunnel",
+            "Lavender Town",
+            "Celadon City",
+            "Erika — Rainbow Badge",
+            "Rocket Hideout — Silph Scope",
+            "Rywal w Pokémon Tower",
+            "Duch Marowak",
+            "Mr. Fuji",
+            "Poké Flute",
+            "Snorlax",
+            "Fuchsia City",
+            "Koga — Soul Badge",
+            "Safari Zone — HM03 Surf",
+            "Złote zęby — HM04 Strength",
+            "Napój dla strażników Saffron",
+            "Rywal w Silph Co.",
+            "Giovanni w Silph Co.",
+            "Sabrina — Marsh Badge",
+            "Cinnabar Island",
+            "Pokémon Mansion — Secret Key",
+            "Blaine — Volcano Badge",
+            "Giovanni — Earth Badge",
+            "Rywal na Route 22 (drugi raz)",
+            "Route 23 i Victory Road",
+            "Indigo Plateau",
+            "Lorelei",
+            "Bruno",
+            "Agatha",
+            "Lance",
+            "Mistrz — rywal",
+            "Hall of Fame",
+        ],
+    },
 };
 
 /// Napisy angielskie.
@@ -491,6 +592,79 @@ const EN: Teksty = Teksty {
         blad_ruch: "choose at least one move from the list",
         blad_slot: "party full or empty slot",
     },
+    kroki: TekstyKrokow {
+        naglowek: "NEXT GAME STEPS",
+        opis: "Click — teleport to the step with the flags of earlier steps; it moves to “Done” and the next one appears",
+        wykonane: "Done:",
+        od_nowa: "reset",
+        nie_dziala: "not working yet",
+        nastepna_interakcja: "Next interaction",
+        koniec: "All steps done — “reset” starts the list again.",
+        blad_pliku: "[STEPS] kroki.txt file error: ",
+        nazwy: [
+            "Title",
+            "Menu",
+            "Oak",
+            "Name",
+            "Rival",
+            "Red's room",
+            "Leave the house",
+            "Oak stops you in the grass",
+            "Choose a starter",
+            "Rival battle in the lab",
+            "Route 1 to Viridian City",
+            "Parcel at Viridian Mart",
+            "Parcel for Oak",
+            "Pokédex",
+            "Town Map from Daisy",
+            "Rival on Route 22",
+            "Viridian Forest",
+            "Pewter City",
+            "Brock — Boulder Badge",
+            "Mt. Moon",
+            "Fossil in Mt. Moon",
+            "Cerulean City",
+            "Rival in Cerulean City",
+            "Misty — Cascade Badge",
+            "Nugget Bridge",
+            "Bill — S.S. Ticket",
+            "Rocket thief in Cerulean",
+            "Vermilion City",
+            "S.S. Anne — HM01 Cut",
+            "Lt. Surge — Thunder Badge",
+            "Rock Tunnel",
+            "Lavender Town",
+            "Celadon City",
+            "Erika — Rainbow Badge",
+            "Rocket Hideout — Silph Scope",
+            "Rival in Pokémon Tower",
+            "Marowak ghost",
+            "Mr. Fuji",
+            "Poké Flute",
+            "Snorlax",
+            "Fuchsia City",
+            "Koga — Soul Badge",
+            "Safari Zone — HM03 Surf",
+            "Gold teeth — HM04 Strength",
+            "Drink for the Saffron guards",
+            "Rival in Silph Co.",
+            "Giovanni in Silph Co.",
+            "Sabrina — Marsh Badge",
+            "Cinnabar Island",
+            "Pokémon Mansion — Secret Key",
+            "Blaine — Volcano Badge",
+            "Giovanni — Earth Badge",
+            "Rival on Route 22 (second)",
+            "Route 23 and Victory Road",
+            "Indigo Plateau",
+            "Lorelei",
+            "Bruno",
+            "Agatha",
+            "Lance",
+            "Champion — rival",
+            "Hall of Fame",
+        ],
+    },
 };
 
 impl Jezyk {
@@ -533,5 +707,20 @@ mod tests {
         assert_eq!(Jezyk::Pl.miejsca(22), "22 miejsca");
         assert_eq!(Jezyk::En.miejsca(1), "1 place");
         assert_eq!(Jezyk::En.miejsca(5), "5 places");
+    }
+
+    #[test]
+    fn nazwa_dla_kazdego_kroku_kolejki() {
+        assert_eq!(LICZBA_KROKOW, rustred_core::story::STORY_STEPS.len());
+        for jezyk in [Jezyk::Pl, Jezyk::En] {
+            assert!(
+                jezyk
+                    .teksty()
+                    .kroki
+                    .nazwy
+                    .iter()
+                    .all(|n| !n.is_empty() && !n.chars().any(char::is_control))
+            );
+        }
     }
 }

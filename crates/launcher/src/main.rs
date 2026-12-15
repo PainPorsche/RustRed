@@ -13,6 +13,7 @@
 mod edytor_zapisu;
 mod gra;
 mod kontrolki;
+mod kroki;
 mod logo;
 mod motyw;
 mod okno;

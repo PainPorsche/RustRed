@@ -19,10 +19,13 @@ use rustred_core::exec::GameResult;
 use rustred_core::exec::{Step, Task};
 use rustred_core::home::init::{init, soft_reset_loop};
 use rustred_core::home::overworld::overworld_loop;
+use rustred_core::home::overworld::run_overworld;
+use rustred_core::home::overworld_maps::Next;
 use rustred_core::mem::{DivModel, Gb};
 use rustred_core::porsche::{POMIJANIE, Przyspieszacz};
 use rustred_core::port::{HostPort, HostRequest, MapStatus, Porsche};
 use rustred_core::render::Frame;
+use rustred_core::story::{IntroStage, StepTarget, start_at_intro_stage, story_step};
 use rustred_core::tools::{
     Location, init_new_game, locations, outdoor_start, place_player, place_player_on_warp,
 };
@@ -79,6 +82,8 @@ pub struct Wspolne {
     pub edytor: Mutex<Option<ProsbaEdytora>>,
     /// Migawka działającej gry dla edytora save'ów (obraz SRAM 32 KiB), jeszcze nieodebrana przez okno.
     pub migawka: Mutex<Option<Vec<u8>>>,
+    /// Kolejka „Następne kroki gry” (ETAP R32): prośba o krok o tym numerze (`GameData::story`).
+    pub krok: Mutex<Option<usize>>,
 }
 
 /// Prośba edytora save'ów #19 (ETAP R31); obraz SRAM sprawdza okno przed wysłaniem, gra sprawdza go jeszcze raz.
@@ -233,6 +238,19 @@ fn watek_gry(wspolne: &Wspolne, odswiez: &dyn Fn()) {
                     start = nowy;
                 }
             }
+            Koniec::Krok(n) => {
+                if let Some(krok) = dane.story.get(n) {
+                    start = match krok.target {
+                        StepTarget::Intro(etap) => Start::Etap(etap),
+                        _ => Start::Krok(n),
+                    };
+                    wspolne.loguj(&format!(
+                        "[KROK] {}. {} — gra od nowa od tego kroku",
+                        n + 1,
+                        krok.key
+                    ));
+                }
+            }
             Koniec::Stop => break,
         }
     }
@@ -373,6 +391,10 @@ enum Start {
     Mapa(String, u8, u8),
     /// Mapa, numer warpu wejściowego, `wLastMap`.
     Warp(String, usize, Option<u8>),
+    /// Kolejka kroków gry (ETAP R32): gra od etapu intro.
+    Etap(IntroStage),
+    /// Kolejka kroków gry: nowa gra ze „stanem po” krokach przed tym numerem, gracz na miejscu kroku.
+    Krok(usize),
 }
 
 /// Start dla LOKACJI: warp wejściowy albo (dla map zewnętrznych) punkt lądowania lotu.
@@ -392,6 +414,8 @@ enum Koniec {
     Stop,
     /// Teleport do LOKACJI.
     Teleport(usize),
+    /// Krok kolejki, którego gra nie wykona w działającej sesji (etap intro albo gra jeszcze bez mapy).
+    Krok(usize),
 }
 
 /// Gra od włączenia konsoli: intro, tytuł, menu główne, a po NEW GAME przemowa Oaka, imiona i pokój Reda — jak
@@ -405,6 +429,59 @@ async fn od_wlaczenia(gb: &mut Gb) -> GameResult {
 async fn od_mapy(gb: &mut Gb) -> GameResult {
     let wynik = overworld_loop(gb).await;
     soft_reset_loop(gb, wynik).await
+}
+
+/// Gra od etapu intro (kolejka kroków gry, ETAP R32), dalej przez soft resety.
+async fn od_etapu(gb: &mut Gb, etap: IntroStage) -> GameResult {
+    let wynik = start_at_intro_stage(gb, etap).await;
+    soft_reset_loop(gb, wynik).await
+}
+
+/// Chodzenie od wejścia na mapę (`EnterMap`: postacie i skrypt mapy) po kroku kolejki, dalej przez soft resety.
+async fn od_wejscia(gb: &mut Gb) -> GameResult {
+    let wynik = run_overworld(gb, Next::EnterMap).await;
+    soft_reset_loop(gb, wynik).await
+}
+
+/// Prośba z kolejki kroków gry (ETAP R32): krok fabuły w działającej grze wykonuje gra, gdy gracz stoi na mapie
+/// (drużyna i torba zostają); etap intro albo gra bez mapy — numer kroku do startu sesji od nowa.
+fn prosba_kroku(wspolne: &Wspolne, port: &HostPort, dane: &GameData, w_grze: bool) -> Option<usize> {
+    let n = wspolne.krok.lock().ok().and_then(|mut k| k.take())?;
+    let intro = dane
+        .story
+        .get(n)
+        .is_none_or(|k| matches!(k.target, StepTarget::Intro(_)));
+    match u8::try_from(n) {
+        Ok(numer) if !intro && (w_grze || port.map_status().in_game) => {
+            port.request(HostRequest::StoryStep(numer));
+            None
+        }
+        _ => Some(n),
+    }
+}
+
+/// Stan gry przed pierwszą klatką sesji: nowa gra i gracz na mapie (LOKACJE, krok kolejki); od włączenia konsoli
+/// i od etapu intro — bez zmian.
+fn przygotuj_start(gb: &mut Gb, start: &Start) -> Result<(), rustred_core::tools::PlaceError> {
+    match start {
+        Start::Wlaczenie | Start::Etap(_) => Ok(()),
+        Start::Krok(n) => {
+            init_new_game(gb);
+            if story_step(gb, *n) {
+                Ok(())
+            } else {
+                Err(rustred_core::tools::PlaceError::OutsideMap)
+            }
+        }
+        Start::Mapa(mapa, x, y) => {
+            init_new_game(gb);
+            place_player(gb, mapa, *x, *y)
+        }
+        Start::Warp(mapa, warp, last) => {
+            init_new_game(gb);
+            place_player_on_warp(gb, mapa, *warp, *last)
+        }
+    }
 }
 
 /// Jedna sesja klatka po klatce w tempie Game Boya — od włączenia konsoli albo od miejsca na mapie (LOKACJE) — do
@@ -421,19 +498,10 @@ fn sesja(
     let mut gb = Gb::after_init(Rc::clone(&port), Rc::clone(dane), DivModel::default());
     gb.sram.clone_from(sram);
     let w_grze = Rc::new(std::cell::Cell::new(false));
-    let wynik = match start {
-        Start::Wlaczenie => Ok(()),
-        Start::Mapa(mapa, x, y) => {
-            init_new_game(&mut gb);
-            w_grze.set(true);
-            place_player(&mut gb, mapa, *x, *y)
-        }
-        Start::Warp(mapa, warp, last) => {
-            init_new_game(&mut gb);
-            w_grze.set(true);
-            place_player_on_warp(&mut gb, mapa, *warp, *last)
-        }
-    };
+    let wynik = przygotuj_start(&mut gb, start);
+    if wynik.is_ok() && !matches!(start, Start::Wlaczenie | Start::Etap(_)) {
+        w_grze.set(true);
+    }
     if let Err(blad) = wynik {
         wspolne.loguj(&format!("Błąd: {blad}"));
         return Koniec::Stop;
@@ -441,6 +509,8 @@ fn sesja(
     let mut zadanie = match start {
         Start::Wlaczenie => Task::new(od_wlaczenia(&mut gb)),
         Start::Mapa(..) | Start::Warp(..) => Task::new(od_mapy(&mut gb)),
+        Start::Etap(etap) => Task::new(od_etapu(&mut gb, *etap)),
+        Start::Krok(_) => Task::new(od_wejscia(&mut gb)),
     };
     let mut zegar = FrameClock::new();
     let mut przyspieszacz = Przyspieszacz::new();
@@ -478,6 +548,9 @@ fn sesja(
         }
         if let Some(prosba) = wspolne.edytor.lock().ok().and_then(|mut e| e.take()) {
             prosba_edytora(wspolne, &port, prosba, sram, &mut edycja);
+        }
+        if let Some(n) = prosba_kroku(wspolne, &port, dane, w_grze.get()) {
+            return Koniec::Krok(n);
         }
         while do_policzenia > 0 {
             do_policzenia -= 1;

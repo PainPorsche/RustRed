@@ -32,6 +32,7 @@ pub mod objects;
 pub mod palettes;
 pub mod pokemon;
 pub mod sprites;
+pub mod story;
 pub mod sym;
 pub mod symbole;
 pub mod tables;

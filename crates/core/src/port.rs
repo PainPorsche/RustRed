@@ -86,6 +86,9 @@ pub enum HostRequest {
     /// #19 edytor save'ów (ETAP R31): imiona, pieniądze i drużyna z [`HostPort::editor_write`] do WRAM, potem nowa
     /// migawka.
     EditorWrite,
+    /// Kolejka „Następne kroki gry” (ETAP R32): „stan po” wcześniejszych krokach i gracz na miejscu kroku o tym
+    /// numerze (od 0, [`crate::data::GameData::story`]).
+    StoryStep(u8),
 }
 
 /// Przyspieszacze trybu PORSCHE (`docs/DECYZJE-MENU.md`, D82). Domyślnie wszystkie wyłączone — zachowanie 1:1 z GB

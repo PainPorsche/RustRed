@@ -1,6 +1,5 @@
 //! `engine/menus/main_menu.asm`: menu główne (`MainMenu`, ETAP R7a) i menu OPTION (`DisplayOptionMenu`).
 
-use crate::engine::movie::oak_speech::oak_speech::oak_speech;
 use crate::exec::GameResult;
 use crate::home::copy2::clear_screen;
 use crate::home::count_set_bits::count_set_bits;
@@ -305,8 +304,17 @@ async fn save_screen_info(gb: &mut Gb, y: u8) {
 /// # Errors
 /// [`crate::exec::Interrupt::SoftReset`].
 pub async fn start_new_game(gb: &mut Gb) -> GameResult {
+    start_new_game_from(gb, crate::story::IntroStage::Oak).await
+}
+
+/// [`start_new_game`] z przemową Oaka od etapu `from` ([`crate::engine::movie::oak_speech::oak_speech::oak_speech_from`],
+/// kolejka kroków gry, ETAP R32).
+///
+/// # Errors
+/// [`crate::exec::Interrupt::SoftReset`].
+pub async fn start_new_game_from(gb: &mut Gb, from: crate::story::IntroStage) -> GameResult {
     gb.wram.status_flags6 &= !(1 << BIT_DEBUG_MODE);
-    oak_speech(gb).await?;
+    crate::engine::movie::oak_speech::oak_speech::oak_speech_from(gb, from).await?;
     delay_frames(gb, 20).await;
     special_enter_map(gb).await;
     overworld_loop(gb).await

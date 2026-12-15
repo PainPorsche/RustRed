@@ -160,8 +160,13 @@ pub fn etykietka_z_ikona(
 
 /// Rząd etykietek z zawijaniem (`class Przeplyw`, odstęp 6, wiersz 34).
 pub fn przeplyw<R>(ui: &mut Ui, tresc: impl FnOnce(&mut Ui) -> R) -> R {
+    przeplyw_z_wierszem(ui, crate::motyw::WIERSZ_PRZEPLYWU, tresc)
+}
+
+/// [`przeplyw`] z inną wysokością wiersza (`Przeplyw(…, wysokosc_wiersza=…)`).
+pub fn przeplyw_z_wierszem<R>(ui: &mut Ui, wiersz: f32, tresc: impl FnOnce(&mut Ui) -> R) -> R {
     ui.horizontal_wrapped(|ui| {
-        ui.spacing_mut().item_spacing = vec2(ETYKIETKA.3, 34.0 - ETYKIETKA.1);
+        ui.spacing_mut().item_spacing = vec2(ETYKIETKA.3, (wiersz - ETYKIETKA.1).max(0.0));
         tresc(ui)
     })
     .inner
