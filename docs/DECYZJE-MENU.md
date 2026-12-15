@@ -82,10 +82,10 @@ z pokered.
   Kroki, których logiki gra jeszcze nie ma (po Pokédexie od Oaka), są oznaczone „jeszcze nie działa”.
 - Przycisk „Następna interakcja” (#17) uruchamia pierwszy krok kolejki; obok nowy przycisk „Następny przeciwnik”.
 
-### Do potwierdzenia przy implementacji
+### Lista kroków (zatwierdzona 2026-12-15, ETAP R32, D96)
 
-- Pełna lista kroków do Hall of Fame powstanie z danych pokered (flagi `EVENT_*`, `scripts/*.asm`) i z 40 kroków
-  walkthrough PyRed. Przed użyciem pokażę ją właścicielowi.
+- 61 kroków: intro 1–6, potem fabuła do Hall of Fame (`rustred_core::story::STORY_STEPS`, nazwy w
+  `launcher/teksty.rs`); w działającej grze krok wykonuje się bez utraty drużyny i torby.
 
 ## Wersja ENG
 

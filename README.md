@@ -13,7 +13,7 @@ RustRed zastępuje projekt PyRed [Hardware] (Python), który służy tylko jako 
 
 ![RustRed — okno w trybie jasnym (PL)](assets/zrzut_pl.png)
 
-> **Stan: ETAP R31 — edytor save'ów (v0.25.0).** „Odpal grę” włącza konsolę: ekran copyright, logo Game Freak, walka
+> **Stan: ETAP R32 — kolejka „Następne kroki gry” (po v0.25.0).** „Odpal grę” włącza konsolę: ekran copyright, logo Game Freak, walka
 > Nidorino z Gengarem, ekran tytułowy i menu główne, a po NEW GAME — przemowa profesora Oaka, imiona, pokój Reda, Oak
 > prowadzący do laboratorium i wybór startera. Można chodzić po całym świecie (schody, drzwi, przejścia map, LOKACJE),
 > czytać tabliczki, rozmawiać z NPC, otwierać menu START i OPTION, a w trawie walczyć z dzikimi Pokémonami: uciec albo
@@ -45,6 +45,8 @@ RustRed zastępuje projekt PyRed [Hardware] (Python), który służy tylko jako 
 > „Wczytaj grę” wraca do zapisanej gry. Launcher pamięta motyw, język, prędkość, powiększenie, tryb PAIN/PORSCHE
 > i przyspieszacze (R30, `ustawienia.txt` w katalogu danych). „Podgląd save'ów” (R31) pokazuje i zmienia imiona,
 > pieniądze i drużynę — w działającej grze albo w wybranym pliku `.sav` (sprawdzanym przed wczytaniem do gry).
+> Kolejka „Następne kroki gry” (R32) przenosi do kolejnego kroku od intro do Hall of Fame ze stanem gry po
+> wcześniejszych krokach; „Następna interakcja” wykonuje pierwszy z nich.
 > Plan: [docs/PLAN.md](docs/PLAN.md).
 
 ### Funkcje
@@ -140,7 +142,7 @@ porównującymi pamięć z emulatorem klatka po klatce.
 | R29 | Prawdziwe pliki `.sav`: Zapisz, Wczytaj, CONTINUE (walidacja) | ✅ 2026-12-12 (v0.23.0) |
 | R30 | Zapamiętywanie ustawień launchera; walidacja `RustRed.sav` przy starcie | ✅ 2026-12-12 (v0.24.0) |
 | R31 | Edytor save'ów: Gra na żywo i plik `.sav`, imiona, pieniądze, drużyna (zastosuj, dodaj, ulecz, usuń) | ✅ 2026-12-13 (v0.25.0) |
-| R32 | Kolejka „Następne kroki gry” i „Następna interakcja” | planowany |
+| R32 | Kolejka „Następne kroki gry” (61 kroków od intro do Hall of Fame) i „Następna interakcja” | ✅ 2026-12-15 |
 | R33 | Walkthrough (40 kroków, okno niemodalne) | planowany |
 | R34 | Nakładka F1, osobne okno, jakość PAIN / BEST, sprawdzenie LOKACJI | planowany |
 | RB | Wybór wersji Red / Blue (zadanie dodatkowe) | planowany |
@@ -260,7 +262,7 @@ RustRed replaces the PyRed [Hardware] project (Python), which serves only as an 
 
 ![RustRed — window in dark mode (EN)](assets/zrzut_en.png)
 
-> **Status: stage R31 — save editor (v0.25.0).** “Run game” powers on the console: copyright screen, Game Freak logo,
+> **Status: stage R32 — “Next game steps” queue (after v0.25.0).** “Run game” powers on the console: copyright screen, Game Freak logo,
 > Nidorino vs Gengar fight, title screen and main menu, and after NEW GAME — Professor Oak's speech, names, Red's room,
 > Oak leading you to the lab and choosing a starter. You can walk around the whole world (stairs, doors, map
 > transitions, LOCATIONS), read signs, talk to NPCs, open the START menu and OPTION, and fight wild Pokémon in the
@@ -293,6 +295,8 @@ RustRed replaces the PyRed [Hardware] project (Python), which serves only as an 
 > menu or “Load game” brings the saved game back. The launcher remembers the theme, language, speed, zoom, PAIN/PORSCHE
 > mode and accelerators (R30, `ustawienia.txt` in the data folder). The “Save viewer” (R31) shows and changes the
 > names, money and party — in the running game or in a chosen `.sav` file (validated before loading it into the game).
+> The “Next game steps” queue (R32) takes you to the next step from the intro to the Hall of Fame with the game state
+> after the earlier steps; “Next interaction” runs the first of them.
 > Plan (Polish): [docs/PLAN.md](docs/PLAN.md).
 
 ### Features
@@ -388,7 +392,7 @@ compare memory with an emulator frame by frame.
 | R29 | Real `.sav` files: Save, Load, CONTINUE (validated) | ✅ 2026-12-12 (v0.23.0) |
 | R30 | Remembered launcher settings; `RustRed.sav` validated at startup | ✅ 2026-12-12 (v0.24.0) |
 | R31 | Save editor: live game and `.sav` file, names, money, party (apply, add, heal, delete) | ✅ 2026-12-13 (v0.25.0) |
-| R32 | “Next game steps” queue and “Next interaction” | planned |
+| R32 | “Next game steps” queue (61 steps from the intro to the Hall of Fame) and “Next interaction” | ✅ 2026-12-15 |
 | R33 | Walkthrough (40 steps, non-modal window) | planned |
 | R34 | F1 overlay, separate window, PAIN / BEST quality, LOCATIONS check | planned |
 | RB | Choosing the Red / Blue version (additional task) | planned |

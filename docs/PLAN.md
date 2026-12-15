@@ -178,10 +178,11 @@ kolejności z raportu po R3 (R4–R12); właściciel nie zatwierdził jej formal
     E2 Wczytaj do gry (walidacja), E3 Zapisz (atomowo, 0600, `CalcCheckSum`), E4 Zastosuj / Dodaj, E5 Ulecz, E6 Usuń,
     E7 gatunki według Pokédexu, E8 pola z walidacją, E9 listy z wyszukiwarką. Wydane jako v0.25.0. — commit `9e66569` + dokumentacja, raport
     [etapy/ETAP-R31.md](etapy/ETAP-R31.md).
-32. [ ] **R32 — Kolejka „Następne kroki gry”** (D95: część dawnego R31). **#11 + #17 + #20** (etapy intra, potem wszystkie
-    kroki do Hall of Fame; kliknięty krok znika do „Wykonane”, „od nowa”; teleport + flagi `EVENT_*`; kroki jeszcze
-    nieobsługiwane oznaczone) i **„Następna interakcja”** (pierwszy krok kolejki); pełną listę kroków pokazać
-    właścicielowi przed użyciem (`DECYZJE-MENU.md`).
+32. [x] **R32 — Kolejka „Następne kroki gry”** (D95: część dawnego R31; D96: bez podziału). **#11 + #17 + #20**:
+    61 kroków (lista zatwierdzona przez właściciela 2026-12-15) — etapy intro, potem fabuła do Hall of Fame; klik =
+    teleport + „stan po” wcześniejszych krokach (flagi `EVENT_*`, `TOGGLE_*`, skrypty map, odznaki, paczka, starter);
+    kliknięty krok do „Wykonane” (`kroki.txt`), „od nowa”; 35 kroków „jeszcze nie działa”; **„Następna interakcja”**.
+    — commit `63b0e42` + dokumentacja, raport [etapy/ETAP-R32.md](etapy/ETAP-R32.md).
 33. [ ] **R33 — Walkthrough #4** (D95). 40 kroków, 12 rozdziałów, teleport, odhaczanie, siatka „contributions”, okno
     niemodalne.
 34. [ ] **R34 — Reszta launchera** (D95). **#13 nakładka debugowania F1**, **#10 osobne okno** (ta sama gra, ten sam

@@ -6,6 +6,15 @@
 
 ### [Unreleased]
 
+#### Dodano
+- ETAP R32: kolejka „Następne kroki gry” (karta między konsolą a LOKACJAMI) — 61 kroków: etapy intro (Tytuł, Menu,
+  Oak, Imię, Rywal, Pokój Reda), potem fabuła do Hall of Fame. Klik przenosi na miejsce kroku i ustawia stan po
+  wszystkich wcześniejszych krokach (flagi zdarzeń, postacie, skrypty map, odznaki, paczka, starter przy pustej
+  drużynie); w działającej grze drużyna i torba zostają. Kliknięty krok od razu przechodzi do „Wykonane” („od nowa”
+  czyści listę, stan w `kroki.txt` w katalogu danych). Kroki, których logiki gra jeszcze nie ma, są oznaczone
+  „jeszcze nie działa”. Przycisk „Następna interakcja” pod obrazem gry wykonuje pierwszy krok kolejki. Opis:
+  [docs/etapy/ETAP-R32.md](docs/etapy/ETAP-R32.md).
+
 ### [0.25.0] - 2026-12-15
 
 #### Dodano
@@ -491,6 +500,15 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 ## Wersja ENG
 
 ### [Unreleased]
+
+#### Added
+- Stage R32: the “Next game steps” queue (a card between the console and LOCATIONS) — 61 steps: intro stages (Title,
+  Menu, Oak, Name, Rival, Red's room), then the story up to the Hall of Fame. A click moves you to the step and sets
+  the state after all earlier steps (event flags, characters, map scripts, badges, the parcel, a starter when the
+  party is empty); in a running game the party and bag stay. A clicked step moves to “Done” at once (“reset” clears
+  the list, stored in `kroki.txt` in the data folder). Steps the game cannot run yet are labelled “not working yet”.
+  The “Next interaction” button under the game screen runs the first step of the queue. Details (Polish):
+  [docs/etapy/ETAP-R32.md](docs/etapy/ETAP-R32.md).
 
 ### [0.25.0] - 2026-12-15
 

@@ -1,11 +1,18 @@
 # RustRed — postęp i zasady pracy (przekazanie do nowej sesji)
 
-Stan na 2026-12-15 (po R31, wydanie v0.25.0 z R31; wcześniej v0.24.0 — R30; wcześniej v0.23.0 — R29; wcześniej v0.22.0 — R28; wcześniej v0.21.0 — R27; wcześniej v0.20.0 — R26; wcześniej v0.19.0 — R25; wcześniej v0.18.0 — R24; wcześniej v0.17.0 — R23, v0.16.0 — R22, v0.15.0 — R21, v0.14.0 — R20, v0.13.0 — R19, v0.12.0 — R18, v0.11.0 — R17, v0.10.0 — R16, v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13,
+Stan na 2026-12-15 (po R32 — niewydany; wydanie v0.25.0 z R31; wcześniej v0.24.0 — R30; wcześniej v0.23.0 — R29; wcześniej v0.22.0 — R28; wcześniej v0.21.0 — R27; wcześniej v0.20.0 — R26; wcześniej v0.19.0 — R25; wcześniej v0.18.0 — R24; wcześniej v0.17.0 — R23, v0.16.0 — R22, v0.15.0 — R21, v0.14.0 — R20, v0.13.0 — R19, v0.12.0 — R18, v0.11.0 — R17, v0.10.0 — R16, v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13,
 v0.6.0 — R12, v0.5.0 — R11, v0.4.x — R9, R10, procesy D71 i D72). Plan kroków ze statusami: [PLAN.md](PLAN.md).
-Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered → 353 testy, 0 nieudanych; clippy
+Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered → 373 testy, 0 nieudanych; clippy
 (z cechami i bez), rustdoc, fmt, `cargo deny`, `cargo audit`, gitleaks bez uwag.
 
 ## Stan
+
+**ETAP R32 (kolejka „Następne kroki gry”) jest UKOŃCZONY** bez podziału (D96): kod `63b0e42`, raport
+[etapy/ETAP-R32.md](etapy/ETAP-R32.md); 61 kroków (intro 1–6 + fabuła do Hall of Fame, 26 działa, 35 „jeszcze nie
+działa”), teleport ze „stanem po” wcześniejszych krokach w działającej grze (`HostRequest::StoryStep`) albo nowa gra
+od kroku, etapy intro od tytułu/menu/Oaka/imion, „Wykonane” w `kroki.txt`, „Następna interakcja”. 373 testy, golden
+bez zmian. Zrzuty okna: kolejka bez zmian w `docs/design/` (nowa karta jak karta teleportów PyRed, motyw z
+`motyw.rs`; znaki ⚑ ↺ ✓ z PyRed pominięte — brak w SF). Niewydane (v0.25.0 = R31).
 
 **ETAP R31 (edytor save'ów #19) jest UKOŃCZONY** z podziałem D95: kod `9e66569`, raport
 [etapy/ETAP-R31.md](etapy/ETAP-R31.md); okno niemodalne „Podgląd save'ów” (E1–E9): „Gra na żywo” (migawka WRAM,
@@ -143,7 +150,7 @@ Windows/Linux.
 | 7, 8, 14, 15, 22, 26 | Usuń (Klatka, Wznów/`stan.json`, startery, Ulecz, miasta w menu, PŁYNNE 60) | ✅ nie ma ich; nic nie jest zapisywane po krokach | — |
 | 9 | prędkość ukryta w Ustawieniach, trzymana spacja = 4× | ✅ `Wspolne::predkosc`, `Wspolne::porsche` | — |
 | 10 | osobne okno z tą samą grą | ❌ brak | R34 |
-| 11, 17, 20 | kolejka „Następne kroki gry” + „Następna interakcja” | ❌ brak (wymaga intra i fabuły) | R32 |
+| 11, 17, 20 | kolejka „Następne kroki gry” + „Następna interakcja” | ✅ karta między konsolą a LOKACJAMI, 61 kroków (`core::story`, `launcher::kroki`, `kroki.txt`), etykietka „Następna interakcja” | R32 |
 | 12 | powiększenie domyślnie 3×, zmiana w Ustawieniach | ✅ | — |
 | 13 | nakładka debugowania F1 | ❌ brak | R34 |
 | 16 | Dzika walka przez `TryDoWildEncounter` | ✅ etykietka pod ekranem (`tools::force_wild_encounter`; tura do zwycięstwa — R9; statusy — R11; efekty jednoturowe — R12; wieloturowe — R13; kopiujące i nieposłuszeństwo — R14; Transform, Substitute — R15; nauka ruchu i ewolucja — R16) | — |
