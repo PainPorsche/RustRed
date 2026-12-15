@@ -1826,6 +1826,7 @@ pub(crate) mod tests {
             pokemon: crate::data::PokemonData::default(),
             town_map: crate::data::TownMapData::default(),
             story: Vec::new(),
+            walkthrough: Vec::new(),
         }
     }
 

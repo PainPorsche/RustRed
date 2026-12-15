@@ -184,6 +184,30 @@ pub const KARTA_KONSOLI: (f32, f32) = (6.0, 200.0);
 /// Karta kolejki „Następne kroki gry” (PyRed karta teleportów `odstep=12`), odstęp listy „Wykonane” nad nią
 /// (`pady=(8, 0)`) i wysokość jej wiersza (`wysokosc_wiersza=30`).
 pub const KARTA_KROKOW: (f32, f32, f32) = (12.0, 8.0, 30.0);
+/// Okno Walkthrough (PyRed `walkthrough_window.py`: `geometry("620x760")`).
+pub const OKNO_WALKTHROUGH: [f32; 2] = [620.0, 760.0];
+/// Brzeg treści okien Walkthrough i wyboru zapisu (`padx=16` + `padx=10` nagłówka, `pady=14`).
+pub const BRZEG_WALKTHROUGH: (f32, f32) = (26.0, 14.0);
+/// Karta listy kroków: wcięcie i wysokość płótna (`Karta(…, odstep=8, wysokosc=470)`).
+pub const KARTA_WALKTHROUGH: (f32, f32) = (8.0, 470.0);
+/// Wiersz listy kroków: wcięcie kroku (`"      "`), pole wyboru (MP `CheckBox` `22×22`, `cornerRadius: 6`, obrys
+/// `1.5`), odstęp za polem, odstęp nad rozdziałem (`spacing1=10`), odstęp wiersza (`spacing1/3=3`).
+pub const WIERSZ_WALKTHROUGH: (f32, f32, f32, f32, f32) = (22.0, 22.0, 8.0, 10.0, 3.0);
+/// Promień i obrys pola wyboru (MP `CheckBox`).
+pub const POLE_ZAZNACZENIA: (f32, f32) = (6.0, 1.5);
+/// Siatka „contributions”: kolumny, kafelek, odstęp, promień, kwadrat legendy, krok legendy, początek legendy
+/// (`KOLUMNY_SIATKI = 10`, `KAFELEK, ODSTEP = 15, 4`, legenda `12` co `18` od `40`).
+pub const SIATKA: (usize, f32, f32, f32, f32, f32, f32) = (10, 15.0, 4.0, 3.0, 12.0, 18.0, 40.0);
+/// Karta siatki postępu: wcięcie (`odstep=12`).
+pub const KARTA_SIATKI: f32 = 12.0;
+/// Pasek postępu (MP `Sidebar.swift:100–110`): wysokość kapsuły.
+pub const PASEK_POSTEPU: f32 = 4.0;
+/// Okno wyboru zapisu (#3, ETAP R33, D98).
+pub const OKNO_WCZYTYWANIA: [f32; 2] = [640.0, 600.0];
+/// Karta listy plików: wcięcie i wysokość płótna.
+pub const KARTA_WCZYTYWANIA: (f32, f32) = (8.0, 360.0);
+/// Wiersz pliku: wysokość, promień tła, rozmiar ikony, wcięcie tekstu.
+pub const WIERSZ_PLIKU: (f32, f32, f32, f32) = (44.0, 10.0, 16.0, 36.0);
 /// Wysokość wiersza przepływu etykietek (`class Przeplyw`, `wysokosc_wiersza=34`).
 pub const WIERSZ_PRZEPLYWU: f32 = 34.0;
 /// Karta lokacji: wcięcie i wysokość płótna (`odstep=10, wysokosc=440`).

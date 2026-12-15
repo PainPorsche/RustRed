@@ -998,4 +998,25 @@ fn kolejka_krokow_z_pokered() {
     assert_eq!(krok("giovanni").badge, Some(7));
     let dzialajace = data.story.iter().filter(|s| s.works).count();
     assert_eq!(dzialajace, 26);
+    // Walkthrough (ETAP R33): 40 kroków, 12 rozdziałów, teleport przez kolejkę.
+    assert_eq!(data.walkthrough.len(), 40);
+    assert_eq!(data.walkthrough.last().map(|w| w.chapter), Some(11));
+    let w = |klucz: &str| data.walkthrough.iter().find(|s| s.key == klucz).unwrap();
+    assert_eq!(data.story[w("pokedex").story].key, "pokedex");
+    assert_eq!(
+        w("starter").done,
+        rustred_core::walkthrough::WalkDone::Events(vec![hw::EVENT_GOT_STARTER])
+    );
+    // Viridian City = mapa 1 (bit wTownVisitedFlag), Viridian Forest to nie miasto.
+    assert_eq!(
+        w("route1").done,
+        rustred_core::walkthrough::WalkDone::Map {
+            label: "ViridianCity",
+            town_bit: Some(1)
+        }
+    );
+    assert!(matches!(
+        w("las").done,
+        rustred_core::walkthrough::WalkDone::Map { town_bit: None, .. }
+    ));
 }

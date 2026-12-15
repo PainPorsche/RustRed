@@ -46,6 +46,8 @@ pub struct HostPort {
     editor_snapshot: Cell<Option<Vec<u8>>>,
     /// Obraz SRAM z edytora save'ów do zapisania w WRAM prośbą [`HostRequest::EditorWrite`] (ETAP R31).
     editor_write: Cell<Option<Vec<u8>>>,
+    /// Flagi zdarzeń i odwiedzonych miast z chwili ostatniej klatki (walkthrough, ETAP R33; gra tego nie czyta).
+    progress: Cell<Option<Box<crate::walkthrough::GameProgress>>>,
 }
 
 /// Odcinek gry oznaczony przez silnik dla przyspieszaczy PORSCHE (D82). Znacznik nie zmienia pamięci gry:
@@ -296,6 +298,27 @@ impl HostPort {
         self.messages.take()
     }
 
+    /// Gra zapisuje `wEventFlags` i `wTownVisitedFlag` razem z klatką (wołane z VBlank; bufor tworzony raz).
+    pub fn set_progress(&self, events: &[u8; 320], towns: [u8; 2]) {
+        let mut bufor = self.progress.take().unwrap_or_else(|| {
+            Box::new(crate::walkthrough::GameProgress {
+                events: [0; 320],
+                towns: [0; 2],
+            })
+        });
+        bufor.events = *events;
+        bufor.towns = towns;
+        self.progress.set(Some(bufor));
+    }
+
+    /// Flagi zdarzeń i odwiedzonych miast z chwili ostatniej klatki (`None` przed pierwszą klatką z obrazem).
+    pub fn progress(&self) -> Option<crate::walkthrough::GameProgress> {
+        let bufor = self.progress.take();
+        let kopia = bufor.as_deref().cloned();
+        self.progress.set(bufor);
+        kopia
+    }
+
     /// Mapa i pozycja gracza z chwili ostatniej klatki.
     pub fn map_status(&self) -> MapStatus {
         self.map_status.get()
@@ -347,6 +370,18 @@ mod tests {
         port.zakoncz_odcinek(poprzedni);
         assert_eq!(port.odcinek(), (Odcinek::Brak, 2));
         assert_eq!(port.porsche(), Porsche::PAIN);
+    }
+
+    #[test]
+    fn postep_gry_jest_kopia_ostatniej_klatki() {
+        let port = HostPort::new();
+        assert!(port.progress().is_none());
+        let mut flagi = [0; 320];
+        flagi[1] = 4;
+        port.set_progress(&flagi, [1, 0]);
+        let p = port.progress().unwrap();
+        assert!(p.event(10) && p.town(0) && !p.town(1));
+        assert_eq!(port.progress(), Some(p));
     }
 
     #[test]

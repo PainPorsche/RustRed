@@ -87,6 +87,8 @@ pub fn vblank(gb: &mut Gb) {
             last_map: gb.wram.last_map,
             in_game: gb.wram.status_flags6 & (1 << crate::hw::BIT_GAME_TIMER_COUNTING) != 0,
         });
+        gb.port
+            .set_progress(&gb.wram.event_flags, gb.wram.town_visited_flag);
     }
     gb.io.scx = gb.hram.scx;
     gb.io.scy = gb.hram.scy;

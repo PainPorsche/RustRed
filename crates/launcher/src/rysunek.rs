@@ -259,6 +259,8 @@ pub enum Ikona {
     Folder,
     /// `zapis` — Zapisz grę (SF:385).
     Zapis,
+    /// `zaznaczenie` — ✓ (SF:426; pole wyboru Walkthrough, ETAP R33).
+    Zaznaczenie,
 }
 
 #[allow(clippy::too_many_lines)] // jedna tablica kształtów jak `rysuj_ikone` w Strings Finder
@@ -328,6 +330,7 @@ pub fn ikona(p: &Painter, ikona: Ikona, c: Pos2, rozmiar: f32, kolor: Color32, k
             }
         }
         Ikona::Strzalka => lamana(&[(-0.25, -0.5), (0.25, 0.0), (-0.25, 0.5)]),
+        Ikona::Zaznaczenie => lamana(&[(-0.6, 0.05), (-0.2, 0.45), (0.6, -0.45)]),
         Ikona::Ksiezyc => {
             p.circle_filled(c, s * 0.8, kolor);
             p.add(Shape::ellipse_filled(

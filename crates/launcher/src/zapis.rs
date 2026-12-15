@@ -4,18 +4,191 @@
 //! 32 KiB ([`rustred_asm::fs::read_regular_file`]), zakresy pól sprawdza [`rustred_core::engine::menus::save::validate_sav`]
 //! przed wczytaniem do działającej gry (przy przycisku #3 i, od ETAPU R30, przy starcie gry). Zapis:
 //! [`crate::pliki::zapisz_atomowo`] — przerwany zapis nie niszczy poprzedniego pliku.
+//!
+//! Od ETAPU R33 (D98, jak `savestate_auto_index` w RetroArch): każdy zapis to **nowy plik** `RustRed-NNNN.sav`
+//! z numerem o jeden większym od największego w katalogu — żaden zapis nie nadpisuje poprzedniego; start gry
+//! bierze najnowszy ([`najnowszy`]; stary `RustRed.sav` z R29–R32 jest najstarszy), a #3 „Wczytaj grę” otwiera
+//! okno wyboru pliku ([`wpisy_katalogu`], `okno_wczytywania.rs`).
 
 use std::path::{Path, PathBuf};
 
 use rustred_core::engine::menus::save::{SRAM_SIZE, SavError, validate_sav};
 
-/// Nazwa pliku zapisu w katalogu danych użytkownika.
+/// Nazwa pliku zapisu sprzed numeracji (R29–R32); czytany jako najstarszy zapis.
 pub const PLIK_SAV: &str = "RustRed.sav";
+/// Początek nazwy numerowanego zapisu: `RustRed-0001.sav`.
+pub const PREFIKS: &str = "RustRed-";
+/// Największy numer zapisu (cztery cyfry).
+pub const MAX_NUMER: u32 = 9999;
+/// Najwięcej wpisów czytanych z jednego katalogu (okno wyboru, szukanie najnowszego).
+pub const MAX_WPISOW: usize = 1000;
 
-/// Ścieżka pliku zapisu: `<katalog danych>/RustRed.sav` ([`rustred_asm::fs::user_data_dir`]).
+/// Katalog danych użytkownika ([`rustred_asm::fs::user_data_dir`]) — tu trafiają zapisy.
+#[must_use]
+pub fn katalog_danych() -> Option<PathBuf> {
+    rustred_asm::fs::user_data_dir()
+}
+
+/// Ścieżka najnowszego zapisu w katalogu danych (do startu gry i edytora); bez zapisów — `RustRed.sav`.
 #[must_use]
 pub fn sciezka_sav() -> Option<PathBuf> {
-    rustred_asm::fs::user_data_dir().map(|d| d.join(PLIK_SAV))
+    let katalog = katalog_danych()?;
+    Some(najnowszy(&katalog).unwrap_or_else(|| katalog.join(PLIK_SAV)))
+}
+
+/// Numer zapisu z nazwy pliku: `RustRed-0007.sav` → 7, `RustRed.sav` → 0; inne nazwy — `None`.
+#[must_use]
+pub fn numer_zapisu(nazwa: &str) -> Option<u32> {
+    if nazwa == PLIK_SAV {
+        return Some(0);
+    }
+    let cyfry = nazwa.strip_prefix(PREFIKS)?.strip_suffix(".sav")?;
+    if cyfry.len() != 4 || !cyfry.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    cyfry.parse().ok().filter(|&n| (1..=MAX_NUMER).contains(&n))
+}
+
+/// Nazwa pliku zapisu o numerze `numer` (`RustRed-0007.sav`).
+#[must_use]
+pub fn nazwa_zapisu(numer: u32) -> String {
+    format!("{PREFIKS}{numer:04}.sav")
+}
+
+/// Numery zapisów w katalogu (tylko nazwy z [`numer_zapisu`], najwyżej [`MAX_WPISOW`] wpisów).
+fn numery(katalog: &Path) -> Vec<(u32, PathBuf)> {
+    let Ok(wpisy) = std::fs::read_dir(katalog) else {
+        return Vec::new();
+    };
+    wpisy
+        .take(MAX_WPISOW)
+        .filter_map(Result::ok)
+        .filter_map(|w| {
+            let nazwa = w.file_name();
+            let numer = numer_zapisu(nazwa.to_str()?)?;
+            w.file_type().ok()?.is_file().then(|| (numer, w.path()))
+        })
+        .collect()
+}
+
+/// Najnowszy zapis w katalogu: największy numer (`RustRed.sav` ma numer 0).
+#[must_use]
+pub fn najnowszy(katalog: &Path) -> Option<PathBuf> {
+    numery(katalog)
+        .into_iter()
+        .max_by_key(|(n, _)| *n)
+        .map(|(_, p)| p)
+}
+
+/// Ścieżka następnego zapisu: numer o jeden większy od największego w katalogu.
+///
+/// # Errors
+/// Opis błędu, gdy numery się skończyły ([`MAX_NUMER`]).
+pub fn nastepna_sciezka(katalog: &Path) -> Result<PathBuf, String> {
+    let numer = numery(katalog).iter().map(|(n, _)| *n).max().unwrap_or(0) + 1;
+    if numer > MAX_NUMER {
+        return Err(format!("w katalogu jest już zapis {}", nazwa_zapisu(MAX_NUMER)));
+    }
+    Ok(katalog.join(nazwa_zapisu(numer)))
+}
+
+/// Wpis okna wyboru zapisu: podkatalog albo plik `.sav`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Wpis {
+    /// Nazwa (znaki sterujące zamienione na `?`).
+    pub nazwa: String,
+    /// Pełna ścieżka.
+    pub sciezka: PathBuf,
+    /// Czy to katalog.
+    pub katalog: bool,
+    /// Numer zapisu ([`numer_zapisu`]) — kolejność plików.
+    pub numer: Option<u32>,
+    /// Czas ostatniej zmiany pliku.
+    pub zmieniony: Option<std::time::SystemTime>,
+}
+
+/// Zawartość katalogu dla okna wyboru: podkatalogi (alfabetycznie), potem pliki `.sav` od najnowszego (numer,
+/// potem czas zmiany). Pomijane: ukryte nazwy, dowiązania symboliczne, inne pliki; najwyżej [`MAX_WPISOW`].
+///
+/// # Errors
+/// Opis błędu odczytu katalogu.
+pub fn wpisy_katalogu(katalog: &Path) -> Result<Vec<Wpis>, String> {
+    let mut wynik: Vec<Wpis> = std::fs::read_dir(katalog)
+        .map_err(|e| e.to_string())?
+        .take(MAX_WPISOW)
+        .filter_map(Result::ok)
+        .filter_map(|w| {
+            let nazwa = w.file_name().to_string_lossy().into_owned();
+            let typ = w.file_type().ok()?;
+            if nazwa.starts_with('.') || typ.is_symlink() {
+                return None;
+            }
+            let sav = typ.is_file()
+                && std::path::Path::new(&nazwa)
+                    .extension()
+                    .is_some_and(|e| e.eq_ignore_ascii_case("sav"));
+            if !typ.is_dir() && !sav {
+                return None;
+            }
+            Some(Wpis {
+                numer: numer_zapisu(&nazwa),
+                nazwa: nazwa
+                    .chars()
+                    .map(|c| if c.is_control() { '?' } else { c })
+                    .collect(),
+                sciezka: w.path(),
+                katalog: typ.is_dir(),
+                zmieniony: w.metadata().ok().and_then(|m| m.modified().ok()),
+            })
+        })
+        .collect();
+    wynik.sort_by(|a, b| {
+        b.katalog.cmp(&a.katalog).then_with(|| {
+            if a.katalog {
+                a.nazwa.to_lowercase().cmp(&b.nazwa.to_lowercase())
+            } else {
+                b.numer
+                    .cmp(&a.numer)
+                    .then(b.zmieniony.cmp(&a.zmieniony))
+                    .then(a.nazwa.cmp(&b.nazwa))
+            }
+        })
+    });
+    Ok(wynik)
+}
+
+/// Opis zapisu do listy okna wyboru (z bajtów SRAM, bez danych pokered): czy jest poprawny zapis (imię, suma
+/// kontrolna, zakresy), liczba odznak i czas gry.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OpisZapisu {
+    /// Zapis przechodzi [`validate_sav`].
+    pub poprawny: bool,
+    /// Liczba odznak (`wObtainedBadges`).
+    pub odznaki: u32,
+    /// Czas gry: godziny i minuty (`wPlayTimeHours`, `wPlayTimeMinutes`).
+    pub czas: (u8, u8),
+}
+
+/// Opis zapisu z pliku (`None`, gdy pliku nie da się przeczytać jako SRAM 32 KiB).
+#[must_use]
+pub fn opis_zapisu(sciezka: &Path, liczba_map: usize) -> Option<OpisZapisu> {
+    let dane = wczytaj(sciezka).ok()?;
+    let bajt = |etykieta: &str| {
+        use rustred_core::engine::menus::save::{S_MAIN_DATA, W_MAIN_DATA_START, sram_index};
+        let adres = rustred_core::mem::Gb::address_of(etykieta)?;
+        let przesuniecie = adres.checked_sub(W_MAIN_DATA_START)?;
+        dane.get(sram_index(S_MAIN_DATA.checked_add(przesuniecie)?))
+            .copied()
+    };
+    Some(OpisZapisu {
+        // Liczba map nieznana (gra jeszcze nie wczytała pokered): sprawdzenie tylko do granicy bajtu.
+        poprawny: validate_sav(&dane, if liczba_map == 0 { 256 } else { liczba_map }).is_ok(),
+        odznaki: bajt("wObtainedBadges").map_or(0, u8::count_ones),
+        czas: (
+            bajt("wPlayTimeHours").unwrap_or(0),
+            bajt("wPlayTimeMinutes").unwrap_or(0),
+        ),
+    })
 }
 
 /// Czyta plik `.sav`: zwykły plik o rozmiarze dokładnie 32 KiB.
@@ -66,6 +239,81 @@ mod tests {
             let tryb = std::fs::metadata(&sciezka).unwrap().permissions().mode();
             assert_eq!(tryb & 0o777, 0o600);
         }
+    }
+
+    #[test]
+    fn numery_zapisow_i_nastepna_sciezka() {
+        assert_eq!(numer_zapisu("RustRed.sav"), Some(0));
+        assert_eq!(numer_zapisu("RustRed-0007.sav"), Some(7));
+        for zla in [
+            "RustRed-7.sav",
+            "RustRed-0000.sav",
+            "RustRed-00a1.sav",
+            "RustRed-00001.sav",
+            "x.sav",
+        ] {
+            assert_eq!(numer_zapisu(zla), None, "{zla}");
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let k = dir.path();
+        assert_eq!(najnowszy(k), None);
+        assert_eq!(nastepna_sciezka(k).unwrap(), k.join("RustRed-0001.sav"));
+        std::fs::write(k.join(PLIK_SAV), [0]).unwrap();
+        assert_eq!(najnowszy(k), Some(k.join(PLIK_SAV)));
+        std::fs::write(k.join("RustRed-0002.sav"), [0]).unwrap();
+        std::fs::write(k.join("RustRed-0010.sav"), [0]).unwrap();
+        std::fs::create_dir(k.join("RustRed-0050.sav")).unwrap(); // katalog nie jest zapisem
+        assert_eq!(najnowszy(k), Some(k.join("RustRed-0010.sav")));
+        assert_eq!(nastepna_sciezka(k).unwrap(), k.join("RustRed-0011.sav"));
+        std::fs::write(k.join("RustRed-9999.sav"), [0]).unwrap();
+        assert!(nastepna_sciezka(k).is_err());
+    }
+
+    #[test]
+    fn wpisy_katalogu_katalogi_potem_zapisy_od_najnowszego() {
+        let dir = tempfile::tempdir().unwrap();
+        let k = dir.path();
+        for plik in [
+            "RustRed-0001.sav",
+            "RustRed-0003.sav",
+            "inny.SAV",
+            "notatka.txt",
+            ".ukryty.sav",
+            PLIK_SAV,
+        ] {
+            std::fs::write(k.join(plik), [0]).unwrap();
+        }
+        std::fs::create_dir(k.join("b")).unwrap();
+        std::fs::create_dir(k.join("A")).unwrap();
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(k.join("RustRed-0001.sav"), k.join("RustRed-0009.sav")).unwrap();
+        let nazwy: Vec<String> = wpisy_katalogu(k).unwrap().into_iter().map(|w| w.nazwa).collect();
+        assert_eq!(
+            nazwy,
+            [
+                "A",
+                "b",
+                "RustRed-0003.sav",
+                "RustRed-0001.sav",
+                "RustRed.sav",
+                "inny.SAV"
+            ]
+        );
+        assert!(wpisy_katalogu(&k.join("brak")).is_err());
+    }
+
+    #[test]
+    fn opis_zapisu_z_pliku() {
+        let dir = tempfile::tempdir().unwrap();
+        let sciezka = dir.path().join("RustRed-0001.sav");
+        crate::pliki::zapisz_atomowo(&sciezka, &plik(0)).unwrap();
+        let opis = opis_zapisu(&sciezka, 248).unwrap();
+        assert!(opis.poprawny);
+        assert_eq!((opis.odznaki, opis.czas), (0, (0, 0)));
+        std::fs::write(&sciezka, [0; 10]).unwrap();
+        assert_eq!(opis_zapisu(&sciezka, 248), None);
+        crate::pliki::zapisz_atomowo(&sciezka, &vec![0; SRAM_SIZE]).unwrap();
+        assert!(!opis_zapisu(&sciezka, 248).unwrap().poprawny);
     }
 
     #[test]

@@ -144,6 +144,41 @@ fn oak_w_trawie_w_dzialajacej_grze() {
     assert_ne!(gb.read_symbol("wPalletTownCurScript"), Some(0));
 }
 
+/// Walkthrough (ETAP R33): teleport kroku walkthrough przez kolejkę w działającej grze; flagi z portu (VBlank)
+/// zaliczają kroki przed nim i ten krok, mapa — krok „wyjdź z domu”.
+#[test]
+fn walkthrough_z_flag_dzialajacej_gry() {
+    let Some(data) = game_data() else { return };
+    let (port, mut gb) = nowa_gra(&data);
+    place_player(&mut gb, "RedsHouse1F", 3, 3).unwrap();
+    let pokedex = data.walkthrough.iter().find(|w| w.key == "pokedex").unwrap();
+    port.request(HostRequest::StoryStep(u8::try_from(pokedex.story).unwrap()));
+    let mut zadanie = Task::new(run_overworld(&mut gb, Next::OverworldLoop));
+    graj(&port, &mut zadanie, 60, |_| 0);
+    drop(zadanie);
+    assert_eq!(mapa(&gb), "OaksLab");
+    let postep = port.progress().expect("postęp z VBlank");
+    let zaliczone: Vec<&str> = data
+        .walkthrough
+        .iter()
+        .filter(|w| w.condition_met(Some(&postep), &|m| m == "PalletTown"))
+        .map(|w| w.key)
+        .collect();
+    // Przed Pokédexem: Pallet Town (mapa i bit miasta), Oak, starter, rywal, Viridian City (bit miasta — nie: gracz
+    // w nim nie był), paczka i paczka dla Oaka; sam krok Pokédexu zalicza dopiero skrypt laboratorium.
+    assert_eq!(
+        zaliczone,
+        [
+            "wyjdz_z_domu",
+            "oak_w_trawie",
+            "starter",
+            "rywal_w_laboratorium",
+            "paczka",
+            "paczka_dla_oaka"
+        ]
+    );
+}
+
 /// Krok „Walka z rywalem” w działającej grze: krok w dół do wiersza 6 i rywal wyzywa gracza (skrypt 10 → 11).
 #[test]
 fn rywal_w_laboratorium_w_dzialajacej_grze() {

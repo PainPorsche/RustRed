@@ -30,3 +30,4 @@ pub mod render;
 pub mod scripts;
 pub mod story;
 pub mod tools;
+pub mod walkthrough;

@@ -50,8 +50,8 @@ const KLAWISZE: &[(egui::Key, u8)] = &[
 /// Odcienie DMG 0–3 jako szarości (jak w `rustred-headless`) — ekran Game Boya, nie motyw.
 const SZAROSCI: [u8; 4] = [255, 170, 85, 0];
 
-/// Wysokość treści panelu bocznego (nagłówek, karta stanu, 2 pozycje, separator, 2 pozycje dolne).
-const WYSOKOSC_TRESCI_PANELU: f32 = 680.0;
+/// Wysokość treści panelu bocznego (nagłówek, karta stanu, 5 pozycji, separator, 2 pozycje dolne).
+const WYSOKOSC_TRESCI_PANELU: f32 = 742.0;
 /// Wysokość karty stanu gry: `16 + 36 + 4 * 32 + 12`.
 const WYSOKOSC_KARTY_STANU: f32 = 192.0;
 
@@ -84,6 +84,10 @@ pub struct Okno {
     o_projekcie: bool,
     /// Edytor save'ów #19 (ETAP R31, osobne niemodalne okno).
     edytor: crate::okno_edytora::Edytor,
+    /// Walkthrough #4 (ETAP R33, osobne niemodalne okno; warunki kroków sprawdzane z każdą klatką).
+    walkthrough: crate::okno_walkthrough::Walkthrough,
+    /// Okno wyboru zapisu #3 (ETAP R33, D98).
+    wybor_zapisu: crate::okno_wczytywania::WyborZapisu,
     /// Tekst wyszukiwarki LOKACJI.
     szukaj: String,
     /// Obraz nagłówka panelu dla motywu jasnego i ciemnego.
@@ -121,6 +125,8 @@ impl Okno {
             Some(Err(blad)) => (crate::kroki::Kolejka::default(), Some(blad)),
             None => (crate::kroki::Kolejka::default(), None),
         };
+        let (walkthrough, blad_walkthrough) =
+            crate::okno_walkthrough::Walkthrough::nowy(crate::walkthrough::sciezka());
         #[cfg_attr(not(feature = "zrzuty"), allow(unused_mut))] // zmieniane tylko w trybie zrzutów
         let mut okno = Self {
             gra: None,
@@ -147,6 +153,8 @@ impl Okno {
             ustawienia: false,
             o_projekcie: false,
             edytor: crate::okno_edytora::Edytor::default(),
+            walkthrough,
+            wybor_zapisu: crate::okno_wczytywania::WyborZapisu::default(),
             szukaj: String::new(),
             naglowki: [None, None],
             stan: None,
@@ -171,6 +179,10 @@ impl Okno {
             let linia = format!("{}{blad}", okno.t().kroki.blad_pliku);
             okno.konsola.push(linia);
         }
+        if let Some(blad) = blad_walkthrough {
+            let linia = format!("{}{blad}", okno.t().walkthrough.blad_pliku);
+            okno.konsola.push(linia);
+        }
         #[cfg(feature = "zrzuty")]
         {
             if let Some(plan) = crate::zrzuty::Plan::z_srodowiska() {
@@ -184,8 +196,12 @@ impl Okno {
                 okno.jezyk = if plan.pl { Jezyk::Pl } else { Jezyk::En };
                 okno.ustawienia = plan.cel == crate::zrzuty::Cel::Ustawienia;
                 okno.o_projekcie = plan.cel == crate::zrzuty::Cel::OProjekcie;
-                if plan.cel == crate::zrzuty::Cel::Edytor {
-                    okno.edytor.przyklad();
+                okno.walkthrough = crate::okno_walkthrough::Walkthrough::nowy(None).0;
+                match plan.cel {
+                    crate::zrzuty::Cel::Edytor => okno.edytor.przyklad(),
+                    crate::zrzuty::Cel::Walkthrough => okno.walkthrough.przyklad(),
+                    crate::zrzuty::Cel::Wczytaj => okno.wybor_zapisu.przyklad(),
+                    _ => {}
                 }
                 if plan.cel != crate::zrzuty::Cel::Glowne {
                     // Integracja glow nie robi zrzutu osobnego okna „immediate” — w trybie zrzutów okna Ustawień
@@ -494,12 +510,18 @@ impl Okno {
         self.karta_stanu(ui, &p, x, y, &tlo);
         y += WYSOKOSC_KARTY_STANU + 18.0;
         let (wys, przerwa, _) = POZYCJA_MENU;
-        // #1, #2, #3 i #5 (`docs/DECYZJE-MENU.md`); #2 i #3 od ETAPU R29 — zapis prawdziwego `.sav` i wczytanie do
-        // działającej gry.
+        // #1, #2, #3, #4 i #5 (`docs/DECYZJE-MENU.md`); #2 i #3 od ETAPU R29 — zapis prawdziwego `.sav` i wczytanie
+        // do działającej gry (od R33: nowy plik przy każdym zapisie, wybór pliku, D98); #4 Walkthrough od R33.
         let pozycje = [
             (Ikona::Graj, t.odpal, t.odpal_opis, Pozycja::Odpal),
             (Ikona::Zapis, t.zapisz, t.zapisz_opis, Pozycja::Zapisz),
             (Ikona::Folder, t.wczytaj, t.wczytaj_opis, Pozycja::Wczytaj),
+            (
+                Ikona::Lista,
+                t.walkthrough.pozycja,
+                t.walkthrough.pozycja_opis,
+                Pozycja::Walkthrough,
+            ),
             (Ikona::Stop, t.zatrzymaj, t.zatrzymaj_opis, Pozycja::Zatrzymaj),
         ];
         let mut wybrana = None;
@@ -518,6 +540,7 @@ impl Okno {
             }
             Some(Pozycja::Zapisz) => self.zapisz_gre(),
             Some(Pozycja::Wczytaj) => self.wczytaj_gre(),
+            Some(Pozycja::Walkthrough) => self.walkthrough.otwarty = true,
             Some(Pozycja::Zatrzymaj) => self.zatrzymaj(),
             None => {}
         }
@@ -551,12 +574,10 @@ impl Okno {
         }
     }
 
-    /// #3 Wczytaj grę: wątek gry czyta i sprawdza `.sav`, potem gra wchodzi na mapę z zapisu.
+    /// #3 Wczytaj grę: okno wyboru pliku `.sav` (D98); wybrany plik wątek gry czyta i sprawdza, potem gra wchodzi
+    /// na mapę z zapisu.
     fn wczytaj_gre(&mut self) {
-        match &self.gra {
-            Some(gra) => gra.wspolne.wczytaj.store(true, Ordering::Relaxed),
-            None => self.konsola.push(self.t().zapis_bez_gry.to_owned()),
-        }
+        self.wybor_zapisu.otworz(self.liczba_map);
     }
 
     /// Karta stanu gry (`rysuj_karte_informacji` w PyRed `app.py:366–405`).
@@ -1287,6 +1308,42 @@ impl Okno {
         }
     }
 
+    /// Walkthrough #4 (ETAP R33): warunki kroków z gry (zawsze), okno i teleport przez kolejkę kroków.
+    fn okno_walkthrough(&mut self, ctx: &egui::Context) {
+        let p = *self.paleta();
+        let t = self.t();
+        let blad_obserwacji = self.walkthrough.obserwuj(self.gra.as_ref());
+        let (teleport, blad_okna) = self.walkthrough.pokaz(ctx, &p, t);
+        for blad in [blad_obserwacji, blad_okna].into_iter().flatten() {
+            self.loguj(format!("{}{blad}", t.walkthrough.blad_pliku));
+        }
+        if let Some(n) = teleport {
+            self.wykonaj_krok(ctx, n, false);
+        }
+        #[cfg(feature = "zrzuty")]
+        if let Some(plan) = &mut self.zrzut {
+            plan.krok(ctx, crate::zrzuty::Cel::Walkthrough, self.klatki_okna);
+        }
+    }
+
+    /// Okno wyboru zapisu #3 (ETAP R33, D98): wybrany plik trafia do wątku gry.
+    fn okno_wczytywania(&mut self, ctx: &egui::Context) {
+        let p = *self.paleta();
+        let t = self.t();
+        if let Some(plik) = self
+            .wybor_zapisu
+            .pokaz(ctx, &p, t, self.gra.as_ref(), self.liczba_map)
+            && let Some(gra) = &self.gra
+            && let Ok(mut w) = gra.wspolne.wczytaj.lock()
+        {
+            *w = Some(plik);
+        }
+        #[cfg(feature = "zrzuty")]
+        if let Some(plan) = &mut self.zrzut {
+            plan.krok(ctx, crate::zrzuty::Cel::Wczytaj, self.klatki_okna);
+        }
+    }
+
     /// Okno „O projekcie” jak `messagebox.showinfo` PyRed: logo, pogrubiony tekst z `\n` × 7 i „PainPorsche”, OK.
     fn okno_o_projekcie(&mut self, ctx: &egui::Context) {
         if !self.o_projekcie {
@@ -1399,6 +1456,8 @@ impl eframe::App for Okno {
         self.okno_ustawien(&ctx);
         self.okno_o_projekcie(&ctx);
         self.okno_edytora(&ctx);
+        self.okno_walkthrough(&ctx);
+        self.okno_wczytywania(&ctx);
         self.zapamietaj_ustawienia();
         #[cfg(feature = "zrzuty")]
         if let Some(plan) = &mut self.zrzut {
@@ -1458,6 +1517,8 @@ enum Pozycja {
     Zapisz,
     /// #3 Wczytaj grę.
     Wczytaj,
+    /// #4 Walkthrough (ETAP R33).
+    Walkthrough,
     /// #5 Zatrzymaj grę.
     Zatrzymaj,
 }
@@ -1749,7 +1810,7 @@ fn kolor_linii(p: &Paleta, linia: &str) -> Color32 {
 }
 
 /// Nazwa do wyświetlenia z etykiety mapy: `PalletTown` → `Pallet Town`, `RedsHouse1F` → `Reds House 1F`.
-fn nazwa_mapy(etykieta: &str) -> String {
+pub(crate) fn nazwa_mapy(etykieta: &str) -> String {
     let mut wynik = String::with_capacity(etykieta.len() + 4);
     let mut poprzedni: Option<char> = None;
     for znak in etykieta.chars() {

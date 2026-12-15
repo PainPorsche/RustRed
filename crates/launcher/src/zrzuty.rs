@@ -4,7 +4,7 @@
 //! - `RUSTRED_ZRZUT=<nazwa>` — nazwa pliku (litery, cyfry, `_`, `-`); obraz trafia do `zrzuty/<nazwa>.png`
 //!   (katalog w `.gitignore`, bo zrzut z grą zawiera grafikę Nintendo);
 //! - `RUSTRED_MOTYW=jasny|ciemny`, `RUSTRED_JEZYK=pl|en`;
-//! - `RUSTRED_OKNO=glowne|ustawienia|o_projekcie|edytor` — które okno sfotografować;
+//! - `RUSTRED_OKNO=glowne|ustawienia|o_projekcie|edytor|walkthrough|wczytaj` — które okno sfotografować;
 //! - `RUSTRED_GRA=1` — uruchom grę przed zrzutem;
 //! - `RUSTRED_PRZEWIN=1` — przewiń obszar główny na dół (konsola i LOKACJE).
 //!
@@ -26,6 +26,10 @@ pub enum Cel {
     OProjekcie,
     /// Okno edytora save'ów z przykładowym zapisem (ETAP R31).
     Edytor,
+    /// Okno Walkthrough z przykładowym postępem (ETAP R33).
+    Walkthrough,
+    /// Okno wyboru zapisu z przykładową listą (ETAP R33).
+    Wczytaj,
 }
 
 /// Plan jednego zrzutu.
@@ -71,6 +75,8 @@ impl Plan {
             "ustawienia" => Cel::Ustawienia,
             "o_projekcie" => Cel::OProjekcie,
             "edytor" => Cel::Edytor,
+            "walkthrough" => Cel::Walkthrough,
+            "wczytaj" => Cel::Wczytaj,
             _ => Cel::Glowne,
         };
         Some(Self {

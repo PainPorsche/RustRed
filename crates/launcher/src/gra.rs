@@ -76,14 +76,19 @@ pub struct Wspolne {
     pub liczba_map: AtomicUsize,
     /// Prośba do gry z przycisków #16 „Dzika walka” i #18 „Następny dziki” (wykonuje ją gra, gdy gracz stoi).
     pub prosba: Mutex<Option<HostRequest>>,
-    /// #3 Wczytaj grę: wątek gry czyta i sprawdza plik `.sav`, potem prosi grę o wczytanie (ETAP R29).
-    pub wczytaj: AtomicBool,
+    /// #3 Wczytaj grę: plik `.sav` wybrany w oknie wyboru (ETAP R33, D98); wątek gry czyta go i sprawdza, potem
+    /// prosi grę o wczytanie (ETAP R29).
+    pub wczytaj: Mutex<Option<PathBuf>>,
     /// Prośba edytora save'ów #19 do wątku gry (ETAP R31).
     pub edytor: Mutex<Option<ProsbaEdytora>>,
     /// Migawka działającej gry dla edytora save'ów (obraz SRAM 32 KiB), jeszcze nieodebrana przez okno.
     pub migawka: Mutex<Option<Vec<u8>>>,
     /// Kolejka „Następne kroki gry” (ETAP R32): prośba o krok o tym numerze (`GameData::story`).
     pub krok: Mutex<Option<usize>>,
+    /// Walkthrough (ETAP R33): kroki z warunkami po sprawdzeniu z pokered (wypełnia wątek gry po wczytaniu danych).
+    pub walkthrough: Mutex<Vec<rustred_core::walkthrough::WalkStep>>,
+    /// Flagi zdarzeń i odwiedzonych miast z ostatniej klatki (warunki walkthrough).
+    pub postep: Mutex<Option<rustred_core::walkthrough::GameProgress>>,
 }
 
 /// Prośba edytora save'ów #19 (ETAP R31); obraz SRAM sprawdza okno przed wysłaniem, gra sprawdza go jeszcze raz.
@@ -93,7 +98,7 @@ pub enum ProsbaEdytora {
     Odczyt,
     /// Imiona, pieniądze i drużyna z obrazu do działającej gry.
     Zastosuj(Vec<u8>),
-    /// E3 przy źródle „Gra na żywo”: zmiany do gry, potem zapis gry jak #2 (`RustRed.sav`).
+    /// E3 przy źródle „Gra na żywo”: zmiany do gry, potem zapis gry jak #2 (nowy plik `RustRed-NNNN.sav`, D98).
     Zapisz(Vec<u8>),
     /// E2 „Wczytaj do gry”: obraz (po walidacji) wczytany jak #3 — gra wchodzi na mapę z zapisu.
     WczytajDoGry(Vec<u8>),
@@ -225,6 +230,9 @@ fn watek_gry(wspolne: &Wspolne, odswiez: &dyn Fn()) {
     if let Ok(mut l) = wspolne.lokacje.lock() {
         l.clone_from(&lista);
     }
+    if let Ok(mut w) = wspolne.walkthrough.lock() {
+        w.clone_from(&dane.walkthrough);
+    }
     odswiez();
     let mut sram = wczytaj_sav_na_start(wspolne, dane.maps.len());
     let mut start = Start::Wlaczenie;
@@ -256,9 +264,18 @@ fn watek_gry(wspolne: &Wspolne, odswiez: &dyn Fn()) {
     }
 }
 
-/// SRAM z pliku `.sav` w katalogu danych (ETAP R29): plik o złym rozmiarze, nie zwykły albo z polami poza zakresem
-/// ([`crate::zapis::sram_na_start`], ETAP R30) — pusty SRAM (gra zaczyna bez CONTINUE); sumę kontrolną sprawdza gra
-/// w menu głównym („The file data is destroyed!”), jak na Game Boyu.
+/// Nazwa pliku do konsoli (bez katalogu, znaki sterujące czyści [`Wspolne::loguj`]).
+fn nazwa_pliku(sciezka: &std::path::Path) -> String {
+    sciezka.file_name().map_or_else(
+        || sciezka.display().to_string(),
+        |n| n.to_string_lossy().into_owned(),
+    )
+}
+
+/// SRAM z najnowszego pliku `.sav` w katalogu danych (ETAP R29; od R33 — najwyższy numer `RustRed-NNNN.sav`,
+/// D98): plik o złym rozmiarze, nie zwykły albo z polami poza zakresem ([`crate::zapis::sram_na_start`], ETAP R30)
+/// — pusty SRAM (gra zaczyna bez CONTINUE); sumę kontrolną sprawdza gra w menu głównym („The file data is
+/// destroyed!”), jak na Game Boyu.
 fn wczytaj_sav_na_start(wspolne: &Wspolne, liczba_map: usize) -> Vec<u8> {
     let pusty = vec![0; rustred_core::engine::menus::save::SRAM_SIZE];
     let Some(sciezka) = crate::zapis::sciezka_sav() else {
@@ -267,56 +284,61 @@ fn wczytaj_sav_na_start(wspolne: &Wspolne, liczba_map: usize) -> Vec<u8> {
     if !sciezka.exists() {
         return pusty;
     }
+    let nazwa = nazwa_pliku(&sciezka);
     match crate::zapis::wczytaj(&sciezka).and_then(|dane| crate::zapis::sram_na_start(dane, liczba_map)) {
         Ok(dane) => {
             wspolne.loguj(&format!(
-                "[ZAPIS] Wczytano {} z katalogu danych.",
-                crate::zapis::PLIK_SAV
+                "[ZAPIS] Wczytano najnowszy zapis {nazwa} z katalogu danych."
             ));
             dane
         }
         Err(blad) => {
-            wspolne.loguj(&format!("[ZAPIS] Pomijam {}: {blad}", crate::zapis::PLIK_SAV));
+            wspolne.loguj(&format!("[ZAPIS] Pomijam {nazwa}: {blad}"));
             pusty
         }
     }
 }
 
-/// Zapisuje SRAM oddany przez grę po `SaveGameData` do pliku `.sav` (zapis atomowy, 0600).
+/// Zapisuje SRAM oddany przez grę po `SaveGameData` do **nowego** pliku `RustRed-NNNN.sav` (D98: numer o jeden
+/// większy od największego; zapis atomowy, 0600).
 fn zapisz_sav(wspolne: &Wspolne, dane: &[u8]) {
-    let wynik = crate::zapis::sciezka_sav()
+    let wynik = crate::zapis::katalog_danych()
         .ok_or_else(|| "brak katalogu danych użytkownika".to_owned())
-        .and_then(|sciezka| crate::pliki::zapisz_atomowo(&sciezka, dane));
+        .and_then(|katalog| crate::zapis::nastepna_sciezka(&katalog))
+        .and_then(|sciezka| crate::pliki::zapisz_atomowo(&sciezka, dane).map(|()| sciezka));
     match wynik {
-        Ok(()) => wspolne.loguj(&format!(
-            "[ZAPIS] Zapisano grę do {} w katalogu danych.",
-            crate::zapis::PLIK_SAV
+        Ok(sciezka) => wspolne.loguj(&format!(
+            "[ZAPIS] Zapisano grę do nowego pliku {} w katalogu danych.",
+            nazwa_pliku(&sciezka)
         )),
-        Err(blad) => wspolne.loguj(&format!("[ZAPIS] Błąd zapisu {}: {blad}", crate::zapis::PLIK_SAV)),
+        Err(blad) => wspolne.loguj(&format!("[ZAPIS] Błąd zapisu: {blad}")),
     }
 }
 
-/// #3 Wczytaj grę: plik `.sav` z katalogu danych, walidacja (rozmiar, imię, suma, zakresy) i prośba do gry.
-fn prosba_wczytania(wspolne: &Wspolne, port: &HostPort, dane: &GameData, sram: &mut Vec<u8>) {
-    let wynik = crate::zapis::sciezka_sav()
-        .ok_or_else(|| "brak katalogu danych użytkownika".to_owned())
-        .and_then(|sciezka| crate::zapis::wczytaj(&sciezka))
-        .and_then(|plik| {
-            rustred_core::engine::menus::save::validate_sav(&plik, dane.maps.len())
-                .map(|()| plik)
-                .map_err(|e| e.to_string())
-        });
+/// #3 Wczytaj grę: plik `.sav` wybrany w oknie wyboru, walidacja (rozmiar, imię, suma, zakresy) i prośba do gry.
+fn prosba_wczytania(
+    wspolne: &Wspolne,
+    port: &HostPort,
+    dane: &GameData,
+    sram: &mut Vec<u8>,
+    sciezka: &std::path::Path,
+) {
+    let wynik = crate::zapis::wczytaj(sciezka).and_then(|plik| {
+        rustred_core::engine::menus::save::validate_sav(&plik, dane.maps.len())
+            .map(|()| plik)
+            .map_err(|e| e.to_string())
+    });
+    let nazwa = nazwa_pliku(sciezka);
     match wynik {
         Ok(plik) => {
             sram.clone_from(&plik);
             port.load_sram(plik);
             port.request(HostRequest::LoadGame);
-            wspolne.loguj("[ZAPIS] Wczytuję zapis — gra wejdzie na mapę z pliku, gdy gracz stoi na mapie.");
+            wspolne.loguj(&format!(
+                "[ZAPIS] Wczytuję {nazwa} — gra wejdzie na mapę z pliku, gdy gracz stoi na mapie."
+            ));
         }
-        Err(blad) => wspolne.loguj(&format!(
-            "[ZAPIS] Nie wczytano {}: {blad}",
-            crate::zapis::PLIK_SAV
-        )),
+        Err(blad) => wspolne.loguj(&format!("[ZAPIS] Nie wczytano {nazwa}: {blad}")),
     }
 }
 
@@ -543,8 +565,8 @@ fn sesja(
         if let Some(prosba) = wspolne.prosba.lock().ok().and_then(|mut p| p.take()) {
             port.request(prosba);
         }
-        if wspolne.wczytaj.swap(false, Ordering::Relaxed) {
-            prosba_wczytania(wspolne, &port, dane, sram);
+        if let Some(sciezka) = wspolne.wczytaj.lock().ok().and_then(|mut w| w.take()) {
+            prosba_wczytania(wspolne, &port, dane, sram, &sciezka);
         }
         if let Some(prosba) = wspolne.edytor.lock().ok().and_then(|mut e| e.take()) {
             prosba_edytora(wspolne, &port, prosba, sram, &mut edycja);
@@ -585,6 +607,9 @@ fn sesja(
                 } else {
                     None
                 };
+            }
+            if let Ok(mut postep) = wspolne.postep.lock() {
+                *postep = port.progress();
             }
             odswiez();
         }

@@ -146,6 +146,95 @@ pub struct Teksty {
     pub edytor: TekstyEdytora,
     /// Kolejka „Następne kroki gry” (ETAP R32).
     pub kroki: TekstyKrokow,
+    /// Walkthrough #4 (ETAP R33).
+    pub walkthrough: TekstyWalkthrough,
+    /// Okno wyboru zapisu #3 (ETAP R33, D98).
+    pub wybor_zapisu: TekstyWyboruZapisu,
+}
+
+/// Napisy okna Walkthrough (#4, ETAP R33; treść jak `pyred/walkthrough.py`).
+#[derive(Debug)]
+pub struct TekstyWalkthrough {
+    /// Pozycja menu panelu bocznego i tytuł okna systemowego.
+    pub pozycja: &'static str,
+    /// Opis pozycji menu.
+    pub pozycja_opis: &'static str,
+    /// Tytuł okna (pierwsza część).
+    pub tytul: &'static str,
+    /// Tytuł okna (druga część, w kolorze akcentu).
+    pub tytul_akcent: &'static str,
+    /// Podsumowanie: „N z M kroków” (`{}` — ukończone, `{}` — wszystkie).
+    pub z_krokow: [&'static str; 2],
+    /// Podsumowanie: następny krok (po napisie treść kroku).
+    pub teraz: &'static str,
+    /// Podsumowanie: wszystko ukończone.
+    pub wszystko: &'static str,
+    /// Podpowiedź pod podsumowaniem.
+    pub opis: &'static str,
+    /// Nagłówek sekcji siatki postępu.
+    pub postep: &'static str,
+    /// Link „od nowa” przy nagłówku postępu.
+    pub od_nowa: &'static str,
+    /// Legenda siatki: lewa strona.
+    pub mniej: &'static str,
+    /// Legenda siatki: prawa strona.
+    pub wiecej: &'static str,
+    /// Konsola: błąd pliku `walkthrough.txt` (po napisie opis).
+    pub blad_pliku: &'static str,
+    /// Nazwy rozdziałów (`rustred_core::walkthrough::WALKTHROUGH`).
+    pub rozdzialy: [&'static str; LICZBA_ROZDZIALOW],
+    /// Treść kroków w kolejności rozdziałów.
+    pub kroki: [&'static str; LICZBA_KROKOW_WALKTHROUGH],
+}
+
+/// Liczba rozdziałów walkthrough (zgodność z tabelą sprawdza test).
+pub const LICZBA_ROZDZIALOW: usize = 12;
+/// Liczba kroków walkthrough (zgodność z tabelą sprawdza test).
+pub const LICZBA_KROKOW_WALKTHROUGH: usize = 40;
+
+/// Napisy okna wyboru zapisu (#3 Wczytaj grę, ETAP R33, D98).
+#[derive(Debug)]
+pub struct TekstyWyboruZapisu {
+    /// Tytuł okna systemowego.
+    pub okno: &'static str,
+    /// Tytuł (pierwsza część).
+    pub tytul: &'static str,
+    /// Tytuł (druga część, w kolorze akcentu).
+    pub tytul_akcent: &'static str,
+    /// Podpowiedź pod tytułem.
+    pub opis: &'static str,
+    /// Przejście do katalogu danych programu.
+    pub katalog_danych: &'static str,
+    /// Przejście do katalogu nadrzędnego.
+    pub w_gore: &'static str,
+    /// Odświeżenie listy.
+    pub odswiez: &'static str,
+    /// Wczytanie wybranego pliku do gry.
+    pub wczytaj: &'static str,
+    /// Pusty katalog (bez zapisów i podkatalogów).
+    pub pusto: &'static str,
+    /// Błąd odczytu katalogu (po napisie opis).
+    pub blad_katalogu: &'static str,
+    /// Nie wybrano pliku.
+    pub wybierz: &'static str,
+    /// Wczytanie wymaga działającej gry.
+    pub najpierw_gra: &'static str,
+    /// Wysłano prośbę o wczytanie (po napisie nazwa pliku).
+    pub wczytuje: &'static str,
+    /// Najnowszy zapis (znacznik przy pliku).
+    pub najnowszy: &'static str,
+    /// Zapis poprawny.
+    pub ok: &'static str,
+    /// Plik bez zapisu albo uszkodzony.
+    pub uszkodzony: &'static str,
+    /// Odznaki (przed liczbą).
+    pub odznaki: &'static str,
+    /// Czas gry (przed godzinami).
+    pub czas: &'static str,
+    /// Czas modyfikacji: przed chwilą.
+    pub przed_chwila: &'static str,
+    /// Czas modyfikacji: minuty, godziny, dni temu (po liczbie).
+    pub temu: [&'static str; 3],
 }
 
 /// Napisy kolejki „Następne kroki gry” (#11 + #17 + #20, ETAP R32; nazwy jak w PyRed `app.py` „TELEPORTY”).
@@ -279,9 +368,9 @@ const PL: Teksty = Teksty {
     odpal_opis: "Od ekranu copyright",
     zatrzymaj: "Zatrzymaj grę",
     zapisz: "Zapisz grę",
-    zapisz_opis: "SAVE do RustRed.sav",
+    zapisz_opis: "Nowy plik RustRed-NNNN.sav",
     wczytaj: "Wczytaj grę",
-    wczytaj_opis: "Z pliku RustRed.sav",
+    wczytaj_opis: "Wybierz zapis z listy",
     zapis_bez_gry: "Zapis i wczytanie działają w uruchomionej grze — najpierw ▶ Odpal grę.",
     ustawienia_pominiete: "[USTAWIENIA] Pominięte linie pliku ustawień (wartości domyślne): ",
     ustawienia_blad: "[USTAWIENIA] Plik ustawień: ",
@@ -468,6 +557,99 @@ const PL: Teksty = Teksty {
             "Hall of Fame",
         ],
     },
+    walkthrough: TekstyWalkthrough {
+        pozycja: "Walkthrough",
+        pozycja_opis: "40 kroków fabuły",
+        tytul: "Walk",
+        tytul_akcent: "through",
+        z_krokow: ["z", "kroków"],
+        teraz: "teraz: ",
+        wszystko: "wszystko ukończone",
+        opis: "Kroki zaliczają się same z flag gry i odwiedzonych map; kwadrat — odhacz ręcznie, „→ mapa” — teleport",
+        postep: "POSTĘP",
+        od_nowa: "od nowa",
+        mniej: "Mniej",
+        wiecej: "Więcej",
+        blad_pliku: "[WALKTHROUGH] Błąd pliku walkthrough.txt: ",
+        rozdzialy: [
+            "Pallet Town",
+            "Viridian City",
+            "Viridian Forest i Pewter City",
+            "Mt. Moon i Cerulean City",
+            "Vermilion City",
+            "Rock Tunnel i Lavender Town",
+            "Celadon City",
+            "Pokémon Tower",
+            "Fuchsia City",
+            "Saffron City",
+            "Cinnabar Island",
+            "Viridian Gym i Liga",
+        ],
+        kroki: [
+            "Zejdź z pokoju i wyjdź z domu",
+            "Idź na północ w trawę — Oak zabierze cię do laboratorium",
+            "Wybierz startera w laboratorium Oaka",
+            "Pierwsza walka z rywalem",
+            "Route 1 na północ do Viridian City",
+            "Odbierz paczkę dla Oaka w Viridian Mart",
+            "Zanieś paczkę Oakowi",
+            "Odbierz Pokédex",
+            "Route 22: walka z rywalem (opcjonalnie)",
+            "Route 2 do Viridian Forest",
+            "Przejdź las do Pewter City",
+            "Pokonaj Brocka — Boulder Badge",
+            "Route 3 do Mt. Moon",
+            "Wybierz skamielinę (Dome albo Helix)",
+            "Dojdź do Cerulean City",
+            "Pokonaj Misty — Cascade Badge",
+            "Nugget Bridge i dom Billa — S.S. Ticket",
+            "Underground Path do Vermilion City",
+            "S.S. Anne: kapitan da HM01 Cut",
+            "Pokonaj Lt. Surge'a — Thunder Badge",
+            "Route 9 i Rock Tunnel",
+            "Dojdź do Lavender Town",
+            "Route 8 i podziemne przejście do Celadon City",
+            "Pokonaj Erikę — Rainbow Badge",
+            "Rocket Hideout pod Game Corner — Silph Scope",
+            "Uratuj Mr. Fuji z Pokémon Tower",
+            "Odbierz Poké Flute",
+            "Obudź Snorlaxa (Route 12 albo 16)",
+            "Dojdź do Fuchsia City",
+            "Pokonaj Kogę — Soul Badge",
+            "Safari Zone — HM03 Surf",
+            "Złote zęby dla Wardena — HM04 Strength",
+            "Silph Co.: pokonaj Giovanniego",
+            "Pokonaj Sabrinę — Marsh Badge",
+            "Surfuj do Cinnabar Island",
+            "Pokonaj Blaine'a — Volcano Badge",
+            "Pokonaj Giovanniego — Earth Badge",
+            "Route 23 i Victory Road",
+            "Elite Four: Lorelei, Bruno, Agatha, Lance",
+            "Pokonaj mistrza — rywala",
+        ],
+    },
+    wybor_zapisu: TekstyWyboruZapisu {
+        okno: "Wczytaj grę",
+        tytul: "Wczytaj",
+        tytul_akcent: "zapis",
+        opis: "Każdy zapis to nowy plik RustRed-NNNN.sav; start gry bierze najnowszy. Wybierz plik .sav i „Wczytaj do gry”",
+        katalog_danych: "Katalog danych",
+        w_gore: "W górę",
+        odswiez: "Odśwież",
+        wczytaj: "Wczytaj do gry",
+        pusto: "Brak zapisów .sav i podkatalogów",
+        blad_katalogu: "Nie można odczytać katalogu: ",
+        wybierz: "Wybierz plik .sav z listy.",
+        najpierw_gra: "Wczytanie działa w uruchomionej grze — najpierw ▶ Odpal grę.",
+        wczytuje: "Wczytuję — gra wejdzie na mapę z zapisu, gdy gracz stoi na mapie: ",
+        najnowszy: "najnowszy",
+        ok: "zapis OK",
+        uszkodzony: "brak zapisu albo uszkodzony",
+        odznaki: "odznaki:",
+        czas: "czas gry",
+        przed_chwila: "przed chwilą",
+        temu: ["min temu", "godz. temu", "dni temu"],
+    },
 };
 
 /// Napisy angielskie.
@@ -476,9 +658,9 @@ const EN: Teksty = Teksty {
     odpal_opis: "From the copyright screen",
     zatrzymaj: "Stop game",
     zapisz: "Save game",
-    zapisz_opis: "SAVE to RustRed.sav",
+    zapisz_opis: "New file RustRed-NNNN.sav",
     wczytaj: "Load game",
-    wczytaj_opis: "From RustRed.sav",
+    wczytaj_opis: "Pick a save from the list",
     zapis_bez_gry: "Save and load work in a running game — click ▶ Run game first.",
     ustawienia_pominiete: "[SETTINGS] Skipped lines in the settings file (defaults used): ",
     ustawienia_blad: "[SETTINGS] Settings file: ",
@@ -557,7 +739,7 @@ const EN: Teksty = Teksty {
         rywal: "Rival",
         pieniadze: "Money ¥",
         pozycja: "Position",
-        odznaki: "badges",
+        odznaki: "badges:",
         suma_ok: "checksum OK",
         suma_zla: "checksum INVALID",
         brak_zapisu: "no save in the file",
@@ -665,6 +847,99 @@ const EN: Teksty = Teksty {
             "Hall of Fame",
         ],
     },
+    walkthrough: TekstyWalkthrough {
+        pozycja: "Walkthrough",
+        pozycja_opis: "40 story steps",
+        tytul: "Walk",
+        tytul_akcent: "through",
+        z_krokow: ["of", "steps"],
+        teraz: "now: ",
+        wszystko: "all done",
+        opis: "Steps complete themselves from game flags and visited maps; square — tick by hand, “→ map” — teleport",
+        postep: "PROGRESS",
+        od_nowa: "reset",
+        mniej: "Less",
+        wiecej: "More",
+        blad_pliku: "[WALKTHROUGH] walkthrough.txt file error: ",
+        rozdzialy: [
+            "Pallet Town",
+            "Viridian City",
+            "Viridian Forest and Pewter City",
+            "Mt. Moon and Cerulean City",
+            "Vermilion City",
+            "Rock Tunnel and Lavender Town",
+            "Celadon City",
+            "Pokémon Tower",
+            "Fuchsia City",
+            "Saffron City",
+            "Cinnabar Island",
+            "Viridian Gym and the League",
+        ],
+        kroki: [
+            "Go downstairs and leave the house",
+            "Head north into the grass — Oak takes you to his lab",
+            "Choose a starter in Oak's lab",
+            "First rival battle",
+            "Route 1 north to Viridian City",
+            "Pick up Oak's parcel at Viridian Mart",
+            "Bring the parcel to Oak",
+            "Get the Pokédex",
+            "Route 22: rival battle (optional)",
+            "Route 2 to Viridian Forest",
+            "Cross the forest to Pewter City",
+            "Beat Brock — Boulder Badge",
+            "Route 3 to Mt. Moon",
+            "Choose a fossil (Dome or Helix)",
+            "Reach Cerulean City",
+            "Beat Misty — Cascade Badge",
+            "Nugget Bridge and Bill's house — S.S. Ticket",
+            "Underground Path to Vermilion City",
+            "S.S. Anne: the captain gives HM01 Cut",
+            "Beat Lt. Surge — Thunder Badge",
+            "Route 9 and Rock Tunnel",
+            "Reach Lavender Town",
+            "Route 8 and the underground path to Celadon City",
+            "Beat Erika — Rainbow Badge",
+            "Rocket Hideout under the Game Corner — Silph Scope",
+            "Rescue Mr. Fuji from Pokémon Tower",
+            "Get the Poké Flute",
+            "Wake Snorlax (Route 12 or 16)",
+            "Reach Fuchsia City",
+            "Beat Koga — Soul Badge",
+            "Safari Zone — HM03 Surf",
+            "Gold teeth for the Warden — HM04 Strength",
+            "Silph Co.: beat Giovanni",
+            "Beat Sabrina — Marsh Badge",
+            "Surf to Cinnabar Island",
+            "Beat Blaine — Volcano Badge",
+            "Beat Giovanni — Earth Badge",
+            "Route 23 and Victory Road",
+            "Elite Four: Lorelei, Bruno, Agatha, Lance",
+            "Beat the Champion — your rival",
+        ],
+    },
+    wybor_zapisu: TekstyWyboruZapisu {
+        okno: "Load game",
+        tytul: "Load",
+        tytul_akcent: "save",
+        opis: "Every save is a new RustRed-NNNN.sav file; the game starts from the newest. Pick a .sav file and “Load into game”",
+        katalog_danych: "Data folder",
+        w_gore: "Up",
+        odswiez: "Refresh",
+        wczytaj: "Load into game",
+        pusto: "No .sav saves or subfolders",
+        blad_katalogu: "Cannot read the folder: ",
+        wybierz: "Pick a .sav file from the list.",
+        najpierw_gra: "Loading works in a running game — ▶ Run game first.",
+        wczytuje: "Loading — the game enters the saved map when the player stands on a map: ",
+        najnowszy: "newest",
+        ok: "save OK",
+        uszkodzony: "no save or damaged",
+        odznaki: "badges",
+        czas: "play time",
+        przed_chwila: "just now",
+        temu: ["min ago", "h ago", "days ago"],
+    },
 };
 
 impl Jezyk {
@@ -707,6 +982,25 @@ mod tests {
         assert_eq!(Jezyk::Pl.miejsca(22), "22 miejsca");
         assert_eq!(Jezyk::En.miejsca(1), "1 place");
         assert_eq!(Jezyk::En.miejsca(5), "5 places");
+    }
+
+    #[test]
+    fn tresc_dla_kazdego_kroku_i_rozdzialu_walkthrough() {
+        use rustred_core::walkthrough::WALKTHROUGH;
+        assert_eq!(LICZBA_ROZDZIALOW, WALKTHROUGH.len());
+        assert_eq!(
+            LICZBA_KROKOW_WALKTHROUGH,
+            WALKTHROUGH.iter().map(|c| c.steps.len()).sum::<usize>()
+        );
+        for jezyk in [Jezyk::Pl, Jezyk::En] {
+            let w = &jezyk.teksty().walkthrough;
+            assert!(
+                w.kroki
+                    .iter()
+                    .chain(w.rozdzialy.iter())
+                    .all(|n| !n.is_empty() && !n.chars().any(char::is_control))
+            );
+        }
     }
 
     #[test]

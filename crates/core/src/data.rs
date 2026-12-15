@@ -54,6 +54,8 @@ pub struct GameData {
     pub town_map: TownMapData,
     /// Kolejka „Następne kroki gry” (ETAP R32) po sprawdzeniu z danymi pokered.
     pub story: Vec<crate::story::StoryStep>,
+    /// Walkthrough (ETAP R33) po sprawdzeniu z danymi pokered.
+    pub walkthrough: Vec<crate::walkthrough::WalkStep>,
 }
 
 /// Wpis mapy regionu: położenie (`dn y, x` — starszy półbajt y, młodszy x) i nazwa z `data/maps/names.asm`.
