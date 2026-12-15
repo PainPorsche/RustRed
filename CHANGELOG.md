@@ -6,6 +6,20 @@
 
 ### [Unreleased]
 
+#### Dodano
+- ETAP R33: Walkthrough (pozycja w panelu bocznym, okno niemodalne) — 40 kroków fabuły w 12 zwijanych rozdziałach
+  jak w PyRed. Krok zalicza się sam, gdy gra ustawi jego flagę zdarzenia albo gracz wejdzie na mapę (miasta także
+  z zapisu — `wTownVisitedFlag`); kwadrat przy kroku odhacza go ręcznie, „→ mapa” przenosi na miejsce kroku tym samym
+  mechanizmem co kolejka „Następne kroki gry”. Pasek postępu i siatka „contributions” (kolor rozdziału, obrys
+  następnego kroku); „od nowa” czyści postęp. Stan w `walkthrough.txt` w katalogu danych (zapis atomowy 0600). Opis:
+  [docs/etapy/ETAP-R33.md](docs/etapy/ETAP-R33.md).
+
+#### Zmieniono
+- Zapisy (D98): każdy zapis (SAVE w grze, „Zapisz grę”, „Zapisz” edytora w grze na żywo) tworzy nowy plik
+  `RustRed-NNNN.sav` — żaden zapis nie nadpisuje poprzedniego; gra startuje z najnowszego. „Wczytaj grę” otwiera okno
+  wyboru zapisu: lista plików `.sav` od najnowszego (odznaki, czas gry, stan pliku, kiedy zapisano), podkatalogi,
+  „W górę”, „Katalog danych”. Stary `RustRed.sav` jest czytany jako najstarszy zapis.
+
 ### [0.26.0] - 2026-12-15
 
 #### Dodano
@@ -502,6 +516,20 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 ## Wersja ENG
 
 ### [Unreleased]
+
+#### Added
+- Stage R33: Walkthrough (sidebar item, non-modal window) — 40 story steps in 12 collapsible chapters as in PyRed. A
+  step completes itself when the game sets its event flag or the player enters its map (towns also from a save —
+  `wTownVisitedFlag`); the square next to a step ticks it by hand, “→ map” teleports to the step with the same
+  mechanism as the “Next game steps” queue. Progress bar and “contributions” grid (chapter colour, next step outlined);
+  “reset” clears the progress. State in `walkthrough.txt` in the data folder (atomic write, 0600). Details (Polish):
+  [docs/etapy/ETAP-R33.md](docs/etapy/ETAP-R33.md).
+
+#### Changed
+- Saves (D98): every save (in-game SAVE, “Save game”, the save viewer's “Save” in live mode) creates a new
+  `RustRed-NNNN.sav` file — no save overwrites an earlier one; the game starts from the newest. “Load game” opens a
+  save picker: `.sav` files newest first (badges, play time, file state, when saved), subfolders, “Up”, “Data folder”.
+  The old `RustRed.sav` is read as the oldest save.
 
 ### [0.26.0] - 2026-12-15
 

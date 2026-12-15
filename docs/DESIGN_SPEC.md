@@ -445,7 +445,7 @@ Według PY `app.py` (ten sam styl przeniesiony na launcher gry) i `DECYZJE-MENU.
 |---|---|---|
 | Panel boczny 300 px z falami, logo, nazwa „RustRed”, wersja `v0.x` | panel boczny | wersja z `CARGO_PKG_VERSION`; logo §12 P3 |
 | Karta informacji (plik) | **stan gry** jak PY `app.py:366–405`: tytuł = nazwa mapy, podtytuł = etykieta mapy (`kod_maly`); wiersze Status (`graj`), Pozycja (`pinezka`), wLastMap (`mapa`), Mapy w pokered (`lista`) | wymaga odczytu mapy/pozycji z wątku gry (dziś `gra::Wspolne` ich nie udostępnia) — tylko odczyt, bez zmiany logiki |
-| Pozycje menu | #1 „Odpal grę” (aktywna, `graj`), #2 „Zapisz grę” (`zapis`), #3 „Wczytaj grę” (`folder`) — od R29, #5 „Zatrzymaj grę” (`stop`) | Walkthrough dopiero, gdy będzie działać (R33) — bez pustych zaślepek |
+| Pozycje menu | #1 „Odpal grę” (aktywna, `graj`), #2 „Zapisz grę” (`zapis`), #3 „Wczytaj grę” (`folder`) — od R29, #4 „Walkthrough” (`lista`) — od R33, #5 „Zatrzymaj grę” (`stop`) | okno Walkthrough 620×760 (PyRed), okno wyboru zapisu (R33, D98) |
 | Pozycja dolna | „O projekcie” (`info`) + „Ustawienia” (MP) + „Zakończ” | §12 P6 |
 | PL/EN + księżyc w prawym górnym rogu | przełącznik języka i motywu | z Ustawień znikają radio „Język” i pole „Tryb ciemny” (zostają w pasku) |
 | Tytuł + podtytuł | PY: „Testowanie **Gry**” / „Testing” — tekst do ustalenia | §12 P7 |

@@ -1,11 +1,20 @@
 # RustRed — postęp i zasady pracy (przekazanie do nowej sesji)
 
-Stan na 2026-12-15 (po R32, wydanie v0.26.0 z R32; wcześniej v0.25.0 — R31; wcześniej v0.24.0 — R30; wcześniej v0.23.0 — R29; wcześniej v0.22.0 — R28; wcześniej v0.21.0 — R27; wcześniej v0.20.0 — R26; wcześniej v0.19.0 — R25; wcześniej v0.18.0 — R24; wcześniej v0.17.0 — R23, v0.16.0 — R22, v0.15.0 — R21, v0.14.0 — R20, v0.13.0 — R19, v0.12.0 — R18, v0.11.0 — R17, v0.10.0 — R16, v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13,
+Stan na 2026-12-15 (po R33 — niewydany; wydanie v0.26.0 z R32; wcześniej v0.25.0 — R31; wcześniej v0.24.0 — R30; wcześniej v0.23.0 — R29; wcześniej v0.22.0 — R28; wcześniej v0.21.0 — R27; wcześniej v0.20.0 — R26; wcześniej v0.19.0 — R25; wcześniej v0.18.0 — R24; wcześniej v0.17.0 — R23, v0.16.0 — R22, v0.15.0 — R21, v0.14.0 — R20, v0.13.0 — R19, v0.12.0 — R18, v0.11.0 — R17, v0.10.0 — R16, v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13,
 v0.6.0 — R12, v0.5.0 — R11, v0.4.x — R9, R10, procesy D71 i D72). Plan kroków ze statusami: [PLAN.md](PLAN.md).
-Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered → 373 testy, 0 nieudanych; clippy
+Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered → 394 testy, 0 nieudanych; clippy
 (z cechami i bez), rustdoc, fmt, `cargo deny`, `cargo audit`, gitleaks bez uwag.
 
 ## Stan
+
+**ETAP R33 (Walkthrough #4) jest UKOŃCZONY** bez podziału (D97): kod `7f21837`, raport
+[etapy/ETAP-R33.md](etapy/ETAP-R33.md); pozycja „Walkthrough” w panelu, okno niemodalne z 40 krokami w 12
+rozdziałach (`rustred_core::walkthrough`, klucze kolejki `STORY_STEPS`), warunki z `wEventFlags`/`wTownVisitedFlag`
+(port, VBlank) i odwiedzonych map, ręczne odhaczanie, teleport przez kolejkę, pasek postępu i siatka; stan
+w `walkthrough.txt`. Na polecenie właściciela (D98): każdy zapis to nowy `RustRed-NNNN.sav`, start z najnowszego,
+„Wczytaj grę” = okno wyboru zapisu. 394 testy, golden bez zmian. Zrzuty okien: `zrzuty/r33_*` (jasny/ciemny × PL/EN:
+główne, walkthrough, wczytaj) — zgodne ze stylem `docs/design/` (karty, etykietki, paleta z `motyw.rs`); znaki ▾ ▸ ✓
+rysowane wektorowo. Niewydany (następne wydanie: v0.27.0 z R33).
 
 **ETAP R32 (kolejka „Następne kroki gry”) jest UKOŃCZONY** bez podziału (D96): kod `63b0e42`, raport
 [etapy/ETAP-R32.md](etapy/ETAP-R32.md); 61 kroków (intro 1–6 + fabuła do Hall of Fame, 26 działa, 35 „jeszcze nie
@@ -143,8 +152,8 @@ Windows/Linux.
 | # | Decyzja | Stan w kodzie | Krok |
 |---|---|---|---|
 | 1 | jeden „Odpal grę”, tylko w panelu bocznym | ✅ pozycja menu, bez skrótu; start od ekranu copyright (R7a) | — |
-| 2, 3 | Zapisz / Wczytaj jako prawdziwy `.sav` | ✅ `RustRed.sav` (SRAM 32 KiB), zapis atomowy, walidacja | R29 |
-| 4 | Walkthrough (okno niemodalne) | ❌ brak | R33 |
+| 2, 3 | Zapisz / Wczytaj jako prawdziwy `.sav` | ✅ SRAM 32 KiB, zapis atomowy, walidacja; od R33 (D98) nowy `RustRed-NNNN.sav` przy każdym zapisie, okno wyboru zapisu | R29, R33 |
+| 4 | Walkthrough (okno niemodalne) | ✅ 40 kroków, 12 rozdziałów, warunki z flag i map, teleport, siatka | R33 |
 | 5 | jeden „Zatrzymaj grę” w panelu | ✅ | — |
 | 6 | „Pauza” / „Graj dalej” | ✅ etykietka pod ekranem | — |
 | 7, 8, 14, 15, 22, 26 | Usuń (Klatka, Wznów/`stan.json`, startery, Ulecz, miasta w menu, PŁYNNE 60) | ✅ nie ma ich; nic nie jest zapisywane po krokach | — |
@@ -392,7 +401,11 @@ Pełna lista z uzasadnieniami: [DECYZJE.md](DECYZJE.md) (D1–D51) i [DECYZJE-ME
 - Nieprzeniesione: skrypty map poza pokojem Reda, parterem domu Reda, Pallet Town, laboratorium, Viridian City,
   Viridian Mart i 25 mapami trenerów, dźwięk, rower, Surf, lot, czas pracy przy wyłączonym LCD.
 - Tylko wersja Red: `_RED` na stałe w parserze; wybór Red/Blue — zadanie dodatkowe RB (D62, z R9).
-- Walkthrough (R33), nakładka F1 i osobne okno (R34), kolejka kroków (R32) — jeszcze nie ma.
+- Nakładka F1 i osobne okno (R34) — jeszcze nie ma. Walkthrough (R33): kroki „mapa” zaliczają się tylko przy
+  działającej grze (mapa z karty stanu) albo z `wTownVisitedFlag` (miasta); flagi kroków z niedokończonymi skryptami
+  map (35 kroków kolejki „jeszcze nie działa”) ustawia tylko teleport. Okno wyboru zapisu: bez systemowego okna
+  dialogowego (`rfd` — nowa zależność, do decyzji właściciela), czas zmiany pliku słowami („N min temu”), bez imienia
+  gracza i mapy w opisie (wymagałyby danych pokered w wątku okna).
 - Edytor save'ów (R31, D95): wybór pliku przez pole ścieżki (bez systemowego okna — brak zależności `rfd`); w slotach
   bez obrazków gatunków; nowy Pokémon ma DV trenera `$98/$88` zamiast losowych, PP bez PP Up; komunikaty walidacji
   pliku (`sprawdz_do_gry`, `validate_sav`) tylko po polsku. „Gra na żywo” odświeża migawkę co 0,5 s, a zmiany

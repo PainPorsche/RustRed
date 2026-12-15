@@ -183,8 +183,10 @@ kolejności z raportu po R3 (R4–R12); właściciel nie zatwierdził jej formal
     teleport + „stan po” wcześniejszych krokach (flagi `EVENT_*`, `TOGGLE_*`, skrypty map, odznaki, paczka, starter);
     kliknięty krok do „Wykonane” (`kroki.txt`), „od nowa”; 35 kroków „jeszcze nie działa”; **„Następna interakcja”**. Wydane jako v0.26.0.
     — commit `63b0e42` + dokumentacja, raport [etapy/ETAP-R32.md](etapy/ETAP-R32.md).
-33. [ ] **R33 — Walkthrough #4** (D95). 40 kroków, 12 rozdziałów, teleport, odhaczanie, siatka „contributions”, okno
-    niemodalne.
+33. [x] **R33 — Walkthrough #4** (D95, D97: bez podziału). 40 kroków, 12 rozdziałów, warunki z flag gry i map,
+    teleport przez kolejkę kroków, odhaczanie, siatka „contributions”, okno niemodalne; do tego na polecenie
+    właściciela (D98) zapisy z numerem `RustRed-NNNN.sav` i okno wyboru zapisu. — commit `7f21837` + dokumentacja,
+    raport [etapy/ETAP-R33.md](etapy/ETAP-R33.md).
 34. [ ] **R34 — Reszta launchera** (D95). **#13 nakładka debugowania F1**, **#10 osobne okno** (ta sama gra, ten sam
     proces), **#25 Jakość PAIN / BEST** (palety SGB), sprawdzenie LOKACJI 220 vs 221.
 

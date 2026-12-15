@@ -28,8 +28,8 @@ z pokered.
 | # | Przycisk / opcja | Gdzie w PyRed | Decyzja | Uzasadnienie | Co zmienić w Ruście |
 |---|---|---|---|---|---|
 | 1 | ▶ Odpal grę | `app.py:350`, `:863`, menu `:588` (⌘R) | Usprawnij | ten sam przycisk 3× | **jeden** przycisk w panelu bocznym; bez przycisku pod ekranem, bez pozycji w menu i bez skrótu |
-| 2 | Zapisz grę | `app.py:351`; SAVE w grze `engine.py:251` | Usprawnij | JSON łamie wierność | zapis prawdziwego `.sav` (SRAM 32 KiB, `SaveMainData`, `CalcCheckSum`), także z SAVE w menu START; zapis atomowy, 0600 |
-| 3 | Wczytaj grę | `app.py:352` | Usprawnij | ten sam format co #2 | wczytuje `.sav` (po walidacji sumy i zakresów) do działającej gry; CONTINUE w grze też czyta `.sav` |
+| 2 | Zapisz grę | `app.py:351`; SAVE w grze `engine.py:251` | Usprawnij | JSON łamie wierność | zapis prawdziwego `.sav` (SRAM 32 KiB, `SaveMainData`, `CalcCheckSum`), także z SAVE w menu START; zapis atomowy, 0600; **od R33 (D98) każdy zapis to nowy plik `RustRed-NNNN.sav`** |
+| 3 | Wczytaj grę | `app.py:352` | Usprawnij | ten sam format co #2 | wczytuje `.sav` (po walidacji sumy i zakresów) do działającej gry; CONTINUE w grze też czyta `.sav`; **od R33 (D98) okno wyboru pliku (najnowszy na górze), start gry z najnowszego zapisu** |
 | 4 | Walkthrough | `app.py:353`, `walkthrough_window.py` | Zostaw | narzędzie poza grą | 40 kroków, 12 zwijanych rozdziałów, teleport przy kroku, ręczne odhaczanie, siatka „contributions”; okno niemodalne, postęp zapisywany atomowo |
 | 5 | Zatrzymaj grę | `app.py:354`, menu `:590` (⌘.) | Usprawnij | dwa miejsca | jeden przycisk w panelu bocznym, bez menu i skrótu |
 | 6 | ⏸ Pauza / ▶ Wznów | `app.py:865` | Usprawnij | „Wznów” kolidowało z #8 | napisy „⏸ Pauza” / „▶ Graj dalej” (EN Pause / Continue) |

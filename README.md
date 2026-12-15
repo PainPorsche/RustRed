@@ -13,7 +13,7 @@ RustRed zastępuje projekt PyRed [Hardware] (Python), który służy tylko jako 
 
 ![RustRed — okno w trybie jasnym (PL)](assets/zrzut_pl.png)
 
-> **Stan: ETAP R32 — kolejka „Następne kroki gry” (v0.26.0).** „Odpal grę” włącza konsolę: ekran copyright, logo Game Freak, walka
+> **Stan: ETAP R33 — Walkthrough i zapisy z numerem (po v0.26.0, niewydany).** „Odpal grę” włącza konsolę: ekran copyright, logo Game Freak, walka
 > Nidorino z Gengarem, ekran tytułowy i menu główne, a po NEW GAME — przemowa profesora Oaka, imiona, pokój Reda, Oak
 > prowadzący do laboratorium i wybór startera. Można chodzić po całym świecie (schody, drzwi, przejścia map, LOKACJE),
 > czytać tabliczki, rozmawiać z NPC, otwierać menu START i OPTION, a w trawie walczyć z dzikimi Pokémonami: uciec albo
@@ -41,12 +41,14 @@ RustRed zastępuje projekt PyRed [Hardware] (Python), który służy tylko jako 
 > sprzedaż za pół ceny, przedmiotów kluczowych nie da się sprzedać; `POKéDEX` z menu START pokazuje listę z SEEN/OWN,
 > stronę danych (DATA), krzyk (CRY) i mapę regionu z migającymi gniazdami gatunku (AREA, R28), a Oak ocenia postępy
 > Pokédexu. Grę można zapisać (R29): SAVE z menu START albo przycisk „Zapisz grę” zapisuje prawdziwy plik `.sav`
-> (SRAM Game Boya, 32 KiB, `RustRed.sav` w katalogu danych), a po włączeniu konsoli CONTINUE w menu głównym albo
-> „Wczytaj grę” wraca do zapisanej gry. Launcher pamięta motyw, język, prędkość, powiększenie, tryb PAIN/PORSCHE
+> (SRAM Game Boya, 32 KiB, w katalogu danych; od R33 każdy zapis to nowy plik `RustRed-NNNN.sav`), a po włączeniu
+> konsoli CONTINUE w menu głównym (najnowszy zapis) albo „Wczytaj grę” (okno wyboru pliku) wraca do zapisanej gry. Launcher pamięta motyw, język, prędkość, powiększenie, tryb PAIN/PORSCHE
 > i przyspieszacze (R30, `ustawienia.txt` w katalogu danych). „Podgląd save'ów” (R31) pokazuje i zmienia imiona,
 > pieniądze i drużynę — w działającej grze albo w wybranym pliku `.sav` (sprawdzanym przed wczytaniem do gry).
 > Kolejka „Następne kroki gry” (R32) przenosi do kolejnego kroku od intro do Hall of Fame ze stanem gry po
-> wcześniejszych krokach; „Następna interakcja” wykonuje pierwszy z nich.
+> wcześniejszych krokach; „Następna interakcja” wykonuje pierwszy z nich. Walkthrough (R33) pokazuje 40 kroków
+> fabuły w 12 rozdziałach: kroki zaliczają się same z flag gry i odwiedzonych map, można je odhaczać ręcznie,
+> „→ mapa” przenosi na miejsce kroku, a siatka postępu pokazuje całość.
 > Plan: [docs/PLAN.md](docs/PLAN.md).
 
 ### Funkcje
@@ -143,7 +145,7 @@ porównującymi pamięć z emulatorem klatka po klatce.
 | R30 | Zapamiętywanie ustawień launchera; walidacja `RustRed.sav` przy starcie | ✅ 2026-12-12 (v0.24.0) |
 | R31 | Edytor save'ów: Gra na żywo i plik `.sav`, imiona, pieniądze, drużyna (zastosuj, dodaj, ulecz, usuń) | ✅ 2026-12-13 (v0.25.0) |
 | R32 | Kolejka „Następne kroki gry” (61 kroków od intro do Hall of Fame) i „Następna interakcja” | ✅ 2026-12-15 (v0.26.0) |
-| R33 | Walkthrough (40 kroków, okno niemodalne) | planowany |
+| R33 | Walkthrough (40 kroków, okno niemodalne); zapisy z numerem i okno wyboru zapisu (D98) | ✅ 2026-12-15 |
 | R34 | Nakładka F1, osobne okno, jakość PAIN / BEST, sprawdzenie LOKACJI | planowany |
 | RB | Wybór wersji Red / Blue (zadanie dodatkowe) | planowany |
 
@@ -206,7 +208,8 @@ emulatora `boytacean` (nie trafia do wydań). Każda zależność jest opisana w
 
 ### Cofanie zmian
 
-Okno zapisuje tylko `ustawienia.txt` (po zmianie ustawień), `RustRed.sav` (po SAVE) i plik `.sav`, który wskażesz
+Okno zapisuje tylko `ustawienia.txt` (po zmianie ustawień), `kroki.txt` i `walkthrough.txt` (postęp kolejki
+i Walkthrough), nowy `RustRed-NNNN.sav` (po każdym SAVE) i plik `.sav`, który wskażesz
 w „Podglądzie save'ów” (przycisk „Zapisz”), a `rustred-headless` zapisuje tylko plik PNG wskazany
 w `--out`. Pobrane dane gry są w katalogu danych (`~/Library/Application Support/RustRed` na macOS,
 `%APPDATA%\RustRed` na Windows, `~/.local/share/RustRed` na Linuksie) — usunięcie tego katalogu cofa wszystko. Trwałe
@@ -262,7 +265,7 @@ RustRed replaces the PyRed [Hardware] project (Python), which serves only as an 
 
 ![RustRed — window in dark mode (EN)](assets/zrzut_en.png)
 
-> **Status: stage R32 — “Next game steps” queue (v0.26.0).** “Run game” powers on the console: copyright screen, Game Freak logo,
+> **Status: stage R33 — Walkthrough and numbered saves (after v0.26.0, unreleased).** “Run game” powers on the console: copyright screen, Game Freak logo,
 > Nidorino vs Gengar fight, title screen and main menu, and after NEW GAME — Professor Oak's speech, names, Red's room,
 > Oak leading you to the lab and choosing a starter. You can walk around the whole world (stairs, doors, map
 > transitions, LOCATIONS), read signs, talk to NPCs, open the START menu and OPTION, and fight wild Pokémon in the
@@ -291,12 +294,14 @@ RustRed replaces the PyRed [Hardware] project (Python), which serves only as an 
 > enough money.”, selling for half price, key items can't be sold; `POKéDEX` in the START menu shows the list with
 > SEEN/OWN, the data page (DATA), the cry (CRY) and the region map with the species' blinking nests (AREA, R28), and
 > Oak rates your Pokédex. The game can be saved (R29): SAVE in the START menu or the “Save game” button writes a real
-> `.sav` file (Game Boy SRAM, 32 KiB, `RustRed.sav` in the data folder), and after powering on CONTINUE in the main
-> menu or “Load game” brings the saved game back. The launcher remembers the theme, language, speed, zoom, PAIN/PORSCHE
+> `.sav` file (Game Boy SRAM, 32 KiB, in the data folder; since R33 every save is a new `RustRed-NNNN.sav` file),
+> and after powering on CONTINUE in the main menu (newest save) or “Load game” (file picker) brings the saved game back. The launcher remembers the theme, language, speed, zoom, PAIN/PORSCHE
 > mode and accelerators (R30, `ustawienia.txt` in the data folder). The “Save viewer” (R31) shows and changes the
 > names, money and party — in the running game or in a chosen `.sav` file (validated before loading it into the game).
 > The “Next game steps” queue (R32) takes you to the next step from the intro to the Hall of Fame with the game state
-> after the earlier steps; “Next interaction” runs the first of them.
+> after the earlier steps; “Next interaction” runs the first of them. The Walkthrough (R33) shows 40 story steps in
+> 12 chapters: steps complete themselves from game flags and visited maps, can be ticked by hand, “→ map” teleports
+> to the step and a progress grid shows the whole game.
 > Plan (Polish): [docs/PLAN.md](docs/PLAN.md).
 
 ### Features
@@ -393,7 +398,7 @@ compare memory with an emulator frame by frame.
 | R30 | Remembered launcher settings; `RustRed.sav` validated at startup | ✅ 2026-12-12 (v0.24.0) |
 | R31 | Save editor: live game and `.sav` file, names, money, party (apply, add, heal, delete) | ✅ 2026-12-13 (v0.25.0) |
 | R32 | “Next game steps” queue (61 steps from the intro to the Hall of Fame) and “Next interaction” | ✅ 2026-12-15 (v0.26.0) |
-| R33 | Walkthrough (40 steps, non-modal window) | planned |
+| R33 | Walkthrough (40 steps, non-modal window); numbered saves and save picker (D98) | ✅ 2026-12-15 |
 | R34 | F1 overlay, separate window, PAIN / BEST quality, LOCATIONS check | planned |
 | RB | Choosing the Red / Blue version (additional task) | planned |
 
@@ -459,7 +464,8 @@ manually) does `git clone` from github.com (pret/pokered).
 
 ### Undoing changes
 
-The window writes only `ustawienia.txt` (when a setting changes), `RustRed.sav` (after SAVE) and the `.sav` file you
+The window writes only `ustawienia.txt` (when a setting changes), `kroki.txt` and `walkthrough.txt` (queue and
+Walkthrough progress), a new `RustRed-NNNN.sav` (after every SAVE) and the `.sav` file you
 choose in the “Save viewer” (“Save” button), and `rustred-headless` only writes the PNG file given to
 `--out`. The downloaded game data lives in the data directory (`~/Library/Application Support/RustRed` on macOS,
 `%APPDATA%\RustRed` on Windows, `~/.local/share/RustRed` on Linux) — removing that directory undoes everything.
