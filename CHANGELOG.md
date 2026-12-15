@@ -6,6 +6,8 @@
 
 ### [Unreleased]
 
+### [0.26.0] - 2026-12-15
+
 #### Dodano
 - ETAP R32: kolejka „Następne kroki gry” (karta między konsolą a LOKACJAMI) — 61 kroków: etapy intro (Tytuł, Menu,
   Oak, Imię, Rywal, Pokój Reda), potem fabuła do Hall of Fame. Klik przenosi na miejsce kroku i ustawia stan po
@@ -500,6 +502,8 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 ## Wersja ENG
 
 ### [Unreleased]
+
+### [0.26.0] - 2026-12-15
 
 #### Added
 - Stage R32: the “Next game steps” queue (a card between the console and LOCATIONS) — 61 steps: intro stages (Title,

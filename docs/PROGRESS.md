@@ -1,6 +1,6 @@
 # RustRed — postęp i zasady pracy (przekazanie do nowej sesji)
 
-Stan na 2026-12-15 (po R32 — niewydany; wydanie v0.25.0 z R31; wcześniej v0.24.0 — R30; wcześniej v0.23.0 — R29; wcześniej v0.22.0 — R28; wcześniej v0.21.0 — R27; wcześniej v0.20.0 — R26; wcześniej v0.19.0 — R25; wcześniej v0.18.0 — R24; wcześniej v0.17.0 — R23, v0.16.0 — R22, v0.15.0 — R21, v0.14.0 — R20, v0.13.0 — R19, v0.12.0 — R18, v0.11.0 — R17, v0.10.0 — R16, v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13,
+Stan na 2026-12-15 (po R32, wydanie v0.26.0 z R32; wcześniej v0.25.0 — R31; wcześniej v0.24.0 — R30; wcześniej v0.23.0 — R29; wcześniej v0.22.0 — R28; wcześniej v0.21.0 — R27; wcześniej v0.20.0 — R26; wcześniej v0.19.0 — R25; wcześniej v0.18.0 — R24; wcześniej v0.17.0 — R23, v0.16.0 — R22, v0.15.0 — R21, v0.14.0 — R20, v0.13.0 — R19, v0.12.0 — R18, v0.11.0 — R17, v0.10.0 — R16, v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13,
 v0.6.0 — R12, v0.5.0 — R11, v0.4.x — R9, R10, procesy D71 i D72). Plan kroków ze statusami: [PLAN.md](PLAN.md).
 Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered → 373 testy, 0 nieudanych; clippy
 (z cechami i bez), rustdoc, fmt, `cargo deny`, `cargo audit`, gitleaks bez uwag.
@@ -12,7 +12,7 @@ Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered
 działa”), teleport ze „stanem po” wcześniejszych krokach w działającej grze (`HostRequest::StoryStep`) albo nowa gra
 od kroku, etapy intro od tytułu/menu/Oaka/imion, „Wykonane” w `kroki.txt`, „Następna interakcja”. 373 testy, golden
 bez zmian. Zrzuty okna: kolejka bez zmian w `docs/design/` (nowa karta jak karta teleportów PyRed, motyw z
-`motyw.rs`; znaki ⚑ ↺ ✓ z PyRed pominięte — brak w SF). Niewydane (v0.25.0 = R31).
+`motyw.rs`; znaki ⚑ ↺ ✓ z PyRed pominięte — brak w SF). Wydane jako v0.26.0.
 
 **ETAP R31 (edytor save'ów #19) jest UKOŃCZONY** z podziałem D95: kod `9e66569`, raport
 [etapy/ETAP-R31.md](etapy/ETAP-R31.md); okno niemodalne „Podgląd save'ów” (E1–E9): „Gra na żywo” (migawka WRAM,

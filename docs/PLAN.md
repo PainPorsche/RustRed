@@ -181,7 +181,7 @@ kolejności z raportu po R3 (R4–R12); właściciel nie zatwierdził jej formal
 32. [x] **R32 — Kolejka „Następne kroki gry”** (D95: część dawnego R31; D96: bez podziału). **#11 + #17 + #20**:
     61 kroków (lista zatwierdzona przez właściciela 2026-12-15) — etapy intro, potem fabuła do Hall of Fame; klik =
     teleport + „stan po” wcześniejszych krokach (flagi `EVENT_*`, `TOGGLE_*`, skrypty map, odznaki, paczka, starter);
-    kliknięty krok do „Wykonane” (`kroki.txt`), „od nowa”; 35 kroków „jeszcze nie działa”; **„Następna interakcja”**.
+    kliknięty krok do „Wykonane” (`kroki.txt`), „od nowa”; 35 kroków „jeszcze nie działa”; **„Następna interakcja”**. Wydane jako v0.26.0.
     — commit `63b0e42` + dokumentacja, raport [etapy/ETAP-R32.md](etapy/ETAP-R32.md).
 33. [ ] **R33 — Walkthrough #4** (D95). 40 kroków, 12 rozdziałów, teleport, odhaczanie, siatka „contributions”, okno
     niemodalne.
