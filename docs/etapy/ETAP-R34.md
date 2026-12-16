@@ -28,7 +28,7 @@ Znaczniki `[R34]` dalszej gry w kodzie (Safari Zone, TM/HM, ruchy pola, …) →
   = numer + 1, trasa, `wLastMap` dla budynków, jaskinie, Pokémon Tower, Lorelei/Bruno). Kolory w `MapStatus::sgb`;
   launcher koloruje teksturę (odcień `n` → kolor `n`, jak `sgb.colorize`). Ustawienia → „Jakość obrazu”,
   `jakosc=PAIN|BEST`.
-- **LOKACJE 220 vs 221**: PyRed uruchomiony na kopii w scratchpadzie i porównany pozycja po pozycji. Różnica: nagłówek
+- **LOKACJE 220 vs 221**: PyRed uruchomiony na kopii w katalogu tymczasowym i porównany pozycja po pozycji. Różnica: nagłówek
   `UndergroundPathRoute7Copy` podaje stałą `UNDERGROUND_PATH_ROUTE_7`, więc loader nadawał mu numer `$4D` (zajęty).
   Numer mapy = pozycja w `MapHeaderPointers` (`maps::map_number`) → `$4E`, 221 pozycji, cała lista (grupa, mapa,
   warp, `wLastMap`, głębokość) identyczna z PyRed.
@@ -42,7 +42,7 @@ Znaczniki `[R34]` dalszej gry w kodzie (Safari Zone, TM/HM, ruchy pola, …) →
 | Kontrola | Wynik | Gdzie sprawdzono |
 |---|---|---|
 | LOKACJE: 221 pozycji, każda mapa raz, ostatnia `UndergroundPathRoute7Copy`; numery map bez powtórzeń | przechodzi | lokalnie (`tests/lokacje.rs`) |
-| LOKACJE: cała lista porównana z `read_locations()` PyRed (kopia w scratchpadzie) | 221 = 221, 0 różnic | lokalnie (jednorazowo) |
+| LOKACJE: cała lista porównana z `read_locations()` PyRed (kopia w katalogu tymczasowym) | 221 = 221, 0 różnic | lokalnie (jednorazowo) |
 | Nakładka na danych: pola zablokowane = `tools::passable` dla całego ekranu, warp/tabliczka/NPC, przesunięcie 2 px w kroku | przechodzi | lokalnie (`tests/obraz.rs`) |
 | Nakładka wyłączona nic nie liczy; z nakładką ta sama pamięć gry (pozycja, sprite'y, `hSCY`) | przechodzi | lokalnie |
 | `SetPal_Overworld`: miasta, trasa, budynek (`wLastMap`), jaskinie, Lorelei, Bruno, Cemetery; 37 palet; kolory 8-bit | przechodzi | lokalnie |

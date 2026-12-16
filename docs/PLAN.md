@@ -191,7 +191,7 @@ kolejności z raportu po R3 (R4–R12); właściciel nie zatwierdził jej formal
     F1** (warstwy pól i obiektów, legenda, HUD), **#25 Jakość PAIN / BEST** (palety SGB `SetPal_Overworld`),
     sprawdzenie LOKACJI 220 vs 221 (numer mapy `UndergroundPathRoute7Copy` → 221 jak PyRed), poprawka z przeglądu
     v0.27.0 (`nastepna_sciezka` ze wszystkich nazw, zapis bez nadpisania). Raport:
-    [etapy/ETAP-R34.md](etapy/ETAP-R34.md).
+    [etapy/ETAP-R34.md](etapy/ETAP-R34.md). Wydane jako v0.28.0. — commit `00cee7a` + dokumentacja.
 35. [ ] **R35 — Osobne okno (#10)** (D99). Ta sama działająca gra przeniesiona do osobnego okna systemowego w tym
     samym procesie (viewport egui, klawiatura z tego okna, F1 i BEST jak w oknie głównym), powrót jednym kliknięciem;
     bez procesów potomnych.

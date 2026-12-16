@@ -1,6 +1,6 @@
 # RustRed — postęp i zasady pracy (przekazanie do nowej sesji)
 
-Stan na 2026-12-16 (po R34, niewydany; ostatnie wydanie v0.27.0 — R33; wcześniej v0.26.0 — R32; v0.25.0 — R31; v0.24.0 — R30; v0.23.0 — R29; v0.22.0 — R28; v0.21.0 — R27; v0.20.0 — R26; v0.19.0 — R25; v0.18.0 — R24; v0.17.0 — R23, v0.16.0 — R22, v0.15.0 — R21, v0.14.0 — R20, v0.13.0 — R19, v0.12.0 — R18, v0.11.0 — R17, v0.10.0 — R16, v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13,
+Stan na 2026-12-16 (po R34, wydanie v0.28.0 z R34; wcześniej v0.27.0 — R33; v0.26.0 — R32; v0.25.0 — R31; v0.24.0 — R30; v0.23.0 — R29; v0.22.0 — R28; v0.21.0 — R27; v0.20.0 — R26; v0.19.0 — R25; v0.18.0 — R24; v0.17.0 — R23, v0.16.0 — R22, v0.15.0 — R21, v0.14.0 — R20, v0.13.0 — R19, v0.12.0 — R18, v0.11.0 — R17, v0.10.0 — R16, v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13,
 v0.6.0 — R12, v0.5.0 — R11, v0.4.x — R9, R10, procesy D71 i D72). Plan kroków ze statusami: [PLAN.md](PLAN.md).
 Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered → 411 testów, 0 nieudanych; clippy
 (z cechami i bez), rustdoc, fmt, `cargo deny`, `cargo audit`, gitleaks bez uwag.
@@ -12,7 +12,7 @@ raport [etapy/ETAP-R34.md](etapy/ETAP-R34.md); nakładka debugowania F1 (warstwy
 VBlank, tylko odczyt), Ustawienia → „Jakość obrazu” BEST (paleta SGB mapy z `SetPal_Overworld`), LOKACJE 221 jak
 PyRed (numer `UndergroundPathRoute7Copy` z `MapHeaderPointers`), zapis bez nadpisania przy > 1000 plikach. 411 testów,
 golden bez zmian. Zrzuty `zrzuty/r34_*` (główne z F1 + BEST, HUD, Ustawienia; jasny/ciemny × PL/EN). D99: **R35**
-osobne okno (#10), **R36** dalsza gra ze znaczników `[R36]`. Niewydany.
+osobne okno (#10), **R36** dalsza gra ze znaczników `[R36]`. Wydane jako v0.28.0 (przegląd różnicy od v0.27.0 bez znalezisk).
 
 **ETAP R33 (Walkthrough #4) jest UKOŃCZONY** bez podziału (D97): kod `7f21837`, raport
 [etapy/ETAP-R33.md](etapy/ETAP-R33.md); pozycja „Walkthrough” w panelu, okno niemodalne z 40 krokami w 12

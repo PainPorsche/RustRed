@@ -6,6 +6,8 @@
 
 ### [Unreleased]
 
+### [0.28.0] - 2026-12-16
+
 #### Dodano
 - ETAP R34: nakładka debugowania (F1 albo pole „Nakładka debugowania (F1)” pod ekranem gry) jak w PyRed — na obrazie
   gry zaznaczone pola zablokowane, drzewa do ścięcia, warpy, tabliczki, postacie i ukryte obiekty, pod ekranem
@@ -533,6 +535,8 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 ## Wersja ENG
 
 ### [Unreleased]
+
+### [0.28.0] - 2026-12-16
 
 #### Added
 - Stage R34: debug overlay (F1 or the “Debug overlay (F1)” checkbox under the game screen) as in PyRed — the game
