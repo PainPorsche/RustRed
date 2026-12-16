@@ -13,7 +13,7 @@ RustRed zastępuje projekt PyRed [Hardware] (Python), który służy tylko jako 
 
 ![RustRed — okno w trybie jasnym (PL)](assets/zrzut_pl.png)
 
-> **Stan: ETAP R33 — Walkthrough i zapisy z numerem (v0.27.0).** „Odpal grę” włącza konsolę: ekran copyright, logo Game Freak, walka
+> **Stan: ETAP R34 — nakładka F1 i jakość PAIN / BEST (po v0.27.0).** „Odpal grę” włącza konsolę: ekran copyright, logo Game Freak, walka
 > Nidorino z Gengarem, ekran tytułowy i menu główne, a po NEW GAME — przemowa profesora Oaka, imiona, pokój Reda, Oak
 > prowadzący do laboratorium i wybór startera. Można chodzić po całym świecie (schody, drzwi, przejścia map, LOKACJE),
 > czytać tabliczki, rozmawiać z NPC, otwierać menu START i OPTION, a w trawie walczyć z dzikimi Pokémonami: uciec albo
@@ -48,7 +48,9 @@ RustRed zastępuje projekt PyRed [Hardware] (Python), który służy tylko jako 
 > Kolejka „Następne kroki gry” (R32) przenosi do kolejnego kroku od intro do Hall of Fame ze stanem gry po
 > wcześniejszych krokach; „Następna interakcja” wykonuje pierwszy z nich. Walkthrough (R33) pokazuje 40 kroków
 > fabuły w 12 rozdziałach: kroki zaliczają się same z flag gry i odwiedzonych map, można je odhaczać ręcznie,
-> „→ mapa” przenosi na miejsce kroku, a siatka postępu pokazuje całość.
+> „→ mapa” przenosi na miejsce kroku, a siatka postępu pokazuje całość. Nakładka debugowania F1 (R34) zaznacza na
+> obrazie gry pola zablokowane, warpy, tabliczki, postacie i ukryte obiekty i pokazuje HUD, a Ustawienia → „Jakość
+> obrazu” BEST koloruje grę paletą Super Game Boya mapy.
 > Plan: [docs/PLAN.md](docs/PLAN.md).
 
 ### Funkcje
@@ -79,7 +81,8 @@ Działa teraz (szczegóły: [docs/etapy/ETAP-R3.md](docs/etapy/ETAP-R3.md)):
 - **launcher** w wyglądzie Strings Finder / PyRed [Hardware] (panel boczny z falami, karty, akcent `#ed458c`, tryb jasny
   i ciemny, PL/EN w prawym górnym rogu, fonty systemowe SF Pro): gra na środku, karta stanu gry (mapa, pozycja,
   `wLastMap`), Odpal grę / Zatrzymaj grę, Pauza, przełącznik PAIN | PORSCHE, Ustawienia (prędkość 1×/2×/4×, powiększenie,
-  Szybki tekst, Szybkie walki, przyspieszenie animacji 1×/2×/4×, A pomija), konsola, LOKACJE;
+  Szybki tekst, Szybkie walki, przyspieszenie animacji 1×/2×/4×, A pomija, jakość PAIN / BEST), nakładka
+  debugowania F1, konsola, LOKACJE;
   trzymana spacja = 4×,
 - wczytanie danych z pokered (stałe, palety, 223 mapy, 24 tilesety, tabele ruchu, grafika gracza) w ok. 40 ms.
 
@@ -146,7 +149,8 @@ porównującymi pamięć z emulatorem klatka po klatce.
 | R31 | Edytor save'ów: Gra na żywo i plik `.sav`, imiona, pieniądze, drużyna (zastosuj, dodaj, ulecz, usuń) | ✅ 2026-12-13 (v0.25.0) |
 | R32 | Kolejka „Następne kroki gry” (61 kroków od intro do Hall of Fame) i „Następna interakcja” | ✅ 2026-12-15 (v0.26.0) |
 | R33 | Walkthrough (40 kroków, okno niemodalne); zapisy z numerem i okno wyboru zapisu (D98) | ✅ 2026-12-15 (v0.27.0) |
-| R34 | Nakładka F1, osobne okno, jakość PAIN / BEST, sprawdzenie LOKACJI | planowany |
+| R34 | Nakładka F1, jakość PAIN / BEST, LOKACJE 221, zapisy bez nadpisania | ✅ 2026-12-16 |
+| R35 | Osobne okno z tą samą grą (#10) | planowany |
 | RB | Wybór wersji Red / Blue (zadanie dodatkowe) | planowany |
 
 ### Instalacja
@@ -265,7 +269,7 @@ RustRed replaces the PyRed [Hardware] project (Python), which serves only as an 
 
 ![RustRed — window in dark mode (EN)](assets/zrzut_en.png)
 
-> **Status: stage R33 — Walkthrough and numbered saves (v0.27.0).** “Run game” powers on the console: copyright screen, Game Freak logo,
+> **Status: stage R34 — F1 overlay and PAIN / BEST quality (after v0.27.0).** “Run game” powers on the console: copyright screen, Game Freak logo,
 > Nidorino vs Gengar fight, title screen and main menu, and after NEW GAME — Professor Oak's speech, names, Red's room,
 > Oak leading you to the lab and choosing a starter. You can walk around the whole world (stairs, doors, map
 > transitions, LOCATIONS), read signs, talk to NPCs, open the START menu and OPTION, and fight wild Pokémon in the
@@ -301,7 +305,9 @@ RustRed replaces the PyRed [Hardware] project (Python), which serves only as an 
 > The “Next game steps” queue (R32) takes you to the next step from the intro to the Hall of Fame with the game state
 > after the earlier steps; “Next interaction” runs the first of them. The Walkthrough (R33) shows 40 story steps in
 > 12 chapters: steps complete themselves from game flags and visited maps, can be ticked by hand, “→ map” teleports
-> to the step and a progress grid shows the whole game.
+> to the step and a progress grid shows the whole game. The F1 debug overlay (R34) marks blocked tiles, warps, signs,
+> characters and hidden objects on the game image and shows a HUD, and Settings → “Image quality” BEST colours the
+> game with the map's Super Game Boy palette.
 > Plan (Polish): [docs/PLAN.md](docs/PLAN.md).
 
 ### Features
@@ -331,7 +337,7 @@ Working now (details in Polish: [docs/etapy/ETAP-R3.md](docs/etapy/ETAP-R3.md)):
 - a **launcher** styled like Strings Finder / PyRed [Hardware] (sidebar with waves, cards, `#ed458c` accent, light and
   dark mode, PL/EN in the top-right corner, SF Pro system fonts): the game in the middle, a game-state card (map,
   position, `wLastMap`), Run game / Stop game, Pause, PAIN | PORSCHE switch, Settings (speed 1×/2×/4×, zoom, Instant text, Quick battles,
-  attack animation speed-up 1×/2×/4×, A skips), a
+  attack animation speed-up 1×/2×/4×, A skips, PAIN / BEST quality), the F1 debug overlay, a
   console, LOCATIONS;
   holding Space = 4×,
 - loading pokered data (constants, palettes, 223 maps, 24 tilesets, movement tables, player graphics) in about 40 ms.
@@ -399,7 +405,8 @@ compare memory with an emulator frame by frame.
 | R31 | Save editor: live game and `.sav` file, names, money, party (apply, add, heal, delete) | ✅ 2026-12-13 (v0.25.0) |
 | R32 | “Next game steps” queue (61 steps from the intro to the Hall of Fame) and “Next interaction” | ✅ 2026-12-15 (v0.26.0) |
 | R33 | Walkthrough (40 steps, non-modal window); numbered saves and save picker (D98) | ✅ 2026-12-15 (v0.27.0) |
-| R34 | F1 overlay, separate window, PAIN / BEST quality, LOCATIONS check | planned |
+| R34 | F1 overlay, PAIN / BEST quality, 221 LOCATIONS, saves without overwriting | ✅ 2026-12-16 |
+| R35 | Separate window with the same game (#10) | planned |
 | RB | Choosing the Red / Blue version (additional task) | planned |
 
 ### Installation

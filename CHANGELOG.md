@@ -6,6 +6,21 @@
 
 ### [Unreleased]
 
+#### Dodano
+- ETAP R34: nakładka debugowania (F1 albo pole „Nakładka debugowania (F1)” pod ekranem gry) jak w PyRed — na obrazie
+  gry zaznaczone pola zablokowane, drzewa do ścięcia, warpy, tabliczki, postacie i ukryte obiekty, pod ekranem
+  legenda i HUD (mapa, pozycja, `wLastMap`, tileset, kafelek pod graczem i przed nim, flagi ruchu, liczniki
+  animacji, `hJoyHeld`). Nakładka tylko rysuje — pamięć gry się nie zmienia. Opis:
+  [docs/etapy/ETAP-R34.md](docs/etapy/ETAP-R34.md).
+- Ustawienia → „Jakość obrazu” PAIN / BEST: PAIN (domyślnie) to szarości Game Boya, BEST koloruje obraz paletą
+  Super Game Boya bieżącej mapy (jak `SetPal_Overworld` w pokered i opcja „BEST” w PyRed).
+
+#### Poprawiono
+- LOKACJE mają 221 pozycji jak w PyRed: mapa `UndergroundPathRoute7Copy` dostaje swój numer z `MapHeaderPointers`
+  (`$4E`) zamiast numeru `UndergroundPathRoute7`.
+- Zapis gry przy ponad 1000 plikach w katalogu danych nie nadpisuje istniejącego zapisu: numer liczony jest ze
+  wszystkich nazw, a nowy plik powstaje tylko pod wolną nazwą (przegląd v0.27.0).
+
 ### [0.27.0] - 2026-12-15
 
 #### Dodano
@@ -518,6 +533,21 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 ## Wersja ENG
 
 ### [Unreleased]
+
+#### Added
+- Stage R34: debug overlay (F1 or the “Debug overlay (F1)” checkbox under the game screen) as in PyRed — the game
+  image marks blocked tiles, cuttable trees, warps, signs, characters and hidden objects; under the screen a legend
+  and a HUD (map, position, `wLastMap`, tileset, tile under and in front of the player, movement flags, animation
+  counters, `hJoyHeld`). The overlay only draws — game memory does not change. Details (Polish):
+  [docs/etapy/ETAP-R34.md](docs/etapy/ETAP-R34.md).
+- Settings → “Image quality” PAIN / BEST: PAIN (default) is Game Boy grey, BEST colours the image with the current
+  map's Super Game Boy palette (as `SetPal_Overworld` in pokered and the “BEST” option in PyRed).
+
+#### Fixed
+- LOCATIONS has 221 entries as in PyRed: the `UndergroundPathRoute7Copy` map gets its own number from
+  `MapHeaderPointers` (`$4E`) instead of `UndergroundPathRoute7`'s.
+- Saving with more than 1000 files in the data folder no longer overwrites an existing save: the number is computed
+  from all names and the new file is only created under a free name (v0.27.0 review).
 
 ### [0.27.0] - 2026-12-15
 

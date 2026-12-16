@@ -187,11 +187,17 @@ kolejności z raportu po R3 (R4–R12); właściciel nie zatwierdził jej formal
     teleport przez kolejkę kroków, odhaczanie, siatka „contributions”, okno niemodalne; do tego na polecenie
     właściciela (D98) zapisy z numerem `RustRed-NNNN.sav` i okno wyboru zapisu. Wydane jako v0.27.0. — commit `7f21837` + dokumentacja,
     raport [etapy/ETAP-R33.md](etapy/ETAP-R33.md).
-34. [ ] **R34 — Reszta launchera** (D95). **#13 nakładka debugowania F1**, **#10 osobne okno** (ta sama gra, ten sam
-    proces), **#25 Jakość PAIN / BEST** (palety SGB), sprawdzenie LOKACJI 220 vs 221. Z przeglądu v0.27.0:
-    `zapis::nastepna_sciezka` liczy numer z najwyżej 1000 wpisów katalogu (`numery`, `MAX_WPISOW`) — przy większym
-    katalogu danych nowy zapis może nadpisać istniejący (PoC: 1500 zapisów → `RustRed-1498.sav`); poprawka: czytać
-    wszystkie nazwy (bez limitu 1000) i nie nadpisywać istniejącego pliku przy zapisie.
+34. [x] **R34 — Nakładka F1, jakość PAIN / BEST, LOKACJE, zapisy** (D95, podział D99). **#13 nakładka debugowania
+    F1** (warstwy pól i obiektów, legenda, HUD), **#25 Jakość PAIN / BEST** (palety SGB `SetPal_Overworld`),
+    sprawdzenie LOKACJI 220 vs 221 (numer mapy `UndergroundPathRoute7Copy` → 221 jak PyRed), poprawka z przeglądu
+    v0.27.0 (`nastepna_sciezka` ze wszystkich nazw, zapis bez nadpisania). Raport:
+    [etapy/ETAP-R34.md](etapy/ETAP-R34.md).
+35. [ ] **R35 — Osobne okno (#10)** (D99). Ta sama działająca gra przeniesiona do osobnego okna systemowego w tym
+    samym procesie (viewport egui, klawiatura z tego okna, F1 i BEST jak w oknie głównym), powrót jednym kliknięciem;
+    bez procesów potomnych.
+36. [ ] **R36 — Dalsza gra oznaczona w kodzie `[R36]`** (dawne znaczniki `[R34]`, D99): Safari Zone i pokaz starca,
+    nazwy TM/HM i menu drużyny dla TM/HM i kamieni ewolucyjnych, ruchy pola poza walką, EXP. ALL, duch w Pokémon
+    Tower, pozostałe przedmioty, klub kablowy. Zakres i podział do ustalenia z właścicielem.
 
 Każdy element launchera z `DECYZJE-MENU.md`, którego jeszcze nie ma, jest przypisany do kroku powyżej (stan w
 [PROGRESS.md](PROGRESS.md) → „Decyzje R0b w kodzie”). Szczegółowy zakres powstaje na początku każdego kroku.
