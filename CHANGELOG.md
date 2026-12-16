@@ -6,6 +6,11 @@
 
 ### [Unreleased]
 
+#### Dodano
+- ETAP R36: TM i HM z torby — „Booted up a TM!”, menu drużyny z ABLE / NOT ABLE, nauka ruchu (TM znika, HM zostaje);
+  kamienie ewolucyjne; nazwy i ceny TM w torbie i w sklepach. Opis:
+  [docs/etapy/ETAP-R36.md](docs/etapy/ETAP-R36.md).
+
 ### [0.29.0] - 2026-12-16
 
 #### Dodano
@@ -543,6 +548,11 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 ## Wersja ENG
 
 ### [Unreleased]
+
+#### Added
+- Stage R36: TMs and HMs from the bag — “Booted up a TM!”, the party menu with ABLE / NOT ABLE, teaching the move (a TM
+  is used up, an HM stays); evolution stones; TM names and prices in the bag and in marts. Details (Polish):
+  [docs/etapy/ETAP-R36.md](docs/etapy/ETAP-R36.md).
 
 ### [0.29.0] - 2026-12-16
 

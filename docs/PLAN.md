@@ -211,15 +211,16 @@ flagi i przedmioty — D101), dłuższe nagranie głównej drogi (R43), zmianę 
 
 **A. Mechaniki potrzebne do przejścia gry**
 
-36. [ ] **R36 — TM/HM i kamienie ewolucyjne.** `GetMachineName`, `ItemUseTMHM`, `CanLearnTM`, ABLE / NOT ABLE w menu
-    drużyny, `ItemUseEvoStone`, ceny TM w sklepie (`tms`, `tmhm`, `tm_prices`).
+36. [x] **R36 — TM/HM i kamienie ewolucyjne** (D102). `GetMachineName`, `ItemUseTMHM`, `CanLearnTM`, ABLE / NOT ABLE
+    w menu drużyny, `ItemUseEvoStone`, ceny TM w sklepie (`tms`, `tmhm`, `tm_prices`); dawne znaczniki `[R36]` mają
+    numery R37–R55. Raport: [etapy/ETAP-R36.md](etapy/ETAP-R36.md). — commit `a5674d2` + dokumentacja.
 37. [ ] **R37 — Centrum Pokémon i przedmioty na mapie.** Siostra (leczenie, `healing_machine`,
     `SetLastBlackoutMap`), podnoszenie przedmiotów (`PickUpItem`), przedmioty i monety ukryte (`hidden_items`), Itemfinder;
     recepcja klubu kablowego z odpowiedzią jak bez podłączonego kabla. Mapy: ViridianPokecenter, PewterPokecenter,
     MtMoonPokecenter, CeruleanPokecenter, VermilionPokecenter, RockTunnelPokecenter, LavenderPokecenter,
     CeladonPokecenter, FuchsiaPokecenter, SaffronPokecenter, CinnabarPokecenter.
 38. [ ] **R38 — Komputery PC.** PC Billa (12 pudełek: odkładanie, pobieranie, wypuszczanie, zmiana pudełka z zapisem,
-    `remove_mon`), PC gracza (przedmioty), PC Oaka, menu `pc`; ekran statusu Pokémona z pudełka; kasowanie zapisu z ekranu
+    `remove_mon`), statystyki MEW (`MewBaseStats`, luka z R36), PC gracza (przedmioty), PC Oaka, menu `pc`; ekran statusu Pokémona z pudełka; kasowanie zapisu z ekranu
     tytułowego (`clear_save`).
 39. [ ] **R39 — Pozostałe przedmioty i karta trenera.** Escape Rope, Repel, X… i Guard Spec. w walce, Poké Doll, Poké
     Flute, Ether / Elixir / PP Up, TOWN MAP, Coin Case, EXP. ALL, lek bez drużyny; karta trenera w menu START
