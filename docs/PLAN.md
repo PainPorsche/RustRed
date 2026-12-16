@@ -213,7 +213,7 @@ flagi i przedmioty — D101), dłuższe nagranie głównej drogi (R43), zmianę 
 
 36. [x] **R36 — TM/HM i kamienie ewolucyjne** (D102). `GetMachineName`, `ItemUseTMHM`, `CanLearnTM`, ABLE / NOT ABLE
     w menu drużyny, `ItemUseEvoStone`, ceny TM w sklepie (`tms`, `tmhm`, `tm_prices`); dawne znaczniki `[R36]` mają
-    numery R37–R55. Raport: [etapy/ETAP-R36.md](etapy/ETAP-R36.md). — commit `a5674d2` + dokumentacja.
+    numery R37–R55. Raport: [etapy/ETAP-R36.md](etapy/ETAP-R36.md). Wydane jako v0.30.0. — commit `a5674d2` + dokumentacja.
 37. [ ] **R37 — Centrum Pokémon i przedmioty na mapie.** Siostra (leczenie, `healing_machine`,
     `SetLastBlackoutMap`), podnoszenie przedmiotów (`PickUpItem`), przedmioty i monety ukryte (`hidden_items`), Itemfinder;
     recepcja klubu kablowego z odpowiedzią jak bez podłączonego kabla. Mapy: ViridianPokecenter, PewterPokecenter,

@@ -13,7 +13,7 @@ RustRed zastępuje projekt PyRed [Hardware] (Python), który służy tylko jako 
 
 ![RustRed — okno w trybie jasnym (PL)](assets/zrzut_pl.png)
 
-> **Stan: ETAP R36 — TM/HM i kamienie ewolucyjne (po v0.29.0).** „Odpal grę” włącza konsolę: ekran copyright, logo Game Freak, walka
+> **Stan: ETAP R36 — TM/HM i kamienie ewolucyjne (v0.30.0).** „Odpal grę” włącza konsolę: ekran copyright, logo Game Freak, walka
 > Nidorino z Gengarem, ekran tytułowy i menu główne, a po NEW GAME — przemowa profesora Oaka, imiona, pokój Reda, Oak
 > prowadzący do laboratorium i wybór startera. Można chodzić po całym świecie (schody, drzwi, przejścia map, LOKACJE),
 > czytać tabliczki, rozmawiać z NPC, otwierać menu START i OPTION, a w trawie walczyć z dzikimi Pokémonami: uciec albo
@@ -153,7 +153,7 @@ porównującymi pamięć z emulatorem klatka po klatce.
 | R33 | Walkthrough (40 kroków, okno niemodalne); zapisy z numerem i okno wyboru zapisu (D98) | ✅ 2026-12-15 (v0.27.0) |
 | R34 | Nakładka F1, jakość PAIN / BEST, LOKACJE 221, zapisy bez nadpisania | ✅ 2026-12-16 (v0.28.0) |
 | R35 | Osobne okno z tą samą grą (#10) | ✅ 2026-12-16 (v0.29.0) |
-| R36 | TM/HM i kamienie ewolucyjne, nazwy i ceny TM | ✅ 2026-12-16 |
+| R36 | TM/HM i kamienie ewolucyjne, nazwy i ceny TM | ✅ 2026-12-16 (v0.30.0) |
 | RB | Wybór wersji Red / Blue (zadanie dodatkowe) | planowany |
 
 ### Instalacja
@@ -272,7 +272,7 @@ RustRed replaces the PyRed [Hardware] project (Python), which serves only as an 
 
 ![RustRed — window in dark mode (EN)](assets/zrzut_en.png)
 
-> **Status: stage R36 — TMs/HMs and evolution stones (after v0.29.0).** “Run game” powers on the console: copyright screen, Game Freak logo,
+> **Status: stage R36 — TMs/HMs and evolution stones (v0.30.0).** “Run game” powers on the console: copyright screen, Game Freak logo,
 > Nidorino vs Gengar fight, title screen and main menu, and after NEW GAME — Professor Oak's speech, names, Red's room,
 > Oak leading you to the lab and choosing a starter. You can walk around the whole world (stairs, doors, map
 > transitions, LOCATIONS), read signs, talk to NPCs, open the START menu and OPTION, and fight wild Pokémon in the
@@ -412,7 +412,7 @@ compare memory with an emulator frame by frame.
 | R33 | Walkthrough (40 steps, non-modal window); numbered saves and save picker (D98) | ✅ 2026-12-15 (v0.27.0) |
 | R34 | F1 overlay, PAIN / BEST quality, 221 LOCATIONS, saves without overwriting | ✅ 2026-12-16 (v0.28.0) |
 | R35 | Separate window with the same game (#10) | ✅ 2026-12-16 (v0.29.0) |
-| R36 | TMs/HMs and evolution stones, TM names and prices | ✅ 2026-12-16 |
+| R36 | TMs/HMs and evolution stones, TM names and prices | ✅ 2026-12-16 (v0.30.0) |
 | RB | Choosing the Red / Blue version (additional task) | planned |
 
 ### Installation

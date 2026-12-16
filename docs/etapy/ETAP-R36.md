@@ -7,7 +7,7 @@ Data: 2026-12-16. Decyzja: D102 (podział znaczników `[R36]` według planu D101
 | Hash | Tytuł |
 |---|---|
 | `a5674d2` | ETAP R36: TM/HM i kamienie ewolucyjne |
-| (ten commit) | ETAP R36 — dokumentacja |
+| `3843c0b` | ETAP R36 — dokumentacja |
 
 ## Co zrobiono
 
