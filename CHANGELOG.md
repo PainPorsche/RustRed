@@ -6,6 +6,12 @@
 
 ### [Unreleased]
 
+#### Dodano
+- ETAP R35: „Osobne okno” pod ekranem gry — ta sama działająca gra przenosi się do osobnego okna systemowego (ten sam
+  proces, bez przerywania gry). Klawiatura, spacja 4×, F1, jakość PAIN / BEST i powiększenie działają tam tak samo;
+  powrót etykietką „Wróć do launchera” (w oknie gry albo w miejscu ekranu) lub zamknięciem okna. Opis:
+  [docs/etapy/ETAP-R35.md](docs/etapy/ETAP-R35.md).
+
 ### [0.28.0] - 2026-12-16
 
 #### Dodano
@@ -535,6 +541,12 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 ## Wersja ENG
 
 ### [Unreleased]
+
+#### Added
+- Stage R35: “Separate window” under the game screen — the same running game moves to its own system window (same
+  process, without interrupting the game). Keyboard, Space 4×, F1, PAIN / BEST quality and zoom work there the same
+  way; return with “Back to launcher” (in the game window or in place of the screen) or by closing the window. Details
+  (Polish): [docs/etapy/ETAP-R35.md](docs/etapy/ETAP-R35.md).
 
 ### [0.28.0] - 2026-12-16
 

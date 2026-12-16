@@ -192,9 +192,10 @@ kolejności z raportu po R3 (R4–R12); właściciel nie zatwierdził jej formal
     sprawdzenie LOKACJI 220 vs 221 (numer mapy `UndergroundPathRoute7Copy` → 221 jak PyRed), poprawka z przeglądu
     v0.27.0 (`nastepna_sciezka` ze wszystkich nazw, zapis bez nadpisania). Raport:
     [etapy/ETAP-R34.md](etapy/ETAP-R34.md). Wydane jako v0.28.0. — commit `00cee7a` + dokumentacja.
-35. [ ] **R35 — Osobne okno (#10)** (D99). Ta sama działająca gra przeniesiona do osobnego okna systemowego w tym
-    samym procesie (viewport egui, klawiatura z tego okna, F1 i BEST jak w oknie głównym), powrót jednym kliknięciem;
-    bez procesów potomnych.
+35. [x] **R35 — Osobne okno (#10)** (D99, D100: bez podziału). Ta sama działająca gra przeniesiona do osobnego okna
+    systemowego w tym samym procesie (viewport egui, klawiatura z tego okna, F1 i BEST jak w oknie głównym), powrót
+    jednym kliknięciem albo przez zamknięcie okna; bez procesów potomnych. Raport:
+    [etapy/ETAP-R35.md](etapy/ETAP-R35.md). — commit `c419b60` + dokumentacja.
 36. [ ] **R36 — Dalsza gra oznaczona w kodzie `[R36]`** (dawne znaczniki `[R34]`, D99): Safari Zone i pokaz starca,
     nazwy TM/HM i menu drużyny dla TM/HM i kamieni ewolucyjnych, ruchy pola poza walką, EXP. ALL, duch w Pokémon
     Tower, pozostałe przedmioty, klub kablowy. Zakres i podział do ustalenia z właścicielem.
