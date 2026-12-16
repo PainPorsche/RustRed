@@ -698,6 +698,46 @@ fn torba_ewolucja_klatka_w_klatke() {
     );
 }
 
+/// TM z torby (ETAP R36): NO w „Teach…?”, PIDGEY „is not compatible” (NOT ABLE), B; CHARMANDER uczy się MEGA PUNCH
+/// w wolnym miejscu i TM01 znika.
+#[test]
+fn tm_nauka_klatka_w_klatke() {
+    check(
+        include_str!("golden/tm_nauka.wej"),
+        include_str!("golden/tm_nauka.csv"),
+    );
+}
+
+/// HM przy czterech ruchach (ETAP R36): lista ruchów, ruch HM nie do zapomnienia, CUT zamiast SCRATCH, HM01 zostaje,
+/// „knows CUT!”, TOSS — „too important”.
+#[test]
+fn hm_lista_klatka_w_klatke() {
+    check(
+        include_str!("golden/hm_lista.wej"),
+        include_str!("golden/hm_lista.csv"),
+    );
+}
+
+/// Kamień ewolucyjny (ETAP R36): B, CHARMANDER bez efektu, PIKACHU ewoluuje w RAICHU (B nie przerywa), jeden kamień
+/// mniej.
+#[test]
+fn kamien_klatka_w_klatke() {
+    check(
+        include_str!("golden/kamien.wej"),
+        include_str!("golden/kamien.csv"),
+    );
+}
+
+/// Sklep z TM w Celadon (ETAP R36): nazwy i ceny TM, kupno, za mało pieniędzy, sprzedaż TM za pół ceny, HM nie do
+/// sprzedania.
+#[test]
+fn sklep_tm_klatka_w_klatke() {
+    check(
+        include_str!("golden/sklep_tm.wej"),
+        include_str!("golden/sklep_tm.csv"),
+    );
+}
+
 /// Walka z rywalem w laboratorium do zwycięstwa (ETAP R24): wyzwanie, „wants to fight!”, rywal wypuszcza
 /// SQUIRTLE'a, „no running from a trainer battle”, Poké Ball zablokowany, SCRATCH do omdlenia, awans, „RED defeated
 /// GARY!”, tekst rywala, nagroda, „Smell you later!” i wyjście rywala z laboratorium.
@@ -1500,6 +1540,53 @@ fn sklep_pokedex_ocena_bez_wyroczni() {
     mash_a_facing_up(&mut gb, &port, "OaksLab", 5, 3, 2400);
     assert_eq!(gb.read_address(0xFFDB), Some(12));
     assert_eq!(gb.read_address(0xFFDC), Some(11));
+}
+
+/// TM, HM i kamień w grze (ETAP R36, bez wyroczni testów): przyciski z nagrań `tm_nauka`, `hm_lista` i `kamien` dają
+/// ten sam wynik co emulator — ruchy i PP drużyny, gatunki i torbę.
+#[test]
+fn tm_hm_kamien_bez_wyroczni() {
+    let Some(data) = game_data() else { return };
+    let data = Rc::new(data);
+    let graj = |wej: &str, csv: &str| {
+        let port = Rc::new(HostPort::new());
+        let mut gb = start_without_oracle(&data, &port, csv);
+        let mut task = Task::new(overworld_loop(&mut gb));
+        assert_eq!(task.step(), Step::Running);
+        for pad in Script::parse(wej).unwrap().recorded_inputs() {
+            port.set_exact(pad);
+            assert_eq!(task.step(), Step::Running);
+        }
+        drop(task);
+        gb
+    };
+    let bajty = |gb: &Gb, name: &str, at: u16, n: u16| -> Vec<u8> {
+        let from = Gb::address_of(name).unwrap() + at;
+        (from..from + n).map(|a| gb.read_address(a).unwrap()).collect()
+    };
+    // TM01: MEGA PUNCH (5, 20 PP) w trzecim miejscu, w torbie zostaje POTION.
+    let gb = graj(
+        include_str!("golden/tm_nauka.wej"),
+        include_str!("golden/tm_nauka.csv"),
+    );
+    assert_eq!(bajty(&gb, "wPartyMon1Moves", 0, 4), [10, 45, 5, 0]);
+    assert_eq!(bajty(&gb, "wPartyMon1PP", 2, 1), [20]);
+    assert_eq!(&gb.wram.bag_items[..3], [0x14, 1, 0xFF]);
+    // HM01: CUT (15, 30 PP) zamiast SCRATCH, HM zostaje (także po próbie TOSS).
+    let gb = graj(
+        include_str!("golden/hm_lista.wej"),
+        include_str!("golden/hm_lista.csv"),
+    );
+    assert_eq!(bajty(&gb, "wPartyMon1Moves", 0, 4), [15, 45, 70, 52]);
+    assert_eq!(bajty(&gb, "wPartyMon1PP", 0, 1), [30]);
+    assert_eq!(&gb.wram.bag_items[..5], [0xC4, 1, 0xE4, 3, 0xFF]);
+    // THUNDERSTONE: CHARMANDER bez zmian, PIKACHU → RAICHU ($55), jeden kamień mniej.
+    let gb = graj(
+        include_str!("golden/kamien.wej"),
+        include_str!("golden/kamien.csv"),
+    );
+    assert_eq!(bajty(&gb, "wPartySpecies", 0, 3), [0xB0, 0x55, 0xFF]);
+    assert_eq!(&gb.wram.bag_items[..3], [0x21, 1, 0xFF]);
 }
 
 /// AREA w grze (ETAP R28, bez wyroczni testów): model cykli `DisplayWildLocations` daje tyle klatek od wygaszenia

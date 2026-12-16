@@ -833,11 +833,57 @@ fn dane_gatunkow_z_pokered() {
     // ETAP R16: EVOLVE_LEVEL, 16, CHARMELEON ($B2); EEVEE — trzy ewolucje przedmiotem po 4 bajty.
     assert_eq!(data.evolutions[i], [1, 16, 0xB2]);
     assert_eq!(data.evolutions[0x66 - 1].len(), 12);
+    // ETAP R36: `tmhm` CHARMANDERA (bajty jak w ROM-ie: TM01, TM03, TM05… oraz HM01 i HM04).
+    assert_eq!(base.tmhm, [0xB5, 0x03, 0x4F, 0xC8, 0xE3, 0x08, 0x26]);
     assert_eq!(data.hm_moves, [15, 19, 57, 70, 148]); // CUT, FLY, SURF, STRENGTH, FLASH
     assert_eq!(data.moves[9], [10, 0, 40, 0, 255, 35]); // SCRATCH, NORMAL, 100 % = $FF
     assert_eq!(data.moves_bank, 0x0E);
     assert_eq!(data.growth_rates[3], [6, 5, -15, 100, 140]);
     assert_eq!((data.icons.len(), data.icons[3], data.icons[0]), (151, 0, 7)); // ICON_MON, ICON_GRASS
+}
+
+/// ETAP R36: `TechnicalMachines`, ceny TM i flagi nauki 150 gatunków jak w zbudowanym ROM-ie (`make red`; bez niego
+/// tylko wybrane wartości).
+#[test]
+fn maszyny_tm_hm_z_pokered() {
+    let Some(dir) = pokered() else { return };
+    let data = load_game_data(&dir).unwrap();
+    let items = &data.battle.items;
+    assert_eq!((items.machine_moves.len(), items.tm_prices.len()), (55, 50));
+    assert_eq!(items.machine_moves[0], 5); // TM01 MEGA PUNCH
+    assert_eq!(items.machine_moves[50..], data.pokemon.hm_moves[..]);
+    assert_eq!((items.tm_prices[0], items.tm_prices[49]), (3, 2));
+    let (Ok(rom), Ok(sym)) = (
+        std::fs::read(dir.root().join("pokered.gbc")),
+        std::fs::read_to_string(dir.root().join("pokered.sym")),
+    ) else {
+        return;
+    };
+    let at = |label: &str| {
+        let line = sym.lines().find(|l| l.ends_with(&format!(" {label}"))).unwrap();
+        let bank = usize::from_str_radix(&line[..2], 16).unwrap();
+        let address = usize::from_str_radix(&line[3..7], 16).unwrap();
+        bank * 0x4000 + address - if bank == 0 { 0 } else { 0x4000 }
+    };
+    let machines = at("TechnicalMachines");
+    assert_eq!(items.machine_moves[..], rom[machines..machines + 55]);
+    let prices = at("TechnicalMachinePrices");
+    for (i, price) in items.tm_prices.iter().enumerate() {
+        let byte = rom[prices + i / 2];
+        assert_eq!(
+            *price,
+            if i % 2 == 0 { byte >> 4 } else { byte & 0x0F },
+            "TM{}",
+            i + 1
+        );
+    }
+    assert_eq!(data.pokemon.base_stats.len(), 150); // bez MEW (`MewBaseStats` w osobnym pliku)
+    let table = at("BaseStats");
+    for (i, base) in data.pokemon.base_stats.iter().enumerate() {
+        let entry = table + i * 28;
+        assert_eq!(rom[entry], base.dex);
+        assert_eq!(rom[entry + 20..entry + 27], base.tmhm, "gatunek {}", base.dex);
+    }
 }
 
 #[test]

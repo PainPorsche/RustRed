@@ -734,11 +734,12 @@ fn read_type_names(text: &str, file: &str, consts: &Constants) -> AsmResult<Vec<
 const NUM_ITEMS: usize = 83;
 
 /// Dane przedmiotów (ETAP R20): `ItemNames` (`data/items/names.asm`), `KeyItemFlags` (`data/items/key_items.asm`,
-/// `dbit` jak makro `bit_array`) i `ItemPrices` (`data/items/prices.asm`, `bcd3` jako 3 bajty BCD).
+/// `dbit` jak makro `bit_array`), `ItemPrices` (`data/items/prices.asm`, `bcd3` jako 3 bajty BCD), a od ETAPU R36
+/// `TechnicalMachines` i ceny TM ([`crate::machines`]).
 ///
 /// # Errors
 /// Błąd odczytu, wartość spoza zakresu albo mniej wpisów niż `NUM_ITEMS`.
-pub fn load_item_data(dir: &PokeredDir) -> AsmResult<ItemData> {
+pub fn load_item_data(dir: &PokeredDir, consts: &Constants) -> AsmResult<ItemData> {
     let names_file = "data/items/names.asm";
     let names = read_li_strings(&asm(dir, names_file)?, names_file)?;
     let key_file = "data/items/key_items.asm";
@@ -748,11 +749,16 @@ pub fn load_item_data(dir: &PokeredDir) -> AsmResult<ItemData> {
     if names.len() < NUM_ITEMS || bits != NUM_ITEMS || prices.len() < NUM_ITEMS {
         return Err(invalid(names_file, "za mało przedmiotów"));
     }
+    let machines_file = "constants/item_constants.asm";
+    let machines = crate::machines::read_machine_names(&asm(dir, machines_file)?, machines_file)?;
+    let tm_prices_file = "data/items/tm_prices.asm";
     Ok(ItemData {
         names,
         names_bank: crate::symbole::bank("ItemNames").unwrap_or(0),
         key_item_flags,
         prices,
+        machine_moves: crate::machines::machine_moves(&machines, consts, machines_file)?,
+        tm_prices: crate::machines::read_tm_prices(&asm(dir, tm_prices_file)?, tm_prices_file)?,
     })
 }
 
@@ -827,7 +833,7 @@ fn read_item_prices(text: &str, file: &str) -> AsmResult<Vec<[u8; 3]>> {
 /// # Errors
 /// Błąd odczytu albo parsowania z nazwą pliku.
 pub fn load_turn_data(dir: &PokeredDir, consts: &Constants, data: &mut BattleData) -> AsmResult<()> {
-    data.items = load_item_data(dir)?;
+    data.items = load_item_data(dir, consts)?;
     data.trainers = crate::trainers::load_trainer_data(dir, consts)?;
     data.move_names_bank = crate::symbole::bank("MoveNames").unwrap_or(0);
     let names_file = "data/moves/names.asm";

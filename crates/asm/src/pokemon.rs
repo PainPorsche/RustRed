@@ -105,6 +105,8 @@ pub fn load_pokemon_data(dir: &PokeredDir, consts: &Constants) -> AsmResult<Poke
 /// `BaseStats` (`data/pokemon/base_stats.asm` z plikami `base_stats/*.asm` w kolejności Pokédexu).
 fn load_base_stats(dir: &PokeredDir, consts: &Constants) -> AsmResult<Vec<BaseStats>> {
     let table_file = "data/pokemon/base_stats.asm";
+    let machines_file = "constants/item_constants.asm";
+    let machines = crate::machines::read_machine_names(&asm(dir, machines_file)?, machines_file)?;
     let mut out = Vec::new();
     for raw in asm(dir, table_file)?.lines() {
         let (word, args) = keyword(strip_comment(raw).trim());
@@ -159,6 +161,7 @@ fn load_base_stats(dir: &PokeredDir, consts: &Constants) -> AsmResult<Vec<BaseSt
             sprite_dim,
             moves: [get(10)?, get(11)?, get(12)?, get(13)?],
             growth_rate: get(14)?,
+            tmhm: crate::machines::read_tmhm_flags(&text, &machines, file)?,
         });
         if out.len() > MAX_ENTRIES {
             return Err(invalid(table_file, "za dużo gatunków"));

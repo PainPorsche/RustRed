@@ -1,11 +1,8 @@
 //! `home/item.asm`, `home/item_price.asm`: przedmioty kluczowe i ceny (ETAP R20).
 
-use crate::engine::items::item_effects::HM01;
+use crate::engine::items::item_effects::{HM01, TM01};
 use crate::mem::Gb;
 use crate::ram::{H_ITEM_PRICE, W_BOX_COUNT, W_BUFFER, W_CUR_ITEM, W_IS_KEY_ITEM, W_ITEM_PRICES};
-
-/// `TM01` (pierwszy numer TM, za pięcioma HM).
-const TM01: u8 = HM01 + 5;
 
 /// Adres `KeyItemFlags` w ROM-ie (`$03:6799`, `pokered.sym`) — źródło kopii w wyroczni `# pc`.
 const KEY_ITEM_FLAGS_ADDRESS: u16 = 0x6799;
@@ -90,11 +87,15 @@ pub async fn is_key_item_split(gb: &mut Gb, allow: bool) {
 /// # Uproszczenia
 /// `hItemPrice` zapisywane tylko, gdy `wItemPrices` wskazuje `ItemPrices` (ustawia go `InitList` w sklepie); poza
 /// sklepem wskaźnik jest zerem i asm czyta bajty z początku ROM-u — port ich nie ma i `hItemPrice` nie zmienia
-/// (bajty `$FF8B`–`$FF8D` są potem nadpisywane przed odczytem). Ceny TM (`GetMachinePrice`) — kolejne etapy.
+/// (bajty `$FF8B`–`$FF8D` są potem nadpisywane przed odczytem).
 pub fn get_item_price(gb: &mut Gb) {
     let pointer = u16::from_le_bytes([gb.r8(W_ITEM_PRICES), gb.r8(W_ITEM_PRICES + 1)]);
     let item = gb.r8(W_CUR_ITEM);
-    if pointer != ITEM_PRICES_ADDRESS || item >= HM01 {
+    if item >= HM01 {
+        crate::engine::items::tms::get_machine_price(gb);
+        return;
+    }
+    if pointer != ITEM_PRICES_ADDRESS {
         return;
     }
     let price = gb

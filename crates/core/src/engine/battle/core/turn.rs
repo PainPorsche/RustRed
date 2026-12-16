@@ -644,6 +644,8 @@ pub(crate) async fn format_moves_string(gb: &mut Gb) {
             pos += 1;
         }
     }
+    // ETAP R36: VBlank bywa tuż przed końcem napisu (wyrocznia `# pc`; w grze bez).
+    work_vblank_at(gb, "FormatMovesString.done", false).await;
     gb.w8(W_MOVES_STRING + pos, crate::hw::ch::TERMINATOR);
 }
 
@@ -2205,7 +2207,7 @@ async fn print_move_failure_text(gb: &mut Gb) -> GameResult {
 /// `.skipReplacingBattleMon`, `ReplaceFaintedEnemyMon`), [`faint_enemy_pokemon`].
 ///
 /// # Uproszczenia
-/// EXP. ALL — R36 (przedmioty).
+/// EXP. ALL — R39 (przedmioty).
 ///
 /// # Errors
 /// Soft reset w tekstach.

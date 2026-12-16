@@ -60,6 +60,10 @@ pub async fn print_bcd_number(gb: &mut Gb, de: u16, hl: u16, c: u8) -> GameResul
 
 /// `PrintBCDDigit`: cyfra (z symbolem waluty przed pierwszą niezerową) albo pominięte zero wiodące.
 async fn print_bcd_digit(gb: &mut Gb, b: &mut u8, hl: u16, digit: u8) -> GameResult<u16> {
+    // ETAP R36: VBlank bywa na początku cyfry (wyrocznia `# pc`, HL = miejsce cyfry; w grze bez)
+    // albo tuż przed jej wywołaniem (`PrintBCDNumber.loop`).
+    crate::home::update_sprites::work_vblank_at_hl(gb, "PrintBCDDigit", hl, false).await;
+    crate::home::update_sprites::work_vblank_at_hl(gb, "PrintBCDNumber.loop", hl, false).await;
     let mut hl = hl;
     if digit == 0 && *b & (1 << BIT_LEADING_ZEROES) != 0 {
         if *b & (1 << BIT_LEFT_ALIGN) == 0 {

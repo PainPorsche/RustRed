@@ -26,6 +26,7 @@ pub mod fs;
 pub mod image;
 pub mod intro;
 pub mod loader;
+pub mod machines;
 pub mod maps;
 pub mod oak_speech;
 pub mod objects;

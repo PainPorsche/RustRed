@@ -798,6 +798,7 @@ mod tests {
             sprite_dim: 0x55,
             moves: [1, 2, 0, 0],
             growth_rate: 3,
+            tmhm: [0; 7],
         };
         let mut tabela = vec![baza(0, [1; 5]); 151];
         tabela[0] = baza(1, [45, 49, 49, 45, 65]);

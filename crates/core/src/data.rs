@@ -238,6 +238,10 @@ pub struct ItemData {
     pub key_item_flags: Vec<u8>,
     /// `ItemPrices`: cena BCD (3 bajty) przedmiotu (indeks = numer − 1).
     pub prices: Vec<[u8; 3]>,
+    /// `TechnicalMachines` (ETAP R36): ruchy 50 TM, potem 5 HM.
+    pub machine_moves: Vec<u8>,
+    /// `TechnicalMachinePrices` (ETAP R36): cena TM w tysiącach (indeks = numer TM − 1).
+    pub tm_prices: Vec<u8>,
 }
 
 /// Listy efektów ruchów sterujące `ExecutePlayerMove`/`ExecuteEnemyMove` (ETAP R9b1).
@@ -358,6 +362,8 @@ pub struct BaseStats {
     pub moves: [u8; 4],
     /// Tempo wzrostu (`GROWTH_*`).
     pub growth_rate: u8,
+    /// Flagi TM/HM (makro `tmhm`, ETAP R36): bit `n % 8` bajtu `n / 8` = maszyna `n` z `TechnicalMachines`.
+    pub tmhm: [u8; 7],
 }
 
 /// Wpis Pokédexu (`dex_entries.asm`).

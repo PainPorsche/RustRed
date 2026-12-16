@@ -163,7 +163,7 @@ pub fn index_to_pokedex(gb: &Gb, species: u8) -> u8 {
 ///
 /// # Uproszczenia
 /// Skamieliny, duch i Mew (gatunki specjalne) — etapy walk; wskaźniki obrazków (`wMonHFrontSprite/BackSprite` —
-/// adresy w ROM-ie) i flagi TM/HM zostają zerami.
+/// adresy w ROM-ie) zostają zerami.
 pub fn get_mon_header(gb: &mut Gb) {
     let species = gb.wram.cur_species;
     let dex = index_to_pokedex(gb, species);
@@ -185,6 +185,7 @@ pub fn get_mon_header(gb: &mut Gb) {
     header[10] = base.sprite_dim;
     header[15..19].copy_from_slice(&base.moves);
     header[19] = base.growth_rate;
+    header[20..27].copy_from_slice(&base.tmhm); // wMonHLearnset (ETAP R36)
     gb.wram.mon_header = header;
 }
 

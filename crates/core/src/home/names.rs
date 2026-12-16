@@ -72,19 +72,60 @@ const NAME_BUFFER_LENGTH: usize = 20;
 /// `GetName` (`.otherEntries`, `.nextName`, `CopyData` `NAME_BUFFER_LENGTH`, `.gotPtr`).
 ///
 /// # Uproszczenia
-/// Nazwy TM/HM (`GetMachineName`, numer ≥ `HM01`) — kolejne etapy (sklepy, TM): pusty napis. `hSwapTemp`
-/// (wskaźnik listy w `GetName`) nie jest zapisywany.
+/// `hSwapTemp` (wskaźnik listy w `GetName`) nie jest zapisywany.
 pub fn get_item_name(gb: &mut Gb) {
     let id = gb.r8(crate::ram::W_NAMED_OBJECT_INDEX);
     if id >= crate::engine::items::item_effects::HM01 {
-        gb.port.log("[R36] nazwa TM/HM — kolejny etap");
-        gb.w8(crate::ram::W_NAME_BUFFER, ch::TERMINATOR);
+        get_machine_name(gb);
         return;
     }
     get_item_name_start(gb, id);
     let bytes = item_name_bytes(gb, id);
     gb.copy_bytes_to(crate::ram::W_NAME_BUFFER, &bytes);
     get_item_name_end(gb);
+}
+
+/// Nazwa przedmiotu `id` wybranego z listy: jak [`get_item_name`], ale przez `GetName` — dla TM i HM `wNameListIndex`
+/// i `wPredefBank` też są zapisywane (ETAP R36).
+///
+/// # Źródło asm
+/// `home/list_menu.asm` → `DisplayListMenuIDLoop.skipGettingQuantity`; `home/names2.asm` → `GetName` (`cp HM01`,
+/// `jp nc, GetMachineName`).
+pub fn get_list_item_name(gb: &mut Gb, id: u8) {
+    if id >= crate::engine::items::item_effects::HM01 {
+        gb.w8(crate::ram::W_NAME_LIST_INDEX, id);
+        let bank = gb.data.battle.items.names_bank;
+        gb.w8(W_PREDEF_BANK, bank);
+    }
+    get_item_name(gb);
+}
+
+/// Nazwa maszyny `wNamedObjectIndex` („TM01”…„TM50”, „HM01”…„HM05”) z `@` do `wNameBuffer`.
+///
+/// # Źródło asm
+/// `home/names.asm` → `GetMachineName` (`.WriteTM`, `.WriteMachinePrefix`, `.FirstDigit`, `.SecondDigit`),
+/// `TechnicalPrefix`, `HiddenPrefix`.
+///
+/// # Zgodność ze sprzętem
+/// Dla HM asm dodaje `NUM_HMS` do numeru (kod wspólny z TM), a na końcu przywraca `wNamedObjectIndex` ze stosu;
+/// reszta `wNameBuffer` za `@` zostaje bez zmian.
+pub fn get_machine_name(gb: &mut Gb) {
+    /// `NUM_HMS`.
+    const NUM_HMS: u8 = 5;
+    let id = gb.r8(crate::ram::W_NAMED_OBJECT_INDEX);
+    let (prefix, index) = if id >= crate::engine::items::item_effects::TM01 {
+        ("TM", id)
+    } else {
+        ("HM", id.wrapping_add(NUM_HMS))
+    };
+    let number = index.wrapping_sub(crate::engine::items::item_effects::TM01 - 1);
+    let mut bytes = gb
+        .data
+        .text
+        .encode(&format!("{prefix}{number:02}"))
+        .unwrap_or_default();
+    bytes.push(ch::TERMINATOR);
+    gb.copy_bytes_to(crate::ram::W_NAME_BUFFER, &bytes);
 }
 
 /// Początek [`get_item_name`]: zmienne listy nazw (przed przeszukaniem listy).
@@ -154,4 +195,38 @@ fn item_name_bytes(gb: &Gb, id: u8) -> Vec<u8> {
     }
     bytes.truncate(NAME_BUFFER_LENGTH);
     bytes
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::mem::{DivModel, tests::test_data};
+    use crate::ram::{W_NAME_BUFFER, W_NAMED_OBJECT_INDEX};
+    use std::rc::Rc;
+
+    #[test]
+    fn nazwy_maszyn_z_numerem() {
+        let mut data = test_data();
+        data.text.charmap = ('A'..='Z')
+            .zip(0x80..)
+            .chain(('0'..='9').zip(0xF6..=0xFF))
+            .map(|(c, b)| (c.to_string(), b))
+            .collect();
+        let mut gb = Gb::after_init(Rc::default(), Rc::new(data), DivModel::default());
+        for (id, name) in [
+            (0xC4, "HM01"),
+            (0xC8, "HM05"),
+            (0xC9, "TM01"),
+            (0xD2, "TM10"),
+            (0xFA, "TM50"),
+        ] {
+            gb.w8(W_NAMED_OBJECT_INDEX, id);
+            get_item_name(&mut gb);
+            let mut want = gb.data.text.encode(name).unwrap();
+            want.push(ch::TERMINATOR);
+            let got: Vec<u8> = (0..5).map(|i| gb.r8(W_NAME_BUFFER + i)).collect();
+            assert_eq!(got, want, "{name}");
+            assert_eq!(gb.r8(W_NAMED_OBJECT_INDEX), id);
+        }
+    }
 }

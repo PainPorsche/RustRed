@@ -735,6 +735,14 @@ pub const W_EVO_CANCELLED: u16 = 0xCEEC;
 pub const W_WHOLE_SCREEN_PALETTE_MON_SPECIES: u16 = 0xCF1D;
 /// `wLearnMoveMonName` ($D036; ETAP R16).
 pub const W_LEARN_MOVE_MON_NAME: u16 = 0xD036;
+/// `wTempMoveNameBuffer` ($D036; ETAP R36).
+pub const W_TEMP_MOVE_NAME_BUFFER: u16 = 0xD036;
+/// `wTempTMHM` ($D11E; ETAP R36).
+pub const W_TEMP_TMHM: u16 = 0xD11E;
+/// `wEvoStoneItemID` ($D156; ETAP R36).
+pub const W_EVO_STONE_ITEM_ID: u16 = 0xD156;
+/// `wEvoDataBuffer` ($CD6D; ETAP R36).
+pub const W_EVO_DATA_BUFFER: u16 = 0xCD6D;
 /// `wMonHIndex` ($D0B8; ETAP R16).
 pub const W_MON_H_INDEX: u16 = 0xD0B8;
 /// `wMoveNum` ($D0E0; ETAP R16).
@@ -1248,6 +1256,10 @@ pub const LABELS: &[(&str, u16)] = &[
         W_WHOLE_SCREEN_PALETTE_MON_SPECIES,
     ),
     ("wLearnMoveMonName", W_LEARN_MOVE_MON_NAME),
+    ("wTempMoveNameBuffer", W_TEMP_MOVE_NAME_BUFFER),
+    ("wTempTMHM", W_TEMP_TMHM),
+    ("wEvoStoneItemID", W_EVO_STONE_ITEM_ID),
+    ("wEvoDataBuffer", W_EVO_DATA_BUFFER),
     ("wMonHIndex", W_MON_H_INDEX),
     ("wMoveNum", W_MOVE_NUM),
     ("wLoadedMonHPExp", W_LOADED_MON_HP_EXP),

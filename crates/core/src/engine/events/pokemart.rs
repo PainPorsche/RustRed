@@ -104,7 +104,7 @@ pub async fn display_pokemart_dialogue(gb: &mut Gb, script: &[u8]) -> GameResult
 /// trafia do torby przed zapłatą — jak w oryginale.
 ///
 /// # Uproszczenia
-/// Ceny i nazwy TM (sklepy w Celadon) — jak w [`crate::home::item::get_item_price`]; `SFX_PURCHASE` jako czas.
+/// `SFX_PURCHASE` jako czas.
 ///
 /// # Errors
 /// Soft reset w menu i tekstach.

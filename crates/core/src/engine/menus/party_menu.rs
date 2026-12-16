@@ -1,4 +1,4 @@
-//! `engine/menus/party_menu.asm`: rysowanie menu drużyny (ETAP R19).
+//! `engine/menus/party_menu.asm`: rysowanie menu drużyny (ETAP R19; ABLE / NOT ABLE — ETAP R36).
 
 use crate::engine::gfx::hp_bar::get_health_bar_color;
 use crate::engine::gfx::mon_icons::{
@@ -25,12 +25,14 @@ pub const NORMAL_PARTY_MENU: u8 = 0;
 pub const USE_ITEM_PARTY_MENU: u8 = 1;
 /// `BATTLE_PARTY_MENU`: „Bring out which #MON?” (wybór po omdleniu).
 pub const BATTLE_PARTY_MENU: u8 = 2;
-/// `TMHM_PARTY_MENU`.
-const TMHM_PARTY_MENU: u8 = 3;
+/// `TMHM_PARTY_MENU`: „Use TM on which #MON?” z ABLE / NOT ABLE (ETAP R36).
+pub const TMHM_PARTY_MENU: u8 = 3;
 /// `SWAP_MONS_PARTY_MENU`.
 const SWAP_MONS_PARTY_MENU: u8 = 4;
-/// `EVO_STONE_PARTY_MENU`.
-const EVO_STONE_PARTY_MENU: u8 = 5;
+/// `EVO_STONE_PARTY_MENU`: „Use item on which #MON?” z ABLE / NOT ABLE (ETAP R36).
+pub const EVO_STONE_PARTY_MENU: u8 = 5;
+/// `EVOLVE_ITEM`.
+const EVOLVE_ITEM: u8 = 2;
 /// `FIRST_PARTY_MENU_TEXT_ID`: od tej wartości `wPartyMenuTypeOrMessageID` to komunikat użycia przedmiotu.
 const FIRST_PARTY_MENU_TEXT_ID: u8 = 0xF0;
 /// `PartyMenuItemUseMessagePointers` (indeks = komunikat & $0F).
@@ -74,7 +76,8 @@ pub async fn draw_party_menu_(gb: &mut Gb) -> GameResult {
 /// Rysuje wpisy drużyny (imię, ikona, status albo „FNT”, pasek HP z liczbami, poziom) i komunikat menu.
 ///
 /// # Źródło asm
-/// `engine/menus/party_menu.asm` → `RedrawPartyMenu_` (`.loop`, `.skipUnfilledRightArrow`, `.printLevel`,
+/// `engine/menus/party_menu.asm` → `RedrawPartyMenu_` (`.loop`, `.skipUnfilledRightArrow`, `.teachMoveMenu`,
+/// `.placeMoveLearnabilityString`, `.evolutionStoneMenu`, `.placeEvolutionStoneString`, `.printLevel`,
 /// `.afterDrawingMonEntries`, `.printMessage`, `.done`), `SetPartyMenuHPBarColor`; `home/pokemon.asm` →
 /// `PrintStatusCondition`, `PrintLevel`.
 ///
@@ -84,7 +87,7 @@ pub async fn draw_party_menu_(gb: &mut Gb) -> GameResult {
 /// wpisów jej nie mieści: VBlank w dzieleniu paska HP (w testach z wyroczni `# pc`, w grze przy drugim wpisie).
 ///
 /// # Uproszczenia
-/// Menu TM/HM (`CanLearnTM`) i kamieni ewolucyjnych — kolejne etapy (zapis w konsoli); paleta Super Game Boya (`InitPartyMenuBlkPacket`, `RunPaletteCommand`) pominięta.
+/// Paleta Super Game Boya (`InitPartyMenuBlkPacket`, `RunPaletteCommand`) pominięta.
 ///
 /// # Errors
 /// Soft reset w tekście.
@@ -105,12 +108,17 @@ pub async fn redraw_party_menu_(gb: &mut Gb) -> GameResult {
             let index = gb.r8(H_PARTY_MON_INDEX);
             write_mon_party_sprite_oam_by_party_index(gb, index);
             // ETAP R23: VBlank bywa w `CopyData` kopii OAM ikon do `wMonPartySpritesSavedOAM` (HL w `wShadowOAM`;
-            // wyrocznia `# pc` z `wWhichPokemon` poprzedniego wpisu, w grze bez).
+            // wyrocznia `# pc` z `wWhichPokemon` poprzedniego wpisu). W grze bez, a w menu z ABLE / NOT ABLE
+            // (ETAP R36) jak w emulatorze z sześcioma Pokémonami: TM w 3. i 5. wpisie, kamień w 3. i 6.
+            let work = match menu_type {
+                TMHM_PARTY_MENU => matches!(c, 2 | 4),
+                EVO_STONE_PARTY_MENU => matches!(c, 2 | 5),
+                _ => false,
+            };
             let entry = crate::home::update_sprites::expected_column(gb, "wWhichPokemon")
                 .is_none_or(|want| want == u32::from(gb.wram.which_pokemon));
             if entry {
-                crate::home::update_sprites::work_vblank_at_hl_in(gb, "CopyData", 0xC300..0xC360, false)
-                    .await;
+                crate::home::update_sprites::work_vblank_at_hl_in(gb, "CopyData", 0xC300..0xC360, work).await;
             }
             gb.wram.which_pokemon = index;
             gb.w8(H_PARTY_MON_INDEX, index.wrapping_add(1));
@@ -120,8 +128,19 @@ pub async fn redraw_party_menu_(gb: &mut Gb) -> GameResult {
                 poke(gb, hl.wrapping_sub(3), ch::UNFILLED_ARROW);
             }
             if menu_type == TMHM_PARTY_MENU || menu_type == EVO_STONE_PARTY_MENU {
-                gb.port
-                    .log("[R36] menu drużyny dla TM/HM i kamieni ewolucyjnych — kolejny etap");
+                // .teachMoveMenu, .evolutionStoneMenu
+                let able = if menu_type == TMHM_PARTY_MENU {
+                    crate::engine::items::tmhm::can_learn_tm(gb)
+                } else {
+                    can_evolve_with_stone(gb)
+                };
+                let mut text = gb
+                    .data
+                    .text
+                    .encode(if able { "ABLE" } else { "NOT ABLE" })
+                    .unwrap_or_default();
+                text.push(ch::TERMINATOR);
+                place_string(gb, Src::Bytes(std::rc::Rc::from(text), 0), hl.wrapping_add(29)).await?;
             } else {
                 print_status_condition(gb, hl.wrapping_add(14));
                 // ETAP R20: `BIT_PARTY_MENU_HP_BAR` w `hUILayoutFlags` na czas `DrawHP2` (widoczny w VBlank).
@@ -160,6 +179,43 @@ pub async fn redraw_party_menu_(gb: &mut Gb) -> GameResult {
     delay3(gb).await;
     gb_pal_normal(gb);
     Ok(())
+}
+
+/// Czy Pokémon z `wLoadedMon` ewoluuje po użyciu kamienia `wEvoStoneItemID`.
+///
+/// # Źródło asm
+/// `engine/menus/party_menu.asm` → `RedrawPartyMenu_` (`.evolutionStoneMenu`, `.checkEvolutionsLoop`: dwie kopie
+/// `FarCopyData` do `wEvoDataBuffer` — wskaźnik i 13 bajtów `EvosMovesPointerTable`).
+///
+/// # Uproszczenia
+/// Za danymi gatunku krótszymi niż 13 bajtów (ewolucje i ruchy) w ROM-ie leży następny gatunek — port wpisuje zera.
+fn can_evolve_with_stone(gb: &mut Gb) -> bool {
+    /// `wEvoDataBufferEnd - wEvoDataBuffer`.
+    const EVO_DATA: usize = 13;
+    let index = usize::from(gb.r8(crate::ram::W_LOADED_MON_SPECIES).wrapping_sub(1));
+    let pokemon = &gb.data.pokemon;
+    let bank = pokemon.moves_bank; // `EvosMovesPointerTable` leży w tym samym banku co `Moves` ($0E)
+    let mut data = pokemon.evolutions.get(index).cloned().unwrap_or_default();
+    let evolutions = data.len();
+    data.push(0);
+    for &(level, id) in pokemon.learnsets.get(index).into_iter().flatten() {
+        data.extend([level, id]);
+    }
+    data.resize(EVO_DATA.max(evolutions), 0);
+    gb.w8(crate::ram::W_BUFFER, bank); // `FarCopyData`
+    gb.copy_bytes_to(crate::ram::W_EVO_DATA_BUFFER, data.get(..EVO_DATA).unwrap_or(&[]));
+    let stone = gb.r8(crate::ram::W_EVO_STONE_ITEM_ID);
+    let mut rest = data.get(..evolutions).unwrap_or(&[]);
+    loop {
+        // .checkEvolutionsLoop: wpis EVOLVE_ITEM ma 4 bajty, pozostałe 3.
+        rest = match *rest {
+            [EVOLVE_ITEM, item, _, _, ..] if item == stone => return true,
+            [EVOLVE_ITEM, _, _, _, ref tail @ ..] => tail,
+            [EVOLVE_ITEM, ..] | [] => return false,
+            [_, _, _, ref tail @ ..] => tail,
+            _ => return false,
+        };
+    }
 }
 
 /// „FNT” przy zerowym HP, inaczej status (`PSN`, `BRN`, `FRZ`, `PAR`, `SLP`) z `wLoadedMonStatus` od `hl`.

@@ -1,7 +1,9 @@
 //! `engine/items/item_effects.asm`: użycie przedmiotu (`UseItem_`, `ItemUseMedicine`; ETAP R20; Poké Balle — ETAP R21;
-//! poza walką, witaminy, Rare Candy, Softboiled i wyrzucanie — ETAP R23).
+//! poza walką, witaminy, Rare Candy, Softboiled i wyrzucanie — ETAP R23; TM/HM i kamienie ewolucyjne — ETAP R36).
 
 pub mod ball;
+mod machine;
+mod stone;
 mod vitamin;
 
 use crate::engine::menus::party_menu::USE_ITEM_PARTY_MENU;
@@ -20,6 +22,24 @@ use crate::ram::{
 
 /// `HM01` — od tego numeru przedmioty to HM i TM.
 pub const HM01: u8 = 0xC4;
+/// `TM01` (pierwszy numer TM, za pięcioma HM).
+pub const TM01: u8 = 0xC9;
+/// `MOON_STONE`.
+const MOON_STONE: u8 = 0x0A;
+/// `FIRE_STONE` (dalej `THUNDER_STONE`, `WATER_STONE`).
+const FIRE_STONE: u8 = 0x20;
+/// `WATER_STONE`.
+const WATER_STONE: u8 = 0x22;
+/// `LEAF_STONE`.
+const LEAF_STONE: u8 = 0x2F;
+/// `BICYCLE`.
+const BICYCLE: u8 = 0x06;
+/// `ITEMFINDER`.
+const ITEMFINDER: u8 = 0x47;
+/// `OLD_ROD` (dalej `GOOD_ROD`, `SUPER_ROD`).
+const OLD_ROD: u8 = 0x4C;
+/// `SUPER_ROD`.
+const SUPER_ROD: u8 = 0x4E;
 /// `POKE_BALL` i niższe numery (`MASTER_BALL`…) to Poké Balle.
 const POKE_BALL: u8 = 0x04;
 /// `SAFARI_BALL`.
@@ -99,9 +119,10 @@ const W_UPDATE_SPRITES_ENABLED: u16 = 0xCFCB;
 ///
 /// # Uproszczenia
 /// Obsłużone: mikstury, leki na statusy, Revive, napoje, witaminy i Rare Candy ([`item_use_medicine`]; w walce
-/// witaminy — „This isn't the time…”), X… poza walką, paczka Oaka, przedmioty bez użycia (`UnusableItem`) i Poké
-/// Balle ([`ball::item_use_ball`]); pozostałe przedmioty (X… w walce, Poké Flute, Escape Rope, kamienie, PP, TM/HM,
-/// rower, wędki…) — kolejne etapy: zapis w konsoli i użycie nieudane (powrót do torby).
+/// witaminy — „This isn't the time…”), X… poza walką, paczka Oaka, przedmioty bez użycia (`UnusableItem`), Poké
+/// Balle ([`ball::item_use_ball`]), TM/HM i kamienie ewolucyjne (ETAP R36); pozostałe przedmioty — kolejne etapy
+/// (Itemfinder R37; X… w walce, Poké Flute, Escape Rope, PP… R39; rower i wędki R41): zapis w konsoli i użycie
+/// nieudane (powrót do torby).
 ///
 /// # Errors
 /// Soft reset w menu i tekstach.
@@ -124,8 +145,16 @@ pub async fn use_item_(gb: &mut Gb) -> GameResult {
             item_use_failed(gb, "_ItemUseNotTimeText").await
         }
         1..=POKE_BALL | SAFARI_BALL => ball::item_use_ball(gb).await,
+        HM01.. => machine::item_use_tmhm(gb).await,
+        MOON_STONE | FIRE_STONE..=WATER_STONE | LEAF_STONE => stone::item_use_evo_stone(gb).await,
         _ => {
-            gb.port.log("[R36] użycie tego przedmiotu — kolejny etap");
+            let step = match item {
+                ITEMFINDER => "R37",
+                BICYCLE | OLD_ROD..=SUPER_ROD => "R41",
+                _ => "R39",
+            };
+            gb.port
+                .log(&format!("[{step}] użycie tego przedmiotu — kolejny etap"));
             gb.w8(W_ACTION_RESULT_OR_TOOK_BATTLE_TURN, 0);
             Ok(())
         }
@@ -169,7 +198,7 @@ pub(super) async fn item_use_failed(gb: &mut Gb, label: &str) -> GameResult {
 /// Soft reset w menu i tekstach.
 pub async fn item_use_medicine(gb: &mut Gb) -> GameResult {
     if gb.wram.party_count == 0 {
-        gb.port.log("[R36] lek bez drużyny — kolejny etap");
+        gb.port.log("[R39] lek bez drużyny — kolejny etap");
         gb.w8(W_ACTION_RESULT_OR_TOOK_BATTLE_TURN, 0);
         return Ok(());
     }
@@ -469,7 +498,7 @@ async fn copy_item_name_to_string_buffer(gb: &mut Gb, item: u8) {
 }
 
 /// Tekst `text_far` + `text_end` w ramce dialogu.
-async fn print_far(gb: &mut Gb, label: &str) -> GameResult {
+pub(super) async fn print_far(gb: &mut Gb, label: &str) -> GameResult {
     let src = far_text(gb, &[label]);
     print_text(gb, src).await
 }

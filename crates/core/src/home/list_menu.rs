@@ -130,7 +130,7 @@ fn button_a_pressed(gb: &mut Gb) -> bool {
         gb.w8(W_MAX_ITEM_QUANTITY, quantity);
     }
     gb.w8(W_NAMED_OBJECT_INDEX, item);
-    crate::home::names::get_item_name(gb);
+    crate::home::names::get_list_item_name(gb, item);
     // .storeChosenEntry: `CopyToStringBuffer` (do `@` włącznie).
     for i in 0..20_u16 {
         let byte = gb.r8(W_NAME_BUFFER + i);
@@ -317,7 +317,7 @@ pub fn exit_list_menu(gb: &mut Gb) {
 /// `IsKeyItem`.
 ///
 /// # Uproszczenia
-/// Listy Pokémonów i ruchów — kolejne etapy; ceny TM (`GetMachinePrice`) — jak w [`crate::home::item::get_item_price`].
+/// Listy Pokémonów i ruchów — kolejne etapy.
 ///
 /// # Errors
 /// Soft reset z `PlaceString`.

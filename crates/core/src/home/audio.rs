@@ -50,6 +50,8 @@ pub enum Sfx {
     Purchase,
     /// `SFX_SAVE` (zapis gry, ETAP R29).
     Save,
+    /// `SFX_DENIED` (TM, którego Pokémon nie może się nauczyć; ETAP R36).
+    Denied,
 }
 
 impl Sfx {
@@ -76,17 +78,19 @@ impl Sfx {
             Self::DexPageAdded => "SFX_DEX_PAGE_ADDED",
             Self::Purchase => "SFX_PURCHASE",
             Self::Save => "SFX_SAVE",
+            Self::Denied => "SFX_DENIED",
         }
     }
 
     /// Długość efektu w klatkach (golden trace'y walki, ETAP R9a; dźwięki trafienia z modyfikatorami częstotliwości
     /// i tempa z `PlayApplyingAttackSound` — ETAP R12; `SFX_LEVEL_UP` 133 i `SFX_GET_ITEM_2` 181 z trace'ów
     /// `dziki_nauka` i `dziki_ewolucja` — ETAP R16). `SFX_RUN`, `SFX_BALL_POOF`, `SFX_POISONED`, `SFX_SWAP`
-    /// `SFX_TINK`, `SFX_HEAL_HP` i `SFX_HEAL_AILMENT` (poza walką — ETAP R20), `SFX_BALL_TOSS`, `SFX_CAUGHT_MON`
+    /// `SFX_TINK`, `SFX_HEAL_HP` (poza walką — ETAP R20), `SFX_BALL_TOSS`, `SFX_CAUGHT_MON`
     /// i `SFX_DEX_PAGE_ADDED` (grają tylko w walce, przez silnik `Audio2` — ETAP R21)
     /// kończą się w trace'ach przed następnym `WaitForSoundToFinish`; `SFX_GET_ITEM_1` poza walką 73 (trace'y
     /// `torba_witaminy` i `torba_ewolucja` — ETAP R23; raz 75 przez perkusję muzyki, D86); `SFX_PURCHASE` 19 (trace
-    /// `sklep` — ETAP R27).
+    /// `sklep` — ETAP R27); `SFX_HEAL_AILMENT` 26 (trace `kamien` — ETAP R36) i `SFX_DENIED` 28 (suma nut
+    /// `SFX_Denied_1_Ch5`, nic na niego nie czeka — ETAP R36).
     #[must_use]
     pub const fn frames(self) -> u8 {
         match self {
@@ -95,10 +99,11 @@ impl Sfx {
             | Self::Poisoned
             | Self::Tink
             | Self::HealHp
-            | Self::HealAilment
             | Self::BallToss
             | Self::CaughtMon
             | Self::DexPageAdded => 0,
+            Self::HealAilment => 26,
+            Self::Denied => 28,
             Self::LevelUp => 133,
             Self::Swap => 13,
             Self::GetItem2 => 181,
