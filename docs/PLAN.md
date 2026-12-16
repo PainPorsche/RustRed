@@ -214,11 +214,10 @@ flagi i przedmioty — D101), dłuższe nagranie głównej drogi (R43), zmianę 
 36. [x] **R36 — TM/HM i kamienie ewolucyjne** (D102). `GetMachineName`, `ItemUseTMHM`, `CanLearnTM`, ABLE / NOT ABLE
     w menu drużyny, `ItemUseEvoStone`, ceny TM w sklepie (`tms`, `tmhm`, `tm_prices`); dawne znaczniki `[R36]` mają
     numery R37–R55. Raport: [etapy/ETAP-R36.md](etapy/ETAP-R36.md). Wydane jako v0.30.0. — commit `a5674d2` + dokumentacja.
-37. [ ] **R37 — Centrum Pokémon i przedmioty na mapie.** Siostra (leczenie, `healing_machine`,
-    `SetLastBlackoutMap`), podnoszenie przedmiotów (`PickUpItem`), przedmioty i monety ukryte (`hidden_items`), Itemfinder;
-    recepcja klubu kablowego z odpowiedzią jak bez podłączonego kabla. Mapy: ViridianPokecenter, PewterPokecenter,
-    MtMoonPokecenter, CeruleanPokecenter, VermilionPokecenter, RockTunnelPokecenter, LavenderPokecenter,
-    CeladonPokecenter, FuchsiaPokecenter, SaffronPokecenter, CinnabarPokecenter.
+37. [x] **R37 — Centrum Pokémon i przedmioty na mapie** (D103). Siostra (leczenie, `healing_machine`,
+    `SetLastBlackoutMap`), `PickUpItem`, `hidden_items` i `hidden_coins`, Itemfinder, recepcja klubu kablowego bez kabla;
+    11 map Centrów z rozmowami, w tym MAGIKARP (`GivePokemon`) i JIGGLYPUFF. Raport:
+    [etapy/ETAP-R37.md](etapy/ETAP-R37.md). — commit `e0592d9` + dokumentacja.
 38. [ ] **R38 — Komputery PC.** PC Billa (12 pudełek: odkładanie, pobieranie, wypuszczanie, zmiana pudełka z zapisem,
     `remove_mon`), statystyki MEW (`MewBaseStats`, luka z R36), PC gracza (przedmioty), PC Oaka, menu `pc`; ekran statusu Pokémona z pudełka; kasowanie zapisu z ekranu
     tytułowego (`clear_save`).
@@ -230,7 +229,7 @@ flagi i przedmioty — D101), dłuższe nagranie głównej drogi (R43), zmianę 
 41. [ ] **R41 — Rower, Surf, Fly i wędki.** Stan `wWalkBikeSurfState`, kolizje na wodzie, walki na wodzie i po
     wędkowaniu, wybór miasta do lotu (`LoadTownMap_Fly`), grafika roweru i Surfa.
 42. [ ] **R42 — Wspólne zdarzenia map.** Wymiany z NPC z animacją (`in_game_trades`, `trade`, `trade2`,
-    `evolve_trade`), pomocnicy Oaka (`oaks_aide`), windy, `give_pokemon`, kafelki obracające (`spinners`), ukryte teksty
+    `evolve_trade`), pomocnicy Oaka (`oaks_aide`), windy, kafelki obracające (`spinners`), ukryte teksty
     (półki, plakaty, posągi sal, ławki, tablice szkolne — `hidden_events/`), ekran `display_pokedex`;
     podmiana bloków mapy w trakcie gry (`update_map`: drzwi, bramy, przełączniki), pozostałe menu dwóch opcji
     (`TwoOptionMenu`).

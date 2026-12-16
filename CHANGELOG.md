@@ -6,6 +6,12 @@
 
 ### [Unreleased]
 
+#### Dodano
+- ETAP R37: Centra Pokémon — siostra leczy drużynę (maszyna z Poké Ballami, melodia jako czas) i zapamiętuje miejsce
+  powrotu po porażce, recepcja klubu kablowego odpowiada jak bez kabla, sprzedawca MAGIKARPA i śpiewający JIGGLYPUFF;
+  podnoszenie przedmiotów z mapy, ukryte przedmioty i monety, Itemfinder. Opis:
+  [docs/etapy/ETAP-R37.md](docs/etapy/ETAP-R37.md).
+
 ### [0.30.0] - 2026-12-16
 
 #### Dodano
@@ -550,6 +556,12 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 ## Wersja ENG
 
 ### [Unreleased]
+
+#### Added
+- Stage R37: Pokémon Centers — the nurse heals the party (machine with Poké Balls, the jingle as timing only) and sets
+  the place you return to after losing, the Cable Club receptionist answers as with no cable plugged in, the MAGIKARP
+  salesman and the singing JIGGLYPUFF; picking up items from the map, hidden items and coins, the Itemfinder. Details
+  (Polish): [docs/etapy/ETAP-R37.md](docs/etapy/ETAP-R37.md).
 
 ### [0.30.0] - 2026-12-16
 

@@ -13,7 +13,7 @@ RustRed zastępuje projekt PyRed [Hardware] (Python), który służy tylko jako 
 
 ![RustRed — okno w trybie jasnym (PL)](assets/zrzut_pl.png)
 
-> **Stan: ETAP R36 — TM/HM i kamienie ewolucyjne (v0.30.0).** „Odpal grę” włącza konsolę: ekran copyright, logo Game Freak, walka
+> **Stan: ETAP R37 — Centrum Pokémon i przedmioty na mapie (po v0.30.0).** „Odpal grę” włącza konsolę: ekran copyright, logo Game Freak, walka
 > Nidorino z Gengarem, ekran tytułowy i menu główne, a po NEW GAME — przemowa profesora Oaka, imiona, pokój Reda, Oak
 > prowadzący do laboratorium i wybór startera. Można chodzić po całym świecie (schody, drzwi, przejścia map, LOKACJE),
 > czytać tabliczki, rozmawiać z NPC, otwierać menu START i OPTION, a w trawie walczyć z dzikimi Pokémonami: uciec albo
@@ -52,7 +52,8 @@ RustRed zastępuje projekt PyRed [Hardware] (Python), który służy tylko jako 
 > obrazie gry pola zablokowane, warpy, tabliczki, postacie i ukryte obiekty i pokazuje HUD, a Ustawienia → „Jakość
 > obrazu” BEST koloruje grę paletą Super Game Boya mapy. „Osobne okno” (R35) przenosi działającą grę do własnego okna
 > i z powrotem. TM i HM z torby uczą ruchów (menu drużyny z ABLE / NOT ABLE), działają kamienie ewolucyjne, a sklepy
-> pokazują nazwy i ceny TM (R36).
+> pokazują nazwy i ceny TM (R36). Siostry w Centrach Pokémon leczą drużynę, a przedmioty leżące na mapach i ukryte
+> (z Itemfinderem) trafiają do plecaka (R37).
 > Plan: [docs/PLAN.md](docs/PLAN.md).
 
 ### Funkcje
@@ -154,6 +155,7 @@ porównującymi pamięć z emulatorem klatka po klatce.
 | R34 | Nakładka F1, jakość PAIN / BEST, LOKACJE 221, zapisy bez nadpisania | ✅ 2026-12-16 (v0.28.0) |
 | R35 | Osobne okno z tą samą grą (#10) | ✅ 2026-12-16 (v0.29.0) |
 | R36 | TM/HM i kamienie ewolucyjne, nazwy i ceny TM | ✅ 2026-12-16 (v0.30.0) |
+| R37 | Centrum Pokémon, przedmioty na mapie i ukryte, Itemfinder | ✅ 2026-12-16 |
 | RB | Wybór wersji Red / Blue (zadanie dodatkowe) | planowany |
 
 ### Instalacja
@@ -272,7 +274,7 @@ RustRed replaces the PyRed [Hardware] project (Python), which serves only as an 
 
 ![RustRed — window in dark mode (EN)](assets/zrzut_en.png)
 
-> **Status: stage R36 — TMs/HMs and evolution stones (v0.30.0).** “Run game” powers on the console: copyright screen, Game Freak logo,
+> **Status: stage R37 — Pokémon Centers and items on the map (after v0.30.0).** “Run game” powers on the console: copyright screen, Game Freak logo,
 > Nidorino vs Gengar fight, title screen and main menu, and after NEW GAME — Professor Oak's speech, names, Red's room,
 > Oak leading you to the lab and choosing a starter. You can walk around the whole world (stairs, doors, map
 > transitions, LOCATIONS), read signs, talk to NPCs, open the START menu and OPTION, and fight wild Pokémon in the
@@ -312,7 +314,8 @@ RustRed replaces the PyRed [Hardware] project (Python), which serves only as an 
 > characters and hidden objects on the game image and shows a HUD, and Settings → “Image quality” BEST colours the
 > game with the map's Super Game Boy palette. “Separate window” (R35) moves the running game to its own window and back.
 > TMs and HMs from the bag teach moves (party menu with ABLE / NOT ABLE), evolution stones work, and marts show TM names
-> and prices (R36).
+> and prices (R36). Nurses in Pokémon Centers heal the party, and items lying on maps or hidden (with the Itemfinder) go
+> into the bag (R37).
 > Plan (Polish): [docs/PLAN.md](docs/PLAN.md).
 
 ### Features
@@ -413,6 +416,7 @@ compare memory with an emulator frame by frame.
 | R34 | F1 overlay, PAIN / BEST quality, 221 LOCATIONS, saves without overwriting | ✅ 2026-12-16 (v0.28.0) |
 | R35 | Separate window with the same game (#10) | ✅ 2026-12-16 (v0.29.0) |
 | R36 | TMs/HMs and evolution stones, TM names and prices | ✅ 2026-12-16 (v0.30.0) |
+| R37 | Pokémon Centers, items on the map and hidden ones, Itemfinder | ✅ 2026-12-16 |
 | RB | Choosing the Red / Blue version (additional task) | planned |
 
 ### Installation

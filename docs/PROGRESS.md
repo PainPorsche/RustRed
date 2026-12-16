@@ -1,17 +1,23 @@
 # RustRed — postęp i zasady pracy (przekazanie do nowej sesji)
 
-Stan na 2026-12-16 (po R36, wydanie v0.30.0 z R36; wcześniej v0.29.0 — R35; v0.28.0 — R34; wcześniej v0.27.0 — R33; v0.26.0 — R32; v0.25.0 — R31; v0.24.0 — R30; v0.23.0 — R29; v0.22.0 — R28; v0.21.0 — R27; v0.20.0 — R26; v0.19.0 — R25; v0.18.0 — R24; v0.17.0 — R23, v0.16.0 — R22, v0.15.0 — R21, v0.14.0 — R20, v0.13.0 — R19, v0.12.0 — R18, v0.11.0 — R17, v0.10.0 — R16, v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13,
+Stan na 2026-12-16 (po R37, niewydany; wydanie v0.30.0 z R36; wcześniej v0.29.0 — R35; v0.28.0 — R34; wcześniej v0.27.0 — R33; v0.26.0 — R32; v0.25.0 — R31; v0.24.0 — R30; v0.23.0 — R29; v0.22.0 — R28; v0.21.0 — R27; v0.20.0 — R26; v0.19.0 — R25; v0.18.0 — R24; v0.17.0 — R23, v0.16.0 — R22, v0.15.0 — R21, v0.14.0 — R20, v0.13.0 — R19, v0.12.0 — R18, v0.11.0 — R17, v0.10.0 — R16, v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13,
 v0.6.0 — R12, v0.5.0 — R11, v0.4.x — R9, R10, procesy D71 i D72). Plan kroków ze statusami: [PLAN.md](PLAN.md).
-Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered → 429 testów, 0 nieudanych; clippy
+Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered → 446 testów, 0 nieudanych; clippy
 (z cechami i bez), rustdoc, fmt, `cargo deny`, `cargo audit`, gitleaks bez uwag.
 
 ## Stan
 
+**ETAP R37 (Centrum Pokémon i przedmioty na mapie) jest UKOŃCZONY** bez podziału (D103): kod `e0592d9`, raport
+[etapy/ETAP-R37.md](etapy/ETAP-R37.md); siostra z maszyną leczącą w 11 Centrach, `PickUpItem`, ukryte przedmioty
+i monety, Itemfinder, recepcja klubu bez kabla, `GivePokemon` (MAGIKARP); parser `rustred_asm::events`; 4 nowe golden
+trace'y (`centrum`, `przedmiot_mapa`, `ukryty_przedmiot`, `monety` — razem 79), dawne zgodne. UI bez zmian. Kolejka
+kroków i Walkthrough bez zmian (żaden krok „jeszcze nie działa” nie zależał od R37). Następny krok: **R38** (komputery
+PC). Niewydane.
+
 **ETAP R36 (TM/HM i kamienie ewolucyjne) jest UKOŃCZONY** (D102): kod `a5674d2`, raport
 [etapy/ETAP-R36.md](etapy/ETAP-R36.md); `ItemUseTMHM`, `ItemUseEvoStone`, ABLE / NOT ABLE, nazwy i ceny TM, parser
 `rustred_asm::machines`; 4 nowe golden trace'y (`tm_nauka`, `hm_lista`, `kamien`, `sklep_tm` — razem 75), dawne zgodne.
-Znaczniki `[R36]` odłożonych części przepisane na R37–R55. UI bez zmian. Następny krok: **R37** (Centrum Pokémon
-i przedmioty na mapie). Wydane jako v0.30.0 (przegląd różnicy od v0.29.0 bez znalezisk).
+Znaczniki `[R36]` odłożonych części przepisane na R37–R55. UI bez zmian. Wydane jako v0.30.0 (przegląd różnicy od v0.29.0 bez znalezisk).
 
 **ETAP R35 (osobne okno #10) jest UKOŃCZONY** bez podziału (D100): kod `c419b60`, raport
 [etapy/ETAP-R35.md](etapy/ETAP-R35.md); viewport egui tego samego procesu (`okno_gry.rs`), klawiatura tylko z okna
@@ -365,7 +371,7 @@ Pełna lista z uzasadnieniami: [DECYZJE.md](DECYZJE.md) (D1–D51) i [DECYZJE-ME
   `hItemPrice` (asm czyta bajty ROM-u spod wskaźnika zero). Bez trace'u: FULL RESTORE, MAX POTION, HYPER POTION,
   napoje, BURN HEAL, ICE HEAL, AWAKENING, PARLYZ HEAL, FULL HEAL, MAX REVIVE, „This isn't the time…” (witaminy),
   łączenie pozycji ponad 99, lek przy wiązaniu (Wrap). Torba z menu START, Softboiled, witaminy i Rare Candy — R23
-  (zrobione); Poké Ball — R21 (zrobione); TM/HM i kamienie — R36 (zrobione); pozostałe przedmioty zapisują `[R37]`, `[R39]` albo `[R41]`.
+  (zrobione); Poké Ball — R21 (zrobione); TM/HM i kamienie — R36 (zrobione); Itemfinder — R37 (zrobione); pozostałe przedmioty zapisują `[R39]` albo `[R41]`.
 - R21: nowe miejsca VBlank (`AddNTimes` w `GetMonName` po złapaniu, `CenterMonName` w HUD-zie przeciwnika) z wyroczni
   tylko w testach; w grze bez — przy innym gatunku gra może się różnić o klatkę. Wszystkie trace'y łapią RATTATĘ;
   bez trace'u: „You missed” i jedno potrząśnięcie (testy jednostkowe), MASTER BALL, status przeciwnika przy rzucie,
@@ -383,7 +389,7 @@ Pełna lista z uzasadnieniami: [DECYZJE.md](DECYZJE.md) (D1–D51) i [DECYZJE-ME
   mogą być o kilkanaście klatek wolniejsze). Nowe miejsca VBlank (drugie przerwanie `CalcStat`, `_Multiply`
   w `DrawHP2`, `CopyData` OAM ikon) tylko w testach. Bez trace'u: TOSS przedmiotu do zera, Softboiled „Not healthy
   enough.” i wybór samego siebie, witamina bez efektu i Rare Candy na poziomie 100, lek bez efektu poza walką,
-  „You can't use items here” (kabel), rower i przedmioty zamykające menu START (R37–R41), X… poza walką,
+  „You can't use items here” (kabel), rower i przedmioty zamykające menu START (R39, R41; Itemfinder — R37, zrobiony), X… poza walką,
   `POKé FLUTE` (R39), ewolucja przerwana B po Rare Candy.
 - R24: obrazki trenerów w grze z tabeli `TRAINER_UNCOMPRESS_FRAMES` (Rival1Pic 31, BugCatcherPic 32 klatki; po walce
   emulator mierzy o 2 więcej, w grze ta sama wartość), inne klasy bez pomiaru (0 klatek — gra szybsza). Obrazek
@@ -424,6 +430,11 @@ Pełna lista z uzasadnieniami: [DECYZJE.md](DECYZJE.md) (D1–D51) i [DECYZJE-ME
 - R36: VBlank w menu z ABLE / NOT ABLE w grze w stałych miejscach (pomiar z sześcioma Pokémonami); `SFX_HEAL_AILMENT`
   poza walką 26 klatek. Port nie ma statystyk MEW (`MewBaseStats`; `GetMonHeader` zostawia poprzedni nagłówek) — R38.
   Bez trace'u: rezygnacja z nauki z TM, kamień Eevee, MOON STONE, TM w walce, pełna torba przy kupnie TM.
+- R37: VBlanki w `HealParty` przy dużej drużynie z liczby cykli (D103) i po całej pracy, nie w jej środku; po porażce
+  (`ResetStatusAndHalveMoneyOnBlackout`) leczenie nadal bez nich. Dźwięki Itemfindera w grze z tabeli (do kilku klatek
+  różnicy: `SFX_PURCHASE` 19 ze sklepu, w tym trace'ie 17). VBlank w kopii wiersza mapy (`ScheduleNorthRowRedraw`, las)
+  tylko z wyroczni w testach. Bez trace'u: recepcja klubu z Pokédexem, MAGIKARP i JIGGLYPUFF (testy stanu), przedmiot
+  na mapie z walką (Voltorby — R58), 6 Poké Balli w maszynie. Ławki w Centrach (R42) i PC (R38) piszą w konsoli.
 - Osobne okno (#10, R35): płynność zmierzona tylko na ekranie 120 Hz (59–60 kl./s; przy zminimalizowanym launcherze
   54–58, bo `eframe` usypia wtedy wątek okna na 10 ms); ekran 60 Hz (dwa okna z vsync), Linux i Windows niesprawdzone;
   klawisze w prawdziwym oknie gry nienaciskane (fokus zmierzony, odczyt klawiszy w testach). Gra liczy klatki w swoim
