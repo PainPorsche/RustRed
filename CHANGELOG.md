@@ -6,6 +6,8 @@
 
 ### [Unreleased]
 
+### [0.29.0] - 2026-12-16
+
 #### Dodano
 - ETAP R35: „Osobne okno” pod ekranem gry — ta sama działająca gra przenosi się do osobnego okna systemowego (ten sam
   proces, bez przerywania gry). Klawiatura, spacja 4×, F1, jakość PAIN / BEST i powiększenie działają tam tak samo;
@@ -541,6 +543,8 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 ## Wersja ENG
 
 ### [Unreleased]
+
+### [0.29.0] - 2026-12-16
 
 #### Added
 - Stage R35: “Separate window” under the game screen — the same running game moves to its own system window (same

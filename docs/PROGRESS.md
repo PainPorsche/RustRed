@@ -1,6 +1,6 @@
 # RustRed — postęp i zasady pracy (przekazanie do nowej sesji)
 
-Stan na 2026-12-16 (po R35, niewydany; wydanie v0.28.0 z R34; wcześniej v0.27.0 — R33; v0.26.0 — R32; v0.25.0 — R31; v0.24.0 — R30; v0.23.0 — R29; v0.22.0 — R28; v0.21.0 — R27; v0.20.0 — R26; v0.19.0 — R25; v0.18.0 — R24; v0.17.0 — R23, v0.16.0 — R22, v0.15.0 — R21, v0.14.0 — R20, v0.13.0 — R19, v0.12.0 — R18, v0.11.0 — R17, v0.10.0 — R16, v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13,
+Stan na 2026-12-16 (po R35, wydanie v0.29.0 z R35; wcześniej v0.28.0 — R34; wcześniej v0.27.0 — R33; v0.26.0 — R32; v0.25.0 — R31; v0.24.0 — R30; v0.23.0 — R29; v0.22.0 — R28; v0.21.0 — R27; v0.20.0 — R26; v0.19.0 — R25; v0.18.0 — R24; v0.17.0 — R23, v0.16.0 — R22, v0.15.0 — R21, v0.14.0 — R20, v0.13.0 — R19, v0.12.0 — R18, v0.11.0 — R17, v0.10.0 — R16, v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13,
 v0.6.0 — R12, v0.5.0 — R11, v0.4.x — R9, R10, procesy D71 i D72). Plan kroków ze statusami: [PLAN.md](PLAN.md).
 Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered → 416 testów, 0 nieudanych; clippy
 (z cechami i bez), rustdoc, fmt, `cargo deny`, `cargo audit`, gitleaks bez uwag.
@@ -12,7 +12,7 @@ Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered
 z ekranem gry, F1 i BEST jak w oknie głównym, powrót etykietką albo zamknięciem okna. 416 testów, golden bez zmian.
 Zrzuty `zrzuty/r35_*` (główne z grą w osobnym oknie, okno gry; jasny/ciemny × PL/EN, do tego 1×) — zgodne ze stylem
 `docs/design/` (etykietki, paleta z `motyw.rs`); okno gry na zrzutach osadzone (ramka egui zamiast systemowej). Następny
-krok: **R36** (zakres do ustalenia). Niewydane.
+krok: **R36** (plan do v1.0.0: D101). Wydane jako v0.29.0 (przegląd różnicy od v0.28.0 bez znalezisk).
 
 **ETAP R34 (nakładka F1, jakość PAIN / BEST, LOKACJE, zapisy) jest UKOŃCZONY** z podziałem D99: kod `00cee7a`,
 raport [etapy/ETAP-R34.md](etapy/ETAP-R34.md); nakładka debugowania F1 (warstwy, legenda, HUD; dane z gry na końcu

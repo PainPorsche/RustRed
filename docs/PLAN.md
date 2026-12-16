@@ -195,7 +195,7 @@ kolejności z raportu po R3 (R4–R12); właściciel nie zatwierdził jej formal
 35. [x] **R35 — Osobne okno (#10)** (D99, D100: bez podziału). Ta sama działająca gra przeniesiona do osobnego okna
     systemowego w tym samym procesie (viewport egui, klawiatura z tego okna, F1 i BEST jak w oknie głównym), powrót
     jednym kliknięciem albo przez zamknięcie okna; bez procesów potomnych. Raport:
-    [etapy/ETAP-R35.md](etapy/ETAP-R35.md). — commit `c419b60` + dokumentacja.
+    [etapy/ETAP-R35.md](etapy/ETAP-R35.md). Wydane jako v0.29.0. — commit `c419b60` + dokumentacja.
 ### Do wersji v1.0.0 (R36–R65)
 
 **Wersja 1.0 = całą grę Red da się przejść** od intro do Hall of Fame i dalej (Cerulean Cave), bez teleportów

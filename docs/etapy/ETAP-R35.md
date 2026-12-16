@@ -36,7 +36,7 @@ Data: 2026-12-16. Decyzja: D100 (bez podziału).
 | Prawdziwe okno (jednorazowy licznik, usunięty z kodu; macOS, ekran 120 Hz): gra 60 kl./s bez przerwy przy otwarciu i powrocie; okno gry 59–60 nowych klatek/s | zgodne | lokalnie (jednorazowo) |
 | Jak wyżej, launcher zminimalizowany | 54–58 nowych klatek/s (gra 60) | lokalnie (jednorazowo) |
 | Jak wyżej: okno gry dostaje fokus; powiększenie 3× → 2× zmienia je z 524×506 na 364×362; powrót przywraca zminimalizowany launcher i fokus | zgodne | lokalnie (jednorazowo) |
-| 72 golden trace'y i 3 testy `porsche_*` | zgodne bez zmian | lokalnie |
+| 71 golden trace'ów (wcześniejsze raporty podawały 72; w repozytorium jest 71 par `.wej`/`.csv`) i 3 testy `porsche_*` | zgodne bez zmian | lokalnie |
 | `cargo test --workspace` (release) z `POKERED_DIR` i na czystym klonie pokered (`3c81434`) | **416 testów, 0 nieudanych** | lokalnie |
 | clippy (z cechami i bez), rustdoc `-D warnings`, fmt, `cargo deny`, `cargo audit`, gitleaks | bez uwag | lokalnie |
 | Zrzuty: główne z grą w prawdziwym osobnym oknie, okno gry (F1 + BEST) — jasny/ciemny × PL/EN; do tego 1× i etykietka „Osobne okno” | OK | lokalnie (`zrzuty/r35_*`, poza gitem) |
