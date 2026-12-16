@@ -21,6 +21,7 @@ pub mod audio;
 pub mod battle;
 pub mod consts;
 pub mod error;
+pub mod events;
 pub mod expr;
 pub mod fs;
 pub mod image;

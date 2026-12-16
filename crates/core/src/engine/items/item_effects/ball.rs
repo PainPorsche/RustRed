@@ -34,7 +34,7 @@ const BATTLE_TYPE_SAFARI: u8 = 2;
 /// `PARTY_LENGTH`.
 const PARTY_LENGTH: u8 = 6;
 /// `MONS_PER_BOX`.
-const MONS_PER_BOX: u8 = 20;
+pub const MONS_PER_BOX: u8 = 20;
 /// `TRANSFORMED` (bit `wEnemyBattleStatus3`).
 const TRANSFORMED: u8 = 3;
 /// `DITTO`.

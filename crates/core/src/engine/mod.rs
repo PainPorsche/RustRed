@@ -5,6 +5,7 @@ pub mod events;
 pub mod gfx;
 pub mod items;
 pub mod joypad;
+pub mod link;
 pub mod math;
 pub mod menus;
 pub mod movie;

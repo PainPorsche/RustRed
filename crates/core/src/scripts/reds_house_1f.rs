@@ -1,6 +1,6 @@
 //! `scripts/RedsHouse1F.asm`: parter domu Reda — leczenie u mamy po otrzymaniu startera (ETAP R26).
 
-use crate::engine::events::heal_party::heal_party;
+use crate::engine::events::heal_party::heal_party_split;
 use crate::exec::GameResult;
 use crate::home::fade::{gb_fade_in_from_white, gb_fade_out_to_white};
 use crate::home::reload_tiles::reload_map_data;
@@ -33,7 +33,7 @@ pub async fn reds_house_1f_mom_heal_script(gb: &mut Gb) -> GameResult {
     print_far(gb, "_RedsHouse1FMomYouShouldRestText").await?;
     gb_fade_out_to_white(gb).await;
     reload_map_data(gb);
-    heal_party(gb);
+    heal_party_split(gb).await;
     if gb.vblank_labels.is_some() {
         while crate::home::update_sprites::oracle(gb)
             .is_some_and(|(label, ..)| label.starts_with("RedsHouse1FMomHealScript"))

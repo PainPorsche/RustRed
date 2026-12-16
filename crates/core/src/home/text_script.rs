@@ -2,6 +2,8 @@
 //! i zamknięcie okna tekstu (ETAP R5).
 
 use crate::data::MapText;
+use crate::engine::events::pokecenter::{TX_SCRIPT_POKECENTER_NURSE, display_pokemon_center_dialogue_};
+use crate::engine::link::cable_club_npc::{TX_SCRIPT_CABLE_CLUB_RECEPTIONIST, cable_club_npc};
 use crate::engine::menus::display_text_id_init::display_text_id_init;
 use crate::engine::overworld::map_sprites::init_map_sprites;
 use crate::engine::overworld::turn_sprite::update_sprite_facing_offset_and_delay_movement;
@@ -36,8 +38,9 @@ pub const TEXT_POINTERS2: u16 = 0xFFFE;
 /// i zamyka przez [`close_text_display`].
 ///
 /// # Uproszczenia
-/// - Skrypty tekstowe (`TX_SCRIPT_*`: Centrum Pokémon, PC…) i specjalne ID Safari i Repel — późniejsze etapy
-///   (omdlenie i porażka poza walką — ETAP R12; sklep `TX_SCRIPT_MART` — ETAP R27).
+/// - Skrypty tekstowe PC, automatów i nagród (`TX_SCRIPT_*`) oraz specjalne ID Safari i Repel — późniejsze etapy
+///   (omdlenie i porażka poza walką — ETAP R12; sklep `TX_SCRIPT_MART` — ETAP R27; siostra i recepcja klubu
+///   kablowego — ETAP R37).
 ///
 /// # Errors
 /// Soft reset z `Joypad`.
@@ -87,6 +90,13 @@ pub async fn display_text_id(gb: &mut Gb) -> GameResult {
                 let script = gb.data.text.bytes(index).map_or_else(Vec::new, <[u8]>::to_vec);
                 return crate::engine::events::pokemart::display_pokemart_dialogue(gb, &script).await;
             }
+            if first == TX_SCRIPT_POKECENTER_NURSE {
+                return display_pokemon_center_dialogue(gb).await;
+            }
+            if first == TX_SCRIPT_CABLE_CLUB_RECEPTIONIST {
+                cable_club_npc(gb).await?;
+                return after_displaying_text_id(gb).await;
+            }
             if first >= 0xF5 {
                 let name = gb
                     .data
@@ -120,6 +130,20 @@ pub async fn display_text_id(gb: &mut Gb) -> GameResult {
             .log(&format!("[A] {label}: tekst niedostępny — kolejny etap")),
         None => {}
     }
+    after_displaying_text_id(gb).await
+}
+
+/// Siostra w Centrum Pokémon, potem zamknięcie okna jak po tekście.
+///
+/// # Źródło asm
+/// `home/text_script.asm` → `DisplayPokemonCenterDialogue` (zerowanie `hItemPrice` bez widocznego skutku,
+/// `homecall DisplayPokemonCenterDialogue_`, `jp AfterDisplayingTextID`).
+///
+/// # Errors
+/// Soft reset w menu i tekstach.
+pub async fn display_pokemon_center_dialogue(gb: &mut Gb) -> GameResult {
+    gb.copy_bytes_to(crate::ram::H_ITEM_PRICE, &[0, 0, 0]);
+    display_pokemon_center_dialogue_(gb).await?;
     after_displaying_text_id(gb).await
 }
 

@@ -84,6 +84,7 @@ fn read_tiles(dir: &PokeredDir, file: &str, count: usize) -> AsmResult<Vec<Tile>
 ///
 /// # Errors
 /// Błąd odczytu albo parsowania z nazwą pliku; zła liczba kafelków albo bajtów tabeli.
+#[allow(clippy::too_many_lines)] // kolejne tabele i grafiki jednej struktury
 pub fn load_overworld_data(dir: &PokeredDir, consts: &Constants) -> AsmResult<OverworldData> {
     let pair_file = "data/tilesets/pair_collision_tile_ids.asm";
     let pairs = read_terminated(
@@ -144,7 +145,49 @@ pub fn load_overworld_data(dir: &PokeredDir, consts: &Constants) -> AsmResult<Ov
     let fly_file = "data/maps/special_warps.asm";
     let fly_warps =
         read_fly_warps(&dir.read_text(fly_file, FileKind::Asm)?, consts).map_err(|e| e.in_file(fly_file))?;
+    // ETAP R37: maszyna lecząca, ukryte przedmioty i monety, domy Safari Zone bez powrotu po porażce.
+    let machine_file = "engine/overworld/healing_machine.asm";
+    let heal_machine_oam = read_label_bytes(
+        &dir.read_text(machine_file, FileKind::Asm)?,
+        "PokeCenterOAMData",
+        consts,
+    )
+    .and_then(|b| rows::<4>(&b, "PokeCenterOAMData"))
+    .map_err(|e| e.in_file(machine_file))?;
+    let heal_machine_tiles = crate::events::heal_machine_tiles(
+        read_tiles(dir, "gfx/overworld/heal_machine.png", 2)?,
+        &heal_machine_oam,
+        machine_file,
+    )?;
+    let items_file = "data/events/hidden_item_coords.asm";
+    let hidden_item_coords = crate::events::read_hidden_coords(
+        &dir.read_text(items_file, FileKind::Asm)?,
+        "hidden_item",
+        crate::events::MAX_HIDDEN_ITEMS,
+        consts,
+        items_file,
+    )?;
+    let coins_file = "data/events/hidden_coins.asm";
+    let hidden_coin_coords = crate::events::read_hidden_coords(
+        &dir.read_text(coins_file, FileKind::Asm)?,
+        "hidden_coin",
+        crate::events::MAX_HIDDEN_COINS,
+        consts,
+        coins_file,
+    )?;
+    let rest_file = "data/maps/rest_house_maps.asm";
+    let safari_zone_rest_houses = read_terminated(
+        &dir.read_text(rest_file, FileKind::Asm)?,
+        "SafariZoneRestHouses",
+        consts,
+    )
+    .map_err(|e| e.in_file(rest_file))?;
     Ok(OverworldData {
+        heal_machine_tiles,
+        heal_machine_oam,
+        hidden_item_coords,
+        hidden_coin_coords,
+        safari_zone_rest_houses,
         player_sprite: read_tiles(dir, "gfx/sprites/red.png", 24)?,
         ledge_shadow: shadow.first().copied().unwrap_or([0; 64]),
         ledge_shadow_oam: shadow_oam,
@@ -250,6 +293,9 @@ pub fn load_text_data(
     let boxes_file = "data/text_boxes.asm";
     let boxes_text = dir.read_text(boxes_file, FileKind::Asm)?;
     files.push(boxes_text.clone());
+    // `PickUpItemText`, tabliczki sklepu i Centrum Pokémon, ukryte przedmioty i monety (ETAP R37).
+    files.push(dir.read_text("home/overworld_text.asm", FileKind::Asm)?);
+    files.push(dir.read_text("engine/events/hidden_items.asm", FileKind::Asm)?);
     let (labels, index) = collect_labels(files)?;
     // Adresy dla `text_ram`/`text_decimal`/`text_bcd` i banki procedur ukrytych obiektów z tabeli dla przypiętego
     // commita ([`crate::symbole`]) — działa bez zbudowanego pokered (bez `pokered.sym`).

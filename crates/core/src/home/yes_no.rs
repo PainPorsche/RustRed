@@ -15,6 +15,8 @@ use crate::mem::Gb;
 const CHOSE_FIRST_ITEM: u8 = 1;
 /// `CHOSE_SECOND_ITEM`.
 const CHOSE_SECOND_ITEM: u8 = 2;
+/// `HEAL_CANCEL_MENU` (`wTwoOptionMenuID`).
+const HEAL_CANCEL_MENU: u8 = 6;
 /// `BIT_SECOND_MENU_OPTION_DEFAULT` w `wTwoOptionMenuID`.
 const BIT_SECOND_MENU_OPTION_DEFAULT: u8 = 7;
 
@@ -26,16 +28,37 @@ const BIT_SECOND_MENU_OPTION_DEFAULT: u8 = 7;
 /// `LoadScreenTilesFromBuffer1`).
 ///
 /// # Uproszczenia
-/// Tylko `YES_NO_MENU` (pozostałe rodzaje menu — późniejsze etapy).
+/// Brak.
 ///
 /// # Errors
 /// [`crate::exec::Interrupt::SoftReset`].
 pub async fn yes_no_choice(gb: &mut Gb) -> GameResult<bool> {
     save_screen_tiles_to_buffer1(gb);
     gb.wram.two_option_menu_id = 0; // YES_NO_MENU
+    display_yes_no_choice(gb, coord(14, 7), 8, 15).await
+}
+
+/// Menu HEAL / CANCEL siostry w (11, 6) z kursorem w (12, 8) (ETAP R37); zwraca `true` (carry) dla CANCEL.
+///
+/// # Źródło asm
+/// `home/yes_no.asm` → `YesNoChoicePokeCenter` (`HEAL_CANCEL_MENU`, `hlcoord 11, 6`, `lb bc, 8, 12`).
+///
+/// # Errors
+/// [`crate::exec::Interrupt::SoftReset`].
+pub async fn yes_no_choice_poke_center(gb: &mut Gb) -> GameResult<bool> {
+    crate::home::copy2::save_screen_tiles_to_buffer1_split(gb).await;
+    gb.wram.two_option_menu_id = HEAL_CANCEL_MENU;
+    display_yes_no_choice(gb, coord(11, 6), 8, 12).await
+}
+
+/// `home/yes_no.asm` → `DisplayYesNoChoice` (`TWO_OPTION_MENU`, `DisplayTextBoxID`, `LoadScreenTilesFromBuffer1`).
+async fn display_yes_no_choice(gb: &mut Gb, hl: u16, b: u8, c: u8) -> GameResult<bool> {
     gb.wram.text_box_id = 0x14; // TWO_OPTION_MENU
-    let second = display_two_option_menu(gb, coord(14, 7), 8, 15).await?;
-    if take_vblank_before_next_call(gb) {
+    let second = display_two_option_menu(gb, hl, b, c).await?;
+    // ETAP R37: VBlank dopiero w ramce następnego tekstu (siostra) obsługuje `text_box_border_oracle`.
+    let in_next_text =
+        crate::home::update_sprites::oracle(gb).is_some_and(|(label, ..)| label.starts_with("TextBoxBorder"));
+    if !in_next_text && take_vblank_before_next_call(gb) {
         // VBlank tuż po kopii 360 bajtów, przed `ld a, 1` / `ldh [hAutoBGTransferEnabled], a` (D57).
         gb.hram.auto_bg_transfer_enabled = 0;
         load_screen_tiles_from_buffer1(gb);
@@ -57,7 +80,8 @@ pub async fn yes_no_choice(gb: &mut Gb) -> GameResult<bool> {
 /// `TwoOptionMenu_RestoreScreenTiles` z `UpdateSprites`).
 ///
 /// # Uproszczenia
-/// Tylko wymiary i napisy `YES_NO_MENU` (4 × 3, „YES”/„NO”); dźwięk pominięty.
+/// Tylko `YES_NO_MENU` (4 × 3, „YES”/„NO”) i `HEAL_CANCEL_MENU` (7 × 4 z pustym wierszem, „HEAL”/„CANCEL”; ETAP R37),
+/// pozostałe rodzaje — ETAP R42; dźwięk pominięty.
 ///
 /// # Errors
 /// [`crate::exec::Interrupt::SoftReset`].
@@ -75,13 +99,16 @@ pub async fn display_two_option_menu(gb: &mut Gb, hl: u16, b: u8, c: u8) -> Game
     gb.wram.two_option_menu_id &= !(1 << BIT_SECOND_MENU_OPTION_DEFAULT);
     gb.wram.current_menu_item = u8::from(second_default);
     let saved = save_tiles(gb, hl);
-    text_box_border(gb, hl, 3, 4);
+    let heal = gb.wram.two_option_menu_id == HEAL_CANCEL_MENU;
+    let (height, width, first_row, strings) = if heal {
+        (4, 7, 2, "HEAL<NEXT>CANCEL@")
+    } else {
+        (3, 4, 1, "YES<NEXT>NO@")
+    };
+    text_box_border(gb, hl, height, width);
     update_sprites_split(gb).await;
-    let text = Src::Bytes(
-        Rc::from(gb.data.text.encode("YES<NEXT>NO@").unwrap_or_default()),
-        0,
-    );
-    place_string(gb, text, hl.wrapping_add(20 + 2)).await?;
+    let text = Src::Bytes(Rc::from(gb.data.text.encode(strings).unwrap_or_default()), 0);
+    place_string(gb, text, hl.wrapping_add(first_row * 20 + 2)).await?;
     gb.wram.status_flags5 &= !(1 << BIT_NO_TEXT_DELAY);
     gb.wram.two_option_menu_id = 0;
     let keys = handle_menu_input(gb).await?;

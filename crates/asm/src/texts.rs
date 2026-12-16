@@ -254,6 +254,14 @@ impl TextEncoder<'_> {
                     out.push(0xFF);
                     true
                 }
+                // `TX_SCRIPT_*` bez argumentów (`macros/scripts/text.asm`; ETAP R37).
+                "script_pokecenter_nurse" => single(&mut out, 0xFF),
+                "script_bills_pc" => single(&mut out, 0xFD),
+                "script_players_pc" => single(&mut out, 0xFC),
+                "script_pokecenter_pc" => single(&mut out, 0xF9),
+                "script_prize_vendor" => single(&mut out, 0xF7),
+                "script_cable_club_receptionist" => single(&mut out, 0xF6),
+                "script_vending_machine" => single(&mut out, 0xF5),
                 word => {
                     if let Some(byte) = sound(word) {
                         single(&mut out, byte)
@@ -714,6 +722,9 @@ mod tests {
             enc.encode(&labels[0].1),
             TextBody::Bytes(vec![0xFE, 3, 0x04, 0x0B, 15, 0xFF])
         );
+        let labels = read_labels("N::\n\tscript_pokecenter_nurse\nK:\n\tscript_cable_club_receptionist\n");
+        assert_eq!(enc.encode(&labels[0].1), TextBody::Bytes(vec![0xFF]));
+        assert_eq!(enc.encode(&labels[1].1), TextBody::Bytes(vec![0xF6]));
     }
 
     #[test]

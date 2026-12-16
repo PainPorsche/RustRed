@@ -633,6 +633,14 @@ impl TextData {
             .and_then(|i| u16::try_from(i).ok())
     }
 
+    /// Numer predef (od 1) tekstu o etykiecie `name` w `TextPredefs` (makro `tx_pre_id`).
+    #[must_use]
+    pub fn predef_id(&self, name: &str) -> Option<u8> {
+        let text = self.index(name)?;
+        let at = self.predefs.iter().position(|p| *p == text)?;
+        u8::try_from(at.checked_add(1)?).ok()
+    }
+
     /// Bajty tekstu o numerze `index`.
     #[must_use]
     pub fn bytes(&self, index: u16) -> Option<&[u8]> {
@@ -808,6 +816,16 @@ pub struct OverworldData {
     pub emotion_bubbles: Vec<Tile>,
     /// `EmotionBubblesOAMBlock`: 4 × (kafelek, atrybuty).
     pub emotion_bubble_oam: Vec<[u8; 2]>,
+    /// `PokeCenterFlashingMonitorAndHealBall` (`gfx/overworld/heal_machine.png`) i 16 bajtów za nią: 3 kafelki.
+    pub heal_machine_tiles: Vec<Tile>,
+    /// `PokeCenterOAMData`: ekran maszyny leczącej i 6 Poké Balli (Y, X, kafelek, atrybuty).
+    pub heal_machine_oam: Vec<[u8; 4]>,
+    /// `HiddenItemCoords` (`data/events/hidden_item_coords.asm`): mapa, Y, X; numer wpisu = numer flagi.
+    pub hidden_item_coords: Vec<[u8; 3]>,
+    /// `HiddenCoinCoords` (`data/events/hidden_coins.asm`): mapa, Y, X; numer wpisu = numer flagi.
+    pub hidden_coin_coords: Vec<[u8; 3]>,
+    /// `SafariZoneRestHouses` (`data/maps/rest_house_maps.asm`).
+    pub safari_zone_rest_houses: Vec<u8>,
 }
 
 impl Default for OverworldData {
@@ -828,6 +846,11 @@ impl Default for OverworldData {
             flower_tiles: Vec::new(),
             emotion_bubbles: Vec::new(),
             emotion_bubble_oam: Vec::new(),
+            heal_machine_tiles: Vec::new(),
+            heal_machine_oam: Vec::new(),
+            hidden_item_coords: Vec::new(),
+            hidden_coin_coords: Vec::new(),
+            safari_zone_rest_houses: Vec::new(),
         }
     }
 }

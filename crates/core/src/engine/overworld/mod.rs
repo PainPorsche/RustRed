@@ -4,6 +4,7 @@ pub mod auto_movement;
 pub mod clear_variables;
 pub mod doors;
 pub mod emotion_bubbles;
+pub mod healing_machine;
 pub mod hidden_events;
 pub mod ledges;
 pub mod map_sprites;

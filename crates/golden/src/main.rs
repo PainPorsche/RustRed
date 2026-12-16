@@ -324,6 +324,12 @@ const BATTLE_COLUMNS: &[&str] = &[
     "wBoughtOrSoldItemInMart",
     "wPokedexNum",
     "wDexMaxSeenMon",
+    // ETAP R37: Centrum Pokémon, przedmioty na mapie i ukryte, Itemfinder.
+    "wLastBlackoutMap",
+    "wPlayerCoins",
+    "wPlayerCoins+1",
+    "#wObtainedHiddenItemsFlags:16",
+    "#wToggleableObjectFlags:32",
 ];
 
 /// Bajty nagłówków połączeń porównywane w każdej klatce (bez `…ConnectionStripSrc` — adres ROM, którego port nie ma).

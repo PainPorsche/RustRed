@@ -33,10 +33,15 @@ use crate::mem::Gb;
 /// - `scripts/<Mapa>.asm` → teksty trenerów `text_asm` + `ld hl, …TrainerHeaderN` + `call TalkToTrainer`
 ///   ([`crate::home::trainers::talk_to_trainer`]) — ETAP R25.
 ///
+/// - ETAP R37: `home/overworld_text.asm` → `PickUpItemText`; `engine/events/hidden_items.asm` →
+///   `FoundHiddenItemText`; `scripts/PewterPokecenter.asm` → `PewterPokecenterJigglypuffText`;
+///   `scripts/MtMoonPokecenter.asm` → `MtMoonPokecenterMagikarpSalesmanText`.
+///
 /// Oba kończą się `jp TextScriptEnd` (koniec przetwarzania tekstu).
 ///
 /// # Errors
 /// Soft reset z `Joypad`.
+#[allow(clippy::too_many_lines)] // jedna tabela etykiet `text_asm`
 pub async fn run(gb: &mut Gb, index: u16) -> GameResult<bool> {
     if let Some(header) = crate::home::trainers::talk_header(gb, index) {
         Box::pin(crate::home::trainers::talk_to_trainer(gb, header)).await?;
@@ -62,6 +67,22 @@ pub async fn run(gb: &mut Gb, index: u16) -> GameResult<bool> {
         }
         "RedsHouse1FMomText" if gb.wram.status_flags4 & (1 << BIT_GOT_STARTER) != 0 => {
             Box::pin(crate::scripts::reds_house_1f::reds_house_1f_mom_heal_script(gb)).await?;
+            return Ok(true);
+        }
+        "PickUpItemText" => {
+            Box::pin(crate::engine::events::pick_up_item::pick_up_item(gb)).await?;
+            return Ok(true);
+        }
+        "FoundHiddenItemText" => {
+            Box::pin(crate::engine::events::hidden_items::found_hidden_item_text(gb)).await?;
+            return Ok(true);
+        }
+        "PewterPokecenterJigglypuffText" => {
+            Box::pin(crate::scripts::pewter_pokecenter::jigglypuff_text(gb)).await?;
+            return Ok(true);
+        }
+        "MtMoonPokecenterMagikarpSalesmanText" => {
+            Box::pin(crate::scripts::mt_moon_pokecenter::magikarp_salesman_text(gb)).await?;
             return Ok(true);
         }
         "OaksLabOak1Text" => {

@@ -1,0 +1,217 @@
+# Golden trace: przedmioty w Viridian Forest przy pełnym plecaku (ETAP R37) — przygotowanie jak paczka.wej, warp na
+# (15,47). Ukryty przedmiot w (16,42): „But, … no more room for other items!”; POKé BALL na polu (1,31): „No more room
+# for items!”, po zwolnieniu miejsca (poke) „found POKé BALL!” i obiekt znika.
+# Nagranie: rustred-golden nagraj --skrypt crates/core/tests/golden/przedmiot_mapa.wej --out crates/core/tests/golden/przedmiot_mapa.csv
+- 330
+A 2, - 45
+A 2, - 300
+START 2, - 200
+A 2, - 15
+A 2, - 58 x 28
+DOWN 2, - 18
+A 2, - 58
+A 2, - 58 x 11
+DOWN 2, - 8
+DOWN 2, - 8
+A 2, - 58
+A 2, - 58 x 9
+- 1
+A 2, - 57
+A 2, - 58 x 2
+- 250
+- 20
+RIGHT 32, - 10
+UP 80, - 10
+RIGHT 32, - 120
+DOWN 16, - 10
+LEFT 96, - 10
+DOWN 64, - 10
+RIGHT 16, - 10
+DOWN 48, - 150
+RIGHT 64, - 10
+UP 64, - 10
+RIGHT 16, - 10
+UP 16, - 30
+A 2, - 58 x 7
+- 1
+A 2, - 57
+A 2, - 58 x 21
+- 1
+A 2, - 57
+A 2, - 58 x 13
+- 1
+A 2, - 57
+A 2, - 58 x 3
+- 1
+A 2, - 57
+A 2, - 58 x 2
+- 1
+A 2, - 57
+- 1
+A 2, - 57
+A 2, - 58 x 2
+- 40
+DOWN 16, - 10
+RIGHT 16, - 10
+UP 4, - 30
+A 2, - 58 x 5
+- 1
+A 2, - 57
+A 2, - 58 x 4
+- 1
+A 2, - 57
+A 2, - 58 x 4
+DOWN 2, - 8
+A 2, - 48
+A 2, - 58 x 11
+- 40
+DOWN 24, - 10
+LEFT 20, - 10
+DOWN 20, - 30
+A 2, - 58 x 6
+- 98
+A 2, - 30 x 175
+DOWN 100, - 120
+LEFT 48, - 10
+UP 160, - 10
+RIGHT 16, - 10
+UP 48, - 60
+poke wViridianMartCurScript 2
+zdarzenie EVENT_GOT_OAKS_PARCEL
+zdarzenie EVENT_OAK_GOT_PARCEL
+zdarzenie EVENT_BEAT_VIRIDIAN_FOREST_TRAINER_2
+poke hWarpDestinationMap $33
+poke wDestinationWarpID 2
+poke wStatusFlags3 8
+- 200
+poke wLastMap $01
+poke wOptions $83
+poke wPartyCount 2
+poke wPartySpecies+1 $24
+poke wPartySpecies+2 $FF
+poke wPartyMon2+0 36
+poke wPartyMon2+1 0
+poke wPartyMon2+2 19
+poke wPartyMon2+3 5
+poke wPartyMon2+4 0
+poke wPartyMon2+5 0
+poke wPartyMon2+6 2
+poke wPartyMon2+7 255
+poke wPartyMon2+8 16
+poke wPartyMon2+9 28
+poke wPartyMon2+10 0
+poke wPartyMon2+11 0
+poke wPartyMon2+14 0
+poke wPartyMon2+15 0
+poke wPartyMon2+16 135
+poke wPartyMon2+17 0
+poke wPartyMon2+18 0
+poke wPartyMon2+19 0
+poke wPartyMon2+20 0
+poke wPartyMon2+21 0
+poke wPartyMon2+22 0
+poke wPartyMon2+23 0
+poke wPartyMon2+24 0
+poke wPartyMon2+25 0
+poke wPartyMon2+26 0
+poke wPartyMon2+27 137
+poke wPartyMon2+28 171
+poke wPartyMon2+29 35
+poke wPartyMon2+30 15
+poke wPartyMon2+31 0
+poke wPartyMon2+32 0
+poke wPartyMon2+33 5
+poke wPartyMon2+34 0
+poke wPartyMon2+35 19
+poke wPartyMon2+36 0
+poke wPartyMon2+37 10
+poke wPartyMon2+38 0
+poke wPartyMon2+39 9
+poke wPartyMon2+40 0
+poke wPartyMon2+41 11
+poke wPartyMon2+42 0
+poke wPartyMon2+43 9
+poke wPartyMonNicks+11 143
+poke wPartyMonNicks+12 136
+poke wPartyMonNicks+13 131
+poke wPartyMonNicks+14 134
+poke wPartyMonNicks+15 132
+poke wPartyMonNicks+16 152
+poke wPartyMonNicks+17 80
+poke wPartyMonOT+11 145
+poke wPartyMonOT+12 132
+poke wPartyMonOT+13 131
+poke wPartyMonOT+14 80
+poke wPartyMon1+36 0
+poke wPartyMon1+37 40
+poke wPartyMon1+40 0
+poke wPartyMon1+41 40
+poke wPartyMon2+36 0
+poke wPartyMon2+37 40
+poke wPartyMon2+40 0
+poke wPartyMon2+41 40
+poke wNumBagItems 20
+poke wBagItems+0 1
+poke wBagItems+1 1
+poke wBagItems+2 2
+poke wBagItems+3 1
+poke wBagItems+4 3
+poke wBagItems+5 1
+poke wBagItems+6 35
+poke wBagItems+7 1
+poke wBagItems+8 36
+poke wBagItems+9 1
+poke wBagItems+10 11
+poke wBagItems+11 1
+poke wBagItems+12 12
+poke wBagItems+13 1
+poke wBagItems+14 13
+poke wBagItems+15 1
+poke wBagItems+16 14
+poke wBagItems+17 1
+poke wBagItems+18 15
+poke wBagItems+19 1
+poke wBagItems+20 16
+poke wBagItems+21 1
+poke wBagItems+22 17
+poke wBagItems+23 1
+poke wBagItems+24 18
+poke wBagItems+25 1
+poke wBagItems+26 19
+poke wBagItems+27 1
+poke wBagItems+28 29
+poke wBagItems+29 1
+poke wBagItems+30 30
+poke wBagItems+31 1
+poke wBagItems+32 31
+poke wBagItems+33 1
+poke wBagItems+34 32
+poke wBagItems+35 1
+poke wBagItems+36 33
+poke wBagItems+37 1
+poke wBagItems+38 34
+poke wBagItems+39 1
+poke wBagItems+40 $FF
+poke wGrassRate 0
+start walka
+- 20
+- 2
+UP 80, - 98
+RIGHT 2, - 18
+A 2, - 79
+A 2, - 189
+A 2, - 58 x 2
+UP 161, - 28
+LEFT 110, - 28
+UP 12, - 28
+LEFT 110, - 28
+A 2, - 95
+A 2, - 58
+A 2, - 2
+poke wNumBagItems 19
+- 4
+poke wBagItems+38 $FF
+- 40
+A 2, - 218
+A 2, - 58
+LEFT 12, - 60

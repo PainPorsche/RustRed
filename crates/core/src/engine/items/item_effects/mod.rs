@@ -1,5 +1,6 @@
 //! `engine/items/item_effects.asm`: użycie przedmiotu (`UseItem_`, `ItemUseMedicine`; ETAP R20; Poké Balle — ETAP R21;
-//! poza walką, witaminy, Rare Candy, Softboiled i wyrzucanie — ETAP R23; TM/HM i kamienie ewolucyjne — ETAP R36).
+//! poza walką, witaminy, Rare Candy, Softboiled i wyrzucanie — ETAP R23; TM/HM i kamienie ewolucyjne — ETAP R36;
+//! Itemfinder — ETAP R37).
 
 pub mod ball;
 mod machine;
@@ -120,8 +121,8 @@ const W_UPDATE_SPRITES_ENABLED: u16 = 0xCFCB;
 /// # Uproszczenia
 /// Obsłużone: mikstury, leki na statusy, Revive, napoje, witaminy i Rare Candy ([`item_use_medicine`]; w walce
 /// witaminy — „This isn't the time…”), X… poza walką, paczka Oaka, przedmioty bez użycia (`UnusableItem`), Poké
-/// Balle ([`ball::item_use_ball`]), TM/HM i kamienie ewolucyjne (ETAP R36); pozostałe przedmioty — kolejne etapy
-/// (Itemfinder R37; X… w walce, Poké Flute, Escape Rope, PP… R39; rower i wędki R41): zapis w konsoli i użycie
+/// Balle ([`ball::item_use_ball`]), TM/HM i kamienie ewolucyjne (ETAP R36), Itemfinder (ETAP R37); pozostałe przedmioty — kolejne
+/// etapy (X… w walce, Poké Flute, Escape Rope, PP… R39; rower i wędki R41): zapis w konsoli i użycie
 /// nieudane (powrót do torby).
 ///
 /// # Errors
@@ -144,12 +145,13 @@ pub async fn use_item_(gb: &mut Gb) -> GameResult {
         0x17..=0x1C | 0x1F | 0x29..=0x2D | 0x31 | 0x32 | 0x3B | 0x3F | 0x40 | 0x48 | 0x4A | 0x4B => {
             item_use_failed(gb, "_ItemUseNotTimeText").await
         }
+        ITEMFINDER if in_battle => item_use_failed(gb, "_ItemUseNotTimeText").await,
+        ITEMFINDER => item_use_itemfinder(gb).await,
         1..=POKE_BALL | SAFARI_BALL => ball::item_use_ball(gb).await,
         HM01.. => machine::item_use_tmhm(gb).await,
         MOON_STONE | FIRE_STONE..=WATER_STONE | LEAF_STONE => stone::item_use_evo_stone(gb).await,
         _ => {
             let step = match item {
-                ITEMFINDER => "R37",
                 BICYCLE | OLD_ROD..=SUPER_ROD => "R41",
                 _ => "R39",
             };
@@ -159,6 +161,35 @@ pub async fn use_item_(gb: &mut Gb) -> GameResult {
             Ok(())
         }
     }
+}
+
+/// Itemfinder: przywraca mapę pod menu i cztery razy gra dwa dźwięki, gdy w pobliżu jest nieodkryty ukryty przedmiot,
+/// inaczej „Nope!”.
+///
+/// # Źródło asm
+/// `engine/items/item_effects.asm` → `ItemUseItemfinder` (`.loop`, `.printText`), `ItemUseReloadOverworldData`.
+///
+/// # Errors
+/// Soft reset w tekście.
+async fn item_use_itemfinder(gb: &mut Gb) -> GameResult {
+    use crate::home::audio::{play_sound, wait_for_sound_to_finish_oracle};
+    // Praca od wyboru USE do końca kopii widoku przekracza klatkę (trace `ukryty_przedmiot`).
+    crate::home::update_sprites::work_vblank_at(gb, "DrawTileBlock", true).await;
+    crate::home::overworld::load_current_map_view(gb);
+    crate::home::update_sprites::update_sprites_split(gb).await;
+    let label = if crate::engine::items::itemfinder::hidden_item_near(gb) {
+        for _ in 0..4 {
+            for sfx in [Sfx::HealingMachine, Sfx::Purchase] {
+                wait_for_sound_to_finish_oracle(gb).await;
+                play_sound(gb, sfx);
+            }
+        }
+        "_ItemfinderFoundItemText"
+    } else {
+        "_ItemfinderFoundNothingText"
+    };
+    let src = far_text(gb, &[label]);
+    print_text(gb, src).await
 }
 
 /// `ItemUseFailed`: `wActionResultOrTookBattleTurn` = 0 i tekst `label`.

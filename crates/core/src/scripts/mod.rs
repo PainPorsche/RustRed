@@ -1,10 +1,12 @@
 //! `scripts/*.asm`: skrypty map (`<Mapa>_Script`, wołane co obrót `OverworldLoop` przez `RunMapScript`).
 //!
 //! ETAP R7b: pokój Reda na start nowej gry; ETAP R8a: Pallet Town i początek laboratorium Oaka; ETAP R26: paczka
-//! (Viridian Mart, Viridian City), Pokédex (laboratorium), leczenie u mamy (dom Reda).
+//! (Viridian Mart, Viridian City), Pokédex (laboratorium), leczenie u mamy (dom Reda); ETAP R37: Centra Pokémon.
 
+pub mod mt_moon_pokecenter;
 pub mod oaks_lab;
 pub mod pallet_town;
+pub mod pewter_pokecenter;
 pub mod reds_house_1f;
 pub mod reds_house_2f;
 pub mod viridian_city;
@@ -36,6 +38,9 @@ pub fn text_id(gb: &Gb, label: &str) -> u8 {
 /// Mapy, których skrypt to sam `ExecuteCurMapScriptInTable` z trzema krokami trenerów (Viridian Forest, Route 3…;
 /// ETAP R25), wykonują [`crate::home::trainers::trainer_map_script`].
 ///
+/// Centra Pokémon (ETAP R37): `Serial_TryEstablishingExternallyClockedConnection` zeruje `hSerialReceiveData` (bez kabla
+/// nic nie przychodzi), potem `EnableAutoTextBoxDrawing`.
+///
 /// # Uproszczenia
 /// Skrypty pozostałych map (oraz `TryPushingBoulder`) — kolejne etapy.
 ///
@@ -56,6 +61,10 @@ pub async fn run_cur_map_script(gb: &mut Gb) -> GameResult {
         "ViridianCity" => Box::pin(viridian_city::viridian_city_script(gb)).await?,
         "ViridianMart" => Box::pin(viridian_mart::viridian_mart_script(gb)).await?,
         "RedsHouse1F" => crate::home::window::enable_auto_text_box_drawing(gb),
+        _ if label.ends_with("Pokecenter") => {
+            gb.w8(crate::ram::H_SERIAL_RECEIVE_DATA, 0);
+            crate::home::window::enable_auto_text_box_drawing(gb);
+        }
         _ => {
             if let Some(var) = trainer_script {
                 Box::pin(crate::home::trainers::trainer_map_script(gb, &var)).await?;

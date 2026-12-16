@@ -785,6 +785,40 @@ pub const W_BOX_COUNT: u16 = 0xDA80;
 pub const H_UI_LAYOUT_FLAGS: u16 = 0xFFF6;
 /// `wSavedListScrollOffset` ($D07E; ETAP R20).
 pub const W_SAVED_LIST_SCROLL_OFFSET: u16 = 0xD07E;
+/// `hCoins` ($FFA0, 2 bajty BCD; ETAP R37).
+pub const H_COINS: u16 = 0xFFA0;
+/// `hUnusedCoinsByte` ($FF9F; ETAP R37).
+pub const H_UNUSED_COINS_BYTE: u16 = 0xFF9F;
+/// `wObtainedHiddenItemsFlags` ($D6F0, 14 bajtów; ETAP R37).
+pub const W_OBTAINED_HIDDEN_ITEMS_FLAGS: u16 = 0xD6F0;
+/// `wObtainedHiddenCoinsFlags` ($D6FE, 2 bajty; ETAP R37).
+pub const W_OBTAINED_HIDDEN_COINS_FLAGS: u16 = 0xD6FE;
+/// `wHiddenItemOrCoinsIndex` ($CD41; ETAP R37).
+pub const W_HIDDEN_ITEM_OR_COINS_INDEX: u16 = 0xCD41;
+/// `wHiddenEventFunctionArgument` ($CD3D; ETAP R37).
+pub const W_HIDDEN_EVENT_FUNCTION_ARGUMENT: u16 = 0xCD3D;
+/// `hToggleableObjectIndex` ($FFDB; ETAP R37).
+pub const H_TOGGLEABLE_OBJECT_INDEX: u16 = 0xFFDB;
+/// `wLinkTimeoutCounter` ($CC47; ETAP R37).
+pub const W_LINK_TIMEOUT_COUNTER: u16 = 0xCC47;
+/// `wUnknownSerialCounter` ($CC47, 2 bajty; ETAP R37).
+pub const W_UNKNOWN_SERIAL_COUNTER: u16 = 0xCC47;
+/// `hSerialReceiveData` ($FFAD; ETAP R37).
+pub const H_SERIAL_RECEIVE_DATA: u16 = 0xFFAD;
+/// `hSerialSendData` ($FFAC; ETAP R37).
+pub const H_SERIAL_SEND_DATA: u16 = 0xFFAC;
+/// `hSerialReceivedNewData` ($FFA9; ETAP R37).
+pub const H_SERIAL_RECEIVED_NEW_DATA: u16 = 0xFFA9;
+/// `wJigglypuffFacingDirections` ($CD3F, 4 bajty; ETAP R37).
+pub const W_JIGGLYPUFF_FACING_DIRECTIONS: u16 = 0xCD3F;
+/// `wAddedToParty` ($CCD3; ETAP R37).
+pub const W_ADDED_TO_PARTY: u16 = 0xCCD3;
+/// `wPriceTemp` ($CD3D, 3 bajty BCD; ETAP R37).
+pub const W_PRICE_TEMP: u16 = 0xCD3D;
+/// `wPlayerCoins` ($D5A4, 2 bajty BCD; ETAP R37).
+pub const W_PLAYER_COINS: u16 = 0xD5A4;
+/// `wCurrentBoxNum` ($D5A0; ETAP R37).
+pub const W_CURRENT_BOX_NUM: u16 = 0xD5A0;
 /// `wFieldMoves` ($CD3D, 4 bajty; ETAP R22).
 pub const W_FIELD_MOVES: u16 = 0xCD3D;
 /// `wNumFieldMoves` ($CD41; ETAP R22).
@@ -1278,6 +1312,23 @@ pub const LABELS: &[(&str, u16)] = &[
     ("hSwapItemQuantity", H_SWAP_ITEM_QUANTITY),
     ("wItemPrices", W_ITEM_PRICES),
     ("wBoxCount", W_BOX_COUNT),
+    ("hCoins", H_COINS),
+    ("hUnusedCoinsByte", H_UNUSED_COINS_BYTE),
+    ("wObtainedHiddenItemsFlags", W_OBTAINED_HIDDEN_ITEMS_FLAGS),
+    ("wObtainedHiddenCoinsFlags", W_OBTAINED_HIDDEN_COINS_FLAGS),
+    ("wHiddenItemOrCoinsIndex", W_HIDDEN_ITEM_OR_COINS_INDEX),
+    ("wHiddenEventFunctionArgument", W_HIDDEN_EVENT_FUNCTION_ARGUMENT),
+    ("hToggleableObjectIndex", H_TOGGLEABLE_OBJECT_INDEX),
+    ("wLinkTimeoutCounter", W_LINK_TIMEOUT_COUNTER),
+    ("wUnknownSerialCounter", W_UNKNOWN_SERIAL_COUNTER),
+    ("hSerialReceiveData", H_SERIAL_RECEIVE_DATA),
+    ("hSerialSendData", H_SERIAL_SEND_DATA),
+    ("hSerialReceivedNewData", H_SERIAL_RECEIVED_NEW_DATA),
+    ("wJigglypuffFacingDirections", W_JIGGLYPUFF_FACING_DIRECTIONS),
+    ("wAddedToParty", W_ADDED_TO_PARTY),
+    ("wPriceTemp", W_PRICE_TEMP),
+    ("wPlayerCoins", W_PLAYER_COINS),
+    ("wCurrentBoxNum", W_CURRENT_BOX_NUM),
     ("wFieldMoves", W_FIELD_MOVES),
     ("wNumFieldMoves", W_NUM_FIELD_MOVES),
     ("wFieldMovesLeftmostXCoord", W_FIELD_MOVES_LEFTMOST_X_COORD),

@@ -2,6 +2,7 @@
 //! A przy ukrytym obiekcie, półce albo drzwiach na kartę (ETAP R5).
 
 use crate::data::HiddenFunction;
+use crate::engine::events::hidden_items::{hidden_coins, hidden_items};
 use crate::engine::overworld::hidden_events::check_for_hidden_event;
 use crate::exec::GameResult;
 use crate::home::text::{coord, peek};
@@ -18,8 +19,8 @@ use crate::mem::Gb;
 /// `.nothingFound`, `.done`).
 ///
 /// # Uproszczenia
-/// Procedury ukrytych obiektów inne niż tekst predef (`call EnableAutoTextBoxDrawing` + `tx_pre_jump`), np. PC,
-/// ukryte przedmioty, kosze w Vermilion — kolejne etapy: komunikat w konsoli, A uznane za obsłużone (jak po
+/// Procedury ukrytych obiektów inne niż tekst predef (`call EnableAutoTextBoxDrawing` + `tx_pre_jump`) oraz przedmioty
+/// i monety (ETAP R37), np. PC, kosze w Vermilion — kolejne etapy: komunikat w konsoli, A uznane za obsłużone (jak po
 /// wykonaniu procedury).
 ///
 /// # Errors
@@ -35,6 +36,8 @@ pub async fn check_for_hidden_event_or_bookshelf_or_card_key_door(gb: &mut Gb) -
                 enable_auto_text_box_drawing(gb);
                 print_predef_text_id(gb, id).await?;
             }
+            HiddenFunction::Other(name) if name == "HiddenItems" => Box::pin(hidden_items(gb)).await?,
+            HiddenFunction::Other(name) if name == "HiddenCoins" => Box::pin(hidden_coins(gb)).await?,
             HiddenFunction::Other(name) => gb.port.log(&format!("[A] ukryty obiekt: {name} — kolejny etap")),
         }
         gb.hram.item_already_found = 0;

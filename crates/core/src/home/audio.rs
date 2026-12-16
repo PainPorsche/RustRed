@@ -50,6 +50,8 @@ pub enum Sfx {
     Purchase,
     /// `SFX_SAVE` (zapis gry, ETAP R29).
     Save,
+    /// `SFX_HEALING_MACHINE` (Poké Ball w maszynie Centrum Pokémon, Itemfinder; ETAP R37).
+    HealingMachine,
     /// `SFX_DENIED` (TM, którego Pokémon nie może się nauczyć; ETAP R36).
     Denied,
 }
@@ -78,6 +80,7 @@ impl Sfx {
             Self::DexPageAdded => "SFX_DEX_PAGE_ADDED",
             Self::Purchase => "SFX_PURCHASE",
             Self::Save => "SFX_SAVE",
+            Self::HealingMachine => "SFX_HEALING_MACHINE",
             Self::Denied => "SFX_DENIED",
         }
     }
@@ -89,8 +92,9 @@ impl Sfx {
     /// i `SFX_DEX_PAGE_ADDED` (grają tylko w walce, przez silnik `Audio2` — ETAP R21)
     /// kończą się w trace'ach przed następnym `WaitForSoundToFinish`; `SFX_GET_ITEM_1` poza walką 73 (trace'y
     /// `torba_witaminy` i `torba_ewolucja` — ETAP R23; raz 75 przez perkusję muzyki, D86); `SFX_PURCHASE` 19 (trace
-    /// `sklep` — ETAP R27); `SFX_HEAL_AILMENT` 26 (trace `kamien` — ETAP R36) i `SFX_DENIED` 28 (suma nut
-    /// `SFX_Denied_1_Ch5`, nic na niego nie czeka — ETAP R36).
+    /// `sklep` — ETAP R27); `SFX_HEAL_AILMENT` 26 (trace `kamien` — ETAP R36), `SFX_DENIED` 28 (suma nut
+    /// `SFX_Denied_1_Ch5`, nic na niego nie czeka — ETAP R36) i `SFX_HEALING_MACHINE` 11 (kanał 5 w trace'ie
+    /// `ukryty_przedmiot` — ETAP R37).
     #[must_use]
     pub const fn frames(self) -> u8 {
         match self {
@@ -103,6 +107,7 @@ impl Sfx {
             | Self::CaughtMon
             | Self::DexPageAdded => 0,
             Self::HealAilment => 26,
+            Self::HealingMachine => 11,
             Self::Denied => 28,
             Self::LevelUp => 133,
             Self::Swap => 13,
@@ -205,9 +210,15 @@ pub async fn play_sound_wait_for_current(gb: &mut Gb, sfx: Sfx) {
     play_sound(gb, sfx);
 }
 
-/// Klatki wyciszania muzyki w `StopMusic` przy `wAudioFadeOutControl = 8` (golden trace `dziki_porazka`: pętla
-/// `StopMusic.wait` od wywołania do zera licznika; ETAP R10).
-pub const STOP_MUSIC_FADE_8_FRAMES: u64 = 72;
+/// Klatki wyciszania muzyki przy `wAudioFadeOutControl` = `fade`: 8 poziomów głośności (od `$77` do zera i koniec) po
+/// `fade` + 1 klatek — 72 dla `fade` = 8 (golden trace `dziki_porazka`, ETAP R10), 40 dla 4 (`centrum`, ETAP R37).
+///
+/// # Źródło asm
+/// `home/fade_audio.asm` → `FadeOutAudio` (`.fadingOut`, `.counterReachedZero`, `.fadeOutComplete`).
+#[must_use]
+pub const fn fade_out_frames(fade: u8) -> u64 {
+    (fade as u64 + 1) * 8
+}
 
 /// Wycisza muzykę: `wAudioFadeOutControl = fade`, `SFX_STOP_ALL_MUSIC`, czekanie na koniec wyciszania.
 ///
@@ -218,13 +229,33 @@ pub const STOP_MUSIC_FADE_8_FRAMES: u64 = 72;
 /// Pętla bez `DelayFrame` — licznik zeruje silnik dźwięku w VBlank, więc czas liczy się przerwaniami.
 ///
 /// # Uproszczenia
-/// Dźwięk nie gra: długość wyciszenia z pomiaru ([`STOP_MUSIC_FADE_8_FRAMES`], tylko `fade = 8`; inne wartości —
-/// ta sama długość, do zmierzenia z kolejnymi trasami). `StopAllSounds` kończy też efekty dźwiękowe.
+/// Dźwięk nie gra: długość wyciszenia z [`fade_out_frames`]. `StopAllSounds` kończy też efekty dźwiękowe.
 pub async fn stop_music(gb: &mut Gb, fade: u8) {
     gb.w8(crate::ram::W_AUDIO_FADE_OUT_CONTROL, fade);
-    let end = gb.frame.saturating_add(STOP_MUSIC_FADE_8_FRAMES);
+    let end = gb.frame.saturating_add(fade_out_frames(fade));
     while gb.frame < end {
         vblank_interrupt(gb).await;
+    }
+    gb.w8(crate::ram::W_AUDIO_FADE_OUT_CONTROL, 0);
+    gb.sound_end = gb.frame;
+}
+
+/// Wycisza muzykę i czeka w pętli `label` na koniec wyciszania (ETAP R37): w testach tyle klatek, ile pętla trwała
+/// w emulatorze (wyrocznia `# pc`), w grze [`fade_out_frames`].
+///
+/// # Źródło asm
+/// `home/audio.asm` → `PlaySound` z `SFX_STOP_ALL_MUSIC` (`.fadeOut`); pętla wywołującego na `wAudioFadeOutControl`.
+pub async fn fade_out_music(gb: &mut Gb, fade: u8, label: &str) {
+    gb.w8(crate::ram::W_AUDIO_FADE_OUT_CONTROL, 0xFF); // SFX_STOP_ALL_MUSIC po `.fadeOut`
+    let end = gb.frame.saturating_add(fade_out_frames(fade));
+    if gb.vblank_labels.is_some() {
+        while crate::home::update_sprites::oracle(gb).is_some_and(|(name, ..)| name == label) {
+            vblank_interrupt(gb).await;
+        }
+    } else {
+        while gb.frame < end {
+            vblank_interrupt(gb).await;
+        }
     }
     gb.w8(crate::ram::W_AUDIO_FADE_OUT_CONTROL, 0);
     gb.sound_end = gb.frame;

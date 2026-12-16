@@ -738,6 +738,44 @@ fn sklep_tm_klatka_w_klatke() {
     );
 }
 
+/// Centrum Pokémon (ETAP R37): siostra leczy drużynę (maszyna z dwiema kulami), druga rozmowa — CANCEL; recepcja klubu
+/// kablowego bez Pokédexu.
+#[test]
+fn centrum_pokemon_klatka_w_klatke() {
+    check(
+        include_str!("golden/centrum.wej"),
+        include_str!("golden/centrum.csv"),
+    );
+}
+
+/// Viridian Forest przy pełnym plecaku (ETAP R37): ukryty przedmiot i kula z mapy zostają, po zwolnieniu miejsca
+/// `POKé BALL` trafia do plecaka, a obiekt znika.
+#[test]
+fn przedmiot_mapa_klatka_w_klatke() {
+    check(
+        include_str!("golden/przedmiot_mapa.wej"),
+        include_str!("golden/przedmiot_mapa.csv"),
+    );
+}
+
+/// Itemfinder „Nope!” i „Yes!”, ukryty przedmiot do plecaka (ETAP R37).
+#[test]
+fn ukryty_przedmiot_i_itemfinder_klatka_w_klatke() {
+    check(
+        include_str!("golden/ukryty_przedmiot.wej"),
+        include_str!("golden/ukryty_przedmiot.csv"),
+    );
+}
+
+/// Ukryte monety w Game Corner (ETAP R37).
+#[test]
+fn ukryte_monety_klatka_w_klatke() {
+    check(
+        include_str!("golden/monety.wej"),
+        include_str!("golden/monety.csv"),
+    );
+}
+
 /// Walka z rywalem w laboratorium do zwycięstwa (ETAP R24): wyzwanie, „wants to fight!”, rywal wypuszcza
 /// SQUIRTLE'a, „no running from a trainer battle”, Poké Ball zablokowany, SCRATCH do omdlenia, awans, „RED defeated
 /// GARY!”, tekst rywala, nagroda, „Smell you later!” i wyjście rywala z laboratorium.
@@ -1587,6 +1625,193 @@ fn tm_hm_kamien_bez_wyroczni() {
     );
     assert_eq!(bajty(&gb, "wPartySpecies", 0, 3), [0xB0, 0x55, 0xFF]);
     assert_eq!(&gb.wram.bag_items[..3], [0x21, 1, 0xFF]);
+}
+
+/// Centrum Pokémon, przedmioty i Itemfinder w grze (ETAP R37, bez wyroczni testów): przyciski z nagrań `centrum`,
+/// `przedmiot_mapa`, `ukryty_przedmiot` i `monety` dają ten sam wynik co emulator — leczenie, miejsce powrotu po porażce,
+/// torba, flagi i monety.
+#[test]
+fn centrum_i_przedmioty_bez_wyroczni() {
+    let Some(data) = game_data() else { return };
+    let data = Rc::new(data);
+    for (name, wej, csv) in [
+        (
+            "centrum",
+            include_str!("golden/centrum.wej"),
+            include_str!("golden/centrum.csv"),
+        ),
+        (
+            "przedmiot_mapa",
+            include_str!("golden/przedmiot_mapa.wej"),
+            include_str!("golden/przedmiot_mapa.csv"),
+        ),
+        (
+            "ukryty_przedmiot",
+            include_str!("golden/ukryty_przedmiot.wej"),
+            include_str!("golden/ukryty_przedmiot.csv"),
+        ),
+        (
+            "monety",
+            include_str!("golden/monety.wej"),
+            include_str!("golden/monety.csv"),
+        ),
+    ] {
+        let script = Script::parse(wej).unwrap();
+        let golden = TraceFile::parse(csv).unwrap();
+        let port = Rc::new(HostPort::new());
+        let mut gb = start_without_oracle(&data, &port, csv);
+        gb.trace_pokes = Some(
+            script
+                .recorded_pokes()
+                .into_iter()
+                .map(|(frame, target, value)| (frame, Gb::address_of(&target).unwrap(), value))
+                .collect(),
+        );
+        gb.start_trace(&["wCurMap"]);
+        let mut task = Task::new(overworld_loop(&mut gb));
+        assert_eq!(task.step(), Step::Running);
+        for pad in script.recorded_inputs() {
+            port.set_exact(pad);
+            assert_eq!(task.step(), Step::Running);
+        }
+        drop(task);
+        for column in [
+            "#wPartyMons",
+            "wLastBlackoutMap",
+            "#wBagItems:41",
+            "wPlayerCoins",
+            "wPlayerCoins+1",
+            "#wObtainedHiddenItemsFlags:16",
+            "#wToggleableObjectFlags:32",
+            "wXCoord",
+            "wYCoord",
+            "wFontLoaded",
+        ] {
+            let at = golden.columns.iter().position(|c| c == column).unwrap();
+            let want = golden.rows.last().unwrap()[at];
+            assert_eq!(gb.read_column(column), Some(want), "{name}: {column}");
+        }
+    }
+}
+
+/// Gra z [`start_without_oracle`] na mapie `map`, w której działa sama procedura tekstu `index` mapy; przyciski co
+/// klatkę daje `pad`.
+fn graj_tekst(
+    data: &Rc<GameData>,
+    map: &str,
+    przygotuj: impl Fn(&mut Gb),
+    text: u8,
+    pad: impl Fn(u32) -> u8,
+) -> (Gb, Vec<u32>) {
+    let port = Rc::new(HostPort::new());
+    let mut gb = start_without_oracle(data, &port, include_str!("golden/centrum.csv"));
+    place_player(&mut gb, map, 3, 4).unwrap();
+    przygotuj(&mut gb);
+    gb.hram.text_id = text;
+    gb.start_trace(&["wSpritePlayerStateData1+50"]);
+    let mut task = Task::new(rustred_core::home::text_script::display_text_id(&mut gb));
+    for i in 0..6000 {
+        port.set_exact(pad(i));
+        if task.step() != Step::Running {
+            break;
+        }
+    }
+    drop(task);
+    let rows = gb.trace.take().unwrap().rows;
+    (gb, rows.iter().map(|r| r[0].unwrap_or(0)).collect())
+}
+
+/// Sprzedawca MAGIKARPA w Centrum przy Mt. Moon (ETAP R37): za 500 ¥ MAGIKARP na poziomie 5 w drużynie; przy pełnej
+/// drużynie w pudełku; bez pieniędzy i po zakupie nic nie daje.
+#[test]
+fn magikarp_za_500() {
+    use rustred_core::hw::{EVENT_BOUGHT_MAGIKARP, PAD_B};
+    const MAGIKARP: u8 = 0x85;
+    let Some(data) = game_data() else { return };
+    let data = Rc::new(data);
+    // A do wyboru YES, potem B (bez przezwiska).
+    let pad = |i: u32| {
+        if i % 40 >= 2 {
+            0
+        } else if i < 700 {
+            PAD_A
+        } else {
+            PAD_B
+        }
+    };
+    let kup = |money: [u8; 3], party: u8, bought: bool| {
+        let przygotuj = move |gb: &mut Gb| {
+            gb.wram.player_money = money;
+            gb.wram.party_count = party;
+            gb.wram.set_event(EVENT_BOUGHT_MAGIKARP, bought);
+        };
+        graj_tekst(&data, "MtMoonPokecenter", przygotuj, 4, pad).0
+    };
+    let gb = kup([0x00, 0x05, 0x00], 2, false);
+    assert!(gb.wram.event(EVENT_BOUGHT_MAGIKARP));
+    assert_eq!(gb.wram.player_money, [0, 0, 0]);
+    assert_eq!((gb.wram.party_count, gb.wram.party_species[2]), (3, MAGIKARP));
+    assert_eq!(
+        gb.read_address(rustred_core::ram::W_PARTY_MONS + 2 * 44 + 33),
+        Some(5)
+    );
+    let gb = kup([0x00, 0x30, 0x00], 6, false);
+    assert_eq!(gb.wram.player_money, [0, 0x25, 0]);
+    assert_eq!((gb.wram.party_count, gb.wram.box_count), (6, 1));
+    assert_eq!(
+        gb.read_address(rustred_core::ram::W_BOX_COUNT + 1),
+        Some(MAGIKARP)
+    );
+    for (money, bought) in [([0x00, 0x04, 0x99], false), ([0x00, 0x30, 0x00], true)] {
+        let gb = kup(money, 2, bought);
+        assert_eq!((gb.wram.player_money, gb.wram.party_count), (money, 2));
+        assert_eq!(gb.wram.event(EVENT_BOUGHT_MAGIKARP), bought);
+    }
+}
+
+/// JIGGLYPUFF w Pewter (ETAP R37): obraca się 17 razy co 24 klatki (w prawo od kierunku, w którym stoi).
+#[test]
+fn jigglypuff_spiewa_i_sie_obraca() {
+    let Some(data) = game_data() else { return };
+    let data = Rc::new(data);
+    let pad = |i: u32| if i % 40 < 2 && i < 200 { PAD_A } else { 0 };
+    let (_, images) = graj_tekst(
+        &data,
+        "PewterPokecenter",
+        |gb| gb.wram.set_spr1(0x32, 0x30),
+        3,
+        pad,
+    );
+    let mut zmiany: Vec<(u32, usize)> = Vec::new();
+    for image in images {
+        match zmiany.last_mut() {
+            Some((last, n)) if *last == image => *n += 1,
+            _ => zmiany.push((image, 1)),
+        }
+    }
+    let obroty: Vec<u32> = zmiany.iter().filter(|(_, n)| *n == 24).map(|(i, _)| *i).collect();
+    assert!(obroty.len() >= 15, "{zmiany:?}");
+    assert!(
+        obroty.windows(4).all(|w| {
+            let mut k = w.to_vec();
+            k.sort_unstable();
+            k == [0x30, 0x34, 0x38, 0x3C]
+        }),
+        "{obroty:X?}"
+    );
+}
+
+/// Recepcja klubu kablowego z Pokédexem (ETAP R37): próba połączenia trwa 89 klatek i kończy się bez kabla.
+#[test]
+fn recepcja_bez_kabla() {
+    let Some(data) = game_data() else { return };
+    let data = Rc::new(data);
+    let pad = |i: u32| if i % 40 < 2 { PAD_A } else { 0 };
+    let przygotuj = |gb: &mut Gb| gb.wram.set_event(rustred_core::hw::EVENT_GOT_POKEDEX, true);
+    let (gb, rows) = graj_tekst(&data, "PewterPokecenter", przygotuj, 4, pad);
+    assert!((89..6000).contains(&rows.len()), "{}", rows.len());
+    assert_eq!(gb.read_symbol("hSerialConnectionStatus"), Some(0xFF));
+    assert_eq!(gb.wram.menu_joypad_poll_count, 0);
 }
 
 /// AREA w grze (ETAP R28, bez wyroczni testów): model cykli `DisplayWildLocations` daje tyle klatek od wygaszenia

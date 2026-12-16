@@ -359,6 +359,8 @@ pub const LINK_STATE_BATTLING: u8 = 4;
 pub const EVENT_MET_BILL: u16 = 0x550;
 /// `EVENT_GOT_POKEDEX` (numer flagi w `wEventFlags`).
 pub const EVENT_GOT_POKEDEX: u16 = 0x25;
+/// `EVENT_BOUGHT_MAGIKARP` (ETAP R37: sprzedawca w Centrum Pokémon przy Mt. Moon).
+pub const EVENT_BOUGHT_MAGIKARP: u16 = 0x3FF;
 /// `FIRST_INDOOR_MAP`.
 pub const FIRST_INDOOR_MAP: u8 = 0x25;
 /// `FIRST_STILL_SPRITE`.

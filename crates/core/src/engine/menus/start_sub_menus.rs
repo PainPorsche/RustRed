@@ -111,7 +111,7 @@ const USABLE_ITEMS_PARTY_MENU: [u8; 35] = [
 ///
 /// # Uproszczenia
 /// Paleta Super Game Boya (`RunDefaultPaletteCommand`) pominięta; rower (`BICYCLE`, R41) i przedmioty
-/// zamykające menu (R37, R39, R41) — użycie w [`crate::engine::items::item_effects::use_item_`].
+/// zamykające menu (R39, R41) — użycie w [`crate::engine::items::item_effects::use_item_`].
 ///
 /// # Errors
 /// Soft reset w menu i tekstach.

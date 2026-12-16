@@ -200,7 +200,7 @@ fn bity_przyciskow_i_flag_zgadzaja_sie_z_pokered() {
     // Stałe ETAPU R3 (wszystkie pliki constants/, jak includes.asm).
     let all = rustred_asm::loader::load_constants(&dir).unwrap();
     // Stałe ETAPU R5.
-    let expect_r5: [(&str, i32); 35] = [
+    let expect_r5: [(&str, i32); 36] = [
         ("BIT_NO_TEXT_DELAY", hw::BIT_NO_TEXT_DELAY.into()),
         ("BIT_FAST_TEXT_DELAY", hw::BIT_FAST_TEXT_DELAY.into()),
         ("BIT_TEXT_DELAY", hw::BIT_TEXT_DELAY.into()),
@@ -225,6 +225,7 @@ fn bity_przyciskow_i_flag_zgadzaja_sie_z_pokered() {
         ("SPRITE_FACING_RIGHT", hw::SPRITE_FACING_RIGHT.into()),
         ("EVENT_GOT_POKEDEX", hw::EVENT_GOT_POKEDEX.into()),
         ("EVENT_MET_BILL", hw::EVENT_MET_BILL.into()),
+        ("EVENT_BOUGHT_MAGIKARP", hw::EVENT_BOUGHT_MAGIKARP.into()),
         ("FIRST_INDOOR_MAP", hw::FIRST_INDOOR_MAP.into()),
         ("FIRST_STILL_SPRITE", hw::FIRST_STILL_SPRITE.into()),
         ("FIRST_SPLIT_SET", hw::FIRST_SPLIT_SET.into()),
@@ -582,6 +583,107 @@ fn teksty_tabliczki_i_ukryte_obiekty_z_pokered() {
     assert_eq!(t.encode("RED"), Some(vec![0x91, 0x84, 0x83]));
     assert_eq!(data.sprites.sprite_sets.len(), 10);
     assert_eq!(data.sprites.sheets[0].label, "RedSprite");
+}
+
+/// Centra Pokémon, przedmioty na mapach i ukryte (ETAP R37): każda siostra i recepcja ma skrypt tekstowy, każdy
+/// `PickUpItemText` należy do obiektu przełączanego z przedmiotem, każdy ukryty przedmiot ma swój numer flagi.
+#[test]
+fn centra_i_przedmioty_z_pokered() {
+    use rustred_core::data::{HiddenFunction, MapText};
+    let Some(dir) = pokered() else { return };
+    let data = load_game_data(&dir).unwrap();
+    let text = |t: &MapText| match t {
+        MapText::Text(i) => (data.text.names[usize::from(*i)].clone(), data.text.bytes(*i)),
+        MapText::Missing(label) => panic!("{label}: brak tekstu"),
+    };
+    let centers = [
+        "Viridian",
+        "Pewter",
+        "MtMoon",
+        "Cerulean",
+        "Vermilion",
+        "RockTunnel",
+        "Lavender",
+        "Celadon",
+        "Fuchsia",
+        "Saffron",
+        "Cinnabar",
+    ];
+    for center in centers {
+        let map = data.map_by_label(&format!("{center}Pokecenter")).unwrap();
+        for entry in &map.texts {
+            let (name, bytes) = text(entry);
+            let bytes = bytes.unwrap_or_else(|| panic!("{name}: nieobsługiwany"));
+            if name.ends_with("NurseText") {
+                assert_eq!(bytes, [0xFF], "{name}");
+            } else if name.ends_with("LinkReceptionistText") {
+                assert_eq!(bytes, [0xF6], "{name}");
+            } else {
+                assert!(bytes[0] < 0xF5, "{name}");
+            }
+        }
+        // Siostra jest pierwszym obiektem (`wSprite01StateData1ImageIndex`).
+        assert!(
+            text(&map.texts[usize::from(map.objects[0].text & 0x3F) - 1])
+                .0
+                .ends_with("NurseText")
+        );
+    }
+    let overworld = &data.overworld;
+    assert_eq!(
+        (
+            overworld.hidden_item_coords.len(),
+            overworld.hidden_coin_coords.len()
+        ),
+        (54, 12)
+    );
+    assert_eq!(overworld.safari_zone_rest_houses.len(), 3);
+    let mut items = 0;
+    for map in &data.maps {
+        for event in &map.hidden_events {
+            let HiddenFunction::Other(name) = &event.function else {
+                continue;
+            };
+            let coords = match name.as_str() {
+                "HiddenItems" => &overworld.hidden_item_coords,
+                "HiddenCoins" => &overworld.hidden_coin_coords,
+                _ => continue,
+            };
+            let wpis = [map.id, event.y, event.x];
+            assert!(coords.contains(&wpis), "{}: {name} {wpis:?}", map.label);
+        }
+        for (object, number) in map.objects.iter().zip(1_u8..) {
+            let Some(entry) = map.texts.get(usize::from(object.text & 0x3F).wrapping_sub(1)) else {
+                continue;
+            };
+            let MapText::Text(index) = entry else { continue };
+            if data.text.names[usize::from(*index)] != "PickUpItemText" {
+                continue;
+            }
+            items += 1;
+            assert!(
+                data.sprites
+                    .toggleable
+                    .iter()
+                    .any(|t| t.map == map.id && t.object == number),
+                "{} obiekt {number}",
+                map.label
+            );
+        }
+    }
+    assert!(items > 100, "{items}");
+    for label in [
+        "FoundHiddenItemText",
+        "FoundHiddenCoinsText",
+        "DroppedHiddenCoinsText",
+    ] {
+        assert!(data.text.predef_id(label).is_some(), "{label}");
+    }
+    assert_eq!(overworld.heal_machine_oam[1], [0x2B, 0x30, 0x7D, 0x10]);
+    if let Some(mut bytes) = built(&dir, "gfx/overworld/heal_machine.2bpp") {
+        bytes.extend(overworld.heal_machine_oam.iter().flatten().take(16));
+        assert_eq!(to_2bpp(&overworld.heal_machine_tiles), bytes);
+    }
 }
 
 /// Kafelki jako bajty 2bpp (jak `rgbgfx`): dla każdego wiersza bit niski, potem wysoki; bit 7 = lewy piksel.

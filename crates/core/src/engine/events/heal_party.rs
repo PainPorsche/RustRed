@@ -74,6 +74,49 @@ pub fn heal_party(gb: &mut Gb) {
     }
 }
 
+/// [`heal_party`] z przerwaniami VBlank, które wypadają w jej trakcie (ETAP R37).
+///
+/// # Zgodność ze sprzętem
+/// Praca rośnie z liczbą Pokémonów i numerami ruchów (`AddNTimes` po tabeli `Moves`) — przy pełnej drużynie to nawet
+/// trzy klatki (`heal_party_vblanks`).
+///
+/// # Uproszczenia
+/// Przerwania wypadają po całej pracy, nie w jej środku (stan pośredni drużyny nie jest nigdzie widoczny).
+pub async fn heal_party_split(gb: &mut Gb) {
+    let vblanks = heal_party_vblanks(gb);
+    heal_party(gb);
+    for _ in 0..vblanks {
+        crate::home::vblank::vblank_interrupt(gb).await;
+    }
+}
+
+/// Cykle M na ruch w [`heal_party`] poza `AddNTimes` (pomiar w emulatorze przy sześciu Pokémonach, ETAP R37).
+const CYCLES_PER_MOVE: u32 = 300;
+/// Cykle M jednego obrotu `AddNTimes`.
+const ADD_N_TIMES_CYCLES: u32 = 6;
+/// Cykle M pracy do pierwszego VBlank, gdy zaczęła się tuż po `DelayFrame`.
+const FIRST_VBLANK: u32 = 13_900;
+/// Cykle M pracy między kolejnymi VBlank.
+const VBLANK_PERIOD: u32 = 14_070;
+
+/// Liczba przerwań VBlank w trakcie leczenia bieżącej drużyny (dwa przejścia po ruchach: `.pp` i `RestoreBonusPP`).
+///
+/// # Źródło asm
+/// `engine/events/heal_party.asm` → `HealParty`; `home/array.asm` → `AddNTimes`.
+fn heal_party_vblanks(gb: &Gb) -> u32 {
+    let moves = W_PARTY_MON1_HP.wrapping_add(MOVES_FROM_HP);
+    let cycles: u32 = (0..u16::from(gb.r8(W_PARTY_COUNT).min(crate::hw::PARTY_LENGTH)))
+        .flat_map(|mon| (0..4).map(move |i| moves.wrapping_add(mon * PARTYMON_STRUCT_LENGTH + i)))
+        .map(|at| match gb.r8(at) {
+            0 => 0,
+            id => 2 * (u32::from(id - 1) * ADD_N_TIMES_CYCLES + CYCLES_PER_MOVE),
+        })
+        .sum();
+    cycles
+        .checked_sub(FIRST_VBLANK)
+        .map_or(0, |rest| 1 + rest / VBLANK_PERIOD)
+}
+
 /// `FarCopyData` rekordu ruchu `id` z `Moves` do `wMoveData`; zwraca `MOVE_PP`.
 fn copy_move_data(gb: &mut Gb, id: u8) -> u8 {
     let data = gb
@@ -121,5 +164,28 @@ fn restore_bonus_pp(gb: &mut Gb) {
             value = value.wrapping_add(bonus);
         }
         gb.w8(at, value);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::mem::{DivModel, tests::test_data};
+    use std::rc::Rc;
+
+    /// Liczba VBlank jak w emulatorze: trzy przy sześciu Pokémonach z ruchami 163, 164, 120 i 90 (pierwszy — SCRATCH
+    /// i GROWL), żadnego przy dwóch (trace `centrum`).
+    #[test]
+    fn vblanki_leczenia_pelnej_druzyny() {
+        let mut gb = Gb::after_init(Rc::default(), Rc::new(test_data()), DivModel::default());
+        let moves = W_PARTY_MON1_HP + MOVES_FROM_HP;
+        gb.copy_bytes_to(moves, &[10, 45, 0, 0]);
+        for mon in 1..6 {
+            gb.copy_bytes_to(moves + mon * PARTYMON_STRUCT_LENGTH, &[163, 164, 120, 90]);
+        }
+        gb.w8(W_PARTY_COUNT, 6);
+        assert_eq!(heal_party_vblanks(&gb), 3);
+        gb.w8(W_PARTY_COUNT, 2);
+        assert_eq!(heal_party_vblanks(&gb), 0);
     }
 }

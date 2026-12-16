@@ -1018,6 +1018,11 @@ pub async fn advance_player_sprite(gb: &mut Gb, lag: bool) {
         } else if lag {
             vblank_interrupt(gb).await;
         }
+        // ETAP R37: VBlank bywa też w kopii wiersza do `wRedrawRowOrColumnSrcTiles` (las; tylko wyrocznia testów).
+        if gb.vblank_labels.is_some() {
+            crate::home::update_sprites::work_vblank_at(gb, "ScheduleNorthRowRedraw", false).await;
+            crate::home::update_sprites::work_vblank_at(gb, "ScheduleSouthRowRedraw", false).await;
+        }
         match (b, c) {
             (1, _) => schedule_row_redraw(gb, 16, 0x200),
             (0xFF, _) => schedule_row_redraw(gb, 0, 0),
