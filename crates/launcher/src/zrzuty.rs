@@ -6,7 +6,10 @@
 //! - `RUSTRED_MOTYW=jasny|ciemny`, `RUSTRED_JEZYK=pl|en`;
 //! - `RUSTRED_OKNO=glowne|ustawienia|o_projekcie|edytor|walkthrough|wczytaj` — które okno sfotografować;
 //! - `RUSTRED_GRA=1` — uruchom grę przed zrzutem;
-//! - `RUSTRED_PRZEWIN=1` — przewiń obszar główny na dół (konsola i LOKACJE).
+//! - `RUSTRED_PRZEWIN=1` — przewiń obszar główny na dół (konsola i LOKACJE);
+//! - `RUSTRED_MAPA=<etykieta>` — z `RUSTRED_GRA=1`: teleport z LOKACJI na mapę (np. `PalletTown`, ETAP R34);
+//! - `RUSTRED_NAKLADKA=1` — nakładka F1 (#13); `RUSTRED_JAKOSC=BEST` — palety SGB (#25);
+//! - `RUSTRED_POWIEKSZENIE=1…4` — powiększenie obrazu gry (domyślnie 3×).
 //!
 //! Po zapisaniu obrazu program się zamyka. Nie ma dostępu do sieci ani innych katalogów.
 
@@ -48,6 +51,14 @@ pub struct Plan {
     pub gra: bool,
     /// Czy przewinąć obszar główny na dół.
     pub przewin: bool,
+    /// Mapa z LOKACJI, na którą gra ma się przenieść (etykieta z białej listy map; tylko litery i cyfry).
+    pub mapa: Option<String>,
+    /// Nakładka F1.
+    pub nakladka: bool,
+    /// Jakość BEST.
+    pub best: bool,
+    /// Powiększenie obrazu gry 1–4 (`None` — domyślne).
+    pub powiekszenie: Option<u8>,
     /// Czy prośba o zrzut już poszła.
     wyslano: bool,
 }
@@ -86,6 +97,14 @@ impl Plan {
             pl: zmienna("RUSTRED_JEZYK") != "en",
             gra: zmienna("RUSTRED_GRA") == "1",
             przewin: zmienna("RUSTRED_PRZEWIN") == "1",
+            mapa: Some(zmienna("RUSTRED_MAPA"))
+                .filter(|m| !m.is_empty() && m.len() <= 32 && m.chars().all(|c| c.is_ascii_alphanumeric())),
+            nakladka: zmienna("RUSTRED_NAKLADKA") == "1",
+            best: zmienna("RUSTRED_JAKOSC") == "BEST",
+            powiekszenie: zmienna("RUSTRED_POWIEKSZENIE")
+                .parse()
+                .ok()
+                .filter(|p| (1..=4).contains(p)),
             wyslano: false,
         })
     }

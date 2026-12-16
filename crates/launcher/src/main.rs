@@ -16,6 +16,7 @@ mod kontrolki;
 mod kroki;
 mod logo;
 mod motyw;
+mod nakladka;
 mod okno;
 mod okno_edytora;
 mod okno_walkthrough;

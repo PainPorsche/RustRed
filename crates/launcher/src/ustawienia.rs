@@ -1,11 +1,12 @@
 //! Ustawienia launchera zapamiętane między uruchomieniami (ETAP R30, D94): motyw, język, prędkość, powiększenie,
-//! tryb PAIN/PORSCHE i przyspieszacze #24, #27–#29.
+//! tryb PAIN/PORSCHE i przyspieszacze #24, #27–#29; od ETAPU R34 jakość obrazu PAIN/BEST (#25) i nakładka F1 (#13).
 //!
 //! Plik `ustawienia.txt` w katalogu danych użytkownika ([`rustred_asm::fs::user_data_dir`]) w formacie
 //! `klucz=wartość` (bez nowych zależności). Dane z pliku są niezaufane (model zagrożeń: „JSON z ustawieniami”):
 //! odczyt tylko zwykłego pliku do [`LIMIT_PLIKU`] bajtów, tylko UTF-8, najwyżej [`MAX_LINII`] linii; linia ze
 //! znakiem sterującym, nieznany klucz albo wartość spoza zakresu są pomijane — zostaje wartość domyślna
-//! (jasny, PL, 1×, 3×, PORSCHE: `docs/DESIGN_SPEC.md` §12 P1, `docs/DECYZJE-MENU.md` #9, #12, D44). Zapis:
+//! (jasny, PL, 1×, 3×, PORSCHE, jakość PAIN, bez nakładki: `docs/DESIGN_SPEC.md` §12 P1, `docs/DECYZJE-MENU.md` #9,
+//! #12, #13, #25, D44). Zapis:
 //! [`crate::pliki::zapisz_atomowo`] (plik tymczasowy 0600 + `rename`).
 
 use std::path::{Path, PathBuf};
@@ -28,6 +29,16 @@ const POWIEKSZENIA: [u8; 4] = [1, 2, 3, 4];
 /// Przyspieszenia animacji ataków (#28).
 const ANIMACJE: [u8; 3] = [1, 2, 4];
 
+/// Jakość obrazu gry (#25, ETAP R34; w PyRed „OG / BEST”).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Jakosc {
+    /// Szarości DMG (`SZAROSCI`) — domyślnie.
+    #[default]
+    Pain,
+    /// Palety Super Game Boya mapy (`SetPal_Overworld`, jak PyRed `sgb.py`).
+    Best,
+}
+
 /// Zapamiętywane ustawienia okna.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Ustawienia {
@@ -41,6 +52,10 @@ pub struct Ustawienia {
     pub powiekszenie: u8,
     /// Przyspieszacze #24, #27–#29; tryb PAIN/PORSCHE wynika z nich (D44, domyślnie PORSCHE).
     pub porsche: Porsche,
+    /// Jakość obrazu PAIN / BEST (#25, domyślnie PAIN).
+    pub jakosc: Jakosc,
+    /// Nakładka debugowania F1 (#13, domyślnie wyłączona; PyRed też ją zapamiętywał).
+    pub nakladka: bool,
 }
 
 impl Default for Ustawienia {
@@ -51,6 +66,8 @@ impl Default for Ustawienia {
             predkosc: 1,
             powiekszenie: 3,
             porsche: Porsche::PORSCHE,
+            jakosc: Jakosc::Pain,
+            nakladka: false,
         }
     }
 }
@@ -94,7 +111,7 @@ pub fn zapisz(sciezka: &Path, ustawienia: Ustawienia) -> Result<(), String> {
     crate::pliki::zapisz_atomowo(sciezka, tekst(ustawienia).as_bytes())
 }
 
-/// Treść pliku ustawień: komentarz i jedenaście par `klucz=wartość`.
+/// Treść pliku ustawień: komentarz i dwanaście par `klucz=wartość`.
 #[must_use]
 pub fn tekst(u: Ustawienia) -> String {
     let wl = |b: bool| if b { "wl" } else { "wyl" };
@@ -107,7 +124,7 @@ pub fn tekst(u: Ustawienia) -> String {
     };
     format!(
         "# RustRed — ustawienia launchera\nwersja=1\nmotyw={}\njezyk={}\npredkosc={}\npowiekszenie={}\ntryb={tryb}\n\
-         szybki_tekst={}\nszybkie_walki={}\nanimacje={}\na_pomija={}\n",
+         szybki_tekst={}\nszybkie_walki={}\nanimacje={}\na_pomija={}\njakosc={}\nnakladka={}\n",
         if u.ciemny { "ciemny" } else { "jasny" },
         match u.jezyk {
             Jezyk::Pl => "pl",
@@ -119,6 +136,11 @@ pub fn tekst(u: Ustawienia) -> String {
         wl(u.porsche.szybkie_walki),
         u.porsche.animacje,
         wl(u.porsche.a_pomija),
+        match u.jakosc {
+            Jakosc::Pain => "PAIN",
+            Jakosc::Best => "BEST",
+        },
+        wl(u.nakladka),
     )
 }
 
@@ -181,6 +203,12 @@ fn ustaw(u: &mut Ustawienia, klucz: &str, wartosc: &str) -> bool {
         "szybkie_walki" => wl_wyl(&mut u.porsche.szybkie_walki, wartosc),
         "animacje" => liczba(&mut u.porsche.animacje, wartosc, &ANIMACJE),
         "a_pomija" => wl_wyl(&mut u.porsche.a_pomija, wartosc),
+        "jakosc" => wybor(
+            &mut u.jakosc,
+            wartosc,
+            &[("PAIN", Jakosc::Pain), ("BEST", Jakosc::Best)],
+        ),
+        "nakladka" => wl_wyl(&mut u.nakladka, wartosc),
         _ => false,
     }
 }
@@ -233,6 +261,8 @@ mod tests {
                 animacje: 2,
                 a_pomija: true,
             },
+            jakosc: Jakosc::Best,
+            nakladka: true,
         }
     }
 
@@ -256,10 +286,10 @@ mod tests {
     fn zle_wartosci_daja_domyslne() {
         let odczyt = parsuj(
             "motyw=fioletowy\njezyk=de\npredkosc=3\npowiekszenie=0\npowiekszenie=+4\nanimacje=255\n\
-             szybki_tekst=tak\nnieznany=1\nbez_rownosci\npredkosc=0004\nwersja=2\n",
+             szybki_tekst=tak\nnieznany=1\nbez_rownosci\npredkosc=0004\nwersja=2\njakosc=OG\nnakladka=1\n",
         );
         assert_eq!(odczyt.ustawienia, Ustawienia::default());
-        assert_eq!(odczyt.pominiete, 11);
+        assert_eq!(odczyt.pominiete, 13);
     }
 
     #[test]

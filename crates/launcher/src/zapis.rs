@@ -20,7 +20,7 @@ pub const PLIK_SAV: &str = "RustRed.sav";
 pub const PREFIKS: &str = "RustRed-";
 /// Największy numer zapisu (cztery cyfry).
 pub const MAX_NUMER: u32 = 9999;
-/// Najwięcej wpisów czytanych z jednego katalogu (okno wyboru, szukanie najnowszego).
+/// Najwięcej wpisów listy okna wyboru z jednego katalogu (numer i najnowszy zapis liczone są ze wszystkich nazw).
 pub const MAX_WPISOW: usize = 1000;
 
 /// Katalog danych użytkownika ([`rustred_asm::fs::user_data_dir`]) — tu trafiają zapisy.
@@ -55,41 +55,65 @@ pub fn nazwa_zapisu(numer: u32) -> String {
     format!("{PREFIKS}{numer:04}.sav")
 }
 
-/// Numery zapisów w katalogu (tylko nazwy z [`numer_zapisu`], najwyżej [`MAX_WPISOW`] wpisów).
-fn numery(katalog: &Path) -> Vec<(u32, PathBuf)> {
+/// Najnowszy zapis w katalogu (największy numer z [`numer_zapisu`], tylko zwykłe pliki) i największy numer zajęty
+/// przez dowolny wpis (plik, katalog, dowiązanie).
+///
+/// Czyta **wszystkie** nazwy katalogu, pamiętając tylko maksimum (stała pamięć) — przegląd v0.27.0: z limitem
+/// 1000 wpisów nowy zapis w większym katalogu mógł dostać numer istniejącego pliku.
+fn przeglad_numerow(katalog: &Path) -> (Option<(u32, PathBuf)>, u32) {
     let Ok(wpisy) = std::fs::read_dir(katalog) else {
-        return Vec::new();
+        return (None, 0);
     };
-    wpisy
-        .take(MAX_WPISOW)
-        .filter_map(Result::ok)
-        .filter_map(|w| {
-            let nazwa = w.file_name();
-            let numer = numer_zapisu(nazwa.to_str()?)?;
-            w.file_type().ok()?.is_file().then(|| (numer, w.path()))
-        })
-        .collect()
+    let mut najnowszy: Option<(u32, PathBuf)> = None;
+    let mut zajety = 0;
+    for wpis in wpisy.filter_map(Result::ok) {
+        let nazwa = wpis.file_name();
+        let Some(numer) = nazwa.to_str().and_then(numer_zapisu) else {
+            continue;
+        };
+        zajety = zajety.max(numer);
+        let plik = wpis.file_type().is_ok_and(|t| t.is_file());
+        if plik && najnowszy.as_ref().is_none_or(|(n, _)| numer > *n) {
+            najnowszy = Some((numer, wpis.path()));
+        }
+    }
+    (najnowszy, zajety)
 }
 
 /// Najnowszy zapis w katalogu: największy numer (`RustRed.sav` ma numer 0).
 #[must_use]
 pub fn najnowszy(katalog: &Path) -> Option<PathBuf> {
-    numery(katalog)
-        .into_iter()
-        .max_by_key(|(n, _)| *n)
-        .map(|(_, p)| p)
+    przeglad_numerow(katalog).0.map(|(_, p)| p)
 }
 
-/// Ścieżka następnego zapisu: numer o jeden większy od największego w katalogu.
+/// Ścieżka następnego zapisu: numer o jeden większy od największego w katalogu (wszystkie wpisy).
 ///
 /// # Errors
 /// Opis błędu, gdy numery się skończyły ([`MAX_NUMER`]).
 pub fn nastepna_sciezka(katalog: &Path) -> Result<PathBuf, String> {
-    let numer = numery(katalog).iter().map(|(n, _)| *n).max().unwrap_or(0) + 1;
+    let numer = przeglad_numerow(katalog).1 + 1;
     if numer > MAX_NUMER {
         return Err(format!("w katalogu jest już zapis {}", nazwa_zapisu(MAX_NUMER)));
     }
     Ok(katalog.join(nazwa_zapisu(numer)))
+}
+
+/// Zapisuje SRAM jako **nowy** plik `RustRed-NNNN.sav` ([`nastepna_sciezka`]) bez nadpisania istniejącego:
+/// [`crate::pliki::zapisz_atomowo_nowy`] odmawia, gdy cel już jest (np. powstał w międzyczasie), wtedy próbuje
+/// następnego numeru (najwyżej 16 razy).
+///
+/// # Errors
+/// Opis błędu (numery się skończyły, błąd wejścia-wyjścia).
+pub fn zapisz_nowy(katalog: &Path, dane: &[u8]) -> Result<PathBuf, String> {
+    for _ in 0..16 {
+        let sciezka = nastepna_sciezka(katalog)?;
+        match crate::pliki::zapisz_atomowo_nowy(&sciezka, dane) {
+            Ok(()) => return Ok(sciezka),
+            Err(crate::pliki::BladNowego::Istnieje) => {}
+            Err(crate::pliki::BladNowego::Inny(blad)) => return Err(blad),
+        }
+    }
+    Err("nie udało się znaleźć wolnego numeru zapisu".to_owned())
 }
 
 /// Wpis okna wyboru zapisu: podkatalog albo plik `.sav`.
@@ -264,9 +288,49 @@ mod tests {
         std::fs::write(k.join("RustRed-0010.sav"), [0]).unwrap();
         std::fs::create_dir(k.join("RustRed-0050.sav")).unwrap(); // katalog nie jest zapisem
         assert_eq!(najnowszy(k), Some(k.join("RustRed-0010.sav")));
-        assert_eq!(nastepna_sciezka(k).unwrap(), k.join("RustRed-0011.sav"));
+        // Numer zajęty przez katalog też się liczy (R34: nowy zapis nie celuje w istniejącą nazwę).
+        assert_eq!(nastepna_sciezka(k).unwrap(), k.join("RustRed-0051.sav"));
         std::fs::write(k.join("RustRed-9999.sav"), [0]).unwrap();
         assert!(nastepna_sciezka(k).is_err());
+    }
+
+    /// Przegląd v0.27.0: katalog z ponad 1000 wpisami — numer liczony ze wszystkich nazw, nic nie jest nadpisane.
+    #[test]
+    fn ponad_tysiac_zapisow_bez_nadpisania() {
+        let dir = tempfile::tempdir().unwrap();
+        let k = dir.path();
+        for n in 1..=1500 {
+            std::fs::write(k.join(nazwa_zapisu(n)), n.to_le_bytes()).unwrap();
+        }
+        assert_eq!(najnowszy(k), Some(k.join("RustRed-1500.sav")));
+        assert_eq!(nastepna_sciezka(k).unwrap(), k.join("RustRed-1501.sav"));
+        let dane = vec![7_u8; SRAM_SIZE];
+        assert_eq!(zapisz_nowy(k, &dane).unwrap(), k.join("RustRed-1501.sav"));
+        assert_eq!(wczytaj(&k.join("RustRed-1501.sav")).unwrap(), dane);
+        // Stare pliki nietknięte.
+        for n in [1_u32, 1000, 1498, 1500] {
+            assert_eq!(std::fs::read(k.join(nazwa_zapisu(n))).unwrap(), n.to_le_bytes());
+        }
+        assert_eq!(std::fs::read_dir(k).unwrap().count(), 1501);
+    }
+
+    /// Cel zajęty przez katalog o nazwie zapisu: numer jest pomijany, nic nie jest nadpisane.
+    #[test]
+    fn zapis_nowy_omija_zajeta_nazwe() {
+        let dir = tempfile::tempdir().unwrap();
+        let k = dir.path();
+        std::fs::write(k.join("RustRed-0001.sav"), [1]).unwrap();
+        std::fs::create_dir(k.join("RustRed-0002.sav")).unwrap();
+        assert_eq!(zapisz_nowy(k, &[9; 4]).unwrap(), k.join("RustRed-0003.sav"));
+        assert_eq!(std::fs::read(k.join("RustRed-0001.sav")).unwrap(), [1]);
+        assert!(k.join("RustRed-0002.sav").is_dir());
+        // Bezpośrednio: istniejący cel → `Istnieje`, plik bez zmian, bez pliku tymczasowego.
+        assert!(matches!(
+            crate::pliki::zapisz_atomowo_nowy(&k.join("RustRed-0001.sav"), &[5]),
+            Err(crate::pliki::BladNowego::Istnieje)
+        ));
+        assert_eq!(std::fs::read(k.join("RustRed-0001.sav")).unwrap(), [1]);
+        assert_eq!(std::fs::read_dir(k).unwrap().count(), 3);
     }
 
     #[test]

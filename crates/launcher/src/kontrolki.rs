@@ -6,7 +6,7 @@ use eframe::egui::{
 };
 
 use crate::motyw::{
-    BIALY, CIEN_KARTY, CZARNY, Czcionka, ETYKIETKA, LISTA_WYBORU, MARGINES_CIENIA, POLE_TEKSTOWE,
+    self, BIALY, CIEN_KARTY, CZARNY, Czcionka, ETYKIETKA, LISTA_WYBORU, MARGINES_CIENIA, POLE_TEKSTOWE,
     PROMIEN_KARTY, PRZELACZNIK_JEZYKA, PRZYCISK_MOTYWU, Paleta, WCIECIE_ETYKIETY, zmieszaj,
 };
 use crate::rysunek::{self, Cien, Ikona};
@@ -481,4 +481,36 @@ pub fn wybor_z_listy(
             }
         });
     wynik
+}
+
+/// Pole wyboru (MP `CheckBox`): włączone — pełny `akcent` z białym ✓; wyłączone — `karta` z obrysem `linia` 1,5
+/// (najechanie: obrys `akcent`).
+pub fn pole_zaznaczenia(ui: &Ui, p: &Paleta, r: Rect, wlaczone: bool, najechane: bool) {
+    let (promien, grubosc) = motyw::POLE_ZAZNACZENIA;
+    let malarz = ui.painter();
+    if wlaczone {
+        rysunek::prostokat(malarz, r, promien, p.akcent);
+        rysunek::ikona(malarz, Ikona::Zaznaczenie, r.center(), 14.0, BIALY, p.akcent);
+    } else {
+        let obrys = if najechane { p.akcent } else { p.linia };
+        rysunek::prostokat_obrys(malarz, r, promien, p.karta, obrys, grubosc);
+    }
+}
+
+/// Pole wyboru z opisem (PyRed `PoleWyboru`, `widgets.py:341`): kwadrat 22×22 i napis `tekst` w kolorze `tekst`
+/// (`padx=8`); klik w kwadrat albo napis przełącza (zwraca odpowiedź z `clicked`).
+pub fn pole_wyboru_z_opisem(ui: &mut Ui, p: &Paleta, tekst: &str, wlaczone: bool) -> Response {
+    let (bok, odstep_napisu) = motyw::POLE_WYBORU_Z_OPISEM;
+    let szer = bok + odstep_napisu + szerokosc(ui, tekst, Czcionka::Tekst) + odstep_napisu;
+    let (rect, odp) = ui.allocate_exact_size(vec2(szer, bok), Sense::click());
+    let kwadrat = Rect::from_min_size(rect.min, vec2(bok, bok));
+    pole_zaznaczenia(ui, p, kwadrat, wlaczone, odp.hovered());
+    ui.painter().text(
+        pos2(kwadrat.max.x + odstep_napisu, rect.center().y),
+        Align2::LEFT_CENTER,
+        tekst,
+        Czcionka::Tekst.id(),
+        p.tekst,
+    );
+    odp.on_hover_cursor(CursorIcon::PointingHand)
 }

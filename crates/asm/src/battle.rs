@@ -37,7 +37,7 @@ fn byte(consts: &Constants, expr: &str, file: &str) -> AsmResult<u8> {
 
 /// Linie pliku bez bloków wyłączonych przez `IF DEF(_RED)` / `IF DEF(_BLUE)` / `ELSE` / `ENDC` (wersja RED, jak
 /// `make red`); inne warunki nie występują w plikach dzikich Pokémonów i są błędem.
-fn active_lines<'a>(text: &'a str, file: &str) -> AsmResult<Vec<&'a str>> {
+pub(crate) fn active_lines<'a>(text: &'a str, file: &str) -> AsmResult<Vec<&'a str>> {
     let mut out = Vec::new();
     let mut stack: Vec<bool> = Vec::new();
     for raw in text.lines() {

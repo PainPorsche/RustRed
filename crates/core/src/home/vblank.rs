@@ -62,6 +62,7 @@ pub async fn vblank_interrupt(gb: &mut Gb) {
 /// `AutoBgMapTransfer`, `VBlankCopyBgMap`, `RedrawRowOrColumn`, `VBlankCopy`, `VBlankCopyDouble`
 /// (`home/vcopy.asm`), OAM DMA (`hDMARoutine`: `wShadowOAM` → OAM), `PrepareOAMData`, `call Random`, zerowanie
 /// `hVBlankOccurred`, `hFrameCounter--` (do zera), `TrackPlayTime`, `ReadJoypad` (gdy `hDisableJoypadPolling == 0`).
+/// Host (poza asm): klatka LCD, stan mapy z paletą SGB (#25) i nakładka F1 (#13) — tylko odczyt pamięci gry.
 ///
 /// # Zgodność ze sprzętem
 /// Kolejność jak w asm. LCD pokazuje OAM skopiowany przez DMA **przed** `PrepareOAMData`, więc sprite'y są o klatkę
@@ -80,12 +81,17 @@ pub fn vblank(gb: &mut Gb) {
     if gb.port.lcd_enabled() {
         // LCD skończył rysować klatkę ze stanu sprzed tego VBlank.
         gb.port.present(render(gb));
+        // Nakładka F1 (#13) policzona na końcu poprzedniego VBlank — dla tej samej klatki (narzędzie hosta).
+        gb.port.present_debug();
+        let in_game = gb.wram.status_flags6 & (1 << crate::hw::BIT_GAME_TIMER_COUNTING) != 0;
         gb.port.set_map_status(crate::port::MapStatus {
             map: gb.wram.cur_map,
             x: gb.wram.x_coord,
             y: gb.wram.y_coord,
             last_map: gb.wram.last_map,
-            in_game: gb.wram.status_flags6 & (1 << crate::hw::BIT_GAME_TIMER_COUNTING) != 0,
+            in_game,
+            // #25 BEST: paleta SGB mapy (tylko odczyt; gra działa jak DMG; host używa jej tylko na mapie).
+            sgb: crate::engine::gfx::palettes::sgb_colors(gb),
         });
         gb.port
             .set_progress(&gb.wram.event_flags, gb.wram.town_visited_flag);
@@ -120,6 +126,10 @@ pub fn vblank(gb: &mut Gb) {
     track_play_time(gb);
     if gb.hram.disable_joypad_polling == 0 {
         read_joypad(gb);
+    }
+    if gb.port.lcd_enabled() && gb.port.debug_enabled() {
+        // Po `hSCX` → `rSCX`: stan, z którego LCD narysuje następną klatkę (tylko odczyt pamięci gry).
+        gb.port.set_debug_pending(crate::tools::debug_overlay(gb));
     }
     gb.frame = gb.frame.wrapping_add(1);
 }

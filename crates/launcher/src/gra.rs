@@ -89,6 +89,10 @@ pub struct Wspolne {
     pub walkthrough: Mutex<Vec<rustred_core::walkthrough::WalkStep>>,
     /// Flagi zdarzeń i odwiedzonych miast z ostatniej klatki (warunki walkthrough).
     pub postep: Mutex<Option<rustred_core::walkthrough::GameProgress>>,
+    /// #13 Nakładka debugowania F1 (ETAP R34): czy gra ma ją liczyć.
+    pub nakladka: AtomicBool,
+    /// Nakładka F1 ostatniej klatki (`None` — F1 wyłączone albo gracz nie chodzi po mapie).
+    pub dane_nakladki: Mutex<Option<rustred_core::tools::DebugOverlay>>,
 }
 
 /// Prośba edytora save'ów #19 (ETAP R31); obraz SRAM sprawdza okno przed wysłaniem, gra sprawdza go jeszcze raz.
@@ -115,6 +119,8 @@ pub struct StanMapy {
     pub y: u8,
     /// Etykieta mapy z `wLastMap` albo `None`, gdy numer nie jest mapą.
     pub ostatnia: Option<String>,
+    /// Kolory palety SGB mapy dla odcieni DMG 0–3 (#25 BEST, ETAP R34).
+    pub sgb: Option<[[u8; 3]; 4]>,
 }
 
 impl Wspolne {
@@ -304,8 +310,7 @@ fn wczytaj_sav_na_start(wspolne: &Wspolne, liczba_map: usize) -> Vec<u8> {
 fn zapisz_sav(wspolne: &Wspolne, dane: &[u8]) {
     let wynik = crate::zapis::katalog_danych()
         .ok_or_else(|| "brak katalogu danych użytkownika".to_owned())
-        .and_then(|katalog| crate::zapis::nastepna_sciezka(&katalog))
-        .and_then(|sciezka| crate::pliki::zapisz_atomowo(&sciezka, dane).map(|()| sciezka));
+        .and_then(|katalog| crate::zapis::zapisz_nowy(&katalog, dane));
     match wynik {
         Ok(sciezka) => wspolne.loguj(&format!(
             "[ZAPIS] Zapisano grę do nowego pliku {} w katalogu danych.",
@@ -574,6 +579,10 @@ fn sesja(
         if let Some(n) = prosba_kroku(wspolne, &port, dane, w_grze.get()) {
             return Koniec::Krok(n);
         }
+        // F1 tylko na mapie (jak karta stanu: start z mapy albo `BIT_GAME_TIMER_COUNTING`), nie w intro.
+        port.set_debug_enabled(
+            wspolne.nakladka.load(Ordering::Relaxed) && (w_grze.get() || port.map_status().in_game),
+        );
         while do_policzenia > 0 {
             do_policzenia -= 1;
             let porsche = wspolne.porsche();
@@ -595,26 +604,37 @@ fn sesja(
             wspolne.loguj(&komunikat);
         }
         odbierz_z_gry(wspolne, &port, sram, &mut edycja);
-        if let Some(klatka) = port.take_frame() {
-            if let Ok(mut obraz) = wspolne.obraz.lock() {
-                *obraz = Some(klatka);
-            }
-            if let Ok(mut stan) = wspolne.stan.lock() {
-                // W intro, na tytule, w menu głównym i w przemowie Oaka nie ma jeszcze mapy.
-                let status = port.map_status();
-                *stan = if w_grze.get() || status.in_game {
-                    stan_mapy(dane, status)
-                } else {
-                    None
-                };
-            }
-            if let Ok(mut postep) = wspolne.postep.lock() {
-                *postep = port.progress();
-            }
+        if oddaj_klatke(wspolne, &port, dane, w_grze.get()) {
             odswiez();
         }
         std::thread::sleep(DRZEMKA);
     }
+}
+
+/// Przenosi nową klatkę do okna razem ze stanem mapy, postępem i nakładką F1; `true`, gdy klatka była.
+fn oddaj_klatke(wspolne: &Wspolne, port: &HostPort, dane: &GameData, w_grze: bool) -> bool {
+    let Some(klatka) = port.take_frame() else {
+        return false;
+    };
+    if let Ok(mut obraz) = wspolne.obraz.lock() {
+        *obraz = Some(klatka);
+    }
+    if let Ok(mut stan) = wspolne.stan.lock() {
+        // W intro, na tytule, w menu głównym i w przemowie Oaka nie ma jeszcze mapy.
+        let status = port.map_status();
+        *stan = if w_grze || status.in_game {
+            stan_mapy(dane, status)
+        } else {
+            None
+        };
+    }
+    if let Ok(mut postep) = wspolne.postep.lock() {
+        *postep = port.progress();
+    }
+    if let Ok(mut nakladka) = wspolne.dane_nakladki.lock() {
+        *nakladka = port.take_debug();
+    }
+    true
 }
 
 /// Tempo zegara: prędkość z Ustawień (albo spacji) razy mnożnik odcinka PORSCHE, najwyżej [`POMIJANIE`].
@@ -631,6 +651,7 @@ fn stan_mapy(dane: &GameData, status: MapStatus) -> Option<StanMapy> {
         x: status.x,
         y: status.y,
         ostatnia: etykieta(status.last_map),
+        sgb: status.sgb,
     })
 }
 

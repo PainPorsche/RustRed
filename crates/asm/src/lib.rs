@@ -31,6 +31,7 @@ pub mod oak_speech;
 pub mod objects;
 pub mod palettes;
 pub mod pokemon;
+pub mod sgb;
 pub mod sprites;
 pub mod story;
 pub mod sym;

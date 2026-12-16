@@ -56,6 +56,38 @@ pub struct GameData {
     pub story: Vec<crate::story::StoryStep>,
     /// Walkthrough (ETAP R33) po sprawdzeniu z danymi pokered.
     pub walkthrough: Vec<crate::walkthrough::WalkStep>,
+    /// Palety Super Game Boya dla opcji #25 „Jakość PAIN / BEST” (ETAP R34).
+    pub sgb: SgbData,
+}
+
+/// Palety Super Game Boya i stałe `SetPal_Overworld` (`engine/gfx/palettes.asm`) — opcja launchera #25 BEST
+/// (ETAP R34). Port odtwarza DMG (`wOnSGB = 0`), więc gra tego nie czyta; host koloruje obraz.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SgbData {
+    /// `SuperPalettes` (`data/sgb/sgb_palettes.asm`, wersja RED): po 4 kolory RGB 5-bitowe (0–31), indeks = `PAL_*`.
+    pub palettes: Vec<[[u8; 3]; 4]>,
+    /// `PAL_ROUTE`.
+    pub pal_route: u8,
+    /// `PAL_GRAYMON` (Pokémon Tower i pokój Agathy).
+    pub pal_graymon: u8,
+    /// `PAL_CAVE`.
+    pub pal_cave: u8,
+    /// Tileset `CEMETERY`.
+    pub cemetery: u8,
+    /// Tileset `CAVERN`.
+    pub cavern: u8,
+    /// `NUM_CITY_MAPS` — mapy o mniejszym numerze to miasta (paleta = numer + 1).
+    pub num_city_maps: u8,
+    /// `FIRST_INDOOR_MAP`.
+    pub first_indoor_map: u8,
+    /// `CERULEAN_CAVE_2F`.
+    pub cerulean_cave_2f: u8,
+    /// `CERULEAN_CAVE_1F`.
+    pub cerulean_cave_1f: u8,
+    /// `LORELEIS_ROOM`.
+    pub loreleis_room: u8,
+    /// `BRUNOS_ROOM`.
+    pub brunos_room: u8,
 }
 
 /// Wpis mapy regionu: położenie (`dn y, x` — starszy półbajt y, młodszy x) i nazwa z `data/maps/names.asm`.

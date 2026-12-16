@@ -27,7 +27,7 @@ use crate::motyw::{
 };
 use crate::rysunek::{self, Cien, Ikona};
 use crate::teksty::{Jezyk, Teksty};
-use crate::ustawienia::Ustawienia;
+use crate::ustawienia::{Jakosc, Ustawienia};
 
 /// Klawisze komputera → przyciski Game Boya (prośba właściciela w specyfikacji ETAPU R3).
 const KLAWISZE: &[(egui::Key, u8)] = &[
@@ -108,6 +108,16 @@ pub struct Okno {
     kolejka: crate::kroki::Kolejka,
     /// Plik stanu kolejki (`kroki.txt`); `None` — stan tylko do zamknięcia okna (brak katalogu danych, zrzuty).
     plik_krokow: Option<std::path::PathBuf>,
+    /// #25 Jakość obrazu PAIN / BEST (ETAP R34).
+    jakosc: Jakosc,
+    /// #13 Nakładka debugowania F1 (ETAP R34).
+    nakladka: bool,
+    /// Ostatnia klatka gry (tekstura liczona od nowa po zmianie jakości albo palety mapy).
+    klatka: Option<Frame>,
+    /// Paleta SGB, z którą powstała tekstura (`None` — szarości DMG).
+    paleta_tekstury: Option<[[u8; 3]; 4]>,
+    /// Nakładka F1 ostatniej klatki z wątku gry.
+    dane_nakladki: Option<rustred_core::tools::DebugOverlay>,
     /// Plan zrzutu ekranu (tylko build deweloperski z funkcją `zrzuty`).
     #[cfg(feature = "zrzuty")]
     zrzut: Option<crate::zrzuty::Plan>,
@@ -165,6 +175,11 @@ impl Okno {
             zapisane: ustawienia,
             kolejka,
             plik_krokow,
+            jakosc: ustawienia.jakosc,
+            nakladka: ustawienia.nakladka,
+            klatka: None,
+            paleta_tekstury: None,
+            dane_nakladki: None,
             #[cfg(feature = "zrzuty")]
             zrzut: None,
         };
@@ -184,6 +199,15 @@ impl Okno {
             okno.konsola.push(linia);
         }
         #[cfg(feature = "zrzuty")]
+        okno.przygotuj_zrzut(cc);
+        motyw::ustaw_styl(&cc.egui_ctx, okno.paleta(), okno.ciemny);
+        okno
+    }
+
+    /// Tryb zrzutów (`RUSTRED_ZRZUT`): plan ze zmiennych środowiskowych i przykładowe dane okien.
+    #[cfg(feature = "zrzuty")]
+    fn przygotuj_zrzut(&mut self, cc: &eframe::CreationContext<'_>) {
+        let okno = self;
         {
             if let Some(plan) = crate::zrzuty::Plan::z_srodowiska() {
                 // Zrzuty porównywane ze wzorcami: zawsze ustawienia domyślne, bez odczytu i zapisu pliku ustawień.
@@ -194,6 +218,11 @@ impl Okno {
                 okno.konsola.clear();
                 okno.ciemny = plan.ciemny;
                 okno.jezyk = if plan.pl { Jezyk::Pl } else { Jezyk::En };
+                okno.nakladka = plan.nakladka;
+                okno.powiekszenie = plan.powiekszenie.unwrap_or(okno.powiekszenie);
+                if plan.best {
+                    okno.jakosc = Jakosc::Best;
+                }
                 okno.ustawienia = plan.cel == crate::zrzuty::Cel::Ustawienia;
                 okno.o_projekcie = plan.cel == crate::zrzuty::Cel::OProjekcie;
                 okno.walkthrough = crate::okno_walkthrough::Walkthrough::nowy(None).0;
@@ -214,8 +243,27 @@ impl Okno {
                 okno.zrzut = Some(plan);
             }
         }
-        motyw::ustaw_styl(&cc.egui_ctx, okno.paleta(), okno.ciemny);
-        okno
+    }
+
+    /// Tryb zrzutów (`RUSTRED_MAPA`): gdy wątek gry wczyta LOKACJE, teleport na wskazaną mapę (raz).
+    #[cfg(feature = "zrzuty")]
+    fn zrzut_teleport(&mut self) {
+        let (Some(plan), Some(gra)) = (&mut self.zrzut, &self.gra) else {
+            return;
+        };
+        let Some(mapa) = plan.mapa.clone() else { return };
+        let indeks = gra
+            .wspolne
+            .lokacje
+            .lock()
+            .ok()
+            .and_then(|l| l.iter().position(|lok| lok.label == mapa));
+        if let Some(indeks) = indeks
+            && let Ok(mut teleport) = gra.wspolne.teleport.lock()
+        {
+            *teleport = Some(indeks);
+            plan.mapa = None;
+        }
     }
 
     /// Napisy w bieżącym języku.
@@ -259,19 +307,37 @@ impl Okno {
         w.spacja.store(spacja, Ordering::Relaxed);
     }
 
-    /// Przenosi ostatnią klatkę i stan mapy z wątku gry.
+    /// Przenosi ostatnią klatkę, nakładkę F1 i stan mapy z wątku gry; tekstura w szarościach DMG albo w palecie
+    /// SGB mapy (#25 BEST) — liczona od nowa także po zmianie jakości albo palety bez nowej klatki (pauza).
     fn odbierz_klatke(&mut self, ctx: &egui::Context) {
         let Some(gra) = &self.gra else { return };
-        let klatka = gra.wspolne.obraz.lock().ok().and_then(|mut o| o.take());
-        if let Some(klatka) = klatka {
-            let obraz = obraz_rgb(&klatka);
-            match &mut self.tekstura {
-                Some(t) => t.set(obraz, TextureOptions::NEAREST),
-                None => self.tekstura = Some(ctx.load_texture("ekran", obraz, TextureOptions::NEAREST)),
-            }
+        gra.wspolne.nakladka.store(self.nakladka, Ordering::Relaxed);
+        if !self.nakladka {
+            self.dane_nakladki = None;
         }
+        let nowa = gra.wspolne.obraz.lock().ok().and_then(|mut o| o.take());
         if let Some(stan) = gra.wspolne.stan.lock().ok().and_then(|s| s.clone()) {
             self.stan = Some(stan);
+        }
+        if nowa.is_some() {
+            self.dane_nakladki = gra.wspolne.dane_nakladki.lock().ok().and_then(|n| n.clone());
+        }
+        let paleta = match self.jakosc {
+            Jakosc::Pain => None,
+            Jakosc::Best => self.stan.as_ref().and_then(|s| s.sgb),
+        };
+        if nowa.is_some() || paleta != self.paleta_tekstury {
+            if let Some(klatka) = nowa {
+                self.klatka = Some(klatka);
+            }
+            if let Some(klatka) = &self.klatka {
+                let obraz = obraz_rgb(klatka, paleta);
+                match &mut self.tekstura {
+                    Some(t) => t.set(obraz, TextureOptions::NEAREST),
+                    None => self.tekstura = Some(ctx.load_texture("ekran", obraz, TextureOptions::NEAREST)),
+                }
+                self.paleta_tekstury = paleta;
+            }
         }
         let liczba = gra.wspolne.liczba_map.load(Ordering::Relaxed);
         if liczba > 0 {
@@ -287,6 +353,8 @@ impl Okno {
             predkosc: self.predkosc,
             powiekszenie: self.powiekszenie,
             porsche: self.porsche,
+            jakosc: self.jakosc,
+            nakladka: self.nakladka,
         }
     }
 
@@ -298,6 +366,8 @@ impl Okno {
         self.predkosc = u.predkosc;
         self.powiekszenie = u.powiekszenie;
         self.porsche = u.porsche;
+        self.jakosc = u.jakosc;
+        self.nakladka = u.nakladka;
         self.zapisane = u;
     }
 
@@ -911,6 +981,11 @@ impl Okno {
                 Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
                 Color32::WHITE,
             );
+            if self.nakladka
+                && let Some(dane) = &self.dane_nakladki
+            {
+                crate::nakladka::rysuj(&malarz.with_clip_rect(obraz), obraz, skala, dane);
+            }
         } else {
             // Płótno gry ma białe tło (`bg="#ffffff"`, PyRed `app.py:855`) w obu motywach.
             malarz.rect_filled(obraz, 0.0, BIALY);
@@ -1025,6 +1100,21 @@ impl Okno {
         if pobierz {
             let ctx = ui.ctx().clone();
             self.pobierz_dane(&ctx);
+        }
+        // #13 Nakładka debugowania (PyRed `app.py:886`: `PoleWyboru` w wierszu pod ekranem, `pady=(12, 0)`).
+        odstep(ui, motyw::HUD_NAKLADKI.1);
+        if kontrolki::pole_wyboru_z_opisem(ui, p, t.nakladka.pole, self.nakladka).clicked() {
+            self.nakladka = !self.nakladka;
+        }
+        if self.nakladka {
+            crate::nakladka::legenda(ui, p, &t.nakladka);
+            if self.gra.is_some()
+                && let Some(dane) = &self.dane_nakladki
+            {
+                odstep(ui, motyw::HUD_NAKLADKI.0);
+                let linie = crate::nakladka::linie_hud(&t.nakladka, &dane.hud).join("\n");
+                akapit(ui, &linie, Czcionka::KodMaly, p.tekst_drugi);
+            }
         }
         if let Some(gra) = &self.gra {
             odstep(ui, 8.0);
@@ -1262,6 +1352,16 @@ impl Okno {
                     let mut zoom = self.powiekszenie;
                     wiersz_wyboru(ui, &p, t.powiekszenie, &[1, 2, 3, 4], &mut zoom);
                     self.powiekszenie = zoom;
+                    // #25 Jakość PAIN / BEST (PyRed `settings_window.py:15`, „OG / BEST”).
+                    let mut jakosc = Some(self.jakosc);
+                    wiersz_opcji(
+                        ui,
+                        &p,
+                        t.jakosc,
+                        &[("PAIN", Jakosc::Pain), ("BEST", Jakosc::Best)],
+                        &mut jakosc,
+                    );
+                    self.jakosc = jakosc.unwrap_or(self.jakosc);
                     // Tryb PAIN | PORSCHE jest w oknie głównym pod opisem; tu przyspieszacze osobno (#24, #27–#29).
                     let wl_wyl = [(t.wyl, false), (t.wl, true)];
                     let mut nowe = self.porsche;
@@ -1446,6 +1546,10 @@ impl eframe::App for Okno {
         if ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::Comma)) {
             self.ustawienia = true;
         }
+        // #13: F1 przełącza nakładkę debugowania (jak PyRed `game.py:54`).
+        if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::F1)) {
+            self.nakladka = !self.nakladka;
+        }
         egui::Panel::left("panel_boczny")
             .resizable(false)
             .exact_size(SZEROKOSC_PANELU)
@@ -1459,6 +1563,8 @@ impl eframe::App for Okno {
         self.okno_walkthrough(&ctx);
         self.okno_wczytywania(&ctx);
         self.zapamietaj_ustawienia();
+        #[cfg(feature = "zrzuty")]
+        self.zrzut_teleport();
         #[cfg(feature = "zrzuty")]
         if let Some(plan) = &mut self.zrzut {
             plan.krok(&ctx, crate::zrzuty::Cel::Glowne, self.klatki_okna);
@@ -1850,14 +1956,18 @@ fn rysuj_logo(
     }
 }
 
-/// Klatka DMG (odcienie 0–3) jako obraz RGB dla tekstury.
-fn obraz_rgb(klatka: &Frame) -> egui::ColorImage {
+/// Klatka DMG (odcienie 0–3) jako obraz RGB dla tekstury: szarości DMG (PAIN) albo kolory palety SGB (#25 BEST —
+/// odcień `n` → kolor `n` palety, jak PyRed `sgb.colorize`).
+fn obraz_rgb(klatka: &Frame, sgb: Option<[[u8; 3]; 4]>) -> egui::ColorImage {
     let rgb: Vec<u8> = klatka
         .pixels
         .iter()
         .flat_map(|&odcien| {
-            let szary = SZAROSCI.get(usize::from(odcien & 3)).copied().unwrap_or(0);
-            [szary, szary, szary]
+            let indeks = usize::from(odcien & 3);
+            sgb.and_then(|p| p.get(indeks).copied()).unwrap_or_else(|| {
+                let szary = SZAROSCI.get(indeks).copied().unwrap_or(0);
+                [szary, szary, szary]
+            })
         })
         .collect();
     egui::ColorImage::from_rgb([SCREEN_WIDTH_PX, SCREEN_HEIGHT_PX], &rgb)

@@ -150,6 +150,31 @@ pub struct Teksty {
     pub walkthrough: TekstyWalkthrough,
     /// Okno wyboru zapisu #3 (ETAP R33, D98).
     pub wybor_zapisu: TekstyWyboruZapisu,
+    /// #25 Ustawienia: jakość obrazu PAIN / BEST (ETAP R34; PyRed `settings_window.py`).
+    pub jakosc: &'static str,
+    /// Nakładka debugowania F1 (#13, ETAP R34).
+    pub nakladka: TekstyNakladki,
+}
+
+/// Napisy nakładki debugowania F1 (#13, ETAP R34; jak PyRed `app.py` i `hud_lines` w `game.py`).
+#[derive(Debug)]
+pub struct TekstyNakladki {
+    /// Pole wyboru pod ekranem gry.
+    pub pole: &'static str,
+    /// Legenda: zablokowane, warp, tabliczka, NPC, drzewo (Cut), ukryty obiekt — kolejność `DebugMark`.
+    pub legenda: [&'static str; 6],
+    /// HUD: mapa zewnętrzna / wewnętrzna.
+    pub zewnetrzna: [&'static str; 2],
+    /// HUD: „kafelek pod graczem”.
+    pub pod_graczem: &'static str,
+    /// HUD: dopisek, gdy gracz stoi na drzwiach.
+    pub drzwi: &'static str,
+    /// HUD: „przed graczem”.
+    pub przed_graczem: &'static str,
+    /// HUD: „kafelek”.
+    pub kafelek: &'static str,
+    /// HUD: pole przed graczem wolne / zablokowane.
+    pub wolny: [&'static str; 2],
 }
 
 /// Napisy okna Walkthrough (#4, ETAP R33; treść jak `pyred/walkthrough.py`).
@@ -428,6 +453,24 @@ const PL: Teksty = Teksty {
     szybkie_walki: "Szybkie walki (tekst sam przechodzi dalej)",
     animacje: "Przyspieszenie animacji ataków",
     a_pomija: "A pomija przejście, animacje i pasek HP",
+    jakosc: "Jakość obrazu (BEST = palety Super Game Boya)",
+    nakladka: TekstyNakladki {
+        pole: "Nakładka debugowania (F1)",
+        legenda: [
+            "zablokowane",
+            "warp",
+            "tabliczka",
+            "NPC",
+            "drzewo (Cut)",
+            "ukryty obiekt",
+        ],
+        zewnetrzna: ["zewnętrzna", "wewnętrzna"],
+        pod_graczem: "kafelek pod graczem",
+        drzwi: "DRZWI",
+        przed_graczem: "przed graczem",
+        kafelek: "kafelek",
+        wolny: ["wolny", "zablokowany"],
+    },
     wl: "Wł.",
     wyl: "Wył.",
     skrot_ustawien: "Skrót: ⌘,  ·  Esc zamyka",
@@ -718,6 +761,17 @@ const EN: Teksty = Teksty {
     szybkie_walki: "Quick battles (text advances by itself)",
     animacje: "Attack animation speed-up",
     a_pomija: "A skips transition, animations and HP bar",
+    jakosc: "Image quality (BEST = Super Game Boy palettes)",
+    nakladka: TekstyNakladki {
+        pole: "Debug overlay (F1)",
+        legenda: ["blocked", "warp", "sign", "NPC", "tree (Cut)", "hidden object"],
+        zewnetrzna: ["outside", "inside"],
+        pod_graczem: "tile under player",
+        drzwi: "DOOR",
+        przed_graczem: "in front of player",
+        kafelek: "tile",
+        wolny: ["free", "blocked"],
+    },
     wl: "On",
     wyl: "Off",
     skrot_ustawien: "Shortcut: ⌘,  ·  Esc closes",

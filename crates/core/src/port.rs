@@ -48,6 +48,12 @@ pub struct HostPort {
     editor_write: Cell<Option<Vec<u8>>>,
     /// Flagi zdarzeń i odwiedzonych miast z chwili ostatniej klatki (walkthrough, ETAP R33; gra tego nie czyta).
     progress: Cell<Option<Box<crate::walkthrough::GameProgress>>>,
+    /// Czy VBlank ma liczyć nakładkę debugowania F1 (#13, ETAP R34; włącza host).
+    debug_enabled: Cell<bool>,
+    /// Nakładka policzona na końcu VBlank — dla klatki, którą LCD narysuje jako następną.
+    debug_pending: Cell<Option<crate::tools::DebugOverlay>>,
+    /// Nakładka ostatniej klatki ([`HostPort::present`]), jeszcze nieodebrana przez hosta.
+    debug: Cell<Option<crate::tools::DebugOverlay>>,
 }
 
 /// Odcinek gry oznaczony przez silnik dla przyspieszaczy PORSCHE (D82). Znacznik nie zmienia pamięci gry:
@@ -145,6 +151,10 @@ pub struct MapStatus {
     /// Gra jest na mapie: `wStatusFlags6` bit `BIT_GAME_TIMER_COUNTING` (ustawia `SpecialEnterMap`, zeruje
     /// `PrepareTitleScreen` i `Init`) — w intro, na tytule, w menu i w przemowie Oaka `false`.
     pub in_game: bool,
+    /// Kolory palety SGB bieżącej mapy dla odcieni DMG 0–3 (#25 BEST, ETAP R34,
+    /// [`crate::engine::gfx::palettes::sgb_colors`]); `None` bez danych SGB. Liczone zawsze — w intro host jej
+    /// nie używa.
+    pub sgb: Option<[[u8; 3]; 4]>,
 }
 
 impl std::fmt::Debug for HostPort {
@@ -277,6 +287,37 @@ impl HostPort {
     /// Gra oddaje gotową klatkę (wołane z VBlank).
     pub fn present(&self, frame: Frame) {
         self.screen.set(Some(frame));
+    }
+
+    /// Host włącza albo wyłącza liczenie nakładki F1 (#13); wyłączenie czyści oczekujące nakładki.
+    pub fn set_debug_enabled(&self, enabled: bool) {
+        self.debug_enabled.set(enabled);
+        if !enabled {
+            self.debug_pending.set(None);
+            self.debug.set(None);
+        }
+    }
+
+    /// Czy VBlank ma liczyć nakładkę F1.
+    pub fn debug_enabled(&self) -> bool {
+        self.debug_enabled.get()
+    }
+
+    /// Gra oddaje nakładkę F1 policzoną na końcu VBlank (`None` — gracz nie chodzi po mapie).
+    pub fn set_debug_pending(&self, overlay: Option<crate::tools::DebugOverlay>) {
+        self.debug_pending.set(overlay);
+    }
+
+    /// Nakładka oczekująca staje się nakładką klatki właśnie oddanej przez [`HostPort::present`] (wołane z VBlank).
+    pub fn present_debug(&self) {
+        if self.debug_enabled.get() {
+            self.debug.set(self.debug_pending.take());
+        }
+    }
+
+    /// Host odbiera nakładkę F1 ostatniej klatki (`None`, gdy jej nie ma albo F1 jest wyłączone).
+    pub fn take_debug(&self) -> Option<crate::tools::DebugOverlay> {
+        self.debug.take()
     }
 
     /// Gra zapisuje mapę i pozycję gracza razem z klatką (wołane z VBlank).

@@ -111,7 +111,7 @@ const USABLE_ITEMS_PARTY_MENU: [u8; 35] = [
 ///
 /// # Uproszczenia
 /// Paleta Super Game Boya (`RunDefaultPaletteCommand`) pominięta; rower (`BICYCLE`) i przedmioty zamykające menu —
-/// użycie w [`crate::engine::items::item_effects::use_item_`] (etap R34).
+/// użycie w [`crate::engine::items::item_effects::use_item_`] (etap R36).
 ///
 /// # Errors
 /// Soft reset w menu i tekstach.
@@ -273,7 +273,7 @@ mod badge {
 /// `.choseOutOfBattleMove`, `.newBadgeRequired`), `SwitchPartyMon_InitVarOrSwapData`.
 ///
 /// # Uproszczenia
-/// Ruchy pola z odznaką (CUT, FLY, SURF, STRENGTH, FLASH) oraz DIG i TELEPORT — etap R34: zapis w konsoli
+/// Ruchy pola z odznaką (CUT, FLY, SURF, STRENGTH, FLASH) oraz DIG i TELEPORT — etap R36: zapis w konsoli
 /// i powrót do menu drużyny jak po nieudanym użyciu; bez odznaki „No! A new BADGE is required.” jak na Game Boyu,
 /// SOFTBOILED — jak na Game Boyu (ETAP R23).
 ///
@@ -401,7 +401,7 @@ async fn chose_out_of_battle_move(gb: &mut Gb, item: u8) -> GameResult {
         return softboiled(gb).await;
     }
     gb.port
-        .log(&format!("[R34] ruch pola {name} poza walką — kolejny etap"));
+        .log(&format!("[R36] ruch pola {name} poza walką — kolejny etap"));
     Ok(())
 }
 

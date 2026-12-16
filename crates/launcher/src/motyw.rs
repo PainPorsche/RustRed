@@ -216,6 +216,27 @@ pub const KARTA_LOKACJI: (f32, f32) = (10.0, 440.0);
 pub const ODSTEP_KARTY_USTAWIEN: f32 = 14.0;
 /// Ramka ekranu gry (`padx=6, pady=6`) i odstęp pod nią (`pady=(0, 12)`).
 pub const RAMKA_EKRANU: (f32, f32) = (6.0, 12.0);
+/// Nakładka F1 (#13, ETAP R34): kolory RGBA jak `Overworld.DEBUG_*` w PyRed (`overworld.py:680–685`) w kolejności
+/// `DebugMark`: zablokowane, warp, tabliczka, NPC, drzewo (Cut), ukryty obiekt. To kolory narzędzia na obrazie
+/// gry, nie motyw UI — te same w jasnym i ciemnym.
+pub const NAKLADKA_KOLORY: [[u8; 4]; 6] = [
+    [230, 40, 70, 90],
+    [40, 120, 255, 150],
+    [255, 190, 0, 160],
+    [40, 190, 90, 160],
+    [20, 120, 40, 120],
+    [170, 60, 220, 170],
+];
+/// Nakładka F1: bok pola mapy w pikselach Game Boya, wcięcie i grubość obrysu (`step - 4`, `+2`, szerokość 2).
+pub const NAKLADKA_POLE: (f32, f32, f32) = (16.0, 2.0, 2.0);
+/// Legenda nakładki (`Przeplyw(odstep=4, wysokosc_wiersza=22)`, `pady=(10, 0)`): odstęp, wysokość wiersza, odstęp
+/// nad legendą, bok próbki (`Canvas 14×14`), promień próbki (3), udział koloru w wypełnieniu (`0.45`).
+pub const LEGENDA_NAKLADKI: (f32, f32, f32, f32, f32, f64) = (4.0, 22.0, 10.0, 14.0, 3.0, 0.45);
+/// HUD nakładki: odstęp nad tekstem (`pady=(8, 0)`); odstęp nad polem wyboru (`wiersz3.pack(pady=(12, 0))`).
+pub const HUD_NAKLADKI: (f32, f32) = (8.0, 12.0);
+/// Pole wyboru z opisem (PyRed `PoleWyboru`): bok kwadratu (`Canvas 22×22`), odstęp napisu (`padx=8`).
+pub const POLE_WYBORU_Z_OPISEM: (f32, f32) = (22.0, 8.0);
+
 /// Etykietka: dopełnienie szerokości, wysokość, promień, odstęp.
 pub const ETYKIETKA: (f32, f32, f32, f32) = (24.0, 26.0, 8.0, 6.0);
 /// Przycisk motywu: szerokość, wysokość, promień.

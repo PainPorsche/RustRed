@@ -60,6 +60,7 @@ pub fn load_game_data(dir: &PokeredDir) -> AsmResult<GameData> {
         town_map: crate::town_map::load_town_map_data(dir, &consts)?,
         story,
         walkthrough,
+        sgb: crate::sgb::load_sgb_data(dir, &consts)?,
     })
 }
 

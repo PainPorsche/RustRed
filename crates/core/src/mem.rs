@@ -1827,6 +1827,7 @@ pub(crate) mod tests {
             town_map: crate::data::TownMapData::default(),
             story: Vec::new(),
             walkthrough: Vec::new(),
+            sgb: crate::data::SgbData::default(),
         }
     }
 

@@ -18,7 +18,8 @@ const CHECK_SGB_FRAMES_POLLING_ON: u8 = 8;
 /// Port odtwarza DMG: `CheckSGB` zwraca „nie SGB”, więc obramowanie i palety SGB nie są wysyłane.
 ///
 /// # Uproszczenia
-/// Gałąź SGB (`PrepareSuperNintendoVRAMTransfer`, `CopyGfxToSuperNintendoVRAM`) — opcja #25 w R34.
+/// Gałąź SGB (`PrepareSuperNintendoVRAMTransfer`, `CopyGfxToSuperNintendoVRAM`) — nie odtwarzana; opcja #25 BEST
+/// (R34) koloruje obraz po stronie hosta ([`set_pal_overworld`]).
 pub async fn load_sgb(gb: &mut Gb) {
     gb.wram.on_sgb = 0;
     check_sgb(gb).await;
@@ -76,5 +77,124 @@ pub fn init_party_menu_blk_packet(gb: &mut Gb) {
     bytes.resize(0x30, 0);
     for (i, byte) in (0..).zip(bytes) {
         gb.w8(crate::ram::W_PARTY_MENU_BLK_PACKET.wrapping_add(i), byte);
+    }
+}
+
+/// Numer palety SGB (`PAL_*`) dla bieżącej mapy, jak wybiera ją `SetPal_Overworld` (opcja #25 BEST, ETAP R34).
+///
+/// # Źródło asm
+/// `engine/gfx/palettes.asm` → `SetPal_Overworld`: tileset `CEMETERY` → `PAL_GRAYMON`, `CAVERN` → `PAL_CAVE`;
+/// mapy od `FIRST_INDOOR_MAP`: Cerulean Cave i `BRUNOS_ROOM` → `PAL_CAVE`, `LORELEIS_ROOM` → 1 (`xor a` + `inc a`),
+/// pozostałe budynki i lochy — paleta `wLastMap`; miasto (`< NUM_CITY_MAPS`) → numer mapy + 1, inaczej `PAL_ROUTE`.
+///
+/// # Zgodność ze sprzętem
+/// Port odtwarza DMG (`wOnSGB = 0`): gra nie wysyła pakietów `PAL_SET`, a funkcja niczego nie zapisuje — tylko
+/// wylicza numer, którego SGB użyłby dla całego ekranu (`BlkPacket_WholeScreen`).
+///
+/// # Uproszczenia
+/// Jak w PyRed (`sgb.py`): jedna paleta mapy na cały ekran także w walce i menu; pakiety innych ekranów (walka,
+/// Pokédex, ekran tytułowy) nie są odtwarzane.
+#[must_use]
+pub fn set_pal_overworld(gb: &Gb) -> u8 {
+    let s = &gb.data.sgb;
+    let w = &gb.wram;
+    let tileset = w.cur_map_tileset;
+    if tileset == s.cemetery {
+        return s.pal_graymon;
+    }
+    if tileset == s.cavern {
+        return s.pal_cave;
+    }
+    let mut map = w.cur_map;
+    if map >= s.first_indoor_map {
+        if (s.cerulean_cave_2f..=s.cerulean_cave_1f).contains(&map) || map == s.brunos_room {
+            return s.pal_cave;
+        }
+        if map == s.loreleis_room {
+            return 1;
+        }
+        // .normalDungeonOrBuilding
+        map = w.last_map;
+    }
+    if map < s.num_city_maps {
+        map.wrapping_add(1)
+    } else {
+        s.pal_route
+    }
+}
+
+/// Kolory RGB (8 bitów na kanał) palety SGB bieżącej mapy dla odcieni DMG 0–3; `None`, gdy danych SGB brak.
+///
+/// Kanał 5-bitowy `c` → `round(c · 255 / 31)` (jak PyRed `sgb.py`).
+#[must_use]
+pub fn sgb_colors(gb: &Gb) -> Option<[[u8; 3]; 4]> {
+    let palette = gb.data.sgb.palettes.get(usize::from(set_pal_overworld(gb)))?;
+    let convert = |c: u8| u8::try_from((u16::from(c.min(31)) * 255 + 15) / 31).unwrap_or(u8::MAX);
+    Some(palette.map(|rgb| rgb.map(convert)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::data::SgbData;
+    use crate::mem::tests::{test_data, test_gb};
+    use std::rc::Rc;
+
+    fn gb() -> Gb {
+        let mut data = test_data();
+        data.sgb = SgbData {
+            palettes: (0..36_u8)
+                .map(|i| [[31, 31, 31], [i, 0, 0], [0, 0, 0], [0, 0, 0]])
+                .collect(),
+            pal_route: 0,
+            pal_graymon: 0x19,
+            pal_cave: 0x23,
+            cemetery: 15,
+            cavern: 17,
+            num_city_maps: 11,
+            first_indoor_map: 0x25,
+            cerulean_cave_2f: 0xE2,
+            cerulean_cave_1f: 0xE4,
+            loreleis_room: 0xF5,
+            brunos_room: 0xF6,
+        };
+        let mut gb = test_gb();
+        gb.data = Rc::new(data);
+        gb
+    }
+
+    #[test]
+    fn paleta_jak_set_pal_overworld() {
+        let mut gb = gb();
+        gb.wram.cur_map = 0; // Pallet Town
+        assert_eq!(set_pal_overworld(&gb), 1);
+        gb.wram.cur_map = 0x0C; // Route 1
+        assert_eq!(set_pal_overworld(&gb), 0);
+        gb.wram.cur_map = 0x28; // laboratorium Oaka — paleta wLastMap
+        gb.wram.last_map = 1; // Viridian City
+        assert_eq!(set_pal_overworld(&gb), 2);
+        gb.wram.last_map = 0x0D; // trasa
+        assert_eq!(set_pal_overworld(&gb), 0);
+        gb.wram.cur_map = 0xE3; // Cerulean Cave
+        assert_eq!(set_pal_overworld(&gb), 0x23);
+        gb.wram.cur_map = 0xF6;
+        assert_eq!(set_pal_overworld(&gb), 0x23);
+        gb.wram.cur_map = 0xF5;
+        assert_eq!(set_pal_overworld(&gb), 1);
+        gb.wram.cur_map_tileset = 15;
+        assert_eq!(set_pal_overworld(&gb), 0x19);
+        gb.wram.cur_map_tileset = 17;
+        assert_eq!(set_pal_overworld(&gb), 0x23);
+    }
+
+    #[test]
+    fn kolory_8_bitow() {
+        let mut gb = gb();
+        gb.wram.cur_map = 0;
+        let kolory = sgb_colors(&gb).unwrap();
+        assert_eq!(kolory[0], [255, 255, 255]);
+        assert_eq!(kolory[1][0], 8); // 1 · 255 / 31 = 8,2
+        gb.data = Rc::new(test_data());
+        assert_eq!(sgb_colors(&gb), None);
     }
 }

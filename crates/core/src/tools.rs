@@ -584,6 +584,218 @@ pub fn editor_apply(gb: &mut Gb, sram: &[u8]) -> Result<(), &'static str> {
     Ok(())
 }
 
+/// Rodzaj zaznaczenia nakładki debugowania F1 (#13, ETAP R34; kolory jak `Overworld.DEBUG_*` w PyRed).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DebugMark {
+    /// Pole zablokowane (`CheckTilePassable`: lewy dolny kafelek pola spoza listy kolizji tilesetu) — wypełnione.
+    Blocked,
+    /// Drzewo do ścięcia (`UsedCut`: kafelek `$3D` w tilesecie `OVERWORLD`, `$50` w `GYM`) — wypełnione.
+    CutTree,
+    /// `warp_event` — obrys.
+    Warp,
+    /// `bg_event` (tabliczka) — obrys.
+    Sign,
+    /// `object_event` widoczny na ekranie (NPC) — obrys.
+    Object,
+    /// Ukryty obiekt (`hidden_events`) — obrys.
+    Hidden,
+}
+
+/// Informacje HUD-u nakładki F1 (jak `hud_lines` w PyRed `game.py`); host składa z nich napisy.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(clippy::struct_excessive_bools)] // niezależne pola HUD-u PyRed (zewnętrzna, drzwi, skrypt, przejezdność)
+pub struct DebugHud {
+    /// Etykieta mapy (`wCurMap`).
+    pub map: String,
+    /// `wXCoord`.
+    pub x: u8,
+    /// `wYCoord`.
+    pub y: u8,
+    /// Etykieta `wLastMap` (`None`, gdy numer poza listą map).
+    pub last_map: Option<String>,
+    /// Nazwa tilesetu (`wCurMapTileset`).
+    pub tileset: String,
+    /// Mapa zewnętrzna (`CheckIfInOutsideMap`: tileset `OVERWORLD` albo `PLATEAU`).
+    pub outside: bool,
+    /// Kafelek pod graczem (lewy dolny kafelek pola gracza, jak kafelek (8, 9) ekranu).
+    pub tile: u8,
+    /// Kafelek pod graczem jest kafelkiem drzwi tilesetu (`IsPlayerStandingOnDoorTile`).
+    pub door: bool,
+    /// `wMovementFlags`.
+    pub movement_flags: u8,
+    /// `wStatusFlags5`, bit `BIT_SCRIPTED_MOVEMENT_STATE`.
+    pub scripted: bool,
+    /// `wWalkCounter`.
+    pub walk_counter: u8,
+    /// `wSpritePlayerStateData1AnimFrameCounter`.
+    pub anim: u8,
+    /// `wSpritePlayerStateData1ImageIndex`.
+    pub image: u8,
+    /// Pole przed graczem (w kierunku `wSpritePlayerStateData1FacingDirection`).
+    pub front: (i16, i16),
+    /// Kafelek pola przed graczem.
+    pub front_tile: u8,
+    /// Czy pole przed graczem jest przejezdne (kafelek na liście kolizji).
+    pub front_passable: bool,
+    /// `hJoyHeld`.
+    pub joy_held: u8,
+}
+
+/// Nakładka debugowania F1 dla jednej klatki LCD (narzędzie hosta, nie z ROM-u): położenie ekranu na mapie,
+/// zaznaczone pola i HUD.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DebugOverlay {
+    /// Lewy górny róg ekranu w pikselach mapy (pole (x, y) zaczyna się w (16x, 16y); poza mapą — ujemne).
+    pub origin: (i16, i16),
+    /// Zaznaczone pola: współrzędne pola mapy i rodzaj (najpierw wypełnienia, potem obrysy).
+    pub marks: Vec<(i16, i16, DebugMark)>,
+    /// HUD.
+    pub hud: DebugHud,
+}
+
+/// `$3D` — drzewo do ścięcia w tilesecie `OVERWORLD` (`engine/overworld/cut.asm`, `UsedCut`).
+const CUT_TREE_OVERWORLD: u8 = 0x3D;
+/// `$50` — drzewo do ścięcia w tilesecie `GYM` (`UsedCut`).
+const CUT_TREE_GYM: u8 = 0x50;
+/// Tileset `GYM` (`constants/tileset_constants.asm`).
+const TILESET_GYM: u8 = 7;
+
+/// Kafelek (lewy dolny kafelek pola, jak w `CheckTilePassable`) pola (`x`, `y`) z bieżącego `wOverworldMap` —
+/// także w ramce `MAP_BORDER` (obramowanie i paski map sąsiednich); `None` poza buforem.
+fn live_tile(gb: &Gb, x: i16, y: i16) -> Option<u8> {
+    let border = i16::try_from(crate::mem::MAP_BORDER).ok()?;
+    let stride = i16::from(gb.wram.cur_map_width) + 2 * border;
+    let bx = x.div_euclid(2) + border;
+    let by = y.div_euclid(2) + border;
+    if bx < 0 || by < 0 || bx >= stride {
+        return None;
+    }
+    let index = usize::try_from(i32::from(by) * i32::from(stride) + i32::from(bx)).ok()?;
+    let block = *gb.wram.overworld_map.get(index)?;
+    let tileset = gb.data.tileset(gb.wram.cur_map_tileset)?;
+    let row = usize::try_from(y.rem_euclid(2) * 2 + 1).ok()?;
+    let column = usize::try_from(x.rem_euclid(2) * 2).ok()?;
+    tileset
+        .blocks
+        .get(usize::from(block))?
+        .get(row * 4 + column)
+        .copied()
+}
+
+/// Nakładka debugowania F1 (#13, ETAP R34) z bieżącego stanu gry — tylko odczyt, pamięć gry bez zmian.
+///
+/// Liczona na końcu VBlank (po `hSCX`/`hSCY` → `rSCX`/`rSCY`), więc pasuje do klatki, którą LCD narysuje jako
+/// następną. `None` w walce (`wIsInBattle`) albo gdy okno (`LCDC_WIN_ON`, `rWY` < 144) zasłania tło — tekst, menu
+/// START i ekrany menu. Czy gra jest już na mapie (nie w intro), wie host: włącza nakładkę
+/// ([`crate::port::HostPort::set_debug_enabled`]) tylko wtedy (start z LOKACJI omija `SpecialEnterMap`, więc
+/// `BIT_GAME_TIMER_COUNTING` nie wystarcza).
+///
+/// # Zgodność ze sprzętem
+/// Gracz stoi na polu, którego lewy górny róg jest w pikselu ekranu (64, 64). W trakcie kroku `AdvancePlayerSprite`
+/// przesuwa `hSCX`/`hSCY` o 2 piksele na klatkę, a `wXCoord`/`wYCoord` zmienia dopiero przy `wWalkCounter` = 0 —
+/// przesunięcie ekranu to `2 · (8 − wWalkCounter)` pikseli w kierunku kroku.
+///
+/// # Uproszczenia
+/// Jak PyRed (`Overworld.draw_debug`): NPC zaznaczony na polu z `SPRITESTATEDATA2_MAPX/MAPY` (bez przesunięcia
+/// w trakcie jego kroku); ukryte obiekty zaznaczone także po podniesieniu.
+#[must_use]
+pub fn debug_overlay(gb: &Gb) -> Option<DebugOverlay> {
+    use crate::hw::{
+        BIT_SCRIPTED_MOVEMENT_STATE, LCDC_WIN_ON, SPRITE_FACING_LEFT, SPRITE_FACING_RIGHT, SPRITE_FACING_UP,
+    };
+    let w = &gb.wram;
+    if w.is_in_battle != 0 {
+        return None;
+    }
+    if gb.io.lcdc & LCDC_WIN_ON != 0 && gb.io.wy < 144 {
+        return None;
+    }
+    let data = &gb.data;
+    let map = data.map(w.cur_map)?;
+    let tileset = data.tileset(w.cur_map_tileset)?;
+    let (x, y) = (i16::from(w.x_coord), i16::from(w.y_coord));
+    let step = |vector: u8| i16::from(i8::from_le_bytes([vector]));
+    let (dy, dx) = (
+        step(w.spr1(sprite1::Y_STEP_VECTOR)),
+        step(w.spr1(sprite1::X_STEP_VECTOR)),
+    );
+    let shift = if w.walk_counter == 0 {
+        0
+    } else {
+        2 * (8 - i16::from(w.walk_counter.min(8)))
+    };
+    let origin = ((x - 4) * 16 + dx * shift, (y - 4) * 16 + dy * shift);
+    let passable = |tile: u8| tileset.collision.contains(&tile);
+    let cut_tree = match w.cur_map_tileset {
+        0 => Some(CUT_TREE_OVERWORLD),
+        TILESET_GYM => Some(CUT_TREE_GYM),
+        _ => None,
+    };
+    let mut marks = Vec::new();
+    let (first_x, first_y) = (origin.0.div_euclid(16), origin.1.div_euclid(16));
+    for sy in first_y..=first_y + 9 {
+        for sx in first_x..=first_x + 10 {
+            let Some(tile) = live_tile(gb, sx, sy) else {
+                continue;
+            };
+            if !passable(tile) {
+                let kind = if cut_tree == Some(tile) {
+                    DebugMark::CutTree
+                } else {
+                    DebugMark::Blocked
+                };
+                marks.push((sx, sy, kind));
+            }
+        }
+    }
+    for &[wy, wx, ..] in &map.warps {
+        marks.push((i16::from(wx), i16::from(wy), DebugMark::Warp));
+    }
+    for sign in &map.signs {
+        marks.push((i16::from(sign.x), i16::from(sign.y), DebugMark::Sign));
+    }
+    for slot in 1..16_u8 {
+        let offset = slot << 4;
+        if w.spr1(offset | sprite1::PICTURE_ID) == 0 || w.spr1(offset | sprite1::IMAGE_INDEX) == 0xFF {
+            continue;
+        }
+        let mx = i16::from(w.spr2(offset | sprite2::MAP_X)) - 4;
+        let my = i16::from(w.spr2(offset | sprite2::MAP_Y)) - 4;
+        marks.push((mx, my, DebugMark::Object));
+    }
+    for hidden in &map.hidden_events {
+        marks.push((i16::from(hidden.x), i16::from(hidden.y), DebugMark::Hidden));
+    }
+    let tile = live_tile(gb, x, y).unwrap_or(0);
+    let (fx, fy) = match w.spr1(sprite1::FACING_DIRECTION) {
+        SPRITE_FACING_UP => (x, y - 1),
+        SPRITE_FACING_LEFT => (x - 1, y),
+        SPRITE_FACING_RIGHT => (x + 1, y),
+        _ => (x, y + 1),
+    };
+    let front_tile = live_tile(gb, fx, fy).unwrap_or(0);
+    let hud = DebugHud {
+        map: map.label.clone(),
+        x: w.x_coord,
+        y: w.y_coord,
+        last_map: data.map(w.last_map).map(|m| m.label.clone()),
+        tileset: tileset.name.clone(),
+        outside: is_outside(data, map),
+        tile,
+        door: tileset.door_tiles.contains(&tile),
+        movement_flags: w.movement_flags,
+        scripted: w.status_flags5 & (1 << BIT_SCRIPTED_MOVEMENT_STATE) != 0,
+        walk_counter: w.walk_counter,
+        anim: w.spr1(sprite1::ANIM_FRAME_COUNTER),
+        image: w.spr1(sprite1::IMAGE_INDEX),
+        front: (fx, fy),
+        front_tile,
+        front_passable: passable(front_tile),
+        joy_held: gb.hram.joy_held,
+    };
+    Some(DebugOverlay { origin, marks, hud })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

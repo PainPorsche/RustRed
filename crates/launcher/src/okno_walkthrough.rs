@@ -18,12 +18,12 @@ use rustred_core::story::{STORY_STEPS, StepTarget};
 use rustred_core::walkthrough::WALKTHROUGH;
 
 use crate::gra::Gra;
-use crate::kontrolki::{akapit, karta, naglowek_sekcji, odstep, szerokosc, wysokosc_wiersza};
+use crate::kontrolki::{self, akapit, karta, naglowek_sekcji, odstep, szerokosc, wysokosc_wiersza};
 use crate::motyw::{
-    BIALY, BRZEG_WALKTHROUGH, Czcionka, KARTA_SIATKI, KARTA_WALKTHROUGH, OKNO_WALKTHROUGH, PASEK_POSTEPU,
+    BRZEG_WALKTHROUGH, Czcionka, KARTA_SIATKI, KARTA_WALKTHROUGH, OKNO_WALKTHROUGH, PASEK_POSTEPU,
     POLE_ZAZNACZENIA, Paleta, SIATKA, WCIECIE_ETYKIETY, WIERSZ_WALKTHROUGH, zmieszaj,
 };
-use crate::rysunek::{self, Ikona};
+use crate::rysunek;
 use crate::teksty::{Teksty, TekstyWalkthrough};
 use crate::walkthrough::{Postep, kroki, liczba_krokow};
 
@@ -347,7 +347,7 @@ fn wiersz_kroku(ui: &mut Ui, p: &Paleta, w: &Wiersz<'_>, wymiary: (f32, f32, f32
     let odp_pola = ui
         .interact(kwadrat, ui.make_persistent_id(("pole", w.tekst)), Sense::click())
         .on_hover_cursor(CursorIcon::PointingHand);
-    pole_zaznaczenia(ui, p, kwadrat, w.zrobiony, odp_pola.hovered());
+    kontrolki::pole_zaznaczenia(ui, p, kwadrat, w.zrobiony, odp_pola.hovered());
     let y_tekstu = rect.center().y - galeria.size().y / 2.0;
     ui.painter()
         .galley(pos2(rect.min.x + x_tekstu, y_tekstu), galeria, kolor);
@@ -367,20 +367,6 @@ fn wiersz_kroku(ui: &mut Ui, p: &Paleta, w: &Wiersz<'_>, wymiary: (f32, f32, f32
         klik_linku = odp.clicked();
     }
     (odp_pola.clicked(), klik_linku)
-}
-
-/// Pole wyboru (MP `CheckBox`): włączone — pełny `akcent` z białym ✓; wyłączone — `karta` z obrysem `linia` 1,5
-/// (najechanie: obrys `akcent`).
-fn pole_zaznaczenia(ui: &Ui, p: &Paleta, r: Rect, wlaczone: bool, najechane: bool) {
-    let (promien, grubosc) = POLE_ZAZNACZENIA;
-    let malarz = ui.painter();
-    if wlaczone {
-        rysunek::prostokat(malarz, r, promien, p.akcent);
-        rysunek::ikona(malarz, Ikona::Zaznaczenie, r.center(), 14.0, BIALY, p.akcent);
-    } else {
-        let obrys = if najechane { p.akcent } else { p.linia };
-        rysunek::prostokat_obrys(malarz, r, promien, p.karta, obrys, grubosc);
-    }
 }
 
 /// Strzałka rozdziału: w dół (rozwinięty, `▾`) albo w prawo (zwinięty, `▸`) — rysowana, bo znaków nie ma w SF.

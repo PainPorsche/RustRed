@@ -283,6 +283,22 @@ pub fn read_incbins(text: &str) -> Vec<(Vec<String>, String)> {
     result
 }
 
+/// Numer mapy (`wCurMap`) etykiety `label`: pozycja w `MapHeaderPointers`, bo gra szuka nagłówka po numerze.
+///
+/// Zwykle to stała z `map_header` (`header`). Gdy pod tym numerem w tabeli stoi inna mapa (nagłówek
+/// `UndergroundPathRoute7Copy` używa stałej `UNDERGROUND_PATH_ROUTE_7` — tylko dla wymiarów), numerem jest pierwsza
+/// pozycja etykiety w tabeli (`$4E`); bez tego dwie mapy miałyby ten sam numer (ETAP R34, LOKACJE 220 → 221).
+fn map_number(labels: &[String], label: &str, header: u8) -> u8 {
+    if labels.get(usize::from(header)).is_some_and(|l| l == label) {
+        return header;
+    }
+    labels
+        .iter()
+        .position(|l| l == label)
+        .and_then(|i| u8::try_from(i).ok())
+        .unwrap_or(header)
+}
+
 /// Wczytuje wszystkie mapy z `MapHeaderPointers` (każda etykieta raz).
 ///
 /// # Errors
@@ -292,7 +308,7 @@ pub fn load_maps(dir: &PokeredDir, consts: &Constants) -> AsmResult<Vec<MapData>
     let incbins = read_incbins(&dir.read_text("maps.asm", FileKind::Asm)?);
     let mut maps = Vec::new();
     let mut seen = std::collections::HashSet::new();
-    for label in labels {
+    for label in labels.iter().cloned() {
         if !seen.insert(label.clone()) || !is_safe_name(&label) {
             continue;
         }
@@ -305,7 +321,7 @@ pub fn load_maps(dir: &PokeredDir, consts: &Constants) -> AsmResult<Vec<MapData>
             u8::try_from(value).map_err(|_| ErrorKind::Invalid(format!("{name} = {value}")).into())
         };
         let in_header = |e: AsmError| e.in_file(&header_file);
-        let id = byte(&const_name).map_err(in_header)?;
+        let id = map_number(&labels, &label, byte(&const_name).map_err(in_header)?);
         let width = byte(&format!("{const_name}_WIDTH")).map_err(in_header)?;
         let height = byte(&format!("{const_name}_HEIGHT")).map_err(in_header)?;
         let tileset = byte(&tileset_const).map_err(in_header)?;
@@ -635,6 +651,21 @@ mod tests {
             ("PalletTown", "PALLET_TOWN", "OVERWORLD")
         );
         assert!(read_map_header("nic").is_err());
+    }
+
+    #[test]
+    fn numer_mapy_z_pozycji_w_tabeli() {
+        let labels: Vec<String> = ["A", "Pod7", "Pod7Kopia", "Lance", "Lance"]
+            .iter()
+            .map(|s| (*s).to_owned())
+            .collect();
+        assert_eq!(map_number(&labels, "Pod7", 1), 1);
+        // Kopia z cudzą stałą w nagłówku dostaje własną pozycję.
+        assert_eq!(map_number(&labels, "Pod7Kopia", 1), 2);
+        // Etykieta kilka razy w tabeli: stała z nagłówka wygrywa, gdy wskazuje tę etykietę.
+        assert_eq!(map_number(&labels, "Lance", 4), 4);
+        // Brak w tabeli — stała z nagłówka.
+        assert_eq!(map_number(&labels, "X", 7), 7);
     }
 
     #[test]
