@@ -214,6 +214,9 @@ pub const WIERSZ_PRZEPLYWU: f32 = 34.0;
 pub const KARTA_LOKACJI: (f32, f32) = (10.0, 440.0);
 /// Karta Ustawień: wcięcie (`odstep=14`).
 pub const ODSTEP_KARTY_USTAWIEN: f32 = 14.0;
+/// Osobne okno gry (#10, ETAP R35): odstęp z boków (jak treść Ustawień, `padx=16`), odstęp w pionie nad ekranem, pod
+/// nim i pod etykietką powrotu (`pady=12`), najmniejsza szerokość (etykietka powrotu przy powiększeniu 1×).
+pub const OKNO_GRY: (f32, f32, f32) = (16.0, 12.0, 240.0);
 /// Ramka ekranu gry (`padx=6, pady=6`) i odstęp pod nią (`pady=(0, 12)`).
 pub const RAMKA_EKRANU: (f32, f32) = (6.0, 12.0);
 /// Nakładka F1 (#13, ETAP R34): kolory RGBA jak `Overworld.DEBUG_*` w PyRed (`overworld.py:680–685`) w kolejności

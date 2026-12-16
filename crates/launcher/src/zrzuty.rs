@@ -4,8 +4,10 @@
 //! - `RUSTRED_ZRZUT=<nazwa>` — nazwa pliku (litery, cyfry, `_`, `-`); obraz trafia do `zrzuty/<nazwa>.png`
 //!   (katalog w `.gitignore`, bo zrzut z grą zawiera grafikę Nintendo);
 //! - `RUSTRED_MOTYW=jasny|ciemny`, `RUSTRED_JEZYK=pl|en`;
-//! - `RUSTRED_OKNO=glowne|ustawienia|o_projekcie|edytor|walkthrough|wczytaj` — które okno sfotografować;
+//! - `RUSTRED_OKNO=glowne|ustawienia|o_projekcie|edytor|walkthrough|wczytaj|gra` — które okno sfotografować;
 //! - `RUSTRED_GRA=1` — uruchom grę przed zrzutem;
+//! - `RUSTRED_OSOBNE=1` — z `RUSTRED_GRA=1`: gra w osobnym oknie systemowym (#10), zrzut okna głównego; samo okno
+//!   gry: `RUSTRED_OKNO=gra`;
 //! - `RUSTRED_PRZEWIN=1` — przewiń obszar główny na dół (konsola i LOKACJE);
 //! - `RUSTRED_MAPA=<etykieta>` — z `RUSTRED_GRA=1`: teleport z LOKACJI na mapę (np. `PalletTown`, ETAP R34);
 //! - `RUSTRED_NAKLADKA=1` — nakładka F1 (#13); `RUSTRED_JAKOSC=BEST` — palety SGB (#25);
@@ -33,6 +35,8 @@ pub enum Cel {
     Walkthrough,
     /// Okno wyboru zapisu z przykładową listą (ETAP R33).
     Wczytaj,
+    /// Osobne okno gry #10 (ETAP R35).
+    Gra,
 }
 
 /// Plan jednego zrzutu.
@@ -49,6 +53,8 @@ pub struct Plan {
     pub pl: bool,
     /// Czy uruchomić grę.
     pub gra: bool,
+    /// Czy przenieść grę do osobnego okna systemowego (#10).
+    pub osobne: bool,
     /// Czy przewinąć obszar główny na dół.
     pub przewin: bool,
     /// Mapa z LOKACJI, na którą gra ma się przenieść (etykieta z białej listy map; tylko litery i cyfry).
@@ -88,6 +94,7 @@ impl Plan {
             "edytor" => Cel::Edytor,
             "walkthrough" => Cel::Walkthrough,
             "wczytaj" => Cel::Wczytaj,
+            "gra" => Cel::Gra,
             _ => Cel::Glowne,
         };
         Some(Self {
@@ -96,6 +103,7 @@ impl Plan {
             ciemny: zmienna("RUSTRED_MOTYW") == "ciemny",
             pl: zmienna("RUSTRED_JEZYK") != "en",
             gra: zmienna("RUSTRED_GRA") == "1",
+            osobne: zmienna("RUSTRED_OSOBNE") == "1",
             przewin: zmienna("RUSTRED_PRZEWIN") == "1",
             mapa: Some(zmienna("RUSTRED_MAPA"))
                 .filter(|m| !m.is_empty() && m.len() <= 32 && m.chars().all(|c| c.is_ascii_alphanumeric())),

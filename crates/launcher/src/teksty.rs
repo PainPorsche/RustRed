@@ -154,6 +154,21 @@ pub struct Teksty {
     pub jakosc: &'static str,
     /// Nakładka debugowania F1 (#13, ETAP R34).
     pub nakladka: TekstyNakladki,
+    /// Osobne okno gry #10 (ETAP R35).
+    pub okno_gry: TekstyOknaGry,
+}
+
+/// Napisy osobnego okna gry (#10, ETAP R35).
+#[derive(Debug)]
+pub struct TekstyOknaGry {
+    /// Etykietka pod ekranem gry (PyRed `osobne_okno`, `app.py:84`).
+    pub otworz: &'static str,
+    /// Etykietka powrotu w oknie gry i w miejscu ekranu w oknie głównym.
+    pub powrot: &'static str,
+    /// Miejsce ekranu w oknie głównym, gdy gra jest w osobnym oknie.
+    pub gra_w_oknie: &'static str,
+    /// Tytuł okna systemowego.
+    pub tytul: &'static str,
 }
 
 /// Napisy nakładki debugowania F1 (#13, ETAP R34; jak PyRed `app.py` i `hud_lines` w `game.py`).
@@ -471,6 +486,12 @@ const PL: Teksty = Teksty {
         kafelek: "kafelek",
         wolny: ["wolny", "zablokowany"],
     },
+    okno_gry: TekstyOknaGry {
+        otworz: "Osobne okno",
+        powrot: "Wróć do launchera",
+        gra_w_oknie: "Gra działa w osobnym oknie",
+        tytul: "RustRed — gra",
+    },
     wl: "Wł.",
     wyl: "Wył.",
     skrot_ustawien: "Skrót: ⌘,  ·  Esc zamyka",
@@ -771,6 +792,12 @@ const EN: Teksty = Teksty {
         przed_graczem: "in front of player",
         kafelek: "tile",
         wolny: ["free", "blocked"],
+    },
+    okno_gry: TekstyOknaGry {
+        otworz: "Separate window",
+        powrot: "Back to launcher",
+        gra_w_oknie: "Game in separate window",
+        tytul: "RustRed — game",
     },
     wl: "On",
     wyl: "Off",

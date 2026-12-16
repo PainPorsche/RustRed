@@ -19,6 +19,7 @@ mod motyw;
 mod nakladka;
 mod okno;
 mod okno_edytora;
+mod okno_gry;
 mod okno_walkthrough;
 mod okno_wczytywania;
 mod pliki;

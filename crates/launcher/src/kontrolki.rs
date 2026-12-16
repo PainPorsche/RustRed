@@ -11,6 +11,9 @@ use crate::motyw::{
 };
 use crate::rysunek::{self, Cien, Ikona};
 
+/// Miejsce na ikonę przed napisem etykietki.
+const MIEJSCE_IKONY: f32 = 18.0;
+
 /// Wysokość wiersza tekstu danej czcionki.
 #[must_use]
 pub fn wysokosc_wiersza(ui: &Ui, czcionka: Czcionka) -> f32 {
@@ -117,6 +120,12 @@ pub fn etykietka(ui: &mut Ui, p: &Paleta, tekst: &str, czcionka: Czcionka, aktyw
     etykietka_z_ikona(ui, p, None, tekst, czcionka, aktywna)
 }
 
+/// Szerokość etykietki z napisem i ewentualną ikoną.
+#[must_use]
+pub fn szerokosc_etykietki(ui: &Ui, ikona: bool, tekst: &str, czcionka: Czcionka) -> f32 {
+    szerokosc(ui, tekst, czcionka) + ETYKIETKA.0 + if ikona { MIEJSCE_IKONY } else { 0.0 }
+}
+
 /// Etykietka z ikoną przed tekstem (zamiast znaków „⚙”, „⏸”, „▶” z PyRed, których nie ma w SF Pro).
 pub fn etykietka_z_ikona(
     ui: &mut Ui,
@@ -126,10 +135,10 @@ pub fn etykietka_z_ikona(
     czcionka: Czcionka,
     aktywna: bool,
 ) -> Response {
-    let (dopelnienie, wysokosc, promien, _) = ETYKIETKA;
-    let miejsce_ikony = if ikona.is_some() { 18.0 } else { 0.0 };
+    let (_, wysokosc, promien, _) = ETYKIETKA;
+    let miejsce_ikony = if ikona.is_some() { MIEJSCE_IKONY } else { 0.0 };
     let rozmiar = vec2(
-        szerokosc(ui, tekst, czcionka) + dopelnienie + miejsce_ikony,
+        szerokosc_etykietki(ui, ikona.is_some(), tekst, czcionka),
         wysokosc,
     );
     let (rect, odp) = ui.allocate_exact_size(rozmiar, Sense::click());

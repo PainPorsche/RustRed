@@ -1,5 +1,5 @@
 //! Okno launchera w wyglądzie PyRed \[Hardware\] / Strings Finder (`docs/DESIGN_SPEC.md`): panel boczny z falami,
-//! obszar główny z kartą gry, konsolą i LOKACJAMI, osobne okna Ustawień i „O projekcie”.
+//! obszar główny z kartą gry, konsolą i LOKACJAMI, osobne okna gry (#10), Ustawień i „O projekcie”.
 //!
 //! Funkcje przycisków — `docs/DECYZJE-MENU.md` (bez zmian względem ETAPU R4).
 
@@ -9,7 +9,6 @@ use eframe::egui::{
     self, Align2, Color32, CursorIcon, Rect, Sense, TextureHandle, TextureOptions, Ui, UiBuilder,
     ViewportBuilder, ViewportId, pos2, text::LayoutJob, vec2,
 };
-use rustred_core::hw::{PAD_A, PAD_B, PAD_DOWN, PAD_LEFT, PAD_RIGHT, PAD_SELECT, PAD_START, PAD_UP};
 use rustred_core::port::{HostRequest, Porsche};
 use rustred_core::render::{Frame, SCREEN_HEIGHT_PX, SCREEN_WIDTH_PX};
 use rustred_core::tools::Location;
@@ -28,24 +27,6 @@ use crate::motyw::{
 use crate::rysunek::{self, Cien, Ikona};
 use crate::teksty::{Jezyk, Teksty};
 use crate::ustawienia::{Jakosc, Ustawienia};
-
-/// Klawisze komputera → przyciski Game Boya (prośba właściciela w specyfikacji ETAPU R3).
-const KLAWISZE: &[(egui::Key, u8)] = &[
-    (egui::Key::ArrowUp, PAD_UP),
-    (egui::Key::W, PAD_UP),
-    (egui::Key::ArrowDown, PAD_DOWN),
-    (egui::Key::S, PAD_DOWN),
-    (egui::Key::ArrowLeft, PAD_LEFT),
-    (egui::Key::A, PAD_LEFT),
-    (egui::Key::ArrowRight, PAD_RIGHT),
-    (egui::Key::D, PAD_RIGHT),
-    (egui::Key::Z, PAD_A),
-    (egui::Key::J, PAD_A),
-    (egui::Key::X, PAD_B),
-    (egui::Key::K, PAD_B),
-    (egui::Key::Enter, PAD_START),
-    (egui::Key::Backspace, PAD_SELECT),
-];
 
 /// Odcienie DMG 0–3 jako szarości (jak w `rustred-headless`) — ekran Game Boya, nie motyw.
 const SZAROSCI: [u8; 4] = [255, 170, 85, 0];
@@ -88,6 +69,8 @@ pub struct Okno {
     walkthrough: crate::okno_walkthrough::Walkthrough,
     /// Okno wyboru zapisu #3 (ETAP R33, D98).
     wybor_zapisu: crate::okno_wczytywania::WyborZapisu,
+    /// Osobne okno gry #10 (ETAP R35).
+    osobne: crate::okno_gry::OknoGry,
     /// Tekst wyszukiwarki LOKACJI.
     szukaj: String,
     /// Obraz nagłówka panelu dla motywu jasnego i ciemnego.
@@ -165,6 +148,7 @@ impl Okno {
             edytor: crate::okno_edytora::Edytor::default(),
             walkthrough,
             wybor_zapisu: crate::okno_wczytywania::WyborZapisu::default(),
+            osobne: crate::okno_gry::OknoGry::default(),
             szukaj: String::new(),
             naglowki: [None, None],
             stan: None,
@@ -240,6 +224,9 @@ impl Okno {
                 if plan.gra {
                     okno.odpal(&cc.egui_ctx);
                 }
+                if plan.osobne || plan.cel == crate::zrzuty::Cel::Gra {
+                    okno.osobne.otworz(okno.gra.is_some(), false);
+                }
                 okno.zrzut = Some(plan);
             }
         }
@@ -276,35 +263,26 @@ impl Okno {
         Paleta::dla(self.ciemny)
     }
 
-    /// Przekazuje stan klawiatury do wątku gry.
+    /// Przekazuje do wątku gry klawiaturę okna, w którym jest ekran gry (głównego albo osobnego #10); `ctx` w trakcie
+    /// klatki tego okna.
     fn klawiatura(&self, ctx: &egui::Context) {
         let Some(gra) = &self.gra else { return };
-        // Gdy pole tekstowe (wyszukiwarka) ma fokus, klawisze nie trafiają do gry.
-        let pisanie = ctx.egui_wants_keyboard_input();
-        let (trzymane, wcisniete, spacja) = ctx.input(|i| {
-            if !i.focused || pisanie {
-                return (0, 0, false);
-            }
-            let mut trzymane = 0_u8;
-            let mut wcisniete = 0_u8;
-            for &(klawisz, bit) in KLAWISZE {
-                if i.key_down(klawisz) {
-                    trzymane |= bit;
-                }
-                if i.key_pressed(klawisz) {
-                    wcisniete |= bit;
-                }
-            }
-            // egui nie rozróżnia lewego i prawego Shift — każdy Shift to SELECT.
-            if i.modifiers.shift {
-                trzymane |= PAD_SELECT;
-            }
-            (trzymane, wcisniete, i.key_down(egui::Key::Space))
-        });
+        let k = crate::okno_gry::klawisze(ctx);
         let w = &gra.wspolne;
-        w.trzymane.store(trzymane, Ordering::Relaxed);
-        w.stukniete.fetch_or(wcisniete, Ordering::Relaxed);
-        w.spacja.store(spacja, Ordering::Relaxed);
+        w.trzymane.store(k.trzymane, Ordering::Relaxed);
+        w.stukniete.fetch_or(k.wcisniete, Ordering::Relaxed);
+        w.spacja.store(k.spacja, Ordering::Relaxed);
+    }
+
+    /// Skróty działające w oknie głównym i w osobnym oknie gry: `⌘,` (Ustawienia) i F1 (#13, jak PyRed
+    /// `game.py:54`).
+    fn skroty(&mut self, ctx: &egui::Context) {
+        if ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::Comma)) {
+            self.ustawienia = true;
+        }
+        if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::F1)) {
+            self.nakladka = !self.nakladka;
+        }
     }
 
     /// Przenosi ostatnią klatkę, nakładkę F1 i stan mapy z wątku gry; tekstura w szarościach DMG albo w palecie
@@ -410,8 +388,9 @@ impl Okno {
             return;
         }
         let ctx = ctx.clone();
+        let osobne = self.osobne.znacznik();
         self.gra = Some(Gra::uruchom(self.predkosc, self.porsche, move || {
-            ctx.request_repaint();
+            ctx.request_repaint_of(crate::okno_gry::cel_odswiezania(&osobne));
         }));
     }
 
@@ -475,6 +454,7 @@ impl Okno {
             }
         }
         self.tekstura = None;
+        self.osobne.zamknij();
     }
 
     /// Przełącza motyw bez restartu.
@@ -971,21 +951,15 @@ impl Okno {
             pos2(wiersz.center().x - ekran.x / 2.0 - ramka, wiersz.min.y),
             ekran + vec2(2.0 * ramka, 2.0 * ramka),
         );
+        let obraz = obudowa.shrink(ramka);
+        let mut powrot = false;
         let malarz = ui.painter();
         malarz.rect_filled(obudowa, 0.0, zmieszaj(p.karta, p.tekst, 0.85));
-        let obraz = obudowa.shrink(ramka);
-        if let (Some(_), Some(tekstura)) = (&self.gra, &self.tekstura) {
-            malarz.image(
-                tekstura.id(),
-                obraz,
-                Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
-                Color32::WHITE,
-            );
-            if self.nakladka
-                && let Some(dane) = &self.dane_nakladki
-            {
-                crate::nakladka::rysuj(&malarz.with_clip_rect(obraz), obraz, skala, dane);
-            }
+        if self.osobne.otwarte() {
+            malarz.rect_filled(obraz, 0.0, BIALY);
+            powrot = crate::okno_gry::zamiast_ekranu(ui, obraz, &t.okno_gry);
+        } else if self.gra.is_some() && self.tekstura.is_some() {
+            self.ekran_gry(malarz, obraz, skala);
         } else {
             // Płótno gry ma białe tło (`bg="#ffffff"`, PyRed `app.py:855`) w obu motywach.
             malarz.rect_filled(obraz, 0.0, BIALY);
@@ -1030,6 +1004,9 @@ impl Okno {
         let mut otworz_edytor = false;
         let mut interakcja = false;
         let mut pobierz = false;
+        let mut osobne_okno = false;
+        let mozna_przeniesc =
+            !self.osobne.otwarte() && crate::okno_gry::dostepne(self.gra.is_some(), self.brak_danych());
         let pokaz_pobierz = self.brak_danych()
             && self
                 .pobieranie
@@ -1072,6 +1049,17 @@ impl Okno {
             }
             // #19 Podgląd save'ów (ETAP R31): także bez gry — źródło „Plik .sav…”.
             otworz_edytor = kontrolki::etykietka(ui, p, t.edytor.podglad, Czcionka::Tekst, false).clicked();
+            // #10 Osobne okno (ETAP R35; PyRed `app.py:873` — przed Ustawieniami).
+            osobne_okno = mozna_przeniesc
+                && kontrolki::etykietka_z_ikona(
+                    ui,
+                    p,
+                    Some(Ikona::OsobneOkno),
+                    t.okno_gry.otworz,
+                    Czcionka::Tekst,
+                    false,
+                )
+                .clicked();
             otworz_ustawienia = kontrolki::etykietka_z_ikona(
                 ui,
                 p,
@@ -1082,6 +1070,12 @@ impl Okno {
             )
             .clicked();
         });
+        if osobne_okno {
+            self.osobne.otworz(self.gra.is_some(), self.brak_danych());
+        }
+        if powrot {
+            self.zamknij_okno_gry(ui.ctx());
+        }
         if otworz_ustawienia {
             self.ustawienia = true;
         }
@@ -1125,6 +1119,25 @@ impl Okno {
                 Czcionka::KodMaly,
                 p.tekst_drugi,
             );
+        }
+    }
+
+    /// Ekran gry w prostokącie `obraz` (okno główne albo osobne okno #10): ostatnia klatka i nakładka F1.
+    fn ekran_gry(&self, malarz: &egui::Painter, obraz: Rect, skala: f32) {
+        let Some(tekstura) = &self.tekstura else {
+            malarz.rect_filled(obraz, 0.0, BIALY);
+            return;
+        };
+        malarz.image(
+            tekstura.id(),
+            obraz,
+            Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
+            Color32::WHITE,
+        );
+        if self.nakladka
+            && let Some(dane) = &self.dane_nakladki
+        {
+            crate::nakladka::rysuj(&malarz.with_clip_rect(obraz), obraz, skala, dane);
         }
     }
 
@@ -1306,6 +1319,50 @@ impl Okno {
     // -----------------------------------------------------------------------------------------------------------
     // Okna Ustawień i „O projekcie” (osobne okna systemowe jak w PyRed)
     // -----------------------------------------------------------------------------------------------------------
+
+    /// Osobne okno gry #10 (ETAP R35): ekran tej samej gry, jej klawiatura i etykietka powrotu; zamknięcie okna też
+    /// jest powrotem.
+    fn okno_gry(&mut self, ctx: &egui::Context) {
+        if !self.osobne.otwarte() {
+            return;
+        }
+        let t = self.t();
+        let skala = f32::from(self.powiekszenie);
+        let budowa = crate::okno_gry::budowa(&t.okno_gry, skala);
+        let powrot = ctx.show_viewport_immediate(crate::okno_gry::identyfikator(), budowa, |ui, klasa| {
+            self.osobne.narysowane(klasa);
+            self.klawiatura(ui.ctx());
+            self.skroty(ui.ctx());
+            let p = *self.paleta();
+            if klasa == egui::ViewportClass::EmbeddedWindow {
+                ui.set_min_size(crate::okno_gry::rozmiar(skala));
+            }
+            let okno = ui.max_rect();
+            ui.painter().rect_filled(okno, 0.0, p.tlo);
+            let obudowa = crate::okno_gry::obudowa(okno, skala);
+            ui.painter()
+                .rect_filled(obudowa, 0.0, zmieszaj(p.karta, p.tekst, 0.85));
+            self.ekran_gry(ui.painter(), obudowa.shrink(RAMKA_EKRANU.0), skala);
+            let srodek = pos2(okno.center().x, f32::midpoint(obudowa.max.y, okno.max.y));
+            crate::okno_gry::etykietka_powrotu(ui, &p, &t.okno_gry, srodek)
+                || ui.input(|i| i.viewport().close_requested())
+        });
+        if powrot {
+            self.zamknij_okno_gry(ctx);
+        }
+        #[cfg(feature = "zrzuty")]
+        if let Some(plan) = &mut self.zrzut {
+            plan.krok(ctx, crate::zrzuty::Cel::Gra, self.klatki_okna);
+        }
+    }
+
+    /// Powrót ekranu gry do okna głównego, które wychodzi na wierzch (także zminimalizowane).
+    fn zamknij_okno_gry(&mut self, ctx: &egui::Context) {
+        self.osobne.zamknij();
+        ctx.send_viewport_cmd_to(ViewportId::ROOT, egui::ViewportCommand::Minimized(false));
+        ctx.send_viewport_cmd_to(ViewportId::ROOT, egui::ViewportCommand::Focus);
+        ctx.request_repaint_of(ViewportId::ROOT);
+    }
 
     /// Okno Ustawień (`settings_window.py`): tytuł, karta z wyborami, stopka ze skrótem.
     fn okno_ustawien(&mut self, ctx: &egui::Context) {
@@ -1540,16 +1597,12 @@ impl eframe::App for Okno {
         let ctx = ui.ctx().clone();
         self.klatki_okna = self.klatki_okna.saturating_add(1);
         self.dopasuj_rozmiar(&ctx);
-        self.klawiatura(&ctx);
+        if !self.osobne.otwarte() {
+            self.klawiatura(&ctx);
+        }
         self.odbierz_klatke(&ctx);
         self.sprawdz_pobieranie(&ctx);
-        if ctx.input_mut(|i| i.consume_key(egui::Modifiers::COMMAND, egui::Key::Comma)) {
-            self.ustawienia = true;
-        }
-        // #13: F1 przełącza nakładkę debugowania (jak PyRed `game.py:54`).
-        if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::F1)) {
-            self.nakladka = !self.nakladka;
-        }
+        self.skroty(&ctx);
         egui::Panel::left("panel_boczny")
             .resizable(false)
             .exact_size(SZEROKOSC_PANELU)
@@ -1557,6 +1610,7 @@ impl eframe::App for Okno {
             .frame(egui::Frame::NONE)
             .show(ui, |ui| self.panel_boczny(ui));
         egui::CentralPanel::no_frame().show(ui, |ui| self.obszar_glowny(ui));
+        self.okno_gry(&ctx);
         self.okno_ustawien(&ctx);
         self.okno_o_projekcie(&ctx);
         self.okno_edytora(&ctx);
