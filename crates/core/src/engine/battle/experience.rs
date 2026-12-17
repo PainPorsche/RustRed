@@ -190,7 +190,7 @@ pub async fn gain_experience(gb: &mut Gb) -> GameResult {
     if gb.wram.link_state == LINK_STATE_BATTLING {
         return Ok(());
     }
-    divide_exp_data_by_num_mons_gaining_exp(gb);
+    divide_exp_data_by_num_mons_gaining_exp(gb).await;
     let count = gb.r8(W_PARTY_COUNT);
     for which in 0..count {
         gb.w8(W_WHICH_POKEMON, which);
@@ -247,6 +247,7 @@ pub async fn gain_experience(gb: &mut Gb) -> GameResult {
             vec!["_GainedText", "_ExpPointsText"]
         };
         print_far(gb, &tail).await?;
+        gb.w8(W_MON_DATA_LOCATION, 0); // PLAYER_PARTY_DATA
         crate::engine::pokemon::evos_moves::load_mon_data(gb, which);
         let exp_now = r24(gb, mon + MON_EXP);
         let level = calc_level_from_experience(gb, growth, exp_now).await;
@@ -375,13 +376,24 @@ async fn calculate_modified_stats(gb: &mut Gb) {
 }
 
 /// `DivideExpDataByNumMonsGainingExp`: przy kilku Pokémonach bazowe statystyki i EXP dzielone przez ich liczbę.
-fn divide_exp_data_by_num_mons_gaining_exp(gb: &mut Gb) {
+async fn divide_exp_data_by_num_mons_gaining_exp(gb: &mut Gb) {
     let count = u8::try_from(gb.r8(W_PARTY_GAIN_EXP_FLAGS).count_ones()).unwrap_or(1);
     if count < 2 {
         return;
     }
     gb.w8(W_TEMP_BYTE_VALUE, count);
     for i in 0..=W_ENEMY_MON_BASE_EXP - W_ENEMY_MON_BASE_STATS {
+        // ETAP R39: VBlank w `Divide` bajtu pod HL (trace `exp_all`; w testach z wyroczni `# pc`, w grze bez). HL =
+        // $D007 ma też dzielenie EXP przez 7 w pętli (`dziki_druzyna`) — tam `wWhichPokemon` jest już wyzerowane.
+        let at = W_ENEMY_MON_BASE_STATS + i;
+        let which = u32::from(gb.r8(W_WHICH_POKEMON));
+        if crate::home::update_sprites::oracle(gb)
+            .is_some_and(|(label, hl, _)| label.starts_with("_Divide") && hl == at)
+            && crate::home::update_sprites::expected_column(gb, "wWhichPokemon")
+                .is_none_or(|want| want == which)
+        {
+            crate::home::update_sprites::work_vblank(gb, false).await;
+        }
         let value = gb.r8(W_ENEMY_MON_BASE_STATS + i) / count;
         gb.w8(W_ENEMY_MON_BASE_STATS + i, value);
     }

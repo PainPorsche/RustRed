@@ -413,7 +413,19 @@ pub fn load_sfx_data(dir: &PokeredDir, consts: &Constants) -> AsmResult<SfxData>
         consts,
         |id| id.checked_sub(cry_sfx_start).map(|d| d / 3),
     )?;
+    let label = |name: &str| {
+        labels
+            .get(name)
+            .copied()
+            .ok_or_else(|| invalid("audio.asm", format!("brak etykiety {name}")))
+    };
+    let pokeflute = [
+        label("SFX_Pokeflute_Ch5")?,
+        label("SFX_Pokeflute_Ch6")?,
+        label("SFX_Pokeflute_Ch7")?,
+    ];
     Ok(SfxData {
+        pokeflute,
         cry_sfx_end: get("CRY_SFX_END")?,
         battle_sfx_start: get("BATTLE_SFX_START")?,
         battle_sfx_end: get("BATTLE_SFX_END")?,

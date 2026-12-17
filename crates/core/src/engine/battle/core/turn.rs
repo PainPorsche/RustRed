@@ -413,15 +413,31 @@ fn check_num_attacks_left(gb: &mut Gb) {
 /// `.select`, `.notB`, `.moveselected`, `.noPP`, `.disabled`), `WhichTechniqueString`, `SelectMenuItem_CursorUp`,
 /// `SelectMenuItem_CursorDown`, `AnyMoveToSelect`; `engine/battle/misc.asm` → `FormatMovesString`.
 ///
-/// # Uproszczenia
-/// Menu przypominania ruchów (`wMoveMenuType` = 2, `.relearnmenu`) — poza walką, nieużywane w porcie.
+/// Przy `wMoveMenuType` = 2 (`.relearnmenu`, PP UP i ETHER z torby — ETAP R39) — ruchy Pokémona `wWhichPokemon`
+/// z drużyny w ramce (4, 7), A albo B; `false` = B, wybór w `wCurrentMenuItem` i `wPlayerMoveListIndex`.
 ///
 /// # Errors
 /// Soft reset w menu i tekstach.
+#[allow(clippy::too_many_lines)] // `MoveSelectionMenu` i `SelectMenuItem` z asm: trzy rodzaje menu (ETAP R39)
 pub(crate) async fn move_selection_menu(gb: &mut Gb) -> GameResult<bool> {
     let mimic = gb.r8(W_MOVE_MENU_TYPE) == 1;
+    let relearn = gb.r8(W_MOVE_MENU_TYPE) == 2;
     'menu: loop {
-        if mimic {
+        if relearn {
+            let which = u16::from(gb.wram.which_pokemon);
+            gb.copy_mem(crate::ram::W_PARTY_MON1_MOVES + which * 44, W_MOVES, 4);
+            format_moves_string(gb).await;
+            text_box_border(gb, coord(4, 7), 4, 14);
+            gb.hram.ui_layout_flags |= 1 << crate::hw::BIT_SINGLE_SPACED_LINES;
+            place_string(gb, Src::Ram(W_MOVES_STRING), coord(6, 8)).await?;
+            gb.hram.ui_layout_flags &= !(1 << crate::hw::BIT_SINGLE_SPACED_LINES);
+            gb.wram.top_menu_item_y = 7;
+            gb.wram.top_menu_item_x = 5;
+            gb.wram.current_menu_item = 1;
+            gb.wram.max_menu_item = gb.r8(W_NUM_MOVES_MINUS_ONE).wrapping_add(2);
+            gb.wram.menu_watched_keys = PAD_UP | PAD_DOWN | PAD_A | PAD_B;
+            gb.wram.last_menu_item = gb.r8(W_PLAYER_MOVE_LIST_INDEX).wrapping_add(1);
+        } else if mimic {
             gb.copy_mem(W_ENEMY_MON_MOVES, W_MOVES, 4);
             format_moves_string(gb).await;
             text_box_border(gb, coord(0, 7), 4, 14);
@@ -460,7 +476,8 @@ pub(crate) async fn move_selection_menu(gb: &mut Gb) -> GameResult<bool> {
         // SelectMenuItem
         let mut first = true;
         let keys = loop {
-            if mimic {
+            if relearn {
+            } else if mimic {
                 place_string(gb, encoded(gb, "WHICH TECHNIQUE?"), coord(1, 14)).await?;
             } else {
                 print_menu_item(gb, first).await?;
@@ -502,6 +519,9 @@ pub(crate) async fn move_selection_menu(gb: &mut Gb) -> GameResult<bool> {
         gb.w8(W_PLAYER_MOVE_LIST_INDEX, item);
         if keys & PAD_B != 0 {
             return Ok(false);
+        }
+        if relearn {
+            return Ok(true);
         }
         let pp = gb.r8(W_BATTLE_MON_PP + u16::from(item)) & PP_MASK;
         if pp == 0 {
@@ -2216,9 +2236,6 @@ async fn print_move_failure_text(gb: &mut Gb) -> GameResult {
 /// `engine/battle/core.asm` → `HandleEnemyMonFainted` (`AnyEnemyPokemonAliveCheck`, `TrainerBattleVictory`,
 /// `.skipReplacingBattleMon`, `ReplaceFaintedEnemyMon`), [`faint_enemy_pokemon`].
 ///
-/// # Uproszczenia
-/// EXP. ALL — R39 (przedmioty).
-///
 /// # Errors
 /// Soft reset w tekstach.
 async fn handle_enemy_mon_fainted(gb: &mut Gb) -> GameResult<bool> {
@@ -2335,10 +2352,7 @@ async fn play_battle_victory_music(gb: &mut Gb) {
 ///
 /// # Źródło asm
 /// `engine/battle/core.asm` → `FaintEnemyPokemon` (`.wild`, `.wild_win`, `.sfxplayed`, `.playermonnotfaint`,
-/// `.giveExpToMonsThatFought`).
-///
-/// # Uproszczenia
-/// Jak w [`handle_enemy_mon_fainted`].
+/// `.giveExpToMonsThatFought`, `.halveExpDataLoop`, `.gainExpFlagsLoop` — EXP. ALL, ETAP R39).
 ///
 /// # Errors
 /// Soft reset w tekstach.
@@ -2391,9 +2405,28 @@ async fn faint_enemy_pokemon(gb: &mut Gb) -> GameResult {
     print_empty_string(gb).await?;
     save_screen_tiles_to_buffer1(gb);
     gb.w8(W_BATTLE_RESULT, 0);
+    // ETAP R39: EXP. ALL — połowa EXP i punktów statystyk dla walczących, druga połowa dla całej drużyny.
+    let exp_all = crate::home::map_objects::is_item_in_bag(gb, EXP_ALL);
+    if exp_all {
+        for i in 0..7 {
+            let at = crate::ram::W_ENEMY_MON_BASE_STATS + i;
+            gb.w8(at, gb.r8(at) >> 1);
+        }
+    }
     gb.w8(crate::ram::W_BOOST_EXP_BY_EXP_ALL, 0);
+    crate::engine::battle::experience::gain_experience(gb).await?;
+    if !exp_all {
+        return Ok(());
+    }
+    gb.w8(crate::ram::W_BOOST_EXP_BY_EXP_ALL, 1);
+    let count = gb.r8(crate::ram::W_PARTY_COUNT);
+    let flags = (0..count).fold(0_u8, |b, _| b << 1 | 1);
+    gb.w8(crate::ram::W_PARTY_GAIN_EXP_FLAGS, flags);
     crate::engine::battle::experience::gain_experience(gb).await
 }
+
+/// `EXP_ALL`.
+const EXP_ALL: u8 = 0x4B;
 
 /// Omdlenie Pokémona gracza: [`remove_fainted_player_mon`], porażka, gdy nikt w drużynie nie ma HP, przy
 /// jednoczesnym omdleniu przeciwnika w dzikiej walce — koniec walki, inaczej „Use next #MON?” i wybór następnego

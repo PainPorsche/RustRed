@@ -259,7 +259,7 @@ pub const PARTY_TO_BOX: u8 = 1;
 /// HP i status przechodzą bez zmian (także do pudełka i z powrotem); w pudełku poziom jest w `MON_BOX_LEVEL`.
 ///
 /// # Uproszczenia
-/// Żłobek (`DAYCARE_TO_PARTY`, `PARTY_TO_DAYCARE`) — etap R47.
+/// Żłobek (`DAYCARE_TO_PARTY`, `PARTY_TO_DAYCARE`) — etap R48.
 pub async fn move_mon(gb: &mut Gb) -> bool {
     use crate::home::update_sprites::copy_data_split_from;
     use crate::ram::{

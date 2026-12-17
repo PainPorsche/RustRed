@@ -131,15 +131,16 @@ fn copy_move_data(gb: &mut Gb, id: u8) -> u8 {
     data.get(MOVE_PP).copied().unwrap_or(0)
 }
 
-/// Dodaje bonus PP z PP Up do PP ruchów Pokémona `wWhichPokemon` (poza użyciem PP Up — wszystkie ruchy).
+/// Dodaje bonus PP z PP Up do PP ruchów Pokémona `wWhichPokemon`: poza użyciem PP Up — wszystkie ruchy za każde PP
+/// Up, przy użyciu PP Up (`wUsingPPUp` = 1, ETAP R39) — tylko ruch `wCurrentMenuItem`, jeden bonus.
 ///
 /// # Źródło asm
 /// `engine/items/item_effects.asm` → `RestoreBonusPP` (`LoadMovePPs` do `wNormalMaxPPList`, `.loop`,
 /// `.skipMenuItemIDCheck`, `.nextMove`), `AddBonusPP` (⌊PP / 5⌋, najwyżej 7, za każde PP Up).
 ///
 /// # Uproszczenia
-/// Jak w [`heal_party`]: `Divide` bez zapisu w HRAM. Ścieżka użycia PP Up (`wUsingPPUp` = 1) przyjdzie z użyciem PP Up (R34).
-fn restore_bonus_pp(gb: &mut Gb) {
+/// Jak w [`heal_party`]: `Divide` bez zapisu w HRAM.
+pub(crate) fn restore_bonus_pp(gb: &mut Gb) {
     let which = u16::from(gb.r8(W_WHICH_POKEMON));
     let moves = W_PARTY_MON1_HP
         .wrapping_add(MOVES_FROM_HP)
@@ -151,12 +152,19 @@ fn restore_bonus_pp(gb: &mut Gb) {
         gb.w8(W_NORMAL_MAX_PP_LIST.wrapping_add(i), value);
     }
     let pp = moves.wrapping_add(PP_FROM_HP - MOVES_FROM_HP);
+    let using_pp_up = gb.r8(W_USING_PP_UP) == 1;
     for i in 0..4 {
+        if using_pp_up && u16::from(gb.wram.current_menu_item) != i {
+            continue;
+        }
         let at = pp.wrapping_add(i);
         let current = gb.r8(at);
-        let ups = (current & PP_UP_MASK) >> 6;
+        let mut ups = (current & PP_UP_MASK) >> 6;
         if ups == 0 {
             continue;
+        }
+        if using_pp_up {
+            ups = 1;
         }
         let bonus = (gb.r8(W_NORMAL_MAX_PP_LIST.wrapping_add(i)) / 5).min(7);
         let mut value = current;

@@ -287,6 +287,8 @@ pub struct SfxData {
     pub battle_sfx_end: u8,
     /// `NOISE_INSTRUMENTS_END`.
     pub noise_instruments_end: u8,
+    /// Adresy `SFX_Pokeflute_Ch5`, `_Ch6`, `_Ch7` w [`SfxData::code`] (`Music_PokeFluteInBattle`, ETAP R39).
+    pub pokeflute: [u16; 3],
 }
 
 impl SfxData {

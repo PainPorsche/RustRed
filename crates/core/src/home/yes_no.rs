@@ -89,7 +89,7 @@ async fn display_yes_no_choice(gb: &mut Gb, hl: u16, b: u8, c: u8) -> GameResult
 /// # Uproszczenia
 /// Tylko `YES_NO_MENU` (4 × 3, „YES”/„NO”), `HEAL_CANCEL_MENU` (7 × 4 z pustym wierszem, „HEAL”/„CANCEL”; ETAP R37)
 /// i `NO_YES_MENU` (4 × 3, „NO”/„YES”, B nie działa; ETAP R38),
-/// pozostałe rodzaje — ETAP R42; dźwięk pominięty.
+/// pozostałe rodzaje — ETAP R43; dźwięk pominięty.
 ///
 /// # Errors
 /// [`crate::exec::Interrupt::SoftReset`].

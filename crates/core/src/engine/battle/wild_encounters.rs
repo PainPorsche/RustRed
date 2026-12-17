@@ -10,8 +10,7 @@ use crate::ram::{
     W_PARTY_MON1_LEVEL, W_REPEL_REMAINING_STEPS, W_WATER_MONS, W_WATER_RATE,
 };
 
-/// `TEXT_REPEL_WORE_OFF` (`constants/text_constants.asm`).
-const TEXT_REPEL_WORE_OFF: u8 = 0xD2;
+use crate::engine::events::poison::TEXT_REPEL_WORE_OFF;
 /// Kafelek wody we wszystkich tilesetach z wodą (`$14`).
 const WATER_TILE: u8 = 0x14;
 

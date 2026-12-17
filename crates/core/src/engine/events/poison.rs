@@ -150,11 +150,12 @@ async fn change_bg_pal_color0_4_frames(gb: &mut Gb, b: u8) {
     gb.io.bgp &= 0b1111_1100;
 }
 
-/// Tekst `TEXT_MON_FAINTED` / `TEXT_BLACKED_OUT` z `DisplayTextID`; `None` dla innych numerów.
+/// Tekst `TEXT_MON_FAINTED` / `TEXT_BLACKED_OUT` / `TEXT_REPEL_WORE_OFF` z `DisplayTextID`; `None` dla innych
+/// numerów.
 ///
 /// # Źródło asm
 /// `home/text_script.asm` → `DisplayPokemonFaintedText` (`AfterDisplayingTextID`), `DisplayPlayerBlackedOutText`
-/// (`res BIT_ALWAYS_ON_BIKE`, `HoldTextDisplayOpen`).
+/// (`res BIT_ALWAYS_ON_BIKE`, `HoldTextDisplayOpen`), `DisplayRepelWoreOffText` (ETAP R39, `AfterDisplayingTextID`).
 ///
 /// # Errors
 /// Soft reset w tekście.
@@ -175,6 +176,16 @@ pub async fn display_predef_text(gb: &mut Gb, text_id: u8) -> Option<GameResult>
             }
             .await,
         ),
+        TEXT_REPEL_WORE_OFF => Some(
+            async {
+                print_far(gb, &["_RepelWoreOffText"]).await?;
+                crate::home::text_script::after_displaying_text_id(gb).await
+            }
+            .await,
+        ),
         _ => None,
     }
 }
+
+/// `TEXT_REPEL_WORE_OFF` (`hTextID`).
+pub const TEXT_REPEL_WORE_OFF: u8 = 0xD2;

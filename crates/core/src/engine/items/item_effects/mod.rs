@@ -1,9 +1,12 @@
 //! `engine/items/item_effects.asm`: użycie przedmiotu (`UseItem_`, `ItemUseMedicine`; ETAP R20; Poké Balle — ETAP R21;
 //! poza walką, witaminy, Rare Candy, Softboiled i wyrzucanie — ETAP R23; TM/HM i kamienie ewolucyjne — ETAP R36;
-//! Itemfinder — ETAP R37).
+//! Itemfinder — ETAP R37; Escape Rope, Repel, X…, Poké Doll, Poké Flute, PP Up, Ether, Elixir, Coin Case — ETAP R39).
 
 pub mod ball;
+mod escape_rope;
+mod flute;
 mod machine;
+mod pp;
 mod stone;
 mod vitamin;
 
@@ -67,6 +70,36 @@ const POTION: u8 = 0x14;
 const HP_UP: u8 = 0x23;
 /// `RARE_CANDY` (ostatnia pozycja `ItemUseVitamin`).
 const RARE_CANDY: u8 = 0x28;
+/// `POKEDEX`.
+const POKEDEX: u8 = 0x09;
+/// `ESCAPE_ROPE`.
+const ESCAPE_ROPE: u8 = 0x1D;
+/// `REPEL`.
+const REPEL: u8 = 0x1E;
+/// `X_ACCURACY`.
+const X_ACCURACY: u8 = 0x2E;
+/// `CARD_KEY`.
+const CARD_KEY: u8 = 0x30;
+/// `POKE_DOLL`.
+const POKE_DOLL: u8 = 0x33;
+/// `GUARD_SPEC`.
+const GUARD_SPEC: u8 = 0x37;
+/// `SUPER_REPEL`.
+const SUPER_REPEL: u8 = 0x38;
+/// `MAX_REPEL`.
+const MAX_REPEL: u8 = 0x39;
+/// `DIRE_HIT`.
+const DIRE_HIT: u8 = 0x3A;
+/// `COIN_CASE`.
+const COIN_CASE: u8 = 0x45;
+/// `POKE_FLUTE`.
+const POKE_FLUTE: u8 = 0x49;
+/// `PP_UP` (dalej `ETHER`, `MAX_ETHER`, `ELIXER`, `MAX_ELIXER`).
+const PP_UP: u8 = 0x4F;
+/// `MAX_ELIXER`.
+const MAX_ELIXER: u8 = 0x53;
+/// `TOWN_MAP`.
+const TOWN_MAP: u8 = 0x05;
 /// `X_ATTACK` (pierwszy przedmiot `ItemUseXStat`).
 const X_ATTACK: u8 = 0x41;
 /// `X_SPECIAL` (ostatni przedmiot `ItemUseXStat`).
@@ -105,6 +138,12 @@ const MON_MAXHP: u16 = 34;
 const MON_STATS: u16 = 34;
 /// `BIT_PARTY_MENU_HP_BAR` w `hUILayoutFlags`.
 pub const BIT_PARTY_MENU_HP_BAR: u8 = 0;
+/// `USING_X_ACCURACY` w `wPlayerBattleStatus2`.
+const USING_X_ACCURACY: u8 = 0;
+/// `PROTECTED_BY_MIST` w `wPlayerBattleStatus2`.
+const PROTECTED_BY_MIST: u8 = 1;
+/// `GETTING_PUMPED` (Focus Energy) w `wPlayerBattleStatus2`.
+const GETTING_PUMPED: u8 = 2;
 /// `BADLY_POISONED` w `wPlayerBattleStatus3`.
 const BADLY_POISONED: u8 = 0;
 /// `wUpdateSpritesEnabled` ($CFCB).
@@ -115,15 +154,22 @@ const W_UPDATE_SPRITES_ENABLED: u16 = 0xCFCB;
 ///
 /// # Źródło asm
 /// `home/item.asm` → `UseItem`; `engine/items/item_effects.asm` → `UseItem_` (`ItemUsePtrTable`), `UnusableItem`,
-/// `ItemUseVitamin`, `ItemUseXStat` (poza walką), `ItemUseOaksParcel`, `ItemUseNotTime`, `ItemUseNotYoursToUse`,
+/// `ItemUseVitamin`, `ItemUseXStat`, `ItemUseXAccuracy`, `ItemUseGuardSpec`, `ItemUseDireHit`, `ItemUsePokeDoll`,
+/// `ItemUseRepel`, `ItemUseSuperRepel`, `ItemUseMaxRepel`, `ItemUseRepelCommon`, `ItemUseCoinCase`,
+/// `ItemUseCardKey`, `ItemUsePokedex`, `ItemUseOaksParcel`, `ItemUseNotTime`, `ItemUseNotYoursToUse`,
 /// `ItemUseFailed`.
+///
+/// # Zgodność ze sprzętem
+/// CARD KEY z torby zawsze kończy się „This isn't the time…” (błąd oryginału: `ItemUseCardKey` porównuje pierwszy
+/// bajt kodu `GetTileAndCoordsInFrontOfPlayer`, a nie kafelek); bramy otwiera skrypt mapy.
 ///
 /// # Uproszczenia
 /// Obsłużone: mikstury, leki na statusy, Revive, napoje, witaminy i Rare Candy ([`item_use_medicine`]; w walce
-/// witaminy — „This isn't the time…”), X… poza walką, paczka Oaka, przedmioty bez użycia (`UnusableItem`), Poké
-/// Balle ([`ball::item_use_ball`]), TM/HM i kamienie ewolucyjne (ETAP R36), Itemfinder (ETAP R37); pozostałe przedmioty — kolejne
-/// etapy (X… w walce, Poké Flute, Escape Rope, PP… R39; rower i wędki R41): zapis w konsoli i użycie
-/// nieudane (powrót do torby).
+/// witaminy — „This isn't the time…”), X…, GUARD SPEC., DIRE HIT, `POKé DOLL`, Repel, Escape Rope, Poké Flute, PP UP,
+/// Ether i Elixir, COIN CASE, paczka Oaka, Pokédex, przedmioty bez użycia (`UnusableItem`), Poké Balle
+/// ([`ball::item_use_ball`]), TM/HM i kamienie ewolucyjne (ETAP R36), Itemfinder (ETAP R37); pozostałe — kolejne
+/// etapy (TOWN MAP R40; rower, Surf i wędki R42; przynęta i kamień Safari R56): zapis w konsoli i użycie nieudane
+/// (powrót do torby).
 ///
 /// # Errors
 /// Soft reset w menu i tekstach.
@@ -140,6 +186,45 @@ pub async fn use_item_(gb: &mut Gb) -> GameResult {
             gb.w8(W_ACTION_RESULT_OR_TOOK_BATTLE_TURN, 2);
             Ok(())
         }
+        X_ATTACK..=X_SPECIAL => item_use_x_stat(gb).await,
+        X_ACCURACY | GUARD_SPEC | DIRE_HIT if !in_battle => item_use_failed(gb, "_ItemUseNotTimeText").await,
+        X_ACCURACY | GUARD_SPEC | DIRE_HIT => {
+            let bit = match item {
+                X_ACCURACY => USING_X_ACCURACY,
+                GUARD_SPEC => PROTECTED_BY_MIST,
+                _ => GETTING_PUMPED,
+            };
+            let status2 = gb.r8(crate::ram::W_PLAYER_BATTLE_STATUS2) | 1 << bit;
+            gb.w8(crate::ram::W_PLAYER_BATTLE_STATUS2, status2);
+            print_item_use_text_and_remove_item(gb).await
+        }
+        POKE_DOLL if gb.r8(W_IS_IN_BATTLE) != 1 => item_use_failed(gb, "_ItemUseNotTimeText").await,
+        POKE_DOLL => {
+            gb.w8(crate::ram::W_ESCAPED_FROM_BATTLE, 1);
+            print_item_use_text_and_remove_item(gb).await
+        }
+        REPEL | SUPER_REPEL | MAX_REPEL | PP_UP | COIN_CASE if in_battle => {
+            item_use_failed(gb, "_ItemUseNotTimeText").await
+        }
+        REPEL | SUPER_REPEL | MAX_REPEL => {
+            let steps = match item {
+                REPEL => 100,
+                SUPER_REPEL => 200,
+                _ => 250,
+            };
+            gb.w8(crate::ram::W_REPEL_REMAINING_STEPS, steps);
+            print_item_use_text_and_remove_item(gb).await
+        }
+        ESCAPE_ROPE => escape_rope::item_use_escape_rope(gb).await,
+        POKE_FLUTE => flute::item_use_poke_flute(gb).await,
+        PP_UP..=MAX_ELIXER => pp::item_use_pp_restore(gb).await,
+        COIN_CASE => print_far(gb, "_CoinCaseNumCoinsText").await,
+        CARD_KEY => {
+            gb.w8(W_UNUSED_CARD_KEY_GATE_ID, 0);
+            crate::engine::overworld::player_state::get_tile_and_coords_in_front_of_player(gb);
+            item_use_failed(gb, "_ItemUseNotTimeText").await
+        }
+        POKEDEX => Box::pin(crate::engine::menus::pokedex::show_pokedex_menu(gb)).await,
         OAKS_PARCEL => item_use_failed(gb, "_ItemUseNotYoursToUseText").await,
         // `UnusableItem`: odznaki 3–8, skamieliny, klucze, bilety, monety, samorodki, EXP ALL, SILPH SCOPE.
         0x17..=0x1C | 0x1F | 0x29..=0x2D | 0x31 | 0x32 | 0x3B | 0x3F | 0x40 | 0x48 | 0x4A | 0x4B => {
@@ -150,10 +235,12 @@ pub async fn use_item_(gb: &mut Gb) -> GameResult {
         1..=POKE_BALL | SAFARI_BALL => ball::item_use_ball(gb).await,
         HM01.. => machine::item_use_tmhm(gb).await,
         MOON_STONE | FIRE_STONE..=WATER_STONE | LEAF_STONE => stone::item_use_evo_stone(gb).await,
+        TOWN_MAP if in_battle => item_use_failed(gb, "_ItemUseNotTimeText").await,
         _ => {
             let step = match item {
-                BICYCLE | OLD_ROD..=SUPER_ROD => "R41",
-                _ => "R39",
+                TOWN_MAP => "R40",
+                BICYCLE | 0x07 | OLD_ROD..=SUPER_ROD => "R42",
+                _ => "R56",
             };
             gb.port
                 .log(&format!("[{step}] użycie tego przedmiotu — kolejny etap"));
@@ -161,6 +248,55 @@ pub async fn use_item_(gb: &mut Gb) -> GameResult {
             Ok(())
         }
     }
+}
+
+/// `wUnusedCardKeyGateID` ($D71F).
+const W_UNUSED_CARD_KEY_GATE_ID: u16 = 0xD71F;
+
+/// Tekst „<PLAYER> used X!”, dźwięk `SFX_HEAL_AILMENT`, czekanie na A/B i zużycie przedmiotu (przedmioty używane
+/// bez menu drużyny).
+///
+/// # Źródło asm
+/// `engine/items/item_effects.asm` → `PrintItemUseTextAndRemoveItem`, `ItemUseText00`, `RemoveUsedItem`.
+///
+/// # Errors
+/// Soft reset w tekście.
+pub(super) async fn print_item_use_text_and_remove_item(gb: &mut Gb) -> GameResult {
+    let text = far_text(gb, &["_ItemUseText001", "$05", "_ItemUseText002"]);
+    print_text(gb, text).await?;
+    crate::home::audio::play_sound(gb, Sfx::HealAilment);
+    crate::home::text::wait_for_text_scroll_button_press(gb).await?;
+    vitamin::remove_used_item(gb);
+    Ok(())
+}
+
+/// X ATTACK, X DEFEND, X SPEED i X SPECIAL w walce: tekst użycia, potem efekt ruchu podnoszącego statystykę
+/// (`ATTACK_UP1_EFFECT` …) z animacją `XSTATITEM_ANIM`.
+///
+/// # Źródło asm
+/// `engine/items/item_effects.asm` → `ItemUseXStat.inBattle`; `engine/battle/effects.asm` →
+/// `StatModifierUpEffect`.
+///
+/// # Errors
+/// Soft reset w tekstach.
+async fn item_use_x_stat(gb: &mut Gb) -> GameResult {
+    use crate::ram::{W_PLAYER_MOVE_EFFECT, W_PLAYER_MOVE_NUM};
+    let saved_num = gb.r8(W_PLAYER_MOVE_NUM);
+    let saved_effect = gb.r8(W_PLAYER_MOVE_EFFECT);
+    let effect = gb
+        .r8(W_CUR_ITEM)
+        .wrapping_sub(X_ATTACK)
+        .wrapping_add(crate::engine::battle::consts::ATTACK_UP1_EFFECT);
+    gb.w8(W_PLAYER_MOVE_EFFECT, effect);
+    print_item_use_text_and_remove_item(gb).await?;
+    gb.w8(W_PLAYER_MOVE_NUM, crate::engine::battle::consts::XSTATITEM_ANIM);
+    crate::home::copy2::load_screen_tiles_from_buffer1(gb);
+    crate::home::palettes::delay3(gb).await;
+    gb.w8(crate::ram::H_WHOSE_TURN, 0);
+    crate::engine::battle::effects::stat_modifier_up_effect(gb).await?;
+    gb.w8(W_PLAYER_MOVE_EFFECT, saved_effect);
+    gb.w8(W_PLAYER_MOVE_NUM, saved_num);
+    Ok(())
 }
 
 /// Itemfinder: przywraca mapę pod menu i cztery razy gra dwa dźwięki, gdy w pobliżu jest nieodkryty ukryty przedmiot,
@@ -192,6 +328,15 @@ async fn item_use_itemfinder(gb: &mut Gb) -> GameResult {
     print_text(gb, src).await
 }
 
+/// Widok mapy i sprite'y od nowa (pod menu torby).
+///
+/// # Źródło asm
+/// `engine/items/item_effects.asm` → `ItemUseReloadOverworldData`.
+pub(super) async fn item_use_reload_overworld_data(gb: &mut Gb) {
+    crate::home::overworld::load_current_map_view_split(gb).await;
+    crate::home::update_sprites::update_sprites_split(gb).await;
+}
+
 /// `ItemUseFailed`: `wActionResultOrTookBattleTurn` = 0 i tekst `label`.
 pub(super) async fn item_use_failed(gb: &mut Gb, label: &str) -> GameResult {
     gb.w8(W_ACTION_RESULT_OR_TOOK_BATTLE_TURN, 0);
@@ -221,17 +366,20 @@ pub(super) async fn item_use_failed(gb: &mut Gb, label: &str) -> GameResult {
 /// bez białej palety i `ReloadMapData`.
 ///
 /// # Uproszczenia
-/// Pusta drużyna (`.emptyParty`, „You don't have any #MON!”) — bez drużyny nie ma przedmiotów do leczenia (zapis
-/// w konsoli). Paleta Super Game Boya (`RunDefaultPaletteCommand`) pominięta; po użyciu poza walką
-/// `ReloadMapData`.
+/// Paleta Super Game Boya (`RunDefaultPaletteCommand`) pominięta; po użyciu poza walką `ReloadMapData`.
 ///
 /// # Errors
 /// Soft reset w menu i tekstach.
 pub async fn item_use_medicine(gb: &mut Gb) -> GameResult {
     if gb.wram.party_count == 0 {
-        gb.port.log("[R39] lek bez drużyny — kolejny etap");
+        // .emptyParty: tekst lokalny `.emptyPartyText` (text, line, prompt).
         gb.w8(W_ACTION_RESULT_OR_TOOK_BATTLE_TURN, 0);
-        return Ok(());
+        let mut bytes = vec![0x00];
+        bytes.extend(gb.data.text.encode("You don't have").unwrap_or_default());
+        bytes.push(0x4F);
+        bytes.extend(gb.data.text.encode("any #MON!").unwrap_or_default());
+        bytes.extend([0x58, crate::hw::ch::TERMINATOR]);
+        return print_text(gb, crate::home::text::Src::Bytes(std::rc::Rc::from(bytes), 0)).await;
     }
     let softboiled = gb.r8(W_PSEUDO_ITEM_ID) != 0;
     let (which, mon) = loop {

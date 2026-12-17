@@ -62,6 +62,14 @@ pub enum Sfx {
     WithdrawDeposit,
     /// `SFX_DENIED` (TM, którego Pokémon nie może się nauczyć; ETAP R36).
     Denied,
+    /// `SFX_TELEPORT_EXIT_1` (gracz znika w górze ekranu; ETAP R39).
+    TeleportExit1,
+    /// `SFX_TELEPORT_EXIT_2` (obrót w miejscu przed ucieczką; ETAP R39).
+    TeleportExit2,
+    /// `SFX_TELEPORT_ENTER_1` (gracz spada z góry ekranu; ETAP R39).
+    TeleportEnter1,
+    /// `SFX_TELEPORT_ENTER_2` (lądowanie; ETAP R39).
+    TeleportEnter2,
 }
 
 impl Sfx {
@@ -94,6 +102,10 @@ impl Sfx {
             Self::TurnOffPc => "SFX_TURN_OFF_PC",
             Self::EnterPc => "SFX_ENTER_PC",
             Self::WithdrawDeposit => "SFX_WITHDRAW_DEPOSIT",
+            Self::TeleportExit1 => "SFX_TELEPORT_EXIT_1",
+            Self::TeleportExit2 => "SFX_TELEPORT_EXIT_2",
+            Self::TeleportEnter1 => "SFX_TELEPORT_ENTER_1",
+            Self::TeleportEnter2 => "SFX_TELEPORT_ENTER_2",
         }
     }
 
@@ -107,7 +119,9 @@ impl Sfx {
     /// `sklep` — ETAP R27); `SFX_HEAL_AILMENT` 26 (trace `kamien` — ETAP R36), `SFX_DENIED` 28 (suma nut
     /// `SFX_Denied_1_Ch5`, nic na niego nie czeka — ETAP R36) i `SFX_HEALING_MACHINE` 11 (kanał 5 w trace'ie
     /// `ukryty_przedmiot` — ETAP R37); `SFX_ENTER_PC` 22, `SFX_TURN_OFF_PC` 18 i `SFX_WITHDRAW_DEPOSIT` 32 (trace'y
-    /// `pc_bill` i `pc_gracz` — ETAP R38), `SFX_TURN_ON_PC` 69 (suma nut; gracz zwykle przerywa go dźwiękiem A).
+    /// `pc_bill` i `pc_gracz` — ETAP R38), `SFX_TURN_ON_PC` 69 (suma nut; gracz zwykle przerywa go dźwiękiem A);
+    /// `SFX_TELEPORT_EXIT_1` i `SFX_TELEPORT_ENTER_1` 80 (5 nut × 16 na kanale 5; koniec `ENTER_1` zgodny z trace'em
+    /// `lina` — ETAP R39), `SFX_TELEPORT_EXIT_2` 16, `SFX_TELEPORT_ENTER_2` 11 (kanał 8, suma nut).
     #[must_use]
     pub const fn frames(self) -> u8 {
         match self {
@@ -119,8 +133,10 @@ impl Sfx {
             | Self::BallToss
             | Self::CaughtMon
             | Self::DexPageAdded => 0,
+            Self::TeleportExit1 | Self::TeleportEnter1 => 80,
+            Self::TeleportExit2 => 16,
             Self::HealAilment => 26,
-            Self::HealingMachine => 11,
+            Self::HealingMachine | Self::TeleportEnter2 => 11,
             Self::Denied => 28,
             Self::TurnOnPc => 69,
             Self::TurnOffPc => 18,

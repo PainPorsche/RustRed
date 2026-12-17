@@ -784,6 +784,45 @@ fn kasowanie_zapisu_klatka_w_klatke() {
     );
 }
 
+/// REPEL z menu START (ETAP R39): „RED used REPEL!”, kroki w trawie bez walk i „REPEL's effect wore off.”.
+#[test]
+fn repel_i_wygasniecie_klatka_w_klatke() {
+    check(include_str!("golden/repel.wej"), include_str!("golden/repel.csv"));
+}
+
+/// PP UP, ETHER, MAX ETHER i ELIXER z menu START (ETAP R39): „maxed out”, menu ruchów, PP z bonusem PP Up.
+#[test]
+fn pp_up_i_ether_klatka_w_klatke() {
+    check(
+        include_str!("golden/pp_przedmioty.wej"),
+        include_str!("golden/pp_przedmioty.csv"),
+    );
+}
+
+/// Przedmioty w walce (ETAP R39): `POKé FLUTE` budzi CHARMANDERA (melodia), X ATTACK, X ACCURACY, `POKé DOLL` kończy walkę.
+#[test]
+fn przedmioty_w_walce_klatka_w_klatke() {
+    check(
+        include_str!("golden/przedmioty_walka.wej"),
+        include_str!("golden/przedmioty_walka.csv"),
+    );
+}
+
+/// ESCAPE ROPE w Viridian Forest (ETAP R39): menu START się zamyka, obrót i odlot gracza, warp do ostatniego Centrum.
+#[test]
+fn escape_rope_klatka_w_klatke() {
+    check(include_str!("golden/lina.wej"), include_str!("golden/lina.csv"));
+}
+
+/// EXP. ALL w torbie (ETAP R39): połowa EXP dla walczącego, potem „with EXP.ALL” dla całej drużyny.
+#[test]
+fn exp_all_klatka_w_klatke() {
+    check(
+        include_str!("golden/exp_all.wej"),
+        include_str!("golden/exp_all.csv"),
+    );
+}
+
 /// Viridian Forest przy pełnym plecaku (ETAP R37): ukryty przedmiot i kula z mapy zostają, po zwolnieniu miejsca
 /// `POKé BALL` trafia do plecaka, a obiekt znika.
 #[test]
@@ -2306,4 +2345,170 @@ fn edytor_na_zywo() {
     assert!(gb.wram.party_count <= 6);
     assert_eq!(gb.sram, sram_gry, "edytor nie zmienia SRAM gry");
     assert!(port.take_messages().iter().any(|m| m.contains("Odrzucono")));
+}
+
+/// Przedmioty ETAPU R39 w grze bez wyroczni: przyciski z nagrań `repel`, `pp_przedmioty` i `lina` dają ten sam stan co
+/// emulator — torba, PP drużyny, licznik Repel, mapa i pozycja po Escape Rope.
+#[test]
+fn przedmioty_r39_bez_wyroczni() {
+    let Some(data) = game_data() else { return };
+    let data = Rc::new(data);
+    for (name, wej, csv) in [
+        (
+            "repel",
+            include_str!("golden/repel.wej"),
+            include_str!("golden/repel.csv"),
+        ),
+        (
+            "pp_przedmioty",
+            include_str!("golden/pp_przedmioty.wej"),
+            include_str!("golden/pp_przedmioty.csv"),
+        ),
+        (
+            "lina",
+            include_str!("golden/lina.wej"),
+            include_str!("golden/lina.csv"),
+        ),
+    ] {
+        let script = Script::parse(wej).unwrap();
+        let golden = TraceFile::parse(csv).unwrap();
+        let port = Rc::new(HostPort::new());
+        let mut gb = start_without_oracle(&data, &port, csv);
+        // `poke wRepelRemainingSteps 3` w nagraniu `repel`.
+        gb.trace_pokes = Some(
+            script
+                .recorded_pokes()
+                .into_iter()
+                .map(|(frame, target, value)| (frame, Gb::address_of(&target).unwrap(), value))
+                .collect(),
+        );
+        gb.start_trace(&["wCurMap"]);
+        let mut task = Task::new(overworld_loop(&mut gb));
+        assert_eq!(task.step(), Step::Running);
+        for pad in script.recorded_inputs() {
+            port.set_exact(pad);
+            assert_eq!(task.step(), Step::Running);
+        }
+        drop(task);
+        let at = |column: &str| golden.columns.iter().position(|c| c == column).unwrap();
+        for column in [
+            "wNumBagItems",
+            "#wBagItems:41",
+            "#wPartyMons",
+            "wRepelRemainingSteps",
+            "wCurMap",
+            "wXCoord",
+            "wYCoord",
+            "wStatusFlags6",
+            "wIsInBattle",
+        ] {
+            let want = golden.rows.last().unwrap()[at(column)];
+            assert_eq!(gb.read_column(column), Some(want), "{name}: {column}");
+        }
+    }
+}
+
+/// Gra z przyciskiem A co 8 klatek (zamyka teksty) aż do końca zadania `future` (najwyżej `frames` klatek).
+fn do_konca_z_a(port: &Rc<HostPort>, frames: u32, future: impl std::future::Future<Output = ()>) {
+    let mut task = Task::new(async {
+        future.await;
+        Ok(())
+    });
+    for k in 0..frames {
+        port.set_exact(if k % 8 < 2 { PAD_A } else { 0 });
+        if task.step() != Step::Running {
+            return;
+        }
+    }
+    panic!("zadanie trwa ponad {frames} klatek");
+}
+
+/// Przedmioty ETAPU R39 bez nagrania: X ACCURACY, GUARD SPEC. i DIRE HIT tylko w walce (bity `wPlayerBattleStatus2`),
+/// Repel, PP UP i COIN CASE nie w walce, Escape Rope nie poza lochem ani u Agathy, DIG (`wPseudoItemID`) nie zużywa
+/// liny, lek bez drużyny, Poké Flute przy Snorlaxie na Route 12, MAX ELIXER, `POKé DOLL` tylko w dzikiej walce.
+#[test]
+fn przedmioty_r39_bez_nagrania() {
+    use rustred_core::engine::items::item_effects::use_item_;
+    use rustred_core::ram::{
+        W_ACTION_RESULT_OR_TOOK_BATTLE_TURN, W_BAG_ITEMS, W_CUR_ITEM, W_ESCAPED_FROM_BATTLE, W_IS_IN_BATTLE,
+        W_NUM_BAG_ITEMS, W_PARTY_MON1_MOVES, W_PLAYER_BATTLE_STATUS2, W_PSEUDO_ITEM_ID,
+        W_REPEL_REMAINING_STEPS,
+    };
+    let Some(data) = game_data() else { return };
+    let data = Rc::new(data);
+    let nowa = |map: &str, x: u8, y: u8, item: u8, quantity: u8| {
+        let port = Rc::new(HostPort::new());
+        let mut gb = Gb::after_init(port.clone(), data.clone(), DivModel::default());
+        place_player(&mut gb, map, x, y).unwrap();
+        gb.w8(W_NUM_BAG_ITEMS, 1);
+        gb.copy_bytes_to(W_BAG_ITEMS, &[item, quantity, 0xFF]);
+        gb.wram.party_count = 1;
+        gb.w8(W_CUR_ITEM, item);
+        (gb, port)
+    };
+    let uzyj = |gb: &mut Gb, port: &Rc<HostPort>| {
+        do_konca_z_a(port, 3000, async {
+            use_item_(gb).await.unwrap();
+        });
+        (gb.r8(W_ACTION_RESULT_OR_TOOK_BATTLE_TURN), gb.r8(W_NUM_BAG_ITEMS))
+    };
+    // X ACCURACY ($2E), GUARD SPEC. ($37), DIRE HIT ($3A): poza walką bez skutku, w walce bit i zużycie.
+    for (item, bit) in [(0x2E, 0), (0x37, 1), (0x3A, 2)] {
+        let (mut gb, port) = nowa("PalletTown", 5, 6, item, 1);
+        assert_eq!(uzyj(&mut gb, &port), (0, 1), "{item:02X} poza walką");
+        let (mut gb, port) = nowa("PalletTown", 5, 6, item, 1);
+        gb.w8(W_IS_IN_BATTLE, 1);
+        assert_eq!(uzyj(&mut gb, &port), (1, 0), "{item:02X} w walce");
+        assert_eq!(gb.r8(W_PLAYER_BATTLE_STATUS2), 1 << bit);
+    }
+    // REPEL, PP UP, COIN CASE w walce — „This isn't the time…”.
+    for item in [0x1E, 0x4F, 0x45] {
+        let (mut gb, port) = nowa("PalletTown", 5, 6, item, 1);
+        gb.w8(W_IS_IN_BATTLE, 1);
+        assert_eq!(uzyj(&mut gb, &port), (0, 1), "{item:02X} w walce");
+        assert_eq!(gb.r8(W_REPEL_REMAINING_STEPS), 0);
+    }
+    // SUPER REPEL i MAX REPEL poza walką.
+    for (item, steps) in [(0x38, 200), (0x39, 250)] {
+        let (mut gb, port) = nowa("PalletTown", 5, 6, item, 1);
+        assert_eq!(uzyj(&mut gb, &port), (1, 0));
+        assert_eq!(gb.r8(W_REPEL_REMAINING_STEPS), steps);
+    }
+    // POKé DOLL tylko w dzikiej walce.
+    let (mut gb, port) = nowa("PalletTown", 5, 6, 0x33, 1);
+    gb.w8(W_IS_IN_BATTLE, 2);
+    assert_eq!(uzyj(&mut gb, &port), (0, 1));
+    assert_eq!(gb.r8(W_ESCAPED_FROM_BATTLE), 0);
+    // ESCAPE ROPE na mapie zewnętrznej i u Agathy — bez skutku; DIG w lesie — warp bez zużycia liny.
+    let (mut gb, port) = nowa("PalletTown", 5, 6, 0x1D, 1);
+    assert_eq!(uzyj(&mut gb, &port), (0, 1));
+    let (mut gb, port) = nowa("AgathasRoom", 5, 5, 0x1D, 1);
+    assert_eq!(uzyj(&mut gb, &port), (0, 1));
+    let (mut gb, port) = nowa("ViridianForest", 15, 47, 0x1D, 1);
+    gb.w8(W_PSEUDO_ITEM_ID, 0x1D);
+    assert_eq!(uzyj(&mut gb, &port), (1, 1));
+    assert_eq!(
+        gb.wram.status_flags6 & 0b0100_1000,
+        0b0100_1000,
+        "BIT_FLY_WARP i BIT_ESCAPE_WARP"
+    );
+    // Lek bez drużyny: „You don't have any #MON!”, przedmiot zostaje.
+    let (mut gb, port) = nowa("PalletTown", 5, 6, 0x14, 1);
+    gb.wram.party_count = 0;
+    assert_eq!(uzyj(&mut gb, &port), (0, 1));
+    // Poké Flute obok Snorlaxa na Route 12: EVENT_FIGHT_ROUTE12_SNORLAX; daleko od niego nic.
+    let (mut gb, port) = nowa("Route12", 10, 61, 0x49, 1);
+    uzyj(&mut gb, &port);
+    assert!(gb.wram.event(0x48E));
+    let (mut gb, port) = nowa("Route12", 10, 50, 0x49, 1);
+    uzyj(&mut gb, &port);
+    assert!(!gb.wram.event(0x48E));
+    // MAX ELIXER: wszystkie ruchy do maksimum (SCRATCH 35, GROWL 40 + 3 PP Up po 7 = 61).
+    let (mut gb, port) = nowa("PalletTown", 5, 6, 0x53, 1);
+    gb.copy_bytes_to(W_PARTY_MON1_MOVES, &[10, 45, 0, 0]);
+    gb.copy_bytes_to(W_PARTY_MON1_MOVES + 21, &[3, 0xC0 | 2, 0, 0]);
+    gb.copy_bytes_to(rustred_core::ram::W_PARTY_SPECIES, &[0xB0, 0xFF]);
+    assert_eq!(uzyj(&mut gb, &port), (1, 0));
+    assert_eq!(gb.r8(W_PARTY_MON1_MOVES + 21), 35);
+    assert_eq!(gb.r8(W_PARTY_MON1_MOVES + 22), 0xC0 + 61);
 }

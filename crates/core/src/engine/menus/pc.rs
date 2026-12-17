@@ -25,7 +25,7 @@ use crate::mem::Gb;
 /// z każdego PC ekran mapy jest rysowany od nowa (`ReloadMapData`).
 ///
 /// # Uproszczenia
-/// PC ligi (`PKMNLeaguePC`) — etap Hall of Fame (R62): komunikat w konsoli i powrót do menu. Dźwięki tylko jako czas.
+/// PC ligi (`PKMNLeaguePC`) — etap Hall of Fame (R63): komunikat w konsoli i powrót do menu. Dźwięki tylko jako czas.
 ///
 /// # Errors
 /// Soft reset w menu i tekstach.
@@ -67,7 +67,7 @@ pub async fn activate_pc(gb: &mut Gb) -> GameResult {
                 player_pc(gb).await?;
             }
             2 => open_oaks_pc(gb).await?,
-            _ => gb.port.log("[PC] PKMN LEAGUE — kolejny etap (R62)"),
+            _ => gb.port.log("[PC] PKMN LEAGUE — kolejny etap (R63)"),
         }
         // ReloadMainMenu
         gb.wram.do_not_wait_for_button_press_after_displaying_text = 0;

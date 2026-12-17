@@ -48,7 +48,8 @@ pub fn is_key_item(gb: &mut Gb) {
     gb.w8(W_IS_KEY_ITEM, 0);
 }
 
-/// [`is_key_item`] z możliwym VBlank (tylko w testach, z wyroczni `# pc`, gdy `allow`): w kopii flag do `wBuffer`
+/// [`is_key_item`] z możliwym VBlank (tylko w testach, z wyroczni `# pc`, gdy `allow`): przed kopią flag, w kopii
+/// flag do `wBuffer`
 /// (`CopyData` z HL i DE) albo w `FlagActionPredef` (`Predef`, `GetPredefRegisters`, `FlagAction`; C = numer
 /// przedmiotu − 1).
 ///
@@ -65,6 +66,10 @@ pub async fn is_key_item_split(gb: &mut Gb, allow: bool) {
     bytes.extend([0x11, lo, hi, 0x1A]);
     bytes.resize(15, 0);
     gb.w8(W_IS_KEY_ITEM, 1);
+    // ETAP R39: VBlank także przed kopią flag (`IsKeyItem_` + 12, `push af`; trace `przedmioty_walka`).
+    if crate::home::update_sprites::oracle(gb).is_some_and(|(label, ..)| label == "IsKeyItem_") {
+        crate::home::update_sprites::work_vblank(gb, false).await;
+    }
     crate::home::update_sprites::copy_data_split_from(gb, Some(KEY_ITEM_FLAGS_ADDRESS), W_BUFFER, &bytes)
         .await;
     let flag = crate::home::update_sprites::oracle(gb).is_some_and(|(label, _, regs)| {

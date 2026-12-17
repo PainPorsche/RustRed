@@ -387,8 +387,8 @@ pub async fn check_map_connections(gb: &mut Gb) -> Next {
 /// `wCurrentMapScriptFlags`, `wJoyIgnore = 0`.
 ///
 /// # Uproszczenia
-/// Po walce `MapEntryAfterBattle` (warp pod graczem, rozjaśnienie z bieli). `EnterMapAnim` (lot), `CheckForceBikeOrSurf` (wymuszony rower/Surf) — późniejsze
-/// etapy; bity `BIT_FLY_WARP`/`BIT_DUNGEON_WARP` są gaszone jak w asm.
+/// Po walce `MapEntryAfterBattle` (warp pod graczem, rozjaśnienie z bieli). `EnterMapAnim` po warpie lotu albo lochu
+/// (ETAP R39: ucieczka, animacja lotu — R42). `CheckForceBikeOrSurf` (wymuszony rower/Surf) — późniejsze etapy.
 pub async fn enter_map(gb: &mut Gb) {
     gb.wram.joy_ignore = PAD_BUTTONS | PAD_CTRL_PAD;
     load_map_data(gb).await;
@@ -411,6 +411,7 @@ pub async fn enter_map(gb: &mut Gb) {
     }
     if gb.wram.status_flags6 & ((1 << BIT_FLY_WARP) | (1 << BIT_DUNGEON_WARP)) != 0 {
         gb.wram.status_flags6 &= !(1 << BIT_FLY_WARP);
+        crate::engine::overworld::player_animations::enter_map_anim(gb).await;
         update_sprites(gb);
     }
     gb.wram.status_flags3 &= !(1 << BIT_NO_NPC_FACE_PLAYER);

@@ -63,6 +63,15 @@ fn set16(gb: &mut Gb, base: u16, c: u8, value: u16) {
     gb.w8(at.wrapping_add(1), hi);
 }
 
+/// `Audio2_OverwriteChannelPointer`: wskaźnik poleceń kanału `c` (od 0) na przesunięcie `ptr` w kodzie efektów
+/// (`Music_PokeFluteInBattle`, ETAP R39).
+///
+/// # Źródło asm
+/// `audio/poke_flute.asm` → `Audio2_OverwriteChannelPointer`.
+pub fn overwrite_channel_pointer(gb: &mut Gb, c: u8, ptr: u16) {
+    set16(gb, PTR, c, ptr);
+}
+
 /// `Audio2_GetNextMusicByte`: bajt polecenia kanału `c` i przesunięcie wskaźnika.
 fn next_byte(gb: &mut Gb, c: u8) -> u8 {
     let pointer = get16(gb, PTR, c);

@@ -223,6 +223,41 @@ pub fn load_current_map_view(gb: &mut Gb) {
     }
 }
 
+/// [`load_current_map_view`] z możliwym VBlank (tylko w testach, z wyroczni `# pc`): w `DrawTileBlock` albo w kopii
+/// widoku do `wTileMap` (`.rowLoop2`/`.rowInnerLoop2`; DE = kafelek celu, przy PC = `.rowInnerLoop2` + 2 już
+/// zapisany) — dalsze kafelki dostają nowy widok
+/// dopiero po przerwaniu (ETAP R39: `ItemUseReloadOverworldData`).
+///
+/// # Źródło asm
+/// Jak [`load_current_map_view`].
+pub async fn load_current_map_view_split(gb: &mut Gb) {
+    crate::home::update_sprites::work_vblank_at(gb, "DrawTileBlock", false).await;
+    let before = gb.wram.tile_map;
+    load_current_map_view(gb);
+    let split = crate::home::update_sprites::oracle(gb).and_then(|(label, _, regs)| {
+        let copy = label.starts_with("LoadCurrentMapView.rowInnerLoop2")
+            || label.starts_with("LoadCurrentMapView.rowLoop2")
+            || label.starts_with("LoadCurrentMapView.noCarry3");
+        // `.rowInnerLoop2` + 2 (`inc de`): kafelek pod DE już zapisany.
+        let written = u16::from(label == "LoadCurrentMapView.rowInnerLoop2");
+        copy.then(|| {
+            regs.map(|(_, de, pc)| {
+                let de = if pc == 2 { de.wrapping_add(written) } else { de };
+                usize::from(de.wrapping_sub(crate::home::text::coord(0, 0)))
+            })
+        })
+        .flatten()
+    });
+    if let Some(split) = split {
+        let after = gb.wram.tile_map;
+        if let (Some(dst), Some(src)) = (gb.wram.tile_map.get_mut(split..), before.get(split..)) {
+            dst.copy_from_slice(src);
+        }
+        crate::home::update_sprites::work_vblank(gb, false).await;
+        gb.wram.tile_map = after;
+    }
+}
+
 /// Pętla chodzenia po mapie: dwie klatki na iterację, przyciski, obrót w miejscu, kolizje, krok.
 ///
 /// # Źródło asm
@@ -348,6 +383,13 @@ async fn overworld_iteration(gb: &mut Gb, lag: &mut bool) -> GameResult<Next> {
             }
             joypad_overworld(gb).await?;
             gb.wram.status_flags3 &= !(1 << BIT_WARP_FROM_CUR_SCRIPT);
+            if gb.wram.status_flags6 & ((1 << crate::hw::BIT_FLY_WARP) | (1 << crate::hw::BIT_DUNGEON_WARP))
+                != 0
+            {
+                // ETAP R39: Escape Rope (lot i lochy — R41, R42).
+                handle_fly_warp_or_dungeon_warp(gb).await;
+                return Ok(Next::EnterMap);
+            }
             if gb.wram.cur_opponent != 0 {
                 // ETAP R24: trener wybrany przez skrypt mapy (np. rywal w laboratorium) — `.newBattle`.
                 return opponent_battle(gb).await;
@@ -579,6 +621,28 @@ async fn handle_black_out(gb: &mut Gb) {
     crate::engine::overworld::special_warps::prepare_for_special_warp(gb).await;
     crate::engine::menus::main_menu::special_enter_map_prepare(gb).await;
 }
+
+/// Warp lotu albo lochu: zerowanie stanu walki i roweru, animacja wyjścia, warp specjalny i wejście na mapę.
+///
+/// # Źródło asm
+/// `home/overworld.asm` → `HandleFlyWarpOrDungeonWarp` (`LeaveMapAnim`, `PrepareForSpecialWarp`,
+/// `jp SpecialEnterMap`).
+async fn handle_fly_warp_or_dungeon_warp(gb: &mut Gb) {
+    crate::home::update_sprites::update_sprites_split(gb).await;
+    crate::home::palettes::delay3(gb).await;
+    gb.w8(crate::ram::W_BATTLE_RESULT, 0);
+    gb.w8(W_WALK_BIKE_SURF_STATE, 0);
+    gb.w8(crate::ram::W_IS_IN_BATTLE, 0);
+    gb.wram.map_pal_offset = 0;
+    gb.wram.status_flags6 |= 1 << crate::hw::BIT_FLY_OR_DUNGEON_WARP;
+    gb.wram.status_flags6 &= !(1 << crate::engine::battle::consts::BIT_ALWAYS_ON_BIKE);
+    crate::engine::overworld::player_animations::leave_map_anim(gb).await;
+    crate::engine::overworld::special_warps::prepare_for_special_warp(gb).await;
+    crate::engine::menus::main_menu::special_enter_map_prepare(gb).await;
+}
+
+/// `wWalkBikeSurfState` ($D700).
+const W_WALK_BIKE_SURF_STATE: u16 = 0xD700;
 
 /// `wStatusFlags3`, bit `BIT_TALKED_TO_TRAINER`.
 const BIT_TALKED_TO_TRAINER: u8 = 6;
