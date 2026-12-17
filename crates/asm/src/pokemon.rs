@@ -102,13 +102,15 @@ pub fn load_pokemon_data(dir: &PokeredDir, consts: &Constants) -> AsmResult<Poke
     })
 }
 
-/// `BaseStats` (`data/pokemon/base_stats.asm` z plikami `base_stats/*.asm` w kolejności Pokédexu).
+/// `BaseStats` (`data/pokemon/base_stats.asm` z plikami `base_stats/*.asm` w kolejności Pokédexu) i na końcu
+/// `MewBaseStats` z osobnego pliku `data/pokemon/mew.asm` (ETAP R38; `GetMonHeader.mew`).
 fn load_base_stats(dir: &PokeredDir, consts: &Constants) -> AsmResult<Vec<BaseStats>> {
     let table_file = "data/pokemon/base_stats.asm";
     let machines_file = "constants/item_constants.asm";
     let machines = crate::machines::read_machine_names(&asm(dir, machines_file)?, machines_file)?;
     let mut out = Vec::new();
-    for raw in asm(dir, table_file)?.lines() {
+    let tables = format!("{}\n{}", asm(dir, table_file)?, asm(dir, "data/pokemon/mew.asm")?);
+    for raw in tables.lines() {
         let (word, args) = keyword(strip_comment(raw).trim());
         if word != "INCLUDE" {
             continue;

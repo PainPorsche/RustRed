@@ -249,6 +249,8 @@ pub const LAST_MAP: u8 = 0xFF;
 
 /// Znaki z `charmap` używane przez procedury tekstu (wartości sprawdza test z prawdziwym pokered).
 pub mod ch {
+    /// Cyfra „0” (dalej „1”–„9”).
+    pub const DIGIT_0: u8 = 0xF6;
     /// `<NULL>`.
     pub const NULL: u8 = 0x00;
     /// `<PAGE>`.
@@ -335,6 +337,8 @@ pub const BIT_NO_AUTO_TEXT_BOX: u8 = 0;
 pub const BIT_TEXT_PREDEF: u8 = 0;
 /// `wMiscFlags`, bit `BIT_NO_SPRITE_UPDATES`.
 pub const BIT_NO_SPRITE_UPDATES: u8 = 4;
+/// `wMiscFlags`, bit `BIT_USING_GENERIC_PC`.
+pub const BIT_USING_GENERIC_PC: u8 = 3;
 /// `wMiscFlags`, bit `BIT_NO_MENU_BUTTON_SOUND`.
 pub const BIT_NO_MENU_BUTTON_SOUND: u8 = 5;
 /// `hUILayoutFlags`, bit `BIT_DOUBLE_SPACED_MENU`.

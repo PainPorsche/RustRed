@@ -25,22 +25,28 @@ pub const TEXT_PREDEFS: u16 = 0xFFFF;
 /// Poké Ballach). Nagłówek mapy ([`crate::home::overworld_maps::load_map_header`]) wpisuje 0 = pierwsza tabela.
 pub const TEXT_POINTERS2: u16 = 0xFFFE;
 
+/// `TX_SCRIPT_BILLS_PC` (makro `script_bills_pc`).
+pub const TX_SCRIPT_BILLS_PC: u8 = 0xFD;
+/// `TX_SCRIPT_PLAYERS_PC` (makro `script_players_pc`).
+pub const TX_SCRIPT_PLAYERS_PC: u8 = 0xFC;
+/// `TX_SCRIPT_POKECENTER_PC` (makro `script_pokecenter_pc`).
+pub const TX_SCRIPT_POKECENTER_PC: u8 = 0xF9;
+
 /// Pokazuje tekst `hTextID` (tabliczka, tekst predef) albo menu START (`hTextID = 0`).
 ///
 /// # Źródło asm
 /// `home/text_script.asm` → `DisplayTextID` (`DisplayTextIDInit`, `hFrameCounter = 30`, `dict TEXT_START_MENU`,
 /// `.spriteHandling`/`.skipSpriteHandling`, `dict TX_SCRIPT_MART`, `PrintText_NoCreatingTextBox`),
-/// `AfterDisplayingTextID`,
-/// `HoldTextDisplayOpen`.
+/// `AfterDisplayingTextID`, `HoldTextDisplayOpen`.
 ///
 /// # Zgodność ze sprzętem
 /// Po tekście czekanie na A/B (`WaitForTextScrollButtonPress`), potem okno trzyma się, dopóki A jest trzymane,
 /// i zamyka przez [`close_text_display`].
 ///
 /// # Uproszczenia
-/// - Skrypty tekstowe PC, automatów i nagród (`TX_SCRIPT_*`) oraz specjalne ID Safari i Repel — późniejsze etapy
+/// - Skrypty tekstowe automatów i nagród (`TX_SCRIPT_*`) oraz specjalne ID Safari i Repel — późniejsze etapy
 ///   (omdlenie i porażka poza walką — ETAP R12; sklep `TX_SCRIPT_MART` — ETAP R27; siostra i recepcja klubu
-///   kablowego — ETAP R37).
+///   kablowego — ETAP R37; komputery PC — ETAP R38).
 ///
 /// # Errors
 /// Soft reset z `Joypad`.
@@ -97,6 +103,10 @@ pub async fn display_text_id(gb: &mut Gb) -> GameResult {
                 cable_club_npc(gb).await?;
                 return after_displaying_text_id(gb).await;
             }
+            if let Some(result) = text_script_pc(gb, first).await {
+                result?;
+                return hold_text_display_open(gb).await;
+            }
             if first >= 0xF5 {
                 let name = gb
                     .data
@@ -131,6 +141,28 @@ pub async fn display_text_id(gb: &mut Gb) -> GameResult {
         None => {}
     }
     after_displaying_text_id(gb).await
+}
+
+/// Skrypt komputera PC o pierwszym bajcie tekstu `first` (ETAP R38); `None` = inny tekst. Po skrypcie wywołujący
+/// przechodzi do [`hold_text_display_open`] (`BankswitchAndContinue`).
+///
+/// # Źródło asm
+/// `home/map_objects.asm` → `TextScript_ItemStoragePC`, `TextScript_BillsPC` (`SaveScreenTilesToBuffer2`),
+/// `TextScript_PokemonCenterPC`.
+async fn text_script_pc(gb: &mut Gb, first: u8) -> Option<GameResult> {
+    use crate::home::copy2::save_screen_tiles_to_buffer2;
+    match first {
+        TX_SCRIPT_PLAYERS_PC => {
+            save_screen_tiles_to_buffer2(gb);
+            Some(Box::pin(crate::engine::menus::players_pc::player_pc(gb)).await)
+        }
+        TX_SCRIPT_BILLS_PC => {
+            save_screen_tiles_to_buffer2(gb);
+            Some(Box::pin(crate::engine::pokemon::bills_pc::bills_pc_(gb)).await)
+        }
+        TX_SCRIPT_POKECENTER_PC => Some(Box::pin(crate::engine::menus::pc::activate_pc(gb)).await),
+        _ => None,
+    }
 }
 
 /// Siostra w Centrum Pokémon, potem zamknięcie okna jak po tekście.
@@ -224,6 +256,8 @@ pub async fn print_predef_text_id(gb: &mut Gb, id: u8) -> GameResult {
     gb.wram.cur_map_text_ptr = TEXT_PREDEFS;
     gb.wram.text_predef_flag |= 1 << BIT_TEXT_PREDEF;
     display_text_id(gb).await?;
+    // RestoreMapTextPointer; ETAP R38: VBlank bywa na jego początku (wyjście z PC, wyrocznia `# pc`; w grze bez).
+    crate::home::update_sprites::work_vblank_at(gb, "RestoreMapTextPointer", false).await;
     gb.wram.cur_map_text_ptr = gb.hram.saved_map_text_ptr;
     Ok(())
 }

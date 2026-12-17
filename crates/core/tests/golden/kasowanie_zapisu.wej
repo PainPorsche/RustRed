@@ -1,0 +1,8 @@
+# Golden trace: kasowanie zapisu z ekranu tytułowego (ETAP R38) — włączenie konsoli, UP+SELECT+B trzymane na tytule do
+# końca krzyku, „Clear all saved data?”, YES (domyślnie NO), `ClearAllSRAMBanks` i `Init` od nowa (copyright).
+# Nagranie: rustred-golden nagraj --skrypt crates/core/tests/golden/kasowanie_zapisu.wej --out crates/core/tests/golden/kasowanie_zapisu.csv
+start wlaczenie
+- 1400
+UP+SELECT+B 130, - 200
+DOWN 2, - 30
+A 2, - 120

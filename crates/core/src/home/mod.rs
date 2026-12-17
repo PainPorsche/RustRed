@@ -17,6 +17,7 @@ pub mod lcd;
 pub mod list_menu;
 pub mod load_font;
 pub mod map_objects;
+pub mod move_mon;
 pub mod names;
 pub mod npc_movement;
 pub mod oam;

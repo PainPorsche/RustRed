@@ -28,6 +28,8 @@ const W_PARTY_COUNT: u16 = 0xD163;
 const W_PARTY_MON1: u16 = 0xD16B;
 /// `PARTYMON_STRUCT_LENGTH`.
 const PARTYMON: u16 = 44;
+/// `BOXMON_STRUCT_LENGTH`.
+const BOXMON: u16 = 33;
 /// `MON_MAXHP`.
 const MON_MAXHP: u16 = 34;
 /// `MON_TYPE`.
@@ -60,6 +62,32 @@ pub(crate) fn load_mon_data(gb: &mut Gb, which: u8) {
     gb.w8(W_CUR_SPECIES, species);
     get_mon_header(gb);
     gb.copy_mem(W_PARTY_MON1 + u16::from(which) * PARTYMON, W_LOADED_MON, PARTYMON);
+}
+
+/// `LoadMonData` z drużyny (`wMonDataLocation` = 0) albo z bieżącego pudełka PC (2): gatunek Pokémona
+/// `wWhichPokemon` do `wCurPartySpecies` i `wCurSpecies`, nagłówek i 44 bajty do `wLoadedMon` (z pudełka — także
+/// początek następnego Pokémona, jak w asm; ETAP R38).
+///
+/// # Źródło asm
+/// `engine/pokemon/load_mon_data.asm` → `LoadMonData_` (`GetMonSpecies`, `.getMonEntry`, `.copyMonData`).
+///
+/// # Uproszczenia
+/// Drużyna przeciwnika (1) i żłobek (3) — wywołujący mają własne ścieżki albo są w dalszych etapach.
+pub(crate) async fn load_mon_data_split(gb: &mut Gb) {
+    let from_box = gb.wram.mon_data_location == crate::engine::pokemon::bills_pc::BOX_DATA;
+    let (species, mons, len) = if from_box {
+        (crate::ram::W_BOX_COUNT + 1, crate::ram::W_BOX_MONS, BOXMON)
+    } else {
+        (W_PARTY_COUNT + 1, W_PARTY_MON1, PARTYMON)
+    };
+    let which = u16::from(gb.wram.which_pokemon);
+    let species = gb.r8(species + which);
+    gb.w8(W_CUR_PARTY_SPECIES, species);
+    gb.w8(W_CUR_SPECIES, species);
+    get_mon_header(gb);
+    let from = mons + which * len;
+    let bytes: Vec<u8> = (0..PARTYMON).map(|i| gb.r8(from + i)).collect();
+    crate::home::update_sprites::copy_data_split_from(gb, Some(from), W_LOADED_MON, &bytes).await;
 }
 
 /// Ewolucja Pokémona `wWhichPokemon` (Rare Candy poza walką): bit tylko tego Pokémona w `wCanEvolveFlags`, dalej

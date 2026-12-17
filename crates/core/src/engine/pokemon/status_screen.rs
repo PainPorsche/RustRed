@@ -5,7 +5,9 @@ use crate::exec::GameResult;
 use crate::home::copy2::{clear_screen, copy_video_data_double_tiles};
 use crate::home::palettes::{delay3, gb_pal_normal, gb_pal_white_out, gb_pal_white_out_with_delay3};
 use crate::home::print_num::{LEADING_ZEROES, print_number, print_number_oracle};
-use crate::home::text::{Src, clear_screen_area, coord, place_string, poke, text_box_border};
+use crate::home::text::{
+    Src, clear_screen_area, coord, place_string, poke, text_box_border, text_box_border_oracle,
+};
 use crate::hw::ch;
 use crate::mem::{Gb, V_CHARS2};
 use crate::ram::{
@@ -28,6 +30,8 @@ const PP_MASK: u8 = 0x3F;
 mod mon {
     /// `MON_MOVES`.
     pub const MOVES: u16 = 8;
+    /// `MON_BOX_LEVEL`.
+    pub const BOX_LEVEL: u16 = 3;
     /// `MON_OTID`.
     pub const OTID: u16 = 12;
     /// `MON_EXP`.
@@ -132,7 +136,7 @@ fn encoded(gb: &Gb, text: &str) -> Src {
     Src::Bytes(std::rc::Rc::from(bytes), 0)
 }
 
-/// Pierwsza strona ekranu statusu Pokémona `wWhichPokemon` z drużyny: imię, poziom, pasek HP, status, numer
+/// Pierwsza strona ekranu statusu Pokémona `wWhichPokemon` z drużyny albo z pudełka PC: imię, poziom, pasek HP, status, numer
 /// Pokédexu, typy, OT, numer ID, statystyki, odbity obrazek i krzyk; czeka na A albo B.
 ///
 /// # Źródło asm
@@ -145,14 +149,21 @@ fn encoded(gb: &Gb, text: &str) -> Src {
 /// ([`crate::home::update_sprites::work_vblank_at`]), w grze bez.
 ///
 /// # Uproszczenia
-/// Tylko `wMonDataLocation` = drużyna (`PLAYER_PARTY_DATA`): pudełko i żłobek (przeliczenie statystyk `CalcStats`)
-/// — z PC w kolejnych etapach. Głośność `rAUDVOL` i paleta Super Game Boya (`SET_PAL_STATUS_SCREEN`) pominięte.
+/// `wMonDataLocation` = drużyna (`PLAYER_PARTY_DATA`) albo pudełko PC (`BOX_DATA` — poziom z pudełka i `CalcStats`,
+/// ETAP R38); żłobek i drużyna przeciwnika nie są używane. Głośność `rAUDVOL` i paleta Super Game Boya (`SET_PAL_STATUS_SCREEN`) pominięte.
 ///
 /// # Errors
 /// Soft reset w czekaniu na przycisk.
 pub async fn status_screen(gb: &mut Gb) -> GameResult {
     let which = gb.wram.which_pokemon;
-    crate::engine::pokemon::evos_moves::load_mon_data(gb, which);
+    crate::engine::pokemon::evos_moves::load_mon_data_split(gb).await;
+    let from_box = gb.wram.mon_data_location == crate::engine::pokemon::bills_pc::BOX_DATA;
+    if from_box {
+        let level = gb.r8(W_LOADED_MON + mon::BOX_LEVEL);
+        gb.w8(W_LOADED_MON_LEVEL, level);
+        gb.wram.cur_enemy_level = level;
+        crate::engine::pokemon::evos_moves::calc_stats(gb, W_LOADED_MON, true).await;
+    }
     gb.wram.status_flags2 |= 1 << BIT_NO_AUDIO_FADE_OUT;
     gb_pal_white_out_with_delay3(gb).await;
     clear_screen(gb).await;
@@ -189,9 +200,15 @@ pub async fn status_screen(gb: &mut Gb) -> GameResult {
     gb.wram.pokedex_num = dex;
     print_number(gb, coord(3, 7), u32::from(dex), 3, LEADING_ZEROES);
     crate::engine::battle::print_type::print_mon_type(gb, coord(11, 10)).await?;
-    let nick = W_PARTY_MON_NICKS.wrapping_add(u16::from(which) * 11);
+    // .GetStringPointer: `NamePointers2` i `OTPointers` wg `wMonDataLocation`.
+    let (nicks, ots) = if from_box {
+        (crate::ram::W_BOX_MON_NICKS, crate::ram::W_BOX_MON_OT)
+    } else {
+        (W_PARTY_MON_NICKS, W_PARTY_MON_OT)
+    };
+    let nick = nicks.wrapping_add(u16::from(which) * 11);
     place_string(gb, Src::Ram(nick), coord(9, 1)).await?;
-    let ot = W_PARTY_MON_OT.wrapping_add(u16::from(which) * 11);
+    let ot = ots.wrapping_add(u16::from(which) * 11);
     place_string(gb, Src::Ram(ot), coord(12, 16)).await?;
     let id = gb.r16be(W_LOADED_MON + mon::OTID);
     print_number(gb, coord(12, 14), u32::from(id), 5, LEADING_ZEROES);
@@ -252,7 +269,7 @@ pub fn draw_line_box(gb: &mut Gb, hl: u16, b: u8, c: u8) -> u16 {
 /// Soft reset z `PlaceString`.
 pub async fn print_stats_box(gb: &mut Gb, d: u8) -> GameResult {
     let (hl, offset) = if d == STATUS_SCREEN_STATS_BOX {
-        text_box_border(gb, coord(0, 8), 8, 8);
+        text_box_border_oracle(gb, coord(0, 8), 8, 8).await; // VBlank w ramce — STATS z PC (ETAP R38)
         (coord(1, 9), 20 + 5)
     } else {
         text_box_border(gb, coord(9, 2), 8, 9);

@@ -73,6 +73,24 @@ pub async fn play_cry(gb: &mut Gb, species: u8) {
         play_cry_audio2(gb, species).await;
         return;
     }
+    let (name, table) = cry_outside_battle(gb, species);
+    play_cry_from(gb, &name, table).await;
+}
+
+/// Krzyk gatunku `species` poza walką bez czekania na jego koniec (najpierw czeka na koniec bieżącego efektu) — na
+/// koniec krzyku czeka [`crate::home::audio::wait_for_sound_to_finish_oracle`] (ETAP R38).
+///
+/// # Źródło asm
+/// `engine/pokemon/bills_pc.asm` → `BillsPCDeposit`, `BillsPCWithdraw` (`GetCryData`, `PlaySoundWaitForCurrent`).
+pub async fn start_cry(gb: &mut Gb, species: u8) {
+    crate::home::audio::wait_for_sound_to_finish(gb).await;
+    let (name, table) = cry_outside_battle(gb, species);
+    let frames = table.iter().find(|(n, _)| *n == name).map_or(0, |(_, f)| *f);
+    gb.sound_end = gb.frame.saturating_add(u64::from(frames));
+}
+
+/// Nazwa gatunku i tabela długości krzyku poza walką.
+fn cry_outside_battle(gb: &Gb, species: u8) -> (String, &'static [(&'static str, u8)]) {
     let name = if species == gb.data.oak_speech.nidorina {
         "NIDORINA".to_owned() // `sound_cry_nidorina` w przemowie Oaka
     } else {
@@ -87,7 +105,7 @@ pub async fn play_cry(gb: &mut Gb, species: u8) {
     } else {
         crate::home::pomiary::ENEMY_CRY_FRAMES
     };
-    play_cry_from(gb, &name, table).await;
+    (name, table)
 }
 
 /// Krzyk gatunku `species` w walce: długość z tabeli pomiaru (D66) — `send_out` = krzyk Pokémona gracza po „Go!”
@@ -162,7 +180,7 @@ pub fn index_to_pokedex(gb: &Gb, species: u8) -> u8 {
 /// `wMonHIndex = wCurSpecies`).
 ///
 /// # Uproszczenia
-/// Skamieliny, duch i Mew (gatunki specjalne) — etapy walk; wskaźniki obrazków (`wMonHFrontSprite/BackSprite` —
+/// Skamieliny i duch (gatunki specjalne) — etapy walk; statystyki Mew (`MewBaseStats`) są w danych na miejscu 151; wskaźniki obrazków (`wMonHFrontSprite/BackSprite` —
 /// adresy w ROM-ie) zostają zerami.
 pub fn get_mon_header(gb: &mut Gb) {
     let species = gb.wram.cur_species;

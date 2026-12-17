@@ -330,6 +330,17 @@ const BATTLE_COLUMNS: &[&str] = &[
     "wPlayerCoins+1",
     "#wObtainedHiddenItemsFlags:16",
     "#wToggleableObjectFlags:32",
+    // ETAP R38: komputery PC — przedmioty w PC, całe pudełko, menu PC i przenoszenie Pokémona.
+    "#wNumBoxItems:102",
+    "#wBoxCount:1122",
+    "#wPartySpecies:7",
+    "wCurrentBoxNum",
+    "wParentMenuItem",
+    "wPartyAndBillsPCSavedMenuItem",
+    "wMonDataLocation",
+    "wMoveMonType",
+    "wNameListType",
+    "#wLoadedMon:44",
 ];
 
 /// Bajty nagłówków połączeń porównywane w każdej klatce (bez `…ConnectionStripSrc` — adres ROM, którego port nie ma).
@@ -750,6 +761,9 @@ fn build_plan(
         plan.start_memory.push((0xFF80, 0x7F));
         plan.columns
             .push(("#sGameData".to_owned(), emu::Source::Sram(0x2598, 0xF8C)));
+        // ETAP R38: banki 2 i 3 — pudełka PC z sumami kontrolnymi.
+        plan.columns
+            .push(("#sBoxes".to_owned(), emu::Source::Sram(0x4000, 0x4000)));
     }
     for name in state_names {
         let address = resolve(symbols, &name)?;

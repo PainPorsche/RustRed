@@ -187,7 +187,9 @@ pub async fn text_box_border_split(gb: &mut Gb, hl: u16, b: u8, c: u8, default: 
 /// w grze bez `VBlank`.
 pub async fn text_box_border_oracle(gb: &mut Gb, hl: u16, b: u8, c: u8) {
     let split = crate::home::update_sprites::oracle(gb).and_then(|(label, at, _)| {
-        (label == "TextBoxBorder" || label.starts_with("TextBoxBorder.")).then_some(at)
+        // ETAP R38: HL w tej ramce — kilka ramek bywa rysowanych w jednej klatce (menu PC Billa i „What?”).
+        let here = (hl..hl.wrapping_add((u16::from(b) + 2) * ROW)).contains(&at);
+        (here && (label == "TextBoxBorder" || label.starts_with("TextBoxBorder."))).then_some(at)
     });
     let Some(at) = split else {
         text_box_border(gb, hl, b, c);
@@ -784,6 +786,8 @@ pub async fn print_text_bc(gb: &mut Gb, src: Src) -> GameResult<u16> {
     gb.wram.text_box_id = 1; // MESSAGE_BOX
     // ETAP R19: VBlank bywa też w `GetTextBoxIDCoords` przed ramką (menu drużyny; wyrocznia `# pc`, w grze bez).
     crate::home::update_sprites::work_vblank_at(gb, "GetTextBoxIDCoords", false).await;
+    // ETAP R38: także w `GetAddressOfScreenCoords` (menu PC Billa, „What?”).
+    crate::home::update_sprites::work_vblank_at(gb, "GetAddressOfScreenCoords", false).await;
     // ETAP R16: VBlank bywa w rysowaniu ramki (wyrocznia `# pc` `TextBoxBorder…`; w grze bez).
     text_box_border_oracle(gb, coord(0, 12), 4, 18).await;
     crate::home::update_sprites::update_sprites_split(gb).await;

@@ -29,8 +29,7 @@ const W_BOUGHT_OR_SOLD_ITEM_IN_MART: u16 = 0xCF0A;
 const W_PLAYER_MON_NUMBER: u16 = 0xCC2F;
 /// `wInitListType` ($D11B).
 const W_INIT_LIST_TYPE: u16 = 0xD11B;
-/// `wNameListType` ($D0B6).
-const W_NAME_LIST_TYPE: u16 = 0xD0B6;
+use crate::ram::W_NAME_LIST_TYPE;
 /// `wUnusedNamePointer` ($CF8D).
 const W_UNUSED_NAME_POINTER: u16 = 0xCF8D;
 /// `wItemPrices` ($CF8F).

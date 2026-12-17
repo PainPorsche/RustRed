@@ -77,7 +77,11 @@ pub async fn update_sprites_split(gb: &mut Gb) {
                 crate::engine::overworld::npc_movement::update_non_player_sprite_split_after_random(gb, base)
                     .await;
             }
-            Some(_) if oracle(gb).is_some_and(|(label, ..)| label == "UpdateSpriteImage") => {
+            // ETAP R38: albo w `NotYetMoving` tuż przed nim.
+            Some(_)
+                if oracle(gb)
+                    .is_some_and(|(label, ..)| matches!(label, "UpdateSpriteImage" | "NotYetMoving")) =>
+            {
                 crate::engine::overworld::sprite_collisions::update_sprite(gb, n);
                 crate::home::vblank::vblank_interrupt(gb).await;
             }

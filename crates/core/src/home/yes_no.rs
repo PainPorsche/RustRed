@@ -17,6 +17,8 @@ const CHOSE_FIRST_ITEM: u8 = 1;
 const CHOSE_SECOND_ITEM: u8 = 2;
 /// `HEAL_CANCEL_MENU` (`wTwoOptionMenuID`).
 const HEAL_CANCEL_MENU: u8 = 6;
+/// `NO_YES_MENU` (`wTwoOptionMenuID`; kasowanie zapisu, ETAP R38).
+pub const NO_YES_MENU: u8 = 7;
 /// `BIT_SECOND_MENU_OPTION_DEFAULT` w `wTwoOptionMenuID`.
 const BIT_SECOND_MENU_OPTION_DEFAULT: u8 = 7;
 
@@ -55,10 +57,15 @@ pub async fn yes_no_choice_poke_center(gb: &mut Gb) -> GameResult<bool> {
 async fn display_yes_no_choice(gb: &mut Gb, hl: u16, b: u8, c: u8) -> GameResult<bool> {
     gb.wram.text_box_id = 0x14; // TWO_OPTION_MENU
     let second = display_two_option_menu(gb, hl, b, c).await?;
-    // ETAP R37: VBlank dopiero w ramce następnego tekstu (siostra) obsługuje `text_box_border_oracle`.
-    let in_next_text =
-        crate::home::update_sprites::oracle(gb).is_some_and(|(label, ..)| label.starts_with("TextBoxBorder"));
-    if !in_next_text && take_vblank_before_next_call(gb) {
+    // ETAP R37: VBlank dopiero w ramce następnego tekstu (siostra) obsługuje `text_box_border_oracle`, a w sumach
+    // kontrolnych pudełek (CHANGE BOX, ETAP R38) — zegar pracy w `engine::menus::save`, w przesuwaniu Pokémonów
+    // (RELEASE) — `copy_data_until`.
+    let later = crate::home::update_sprites::oracle(gb).is_some_and(|(label, ..)| {
+        ["TextBoxBorder", "CalcCheckSum", "CopyDataUntil"]
+            .iter()
+            .any(|name| label.starts_with(name))
+    });
+    if !later && take_vblank_before_next_call(gb) {
         // VBlank tuż po kopii 360 bajtów, przed `ld a, 1` / `ldh [hAutoBGTransferEnabled], a` (D57).
         gb.hram.auto_bg_transfer_enabled = 0;
         load_screen_tiles_from_buffer1(gb);
@@ -80,7 +87,8 @@ async fn display_yes_no_choice(gb: &mut Gb, hl: u16, b: u8, c: u8) -> GameResult
 /// `TwoOptionMenu_RestoreScreenTiles` z `UpdateSprites`).
 ///
 /// # Uproszczenia
-/// Tylko `YES_NO_MENU` (4 × 3, „YES”/„NO”) i `HEAL_CANCEL_MENU` (7 × 4 z pustym wierszem, „HEAL”/„CANCEL”; ETAP R37),
+/// Tylko `YES_NO_MENU` (4 × 3, „YES”/„NO”), `HEAL_CANCEL_MENU` (7 × 4 z pustym wierszem, „HEAL”/„CANCEL”; ETAP R37)
+/// i `NO_YES_MENU` (4 × 3, „NO”/„YES”, B nie działa; ETAP R38),
 /// pozostałe rodzaje — ETAP R42; dźwięk pominięty.
 ///
 /// # Errors
@@ -100,8 +108,11 @@ pub async fn display_two_option_menu(gb: &mut Gb, hl: u16, b: u8, c: u8) -> Game
     gb.wram.current_menu_item = u8::from(second_default);
     let saved = save_tiles(gb, hl);
     let heal = gb.wram.two_option_menu_id == HEAL_CANCEL_MENU;
+    let no_yes = gb.wram.two_option_menu_id == NO_YES_MENU;
     let (height, width, first_row, strings) = if heal {
         (4, 7, 2, "HEAL<NEXT>CANCEL@")
+    } else if no_yes {
+        (3, 4, 1, "NO<NEXT>YES@")
     } else {
         (3, 4, 1, "YES<NEXT>NO@")
     };
@@ -111,7 +122,22 @@ pub async fn display_two_option_menu(gb: &mut Gb, hl: u16, b: u8, c: u8) -> Game
     place_string(gb, text, hl.wrapping_add(first_row * 20 + 2)).await?;
     gb.wram.status_flags5 &= !(1 << BIT_NO_TEXT_DELAY);
     gb.wram.two_option_menu_id = 0;
-    let keys = handle_menu_input(gb).await?;
+    let keys = if no_yes {
+        // `.noYesMenuInputLoop`: B nie działa, dźwięk przycisku dopiero po wyborze.
+        let saved = gb.wram.misc_flags;
+        gb.wram.misc_flags |= 1 << crate::hw::BIT_NO_MENU_BUTTON_SOUND;
+        let keys = loop {
+            let keys = handle_menu_input(gb).await?;
+            if keys & PAD_B == 0 {
+                break keys;
+            }
+        };
+        gb.wram.misc_flags = saved;
+        crate::home::audio::play_sound(gb, crate::home::audio::Sfx::PressAb);
+        keys
+    } else {
+        handle_menu_input(gb).await?
+    };
     let second = keys & PAD_B != 0 || {
         gb.wram.out_of_battle_blackout = gb.wram.current_menu_item;
         gb.wram.current_menu_item != 0

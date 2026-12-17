@@ -1737,6 +1737,9 @@ impl Gb {
             "#sGameData" => Some(fnv1a(
                 crate::engine::menus::save::game_data_bytes(self).iter().copied(),
             )),
+            "#sBoxes" => Some(fnv1a(
+                self.sram.get(0x4000..0x8000).unwrap_or(&[]).iter().copied(),
+            )),
             "#wPlayerName" => Some(fnv1a(
                 crate::golden::name_bytes(&self.wram.player_name).iter().copied(),
             )),

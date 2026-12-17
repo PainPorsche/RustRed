@@ -1,6 +1,7 @@
 //! `home/list_menu.asm`: menu listy (`DisplayListMenuID`, `PrintListMenuEntries`, `ExitListMenu`; ETAP R20).
 
 use crate::engine::menus::text_box::display_text_box_id;
+use crate::engine::pokemon::bills_pc::BOX_DATA;
 use crate::exec::GameResult;
 use crate::home::delay::delay_frames;
 use crate::home::palettes::delay3;
@@ -9,8 +10,9 @@ use crate::home::window::{handle_menu_input, place_menu_cursor, place_unfilled_a
 use crate::hw::{BIT_NO_TEXT_DELAY, PAD_A, PAD_B, PAD_DOWN, PAD_SELECT, ch};
 use crate::mem::Gb;
 use crate::ram::{
-    W_CUR_ITEM, W_LIST_COUNT, W_LIST_POINTER, W_LIST_SCROLL_OFFSET, W_MAX_ITEM_QUANTITY, W_MENU_ITEM_TO_SWAP,
-    W_NAME_BUFFER, W_NAMED_OBJECT_INDEX, W_PRINT_ITEM_PRICES, W_STRING_BUFFER,
+    W_BOX_MON_NICKS, W_CUR_ITEM, W_LIST_COUNT, W_LIST_POINTER, W_LIST_SCROLL_OFFSET, W_LOADED_MON,
+    W_LOADED_MON_LEVEL, W_MAX_ITEM_QUANTITY, W_MENU_ITEM_TO_SWAP, W_NAME_BUFFER, W_NAMED_OBJECT_INDEX,
+    W_PARTY_COUNT, W_PARTY_MON_NICKS, W_PRINT_ITEM_PRICES, W_STRING_BUFFER,
 };
 
 /// `ITEMLISTMENU` (`wListMenuID`: torba i sprzedaż w sklepie).
@@ -41,8 +43,8 @@ fn list_pointer(gb: &Gb) -> u16 {
 /// `ExitListMenu`; `engine/menus/swap_items.asm` → `HandleItemListSwapping`; `home/item_price.asm` → `GetItemPrice`.
 ///
 /// # Uproszczenia
-/// Tylko listy przedmiotów (`ITEMLISTMENU`, `PRICEDITEMLISTMENU` — sklep, ETAP R27); listy Pokémonów w PC i ruchów
-/// (`PCPOKEMONLISTMENU`, `MOVESLISTMENU`) i pokaz starca — kolejne etapy. Przełączanie banków ROM pominięte.
+/// Listy przedmiotów (`ITEMLISTMENU`, `PRICEDITEMLISTMENU` — sklep, ETAP R27) i Pokémonów w PC (`PCPOKEMONLISTMENU`,
+/// ETAP R38); lista ruchów (`MOVESLISTMENU`) i pokaz starca — kolejne etapy. Przełączanie banków ROM pominięte.
 ///
 /// # Errors
 /// Soft reset w menu.
@@ -123,14 +125,19 @@ fn button_a_pressed(gb: &mut Gb) -> bool {
         .wrapping_add(1)
         .wrapping_add(u16::from(index) * stride);
     let item = gb.r8(entry);
-    gb.w8(W_CUR_ITEM, item);
-    crate::home::item::get_item_price(gb);
-    if items {
-        let quantity = gb.r8(entry.wrapping_add(1));
-        gb.w8(W_MAX_ITEM_QUANTITY, quantity);
+    gb.w8(W_CUR_ITEM, item); // wCurListMenuItem (= wCurPartySpecies)
+    if gb.wram.list_menu_id == PCPOKEMONLISTMENU {
+        let nick = nicks(gb).wrapping_add(u16::from(index).wrapping_mul(11));
+        gb.copy_mem(nick, W_NAME_BUFFER, 11); // GetPartyMonName
+    } else {
+        crate::home::item::get_item_price(gb);
+        if items {
+            let quantity = gb.r8(entry.wrapping_add(1));
+            gb.w8(W_MAX_ITEM_QUANTITY, quantity);
+        }
+        gb.w8(W_NAMED_OBJECT_INDEX, item);
+        crate::home::names::get_list_item_name(gb, item);
     }
-    gb.w8(W_NAMED_OBJECT_INDEX, item);
-    crate::home::names::get_list_item_name(gb, item);
     // .storeChosenEntry: `CopyToStringBuffer` (do `@` włącznie).
     for i in 0..20_u16 {
         let byte = gb.r8(W_NAME_BUFFER + i);
@@ -144,6 +151,52 @@ fn button_a_pressed(gb: &mut Gb) -> bool {
     gb.hram.joy7 = 0;
     gb.wram.status_flags5 &= !(1 << BIT_NO_TEXT_DELAY);
     true
+}
+
+/// `PCPOKEMONLISTMENU` (`wListMenuID`: Pokémony z drużyny albo z pudełka w PC Billa; ETAP R38).
+pub const PCPOKEMONLISTMENU: u8 = 0;
+
+/// Czy lista Pokémonów (`PCPOKEMONLISTMENU`) pokazuje drużynę (młodszy bajt `wListPointer` = `LOW(wPartyCount)`).
+fn party_list(gb: &Gb) -> bool {
+    gb.r8(W_LIST_POINTER) == W_PARTY_COUNT.to_le_bytes()[0]
+}
+
+/// Przezwiska listy Pokémonów: `wPartyMonNicks` albo `wBoxMonNicks`.
+fn nicks(gb: &Gb) -> u16 {
+    if party_list(gb) {
+        W_PARTY_MON_NICKS
+    } else {
+        W_BOX_MON_NICKS
+    }
+}
+
+/// Wpis listy Pokémonów: przezwisko w `hl`, poziom wiersz niżej (8 kolumn w prawo); `b` = wiersze do końca (4–1).
+///
+/// # Źródło asm
+/// `home/list_menu.asm` → `PrintListMenuEntries` (`.pokemonPCMenu`, `.getPokemonName`, `.placeNameString`,
+/// `.next`, `.skipCopyingLevel`); `home/pokemon.asm` → `GetPartyMonName`; `LoadMonData`.
+///
+/// # Zgodność ze sprzętem
+/// `wWhichPokemon` zostaje numerem Pokémona (przed wpisem — licznik wierszy). VBlank w kopiach w testach z wyroczni.
+async fn print_pokemon_entry(gb: &mut Gb, hl: u16, b: u8) -> GameResult {
+    let species = gb.r8(W_NAMED_OBJECT_INDEX);
+    let index = gb.r8(W_LIST_SCROLL_OFFSET).wrapping_add(4 - b);
+    let nick = nicks(gb).wrapping_add(u16::from(index).wrapping_mul(11));
+    let bytes: Vec<u8> = (0..11).map(|i| gb.r8(nick.wrapping_add(i))).collect();
+    crate::home::update_sprites::copy_data_split_from(gb, Some(nick), W_NAME_BUFFER, &bytes).await;
+    place_string(gb, Src::Ram(W_NAME_BUFFER), hl).await?;
+    let party = party_list(gb);
+    gb.wram.mon_data_location = if party { 0 } else { BOX_DATA };
+    gb.wram.which_pokemon = index;
+    crate::engine::pokemon::evos_moves::load_mon_data_split(gb).await;
+    if !party {
+        let level = gb.r8(W_LOADED_MON + 3); // wLoadedMonBoxLevel
+        gb.w8(W_LOADED_MON_LEVEL, level);
+    }
+    let level = gb.r8(W_LOADED_MON_LEVEL);
+    crate::engine::battle::core::print_level(gb, hl.wrapping_add(20 + 8), level);
+    gb.w8(W_NAMED_OBJECT_INDEX, species);
+    Ok(())
 }
 
 /// `PRICEDITEMLISTMENU` (`wListMenuID`: kupno i sprzedaż w sklepie).
@@ -317,7 +370,7 @@ pub fn exit_list_menu(gb: &mut Gb) {
 /// `IsKeyItem`.
 ///
 /// # Uproszczenia
-/// Listy Pokémonów i ruchów — kolejne etapy.
+/// Lista ruchów (`MOVESLISTMENU`) — w Pokémon Red używa jej tylko PP Up/Ether (własne menu ruchów).
 ///
 /// # Errors
 /// Soft reset z `PlaceString`.
@@ -340,6 +393,12 @@ pub async fn print_list_menu_entries(gb: &mut Gb) -> GameResult {
             cancel.push(ch::TERMINATOR);
             place_string(gb, Src::Bytes(std::rc::Rc::from(cancel), 0), hl).await?;
             return Ok(());
+        }
+        if gb.wram.list_menu_id == PCPOKEMONLISTMENU {
+            print_pokemon_entry(gb, hl, b).await?;
+            de = de.wrapping_add(1);
+            hl = hl.wrapping_add(40);
+            continue;
         }
         // Wyrocznie VBlank w pracy jednego wpisu: rozstrzyga `wWhichPokemon` (= `b`) z trace'u.
         let allow = crate::home::update_sprites::expected_column(gb, "wWhichPokemon")

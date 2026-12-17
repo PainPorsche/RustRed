@@ -89,6 +89,8 @@ pub fn read_tmhm_flags(text: &str, names: &[String], file: &str) -> AsmResult<[u
             let bit = names
                 .iter()
                 .position(|n| n == name)
+                // `UNUSED_TMNUM` (Mew): pierwsza flaga za ostatnią maszyną (ETAP R38).
+                .or_else(|| (name == "UNUSED").then_some(names.len()))
                 .ok_or_else(|| invalid(file, format!("{name} nie jest ruchem TM ani HM")))?;
             let byte = flags
                 .get_mut(bit / 8)

@@ -56,8 +56,7 @@ pub fn get_party_mon_name(gb: &mut Gb, which: u8) {
 
 /// `ITEM_NAME` (`wNameListType` przedmiotów).
 const ITEM_NAME: u8 = 4;
-/// `wNameListType` ($D0B6).
-const W_NAME_LIST_TYPE: u16 = 0xD0B6;
+use crate::ram::W_NAME_LIST_TYPE;
 /// `wPredefBank` ($D0B7).
 const W_PREDEF_BANK: u16 = 0xD0B7;
 /// `wUnusedNamePointer` ($CF8D).

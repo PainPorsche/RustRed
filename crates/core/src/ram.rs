@@ -871,6 +871,28 @@ pub const W_ENGAGED_TRAINER_CLASS: u16 = 0xCD2D;
 pub const W_ENGAGED_TRAINER_SET: u16 = 0xCD2E;
 /// `wCurMapScript` ($DA39; ETAP R25).
 pub const W_CUR_MAP_SCRIPT: u16 = 0xDA39;
+/// `wParentMenuItem` ($CCD3; ETAP R38).
+pub const W_PARENT_MENU_ITEM: u16 = 0xCCD3;
+/// `wMoveMonType` ($CF95; ETAP R38).
+pub const W_MOVE_MON_TYPE: u16 = 0xCF95;
+/// `wRemoveMonFromBox` ($CF95; ETAP R38).
+pub const W_REMOVE_MON_FROM_BOX: u16 = 0xCF95;
+/// `wNameListType` ($D0B6; ETAP R38).
+pub const W_NAME_LIST_TYPE: u16 = 0xD0B6;
+/// `wNumBoxItems` ($D53A; przedmioty w PC, ETAP R38).
+pub const W_NUM_BOX_ITEMS: u16 = 0xD53A;
+/// `wNumHoFTeams` ($D5A2; ETAP R38).
+pub const W_NUM_HOF_TEAMS: u16 = 0xD5A2;
+/// `wBoxNumString` ($CD3D, 3 bajty; ETAP R38).
+pub const W_BOX_NUM_STRING: u16 = 0xCD3D;
+/// `wBoxMonCounts` ($CD3D, 12 bajtów; ETAP R38).
+pub const W_BOX_MON_COUNTS: u16 = 0xCD3D;
+/// `wChangeBoxSavedMapTextPointer` ($CD3D, 2 bajty; ETAP R38).
+pub const W_CHANGE_BOX_SAVED_MAP_TEXT_POINTER: u16 = 0xCD3D;
+/// `wPartyCount` ($D163; ETAP R38).
+pub const W_PARTY_COUNT: u16 = 0xD163;
+/// `wPlayerName` ($D158; ETAP R38).
+pub const W_PLAYER_NAME: u16 = 0xD158;
 /// Wszystkie etykiety modułu z adresami — do [`crate::mem::Gb::address_of`] (stan startowy, kolumny trace'u).
 pub const LABELS: &[(&str, u16)] = &[
     ("wFlashScreenLongCounter", W_FLASH_SCREEN_LONG_COUNTER),
@@ -1329,6 +1351,10 @@ pub const LABELS: &[(&str, u16)] = &[
     ("wPriceTemp", W_PRICE_TEMP),
     ("wPlayerCoins", W_PLAYER_COINS),
     ("wCurrentBoxNum", W_CURRENT_BOX_NUM),
+    ("wParentMenuItem", W_PARENT_MENU_ITEM),
+    ("wMoveMonType", W_MOVE_MON_TYPE),
+    ("wNameListType", W_NAME_LIST_TYPE),
+    ("wNumHoFTeams", W_NUM_HOF_TEAMS),
     ("wFieldMoves", W_FIELD_MOVES),
     ("wNumFieldMoves", W_NUM_FIELD_MOVES),
     ("wFieldMovesLeftmostXCoord", W_FIELD_MOVES_LEFTMOST_X_COORD),

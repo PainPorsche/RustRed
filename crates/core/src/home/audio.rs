@@ -52,6 +52,14 @@ pub enum Sfx {
     Save,
     /// `SFX_HEALING_MACHINE` (Poké Ball w maszynie Centrum Pokémon, Itemfinder; ETAP R37).
     HealingMachine,
+    /// `SFX_TURN_ON_PC` (włączenie komputera; ETAP R38).
+    TurnOnPc,
+    /// `SFX_TURN_OFF_PC` (wyłączenie komputera; ETAP R38).
+    TurnOffPc,
+    /// `SFX_ENTER_PC` (wejście do PC z menu komputera; ETAP R38).
+    EnterPc,
+    /// `SFX_WITHDRAW_DEPOSIT` (przedmiot do PC albo z PC; ETAP R38).
+    WithdrawDeposit,
     /// `SFX_DENIED` (TM, którego Pokémon nie może się nauczyć; ETAP R36).
     Denied,
 }
@@ -82,6 +90,10 @@ impl Sfx {
             Self::Save => "SFX_SAVE",
             Self::HealingMachine => "SFX_HEALING_MACHINE",
             Self::Denied => "SFX_DENIED",
+            Self::TurnOnPc => "SFX_TURN_ON_PC",
+            Self::TurnOffPc => "SFX_TURN_OFF_PC",
+            Self::EnterPc => "SFX_ENTER_PC",
+            Self::WithdrawDeposit => "SFX_WITHDRAW_DEPOSIT",
         }
     }
 
@@ -94,7 +106,8 @@ impl Sfx {
     /// `torba_witaminy` i `torba_ewolucja` — ETAP R23; raz 75 przez perkusję muzyki, D86); `SFX_PURCHASE` 19 (trace
     /// `sklep` — ETAP R27); `SFX_HEAL_AILMENT` 26 (trace `kamien` — ETAP R36), `SFX_DENIED` 28 (suma nut
     /// `SFX_Denied_1_Ch5`, nic na niego nie czeka — ETAP R36) i `SFX_HEALING_MACHINE` 11 (kanał 5 w trace'ie
-    /// `ukryty_przedmiot` — ETAP R37).
+    /// `ukryty_przedmiot` — ETAP R37); `SFX_ENTER_PC` 22, `SFX_TURN_OFF_PC` 18 i `SFX_WITHDRAW_DEPOSIT` 32 (trace'y
+    /// `pc_bill` i `pc_gracz` — ETAP R38), `SFX_TURN_ON_PC` 69 (suma nut; gracz zwykle przerywa go dźwiękiem A).
     #[must_use]
     pub const fn frames(self) -> u8 {
         match self {
@@ -109,12 +122,15 @@ impl Sfx {
             Self::HealAilment => 26,
             Self::HealingMachine => 11,
             Self::Denied => 28,
+            Self::TurnOnPc => 69,
+            Self::TurnOffPc => 18,
+            Self::WithdrawDeposit => 32,
             Self::LevelUp => 133,
             Self::Swap => 13,
             Self::GetItem2 => 181,
             Self::GetItem1 => 73,
             Self::Damage => 23,
-            Self::SuperEffective => 22,
+            Self::SuperEffective | Self::EnterPc => 22,
             Self::NotVeryEffective => 34,
             Self::PressAb => 17,
             Self::Purchase => 19,

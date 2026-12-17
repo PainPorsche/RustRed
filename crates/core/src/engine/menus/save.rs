@@ -4,14 +4,18 @@
 use std::rc::Rc;
 
 use crate::engine::movie::oak_speech::oak_speech::far_text;
+use crate::engine::pokemon::bills_pc::BOX_NUM_MASK;
 use crate::exec::GameResult;
 use crate::home::audio::{Sfx, play_sound_wait_for_current, wait_for_sound_to_finish_oracle};
 use crate::home::copy2::clear_screen;
 use crate::home::delay::delay_frames;
 use crate::home::load_font::{load_font_tile_patterns, load_text_box_tile_patterns};
+use crate::home::text::poke;
 use crate::home::text::{Src, clear_screen_area, coord, place_string, print_text};
-use crate::hw::BIT_NO_TEXT_DELAY;
+use crate::hw::PC_ITEM_CAPACITY;
+use crate::hw::{BIT_DOUBLE_SPACED_MENU, BIT_NO_TEXT_DELAY, BIT_SINGLE_SPACED_LINES, PAD_A, PAD_B};
 use crate::mem::Gb;
+use crate::ram::{W_BOX_MON_COUNTS, W_CHANGE_BOX_SAVED_MAP_TEXT_POINTER, W_CURRENT_BOX_NUM, W_NUM_BOX_ITEMS};
 
 /// Rozmiar SRAM kartridża Pokémon Red (MBC3, 4 banki po 8 KiB) = rozmiar pliku `.sav`.
 pub const SRAM_SIZE: usize = 0x8000;
@@ -94,27 +98,32 @@ pub fn game_data_bytes(gb: &Gb) -> &[u8] {
 /// Indeks bajtu SRAM banku danych gry pod adresem `address` ($A000–$BFFF).
 #[must_use]
 pub const fn sram_index(address: u16) -> usize {
-    SAVE_BANK * BANK_SIZE + (address as usize).saturating_sub(SRAM_START as usize)
+    bank_index(SAVE_BANK, address)
 }
 
-/// Bajt pod adresem: SRAM banku 1 (`rRAMB` = `BMODE_ADVANCED`) albo pamięć Game Boya.
-fn read(gb: &Gb, address: u16) -> u8 {
+/// Bajt pod adresem: SRAM banku `bank` (`rRAMB`) albo pamięć Game Boya.
+fn read(gb: &Gb, bank: usize, address: u16) -> u8 {
     if (SRAM_START..SRAM_END).contains(&address) {
-        gb.sram.get(sram_index(address)).copied().unwrap_or(0xFF)
+        gb.sram.get(bank_index(bank, address)).copied().unwrap_or(0xFF)
     } else {
         gb.r8(address)
     }
 }
 
-/// Zapis bajtu pod adres: SRAM banku 1 albo pamięć Game Boya.
-fn write(gb: &mut Gb, address: u16, value: u8) {
+/// Zapis bajtu pod adres: SRAM banku `bank` albo pamięć Game Boya.
+fn write(gb: &mut Gb, bank: usize, address: u16, value: u8) {
     if (SRAM_START..SRAM_END).contains(&address) {
-        if let Some(slot) = gb.sram.get_mut(sram_index(address)) {
+        if let Some(slot) = gb.sram.get_mut(bank_index(bank, address)) {
             *slot = value;
         }
     } else {
         gb.w8(address, value);
     }
+}
+
+/// Indeks bajtu SRAM banku `bank` pod adresem `address` ($A000–$BFFF).
+const fn bank_index(bank: usize, address: u16) -> usize {
+    bank * BANK_SIZE + (address as usize).saturating_sub(SRAM_START as usize)
 }
 
 /// Czy etykieta wyroczni to `name` albo jej etykieta lokalna (`name.x`).
@@ -132,6 +141,8 @@ pub struct WorkClock {
     next: u32,
     /// Cykle pracy między kolejnymi `VBlank`.
     period: u32,
+    /// Bank SRAM kopii i sum kontrolnych (`rRAMB`; zapis gry — bank 1, pudełka — 2 i 3).
+    bank: usize,
 }
 
 impl WorkClock {
@@ -142,6 +153,7 @@ impl WorkClock {
             cycles: 0,
             next: first,
             period,
+            bank: SAVE_BANK,
         }
     }
 
@@ -201,8 +213,8 @@ async fn copy_data(gb: &mut Gb, clock: &mut WorkClock, hl: u16, de: u16, bc: u16
                 is_label(label, "CopyData") && next_target(target, regs)
             })
             .await;
-        let byte = read(gb, hl.wrapping_add(i));
-        write(gb, target, byte);
+        let byte = read(gb, clock.bank, hl.wrapping_add(i));
+        write(gb, clock.bank, target, byte);
         clock.add(COPY_DATA_CYCLES);
     }
     let end = de.wrapping_add(bc);
@@ -229,7 +241,7 @@ async fn calc_check_sum(gb: &mut Gb, clock: &mut WorkClock, hl: u16, bc: u16) ->
                 is_label(label, "CalcCheckSum") && oracle_hl == at
             })
             .await;
-        d = d.wrapping_add(read(gb, at));
+        d = d.wrapping_add(read(gb, clock.bank, at));
         clock.add(CHECK_SUM_CYCLES);
     }
     let end = hl.wrapping_add(bc);
@@ -256,7 +268,7 @@ async fn check_sum_matches(gb: &mut Gb, clock: &mut WorkClock, name: &str) -> bo
     clock.tick_in(gb, name, 0).await;
     let sum = calc_check_sum(gb, clock, S_GAME_DATA, S_MAIN_DATA_CHECK_SUM - S_GAME_DATA).await;
     clock.tick_in(gb, name, 10).await;
-    sum == read(gb, S_MAIN_DATA_CHECK_SUM)
+    sum == read(gb, SAVE_BANK, S_MAIN_DATA_CHECK_SUM)
 }
 
 /// Zapis gry: `wSaveFileStatus = 2`, dane główne, bieżące pudełko, drużyna i Pokédex do SRAM; plik `.sav` oddany
@@ -270,7 +282,7 @@ async fn check_sum_matches(gb: &mut Gb, clock: &mut WorkClock, name: &str) -> bo
 /// wyroczni `# pc`); w przerwanych klatkach SRAM jest zapisany częściowo, jak na Game Boyu.
 ///
 /// # Uproszczenia
-/// Rejestry MBC (`rRAMG`, `rBMODE`, `rRAMB`) nie są modelowane — dostęp zawsze do banku 1.
+/// Rejestry MBC (`rRAMG`, `rBMODE`, `rRAMB`) nie są modelowane — numer banku jest w [`WorkClock`].
 pub async fn save_game_data(gb: &mut Gb) {
     let mut clock = WorkClock::new(SAVE_FIRST_VBLANK, SAVE_VBLANK_PERIOD);
     save_game_data_with(gb, &mut clock).await;
@@ -321,10 +333,10 @@ async fn save_main_data(gb: &mut Gb, clock: &mut WorkClock) {
     .await;
     clock.tick_in(gb, "SaveMainData", 13).await;
     let animations = gb.hram.tile_animations;
-    write(gb, S_TILE_ANIMATIONS, animations);
+    write(gb, SAVE_BANK, S_TILE_ANIMATIONS, animations);
     let sum = calc_check_sum(gb, clock, S_GAME_DATA, S_MAIN_DATA_CHECK_SUM - S_GAME_DATA).await;
     clock.tick_in(gb, "SaveMainData", 16).await;
-    write(gb, S_MAIN_DATA_CHECK_SUM, sum);
+    write(gb, SAVE_BANK, S_MAIN_DATA_CHECK_SUM, sum);
 }
 
 /// Bieżące pudełko do SRAM, suma kontrolna.
@@ -344,7 +356,7 @@ async fn save_current_box_data(gb: &mut Gb, clock: &mut WorkClock) {
     clock.tick_in(gb, "SaveCurrentBoxData", 6).await;
     let sum = calc_check_sum(gb, clock, S_GAME_DATA, S_MAIN_DATA_CHECK_SUM - S_GAME_DATA).await;
     clock.tick_in(gb, "SaveCurrentBoxData", 16).await;
-    write(gb, S_MAIN_DATA_CHECK_SUM, sum);
+    write(gb, SAVE_BANK, S_MAIN_DATA_CHECK_SUM, sum);
 }
 
 /// Drużyna i Pokédex (tylko flagi złapanych i widzianych) do SRAM, suma kontrolna.
@@ -373,7 +385,7 @@ async fn save_party_and_dex_data(gb: &mut Gb, clock: &mut WorkClock) {
     clock.tick_in(gb, "SavePartyAndDexData", 6).await;
     let sum = calc_check_sum(gb, clock, S_GAME_DATA, S_MAIN_DATA_CHECK_SUM - S_GAME_DATA).await;
     clock.tick_in(gb, "SavePartyAndDexData", 16).await;
-    write(gb, S_MAIN_DATA_CHECK_SUM, sum);
+    write(gb, SAVE_BANK, S_MAIN_DATA_CHECK_SUM, sum);
 }
 
 /// Wczytuje zapis z SRAM; zła suma kontrolna — „The file data is destroyed!” i 100 klatek. Wynik
@@ -446,7 +458,7 @@ async fn load_main_data(gb: &mut Gb, clock: &mut WorkClock) -> bool {
     )
     .await;
     clock.tick_in(gb, "LoadMainData", 7).await;
-    gb.hram.tile_animations = read(gb, S_TILE_ANIMATIONS);
+    gb.hram.tile_animations = read(gb, SAVE_BANK, S_TILE_ANIMATIONS);
     copy_data(
         gb,
         clock,
@@ -549,7 +561,7 @@ pub async fn host_load_game(gb: &mut Gb) -> GameResult<bool> {
 /// `engine/menus/main_menu.asm` → `CheckForPlayerNameInSRAM`.
 #[must_use]
 pub fn check_for_player_name_in_sram(gb: &Gb) -> bool {
-    (0..NAME_LENGTH).any(|i| read(gb, S_GAME_DATA + i) == crate::hw::ch::TERMINATOR)
+    (0..NAME_LENGTH).any(|i| read(gb, SAVE_BANK, S_GAME_DATA + i) == crate::hw::ch::TERMINATOR)
 }
 
 /// Czy można zapisać bez pytania: `true` (flaga Z) — brak imienia w SRAM albo ten sam `wPlayerID`; `false` —
@@ -566,15 +578,15 @@ pub fn check_for_player_name_in_sram(gb: &Gb) -> bool {
 /// Czas sumy kontrolnej (≈ 44 000 cykli) liczony zegarem jak w zapisie.
 pub async fn check_previous_save_file(gb: &mut Gb, clock: &mut WorkClock) -> bool {
     clock.tick_in(gb, "CheckPreviousSaveFile", 14).await;
-    if read(gb, S_GAME_DATA) == 0 {
+    if read(gb, SAVE_BANK, S_GAME_DATA) == 0 {
         return true;
     }
     if !check_sum_matches(gb, clock, "CheckPreviousSaveFile").await {
         return false;
     }
     let saved = u16::from_le_bytes([
-        read(gb, S_MAIN_DATA + (W_PLAYER_ID - W_MAIN_DATA_START)),
-        read(gb, S_MAIN_DATA + (W_PLAYER_ID - W_MAIN_DATA_START) + 1),
+        read(gb, SAVE_BANK, S_MAIN_DATA + (W_PLAYER_ID - W_MAIN_DATA_START)),
+        read(gb, SAVE_BANK, S_MAIN_DATA + (W_PLAYER_ID - W_MAIN_DATA_START) + 1),
     ]);
     let id = u16::from_le_bytes([gb.r8(W_PLAYER_ID), gb.r8(W_PLAYER_ID + 1)]);
     saved == id
@@ -638,6 +650,262 @@ async fn save_the_game_yes_or_no(gb: &mut Gb, src: Src) -> GameResult<u8> {
     crate::home::yes_no::display_two_option_menu(gb, coord(0, 7), 8, 1).await?;
     Ok(gb.wram.current_menu_item)
 }
+
+/// `NUM_BOXES`.
+const NUM_BOXES: u8 = 12;
+/// Pudełka w jednym banku SRAM (`NUM_BOXES / 2`).
+const BOXES_PER_BANK: u8 = NUM_BOXES / 2;
+/// `sBox1` (bank 2) i `sBox7` (bank 3).
+const S_BOX1: u16 = SRAM_START;
+/// Długość danych pudełka (`wBoxDataEnd - wBoxDataStart`).
+const BOX_DATA_LENGTH: u16 = W_BOX_DATA_END - W_BOX_DATA_START;
+/// `sBank2AllBoxesChecksum` / `sBank3AllBoxesChecksum`; dalej sumy sześciu pudełek.
+const S_ALL_BOXES_CHECKSUM: u16 = S_BOX1 + BOXES_PER_BANK as u16 * BOX_DATA_LENGTH;
+/// Banki pudełek (`BANK("Saved Boxes 1")`, `BANK("Saved Boxes 2")`).
+const BOX_BANKS: [usize; 2] = [2, 3];
+/// `BIT_HAS_CHANGED_BOXES` w `wCurrentBoxNum`.
+const BIT_HAS_CHANGED_BOXES: u8 = 7;
+/// Cykle M do pierwszego `VBlank` przy zerowaniu pudełek (po powrocie z menu YES/NO; trace `pc_pudelko`: 7 240).
+const EMPTY_BOXES_FIRST_VBLANK: u32 = 7_300;
+/// Cykle M do pierwszego `VBlank` przy zmianie pudełka (po `HandleMenuInput`; trace `pc_pudelko`: 14 105 i 14 170).
+const CHANGE_BOX_FIRST_VBLANK: u32 = 14_100;
+/// Cykle M pracy między kolejnymi `VBlank` przy pudełkach w Centrum Pokémon (trace `pc_pudelko`: 14 270–14 340).
+const BOX_VBLANK_PERIOD: u32 = 14_300;
+
+/// Adres `TextPredefs` w ROM-ie (`$00:3F22`, `pokered.sym`) — w porcie zastępuje go znacznik
+/// [`crate::home::text_script::TEXT_PREDEFS`].
+const TEXT_PREDEFS_ADDRESS: u16 = 0x3F22;
+
+/// Bank SRAM i adres pudełka `wCurrentBoxNum`.
+///
+/// # Źródło asm
+/// `engine/menus/save.asm` → `GetBoxSRAMLocation`, `BoxSRAMPointerTable`.
+///
+/// # Uproszczenia
+/// Numer spoza 0–11 (tylko z uszkodzonych danych) liczony modulo 12 — asm czytałby adres spoza tabeli.
+fn get_box_sram_location(gb: &Gb) -> (usize, u16) {
+    let number = (gb.r8(W_CURRENT_BOX_NUM) & BOX_NUM_MASK) % NUM_BOXES;
+    let bank = if number < BOXES_PER_BANK { 2 } else { 3 };
+    (
+        bank,
+        S_BOX1 + u16::from(number % BOXES_PER_BANK) * BOX_DATA_LENGTH,
+    )
+}
+
+/// Sumy kontrolne banku pudełek: wszystkich razem i każdego z sześciu osobno.
+///
+/// # Źródło asm
+/// `engine/menus/save.asm` → `CalcCheckSum` (`sBank2AllBoxesChecksum - sBox1` bajtów), `CalcIndividualBoxCheckSums`.
+async fn calc_box_check_sums(gb: &mut Gb, clock: &mut WorkClock) {
+    let sum = calc_check_sum(gb, clock, S_BOX1, S_ALL_BOXES_CHECKSUM - S_BOX1).await;
+    write(gb, clock.bank, S_ALL_BOXES_CHECKSUM, sum);
+    clock.add(20);
+    for i in 0..u16::from(BOXES_PER_BANK) {
+        let end = S_BOX1 + (i + 1) * BOX_DATA_LENGTH;
+        let sum = calc_check_sum(gb, clock, end - BOX_DATA_LENGTH, BOX_DATA_LENGTH).await;
+        // `VBlank` w samej pętli (HL = koniec pudełka): przed zapisem sumy (przesunięcie PC 8–9) albo po nim.
+        let in_loop = |label: &str, hl: u16, regs: Option<(u16, u16, u16)>, before: bool| {
+            is_label(label, "CalcIndividualBoxCheckSums")
+                && hl == end
+                && regs.is_none_or(|(_, _, offset)| matches!(offset, 8 | 9) == before)
+        };
+        clock
+            .tick(gb, |label, hl, regs| in_loop(label, hl, regs, true))
+            .await;
+        write(gb, clock.bank, S_ALL_BOXES_CHECKSUM + 1 + i, sum);
+        clock
+            .tick(gb, |label, hl, regs| in_loop(label, hl, regs, false))
+            .await;
+        clock.add(25);
+    }
+}
+
+/// Pierwsza zmiana pudełka: wszystkie 12 pudełek w SRAM staje się puste (liczba 0 i `$FF`), z sumami kontrolnymi.
+///
+/// # Źródło asm
+/// `engine/menus/save.asm` → `EmptyAllSRAMBoxes`, `EmptySRAMBoxesInBank`, `EmptySRAMBox`.
+///
+/// # Zgodność ze sprzętem
+/// Sumy dwóch banków (4 × 6732 bajty po 11 cykli M) trwają ≈ 21 klatek — `VBlank` jak w [`save_game_data`].
+async fn empty_all_sram_boxes(gb: &mut Gb) {
+    let mut clock = WorkClock::new(EMPTY_BOXES_FIRST_VBLANK, BOX_VBLANK_PERIOD);
+    for bank in BOX_BANKS {
+        clock.bank = bank;
+        for i in 0..u16::from(BOXES_PER_BANK) {
+            empty_sram_box(gb, bank, S_BOX1 + i * BOX_DATA_LENGTH);
+        }
+        calc_box_check_sums(gb, &mut clock).await;
+    }
+}
+
+/// Puste pudełko pod `hl`: liczba Pokémonów 0 i koniec listy `$FF` (reszta danych zostaje).
+///
+/// # Źródło asm
+/// `engine/menus/save.asm` → `EmptySRAMBox`.
+fn empty_sram_box(gb: &mut Gb, bank: usize, hl: u16) {
+    write(gb, bank, hl, 0);
+    write(gb, bank, hl.wrapping_add(1), 0xFF);
+}
+
+/// Kopiuje całe pudełko z `hl` do `de` (WRAM ↔ bank SRAM z zegara), oznacza źródło jako puste i liczy sumy banku.
+///
+/// # Źródło asm
+/// `engine/menus/save.asm` → `CopyBoxToOrFromSRAM`.
+async fn copy_box_to_or_from_sram(gb: &mut Gb, clock: &mut WorkClock, hl: u16, de: u16) {
+    copy_data(gb, clock, hl, de, BOX_DATA_LENGTH).await;
+    empty_sram_box(gb, clock.bank, hl);
+    clock.add(20);
+    calc_box_check_sums(gb, clock).await;
+}
+
+/// CHANGE BOX: pytanie, wybór z 12 pudełek, stare pudełko do SRAM, nowe do WRAM i zapis gry.
+///
+/// # Źródło asm
+/// `engine/menus/save.asm` → `ChangeBox` (`EmptyAllSRAMBoxes` przy pierwszej zmianie, `DisplayChangeBoxMenu`,
+/// `BIT_DOUBLE_SPACED_MENU`, `CopyBoxToOrFromSRAM` × 2, `RestoreMapTextPointer`, `SaveGameData`,
+/// `SetMapTextPointer`, `SFX_SAVE`).
+///
+/// # Zgodność ze sprzętem
+/// Wybór tego samego pudełka też zapisuje grę. Po zapisie `wCurMapTextPtr` = adres `wChangeBoxSavedMapTextPointer`,
+/// nie jego zawartość (błąd oryginału) — bez skutku, bo `PrintPredefTextID` przywraca wskaźnik z `hSavedMapTextPtr`.
+///
+/// # Errors
+/// Soft reset w menu i tekstach.
+pub async fn change_box(gb: &mut Gb) -> GameResult {
+    let src = far_text(gb, &["_WhenYouChangeBoxText"]);
+    print_text(gb, src).await?;
+    crate::home::yes_no::yes_no_choice(gb).await?;
+    if gb.wram.current_menu_item != 0 {
+        return Ok(());
+    }
+    if gb.r8(W_CURRENT_BOX_NUM) & (1 << BIT_HAS_CHANGED_BOXES) == 0 {
+        empty_all_sram_boxes(gb).await;
+    }
+    display_change_box_menu(gb).await?;
+    crate::home::update_sprites::update_sprites_split(gb).await;
+    gb.hram.ui_layout_flags |= 1 << BIT_DOUBLE_SPACED_MENU;
+    let keys = crate::home::window::handle_menu_input(gb).await?;
+    gb.hram.ui_layout_flags &= !(1 << BIT_DOUBLE_SPACED_MENU);
+    if keys & PAD_B != 0 {
+        return Ok(());
+    }
+    let mut clock = WorkClock::new(CHANGE_BOX_FIRST_VBLANK, BOX_VBLANK_PERIOD);
+    let (bank, address) = get_box_sram_location(gb);
+    clock.bank = bank;
+    copy_box_to_or_from_sram(gb, &mut clock, W_BOX_DATA_START, address).await;
+    let number = gb.wram.current_menu_item | 1 << BIT_HAS_CHANGED_BOXES;
+    gb.w8(W_CURRENT_BOX_NUM, number);
+    let (bank, address) = get_box_sram_location(gb);
+    clock.bank = bank;
+    copy_box_to_or_from_sram(gb, &mut clock, address, W_BOX_DATA_START).await;
+    let pointer = match gb.wram.cur_map_text_ptr {
+        crate::home::text_script::TEXT_PREDEFS => TEXT_PREDEFS_ADDRESS,
+        other => other,
+    };
+    let [lo, hi] = pointer.to_le_bytes();
+    gb.copy_bytes_to(W_CHANGE_BOX_SAVED_MAP_TEXT_POINTER, &[lo, hi]);
+    gb.wram.cur_map_text_ptr = gb.hram.saved_map_text_ptr; // RestoreMapTextPointer
+    clock.bank = SAVE_BANK;
+    save_game_data_with(gb, &mut clock).await;
+    gb.hram.saved_map_text_ptr = gb.wram.cur_map_text_ptr; // SetMapTextPointer
+    gb.wram.cur_map_text_ptr = W_CHANGE_BOX_SAVED_MAP_TEXT_POINTER;
+    play_sound_wait_for_current(gb, Sfx::Save).await;
+    wait_for_sound_to_finish_oracle(gb).await;
+    Ok(())
+}
+
+/// Lista 12 pudełek (Poké Ball przy niepustych), numer bieżącego i „Choose a `<PKMN>` BOX.”.
+///
+/// # Źródło asm
+/// `engine/menus/save.asm` → `DisplayChangeBoxMenu` (`.singleDigitBoxNum`, `.next`, `.loop`,
+/// `.skipPlacingPokeball`), `BoxNames`, `BoxNoText`, `ChooseABoxText`.
+///
+/// # Errors
+/// Soft reset w tekście.
+async fn display_change_box_menu(gb: &mut Gb) -> GameResult {
+    use crate::engine::pokemon::bills_pc::{box_number, fixed, place_box_number};
+    use crate::home::text::text_box_border_oracle;
+    gb.hram.auto_bg_transfer_enabled = 0;
+    gb.wram.menu_watched_keys = PAD_A | PAD_B;
+    gb.wram.max_menu_item = NUM_BOXES - 1;
+    gb.wram.top_menu_item_y = 1;
+    gb.wram.top_menu_item_x = 12;
+    gb.wram.menu_watch_moving_out_of_bounds = 0;
+    let number = gb.r8(W_CURRENT_BOX_NUM) & BOX_NUM_MASK;
+    gb.wram.current_menu_item = number;
+    gb.wram.last_menu_item = number;
+    text_box_border_oracle(gb, coord(0, 0), 2, 9).await;
+    let src = far_text(gb, &["_ChooseABoxText"]);
+    print_text(gb, src).await?;
+    text_box_border_oracle(gb, coord(11, 0), 12, 7).await;
+    gb.hram.ui_layout_flags |= 1 << BIT_SINGLE_SPACED_LINES;
+    let names: Vec<String> = (1..=NUM_BOXES).map(|n| format!("BOX{n:2}")).collect();
+    let names = fixed(gb, &format!("{}@", names.join("<NEXT>")));
+    place_string(gb, names, coord(13, 1)).await?;
+    gb.hram.ui_layout_flags &= !(1 << BIT_SINGLE_SPACED_LINES);
+    let digits = box_number(gb);
+    place_box_number(gb, digits, coord(9, 2));
+    let text = fixed(gb, "BOX No.@");
+    place_string(gb, text, coord(1, 2)).await?;
+    get_mon_counts_for_all_boxes(gb);
+    for i in 0..NUM_BOXES {
+        if gb.r8(W_BOX_MON_COUNTS + u16::from(i)) != 0 {
+            poke(gb, coord(18, 1 + i), POKEBALL_TILE);
+        }
+    }
+    gb.hram.auto_bg_transfer_enabled = 1;
+    Ok(())
+}
+
+/// Kafelek Poké Balla w menu pudełek (`vChars2 tile $78`).
+const POKEBALL_TILE: u8 = 0x78;
+
+/// Liczby Pokémonów 12 pudełek do `wBoxMonCounts` (bieżącego — z WRAM).
+///
+/// # Źródło asm
+/// `engine/menus/save.asm` → `GetMonCountsForAllBoxes`, `GetMonCountsForBoxesInBank`.
+fn get_mon_counts_for_all_boxes(gb: &mut Gb) {
+    let mut to = W_BOX_MON_COUNTS;
+    for bank in BOX_BANKS {
+        for i in 0..u16::from(BOXES_PER_BANK) {
+            let count = read(gb, bank, S_BOX1 + i * BOX_DATA_LENGTH);
+            gb.w8(to, count);
+            to += 1;
+        }
+    }
+    let current = u16::from(gb.r8(W_CURRENT_BOX_NUM) & BOX_NUM_MASK);
+    gb.w8(W_BOX_MON_COUNTS + current, gb.r8(W_BOX_DATA_START));
+}
+
+/// Wypełnia cały SRAM (4 banki) bajtami `$FF`.
+///
+/// # Źródło asm
+/// `engine/menus/save.asm` → `ClearAllSRAMBanks` (`.PadSRAM_FF`); `home/tilemap.asm` → `FillMemory`.
+///
+/// # Zgodność ze sprzętem
+/// 32 KiB po 10 cykli M to ≈ 20 klatek: `VBlank` z liczby cykli (trace `kasowanie_zapisu`).
+pub async fn clear_all_sram_banks(gb: &mut Gb) {
+    let mut next = CLEAR_SRAM_FIRST_VBLANK;
+    for i in 0..SRAM_SIZE {
+        let cycles = u32::try_from(i)
+            .unwrap_or(u32::MAX)
+            .saturating_mul(FILL_MEMORY_CYCLES);
+        if cycles >= next {
+            next = next.saturating_add(CLEAR_SRAM_VBLANK_PERIOD);
+            crate::home::vblank::vblank_interrupt(gb).await;
+        }
+        if let Some(slot) = gb.sram.get_mut(i) {
+            *slot = 0xFF;
+        }
+    }
+}
+
+/// Cykle M jednego obrotu pętli `FillMemory`.
+const FILL_MEMORY_CYCLES: u32 = 10;
+/// Cykle M od początku `ClearAllSRAMBanks` do pierwszego `VBlank`.
+const CLEAR_SRAM_FIRST_VBLANK: u32 = 14_000;
+/// Cykle M pracy między kolejnymi `VBlank` na ekranie tytułowym (muzyka gra, bez sprite'ów mapy).
+const CLEAR_SRAM_VBLANK_PERIOD: u32 = 15_140;
 
 /// Błąd sprawdzenia pliku `.sav` przed wczytaniem do gry (przycisk launchera #3; dane z pliku są niezaufane).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -719,6 +987,26 @@ pub fn validate_sav(sram: &[u8], num_maps: usize) -> Result<(), SavError> {
     if boxed > 20 {
         return Err(SavError::Zakres("wBoxCount", u32::from(boxed)));
     }
+    let items = byte(main(W_NUM_BOX_ITEMS));
+    if items > PC_ITEM_CAPACITY {
+        return Err(SavError::Zakres("wNumBoxItems", u32::from(items)));
+    }
+    // Pudełka w bankach 2 i 3 (ETAP R38) — tylko, gdy gra już je założyła (pierwsza zmiana pudełka zeruje wszystkie).
+    let current = byte(main(W_CURRENT_BOX_NUM));
+    if current & BOX_NUM_MASK >= NUM_BOXES {
+        return Err(SavError::Zakres("wCurrentBoxNum", u32::from(current)));
+    }
+    if current & (1 << BIT_HAS_CHANGED_BOXES) != 0 {
+        for bank in BOX_BANKS {
+            for i in 0..u16::from(BOXES_PER_BANK) {
+                let at = bank_index(bank, S_BOX1 + i * BOX_DATA_LENGTH);
+                let count = sram.get(at).copied().unwrap_or(0);
+                if count > 20 {
+                    return Err(SavError::Zakres("sBox", u32::from(count)));
+                }
+            }
+        }
+    }
     Ok(())
 }
 
@@ -790,6 +1078,55 @@ mod tests {
             validate_sav(&sav(), 0),
             Err(SavError::Zakres("wCurMap", 0))
         ));
+    }
+
+    /// Zmienia bajty pliku z [`sav`] i poprawia sumę kontrolną.
+    fn zmieniony(zmiany: &[(usize, u8)]) -> Vec<u8> {
+        let mut s = sav();
+        for &(at, value) in zmiany {
+            s[at] = value;
+        }
+        let sum = game_data_check_sum(&s).unwrap();
+        s[sram_index(S_MAIN_DATA_CHECK_SUM)] = sum;
+        s
+    }
+
+    #[test]
+    fn walidacja_pudelek_i_przedmiotow_w_pc() {
+        let main = |w: u16| sram_index(S_MAIN_DATA + (w - W_MAIN_DATA_START));
+        let (number, items) = (main(W_CURRENT_BOX_NUM), main(W_NUM_BOX_ITEMS));
+        let box9 = bank_index(3, S_BOX1 + 2 * BOX_DATA_LENGTH);
+        for (zmiany, want) in [
+            (vec![(items, 50)], Ok(())),
+            (vec![(items, 51)], Err(SavError::Zakres("wNumBoxItems", 51))),
+            (vec![(number, 11)], Ok(())),
+            (vec![(number, 12)], Err(SavError::Zakres("wCurrentBoxNum", 12))),
+            // Bez `BIT_HAS_CHANGED_BOXES` pudełka w SRAM są nieużywane.
+            (vec![(number, 2), (box9, 21)], Ok(())),
+            (vec![(number, 0x82), (box9, 20)], Ok(())),
+            (
+                vec![(number, 0x82), (box9, 21)],
+                Err(SavError::Zakres("sBox", 21)),
+            ),
+        ] {
+            assert_eq!(validate_sav(&zmieniony(&zmiany), 248), want);
+        }
+    }
+
+    #[test]
+    fn polozenie_pudelek_jak_box_sram_pointer_table() {
+        let mut gb = crate::mem::tests::test_gb();
+        for (number, bank, address) in [
+            (0, 2, 0xA000),
+            (0x85, 2, 0xB5EA),
+            (6, 3, 0xA000),
+            (0x8B, 3, 0xB5EA),
+            (0xFF, 3, 0xA462), // poza tabelą: 127 mod 12 = 7
+        ] {
+            gb.w8(W_CURRENT_BOX_NUM, number);
+            assert_eq!(get_box_sram_location(&gb), (bank, address), "{number}");
+        }
+        assert_eq!(S_ALL_BOXES_CHECKSUM, 0xBA4C);
     }
 
     proptest::proptest! {

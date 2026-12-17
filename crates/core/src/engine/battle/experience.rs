@@ -80,7 +80,7 @@ fn calc_experience(gb: &Gb, growth: u8, level: u8) -> u32 {
 /// Każdy obrót to `CalcExperience` (mnożenia i dzielenia przez `callfar`, ok. pół klatki): VBlank wypada w środku —
 /// w testach według wyroczni `# pc` (`CalcDSquared`, `_Multiply`, `_Divide`, `CalcExperience`), w grze co drugi
 /// obrót (D64).
-async fn calc_level_from_experience(gb: &mut Gb, growth: u8, exp: u32) -> u8 {
+pub(crate) async fn calc_level_from_experience(gb: &mut Gb, growth: u8, exp: u32) -> u8 {
     use crate::home::update_sprites::work_vblank_at_hl_in;
     // W `CalcExperience` HL wskazuje wiersz `GrowthRateTable` (ROM) — odróżnia to jej mnożenia od innych; rejestr D
     // to sprawdzany poziom (ETAP R12: `HPBarLength` zaraz po awansie ma ten sam HL z `wPredefHL`, ale D = 0).

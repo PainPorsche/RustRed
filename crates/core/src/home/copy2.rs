@@ -164,6 +164,27 @@ pub fn load_screen_tiles_from_buffer2(gb: &mut Gb) {
     gb.hram.auto_bg_transfer_enabled = 1;
 }
 
+/// `wTileMapBackup2` ($CD81).
+const W_TILE_MAP_BACKUP2: u16 = 0xCD81;
+
+/// [`load_screen_tiles_from_buffer2`] z możliwym VBlank w środku `CopyData` (wyrocznia `# pc` ze źródłem HL
+/// w `wTileMapBackup2`; w grze bez; ETAP R38); bez `enable` transfer tła zostaje wyłączony
+/// (`LoadScreenTilesFromBuffer2DisableBGTransfer`).
+pub async fn load_screen_tiles_from_buffer2_split(gb: &mut Gb, enable: bool) {
+    gb.hram.auto_bg_transfer_enabled = 0;
+    let backup = gb.wram.tile_map_backup2;
+    crate::home::update_sprites::copy_data_split_from(
+        gb,
+        Some(W_TILE_MAP_BACKUP2),
+        crate::home::text::W_TILE_MAP,
+        &backup,
+    )
+    .await;
+    if enable {
+        gb.hram.auto_bg_transfer_enabled = 1;
+    }
+}
+
 /// Kopiuje kafelki 1bpp (oba bity) do VRAM od kafelka `first` (np. `vFont` = [`crate::mem::V_CHARS1`]), po 8 na
 /// klatkę.
 ///

@@ -24,3 +24,16 @@ pub fn reload_map_data(gb: &mut Gb) {
     load_tileset_tile_pattern_data(gb);
     enable_lcd(gb);
 }
+
+/// Przy wyłączonym LCD ładuje ponownie grafikę tilesetu mapy (po ekranie statusu z PC; ETAP R38).
+///
+/// # Źródło asm
+/// `home/reload_tiles.asm` → `ReloadTilesetTilePatterns` (`DisableLCD`, `LoadTilesetTilePatternData`, `EnableLCD`).
+///
+/// # Uproszczenia
+/// Przełączanie banku ROM pominięte.
+pub fn reload_tileset_tile_patterns(gb: &mut Gb) {
+    disable_lcd(gb);
+    load_tileset_tile_pattern_data(gb);
+    enable_lcd(gb);
+}

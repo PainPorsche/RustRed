@@ -748,6 +748,42 @@ fn centrum_pokemon_klatka_w_klatke() {
     );
 }
 
+/// PC w pokoju Reda (ETAP R38): TOSS, WITHDRAW i DEPOSIT przedmiotów, LOG OFF.
+#[test]
+fn pc_gracza_klatka_w_klatke() {
+    check(
+        include_str!("golden/pc_gracz.wej"),
+        include_str!("golden/pc_gracz.csv"),
+    );
+}
+
+/// Komputer w Centrum (ETAP R38): DEPOSIT, STATS i WITHDRAW, RELEASE w PC Billa, ocena w PC Oaka, LOG OFF.
+#[test]
+fn pc_billa_i_oaka_klatka_w_klatke() {
+    check(
+        include_str!("golden/pc_bill.wej"),
+        include_str!("golden/pc_bill.csv"),
+    );
+}
+
+/// CHANGE BOX (ETAP R38): pierwsza zmiana zeruje 12 pudełek, druga przenosi; SRAM banków 1–3 w każdej klatce.
+#[test]
+fn zmiana_pudelka_klatka_w_klatke() {
+    check(
+        include_str!("golden/pc_pudelko.wej"),
+        include_str!("golden/pc_pudelko.csv"),
+    );
+}
+
+/// UP+SELECT+B na ekranie tytułowym (ETAP R38): „Clear all saved data?”, YES i `Init` od nowa.
+#[test]
+fn kasowanie_zapisu_klatka_w_klatke() {
+    check(
+        include_str!("golden/kasowanie_zapisu.wej"),
+        include_str!("golden/kasowanie_zapisu.csv"),
+    );
+}
+
 /// Viridian Forest przy pełnym plecaku (ETAP R37): ukryty przedmiot i kula z mapy zostają, po zwolnieniu miejsca
 /// `POKé BALL` trafia do plecaka, a obiekt znika.
 #[test]
@@ -1690,6 +1726,206 @@ fn centrum_i_przedmioty_bez_wyroczni() {
             let at = golden.columns.iter().position(|c| c == column).unwrap();
             let want = golden.rows.last().unwrap()[at];
             assert_eq!(gb.read_column(column), Some(want), "{name}: {column}");
+        }
+    }
+}
+
+/// Komputery PC w grze (ETAP R38, bez wyroczni testów): przyciski z nagrań `pc_gracz`, `pc_bill` i `pc_pudelko` dają ten
+/// sam wynik co emulator — przedmioty w PC i w plecaku, drużynę, pudełko, SRAM pudełek i klatkę końca zapisu.
+#[test]
+fn komputery_pc_bez_wyroczni() {
+    let Some(data) = game_data() else { return };
+    let data = Rc::new(data);
+    for (name, wej, csv) in [
+        (
+            "pc_gracz",
+            include_str!("golden/pc_gracz.wej"),
+            include_str!("golden/pc_gracz.csv"),
+        ),
+        (
+            "pc_bill",
+            include_str!("golden/pc_bill.wej"),
+            include_str!("golden/pc_bill.csv"),
+        ),
+        (
+            "pc_pudelko",
+            include_str!("golden/pc_pudelko.wej"),
+            include_str!("golden/pc_pudelko.csv"),
+        ),
+    ] {
+        let golden = TraceFile::parse(csv).unwrap();
+        let port = Rc::new(HostPort::new());
+        let mut gb = start_without_oracle(&data, &port, csv);
+        gb.start_trace(&["#sBoxes"]);
+        let mut task = Task::new(overworld_loop(&mut gb));
+        assert_eq!(task.step(), Step::Running);
+        for pad in Script::parse(wej).unwrap().recorded_inputs() {
+            port.set_exact(pad);
+            assert_eq!(task.step(), Step::Running);
+        }
+        drop(task);
+        let at = |column: &str| golden.columns.iter().position(|c| c == column).unwrap();
+        for column in [
+            "wNumBagItems",
+            "#wBagItems:41",
+            "#wNumBoxItems:102",
+            "#wBoxCount:1122",
+            "wPartyCount",
+            "#wPartySpecies:7",
+            "#wPartyMons",
+            "#wPartyMonOT",
+            "#wPartyMonNicks",
+            "wCurrentBoxNum",
+            "wMiscFlags",
+            "wStatusFlags5",
+            "wFontLoaded",
+            "wXCoord",
+            "wYCoord",
+            "#sBoxes",
+        ] {
+            let want = golden.rows.last().unwrap()[at(column)];
+            assert_eq!(gb.read_column(column), Some(want), "{name}: {column}");
+        }
+        // Suma kontrolna zapisu gry po zmianie pudełka.
+        if name == "pc_pudelko" {
+            use rustred_core::engine::menus::save::{S_MAIN_DATA_CHECK_SUM, game_data_check_sum, sram_index};
+            assert_eq!(
+                game_data_check_sum(&gb.sram),
+                Some(gb.sram[sram_index(S_MAIN_DATA_CHECK_SUM)])
+            );
+        }
+        // Klatki zmian SRAM pudełek (sumy kontrolne w tych samych klatkach albo obok — koniec najwyżej ±1).
+        let want: Vec<u32> = golden.rows.iter().map(|r| r[at("#sBoxes")]).collect();
+        let got: Vec<u32> = gb.trace.unwrap().rows.iter().map(|r| r[0].unwrap()).collect();
+        let last = |v: &[u32]| (1..v.len()).rev().find(|&k| v[k] != v[k - 1]);
+        match (last(&got), last(&want)) {
+            (Some(a), Some(b)) => assert!(a.abs_diff(b) <= 1, "{name}: koniec w klatce {a} zamiast {b}"),
+            (a, b) => assert_eq!(a, b, "{name}"),
+        }
+    }
+}
+
+/// Zadanie `task` do końca (najwyżej `frames` klatek bez przycisków).
+fn do_konca(frames: u32, future: impl std::future::Future<Output = ()>) {
+    let mut task = Task::new(async {
+        future.await;
+        Ok(())
+    });
+    for _ in 0..frames {
+        if task.step() != Step::Running {
+            return;
+        }
+    }
+    panic!("zadanie trwa ponad {frames} klatek");
+}
+
+/// `_MoveMon` (ETAP R38): MEW z pudełka dostaje poziom i statystyki z `MewBaseStats`, powrót do pudełka zachowuje
+/// poziom; pełna drużyna i pełne pudełko odmawiają bez zmian.
+#[test]
+fn mew_z_pudelka_i_pelne_listy() {
+    use rustred_core::engine::pokemon::add_mon::{BOX_TO_PARTY, PARTY_TO_BOX, calc_experience, move_mon};
+    use rustred_core::engine::pokemon::remove_mon::remove_pokemon;
+    use rustred_core::ram::{
+        W_BOX_COUNT, W_BOX_MONS, W_MOVE_MON_TYPE, W_PARTY_COUNT, W_PARTY_MONS, W_REMOVE_MON_FROM_BOX,
+    };
+    const MEW: u8 = 0x15;
+    let Some(data) = game_data() else { return };
+    let data = Rc::new(data);
+    let port = Rc::new(HostPort::new());
+    let mut gb = start_without_oracle(&data, &port, include_str!("golden/pc_pudelko.csv"));
+    let growth = data.pokemon.base_stats[150].growth_rate;
+    let exp = calc_experience(&gb, growth, 30).to_be_bytes();
+    let mut mon = [0_u8; 33];
+    mon[0] = MEW;
+    mon[2] = 90; // HP
+    mon[3] = 30; // poziom w pudełku
+    mon[14..17].copy_from_slice(&exp[1..]);
+    mon[27..29].copy_from_slice(&[0xAA, 0xAA]); // DV 10
+    gb.w8(W_BOX_COUNT, 1);
+    gb.w8(W_BOX_COUNT + 1, MEW);
+    gb.w8(W_BOX_COUNT + 2, 0xFF);
+    gb.copy_bytes_to(W_BOX_MONS, &mon);
+    gb.wram.which_pokemon = 0;
+    gb.wram.cur_party_species = MEW;
+    gb.w8(W_MOVE_MON_TYPE, BOX_TO_PARTY);
+    let before = gb.r8(W_PARTY_COUNT);
+    do_konca(120, async { assert!(move_mon(&mut gb).await) });
+    assert_eq!(gb.r8(W_PARTY_COUNT), before + 1);
+    let at = W_PARTY_MONS + u16::from(before) * 44;
+    assert_eq!(gb.r8(at), MEW);
+    assert_eq!(gb.r8(at + 2), 90);
+    assert_eq!(gb.r8(at + 33), 30);
+    // HP: (100 + 0) × 2 × 30 / 100 + 40 (DV HP z najmłodszych bitów = 0); reszta: (100 + 10) × 2 × 30 / 100 + 5.
+    let stats: Vec<u16> = (0..5).map(|i| gb.r16be(at + 34 + i * 2)).collect();
+    assert_eq!(stats, [100, 71, 71, 71, 71]);
+    gb.w8(W_REMOVE_MON_FROM_BOX, 1);
+    do_konca(10, remove_pokemon(&mut gb));
+    assert_eq!((gb.r8(W_BOX_COUNT), gb.r8(W_BOX_COUNT + 1)), (0, 0xFF));
+    // Z powrotem do pudełka.
+    gb.wram.which_pokemon = before;
+    gb.w8(W_MOVE_MON_TYPE, PARTY_TO_BOX);
+    do_konca(10, async { assert!(move_mon(&mut gb).await) });
+    assert_eq!((gb.r8(W_BOX_COUNT), gb.r8(W_BOX_COUNT + 1)), (1, MEW));
+    assert_eq!(gb.r8(W_BOX_MONS + 3), 30);
+    // Pełne listy.
+    for (kind, count, full) in [(BOX_TO_PARTY, W_PARTY_COUNT, 6), (PARTY_TO_BOX, W_BOX_COUNT, 20)] {
+        gb.w8(count, full);
+        gb.w8(W_MOVE_MON_TYPE, kind);
+        do_konca(10, async { assert!(!move_mon(&mut gb).await) });
+        assert_eq!(gb.r8(count), full);
+    }
+}
+
+/// `ClearAllSRAMBanks` (ETAP R38): wszystkie 4 banki SRAM to `$FF`, praca trwa 21 przerwań `VBlank` jak w `kasowanie_zapisu`.
+#[test]
+fn kasowanie_czysci_caly_sram() {
+    let Some(data) = game_data() else { return };
+    let data = Rc::new(data);
+    let port = Rc::new(HostPort::new());
+    let mut gb = start_without_oracle(&data, &port, include_str!("golden/pc_pudelko.csv"));
+    let before = gb.frame;
+    do_konca(
+        40,
+        rustred_core::engine::menus::save::clear_all_sram_banks(&mut gb),
+    );
+    assert!(gb.sram.iter().all(|b| *b == 0xFF));
+    assert_eq!(gb.frame - before, 21);
+}
+
+/// `DisplayPCMainMenu` (ETAP R38): pozycje i `wMaxMenuItem` zależą od Pokédexu, Billa i Hall of Fame.
+#[test]
+fn pozycje_menu_komputera() {
+    use rustred_core::engine::pokemon::bills_pc::display_pc_main_menu;
+    use rustred_core::home::text::{coord, peek};
+    use rustred_core::hw::{EVENT_GOT_POKEDEX, EVENT_MET_BILL};
+    use rustred_core::ram::W_NUM_HOF_TEAMS;
+    let Some(data) = game_data() else { return };
+    let data = Rc::new(data);
+    for (pokedex, bill, teams, max, log_off) in [
+        (false, false, 0, 2, 6),
+        (true, false, 0, 3, 8),
+        (true, true, 1, 4, 10),
+    ] {
+        let port = Rc::new(HostPort::new());
+        let mut gb = start_without_oracle(&data, &port, include_str!("golden/pc_pudelko.csv"));
+        gb.wram.set_event(EVENT_GOT_POKEDEX, pokedex);
+        gb.wram.set_event(EVENT_MET_BILL, bill);
+        gb.w8(W_NUM_HOF_TEAMS, teams);
+        do_konca(10, async { display_pc_main_menu(&mut gb).await.unwrap() });
+        let row = |y: u8, text: &str| {
+            let want = data.text.encode(text).unwrap();
+            let x = if text == "LEAGUE" { 4 } else { 2 }; // za `<PKMN>` (dwa kafelki)
+            let got: Vec<u8> = (x..).zip(&want).map(|(x, _)| peek(&gb, coord(x, y))).collect();
+            assert_eq!(got, want, "wiersz {y}: {text}");
+        };
+        assert_eq!(gb.wram.max_menu_item, max);
+        row(2, if bill { "BILL" } else { "SOMEONE" });
+        row(log_off, "LOG OFF");
+        if pokedex {
+            row(6, "PROF.OAK");
+        }
+        if teams != 0 {
+            row(8, "LEAGUE");
         }
     }
 }

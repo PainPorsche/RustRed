@@ -2,7 +2,7 @@
 
 use crate::engine::gfx::palettes::load_sgb;
 use crate::engine::movie::intro::play_intro;
-use crate::engine::movie::title::prepare_title_screen;
+use crate::engine::movie::title::{prepare_title_screen_names, title_screen_and_main_menu};
 use crate::exec::GameResult;
 use crate::home::clear_sprites::clear_sprites;
 use crate::home::delay::delay_frames;
@@ -73,10 +73,23 @@ pub async fn soft_reset_loop(gb: &mut Gb, mut result: GameResult) -> GameResult 
 /// # Errors
 /// [`crate::exec::Interrupt::SoftReset`] (A+B+START+SELECT w trakcie intro, tytułu albo menu).
 pub async fn init(gb: &mut Gb) -> GameResult {
+    init_to_title_screen(gb).await?;
+    title_screen_and_main_menu(gb, false).await
+}
+
+/// [`init`] do `DisplayTitleScreen` (bez niego) — także `jp Init` po pytaniu o skasowanie zapisu (ETAP R38).
+///
+/// # Źródło asm
+/// `home/init.asm` → `Init`; `engine/movie/title.asm` → `PrepareTitleScreen`.
+///
+/// # Errors
+/// Soft reset w intro.
+pub(crate) async fn init_to_title_screen(gb: &mut Gb) -> GameResult {
     init_until_intro(gb).await;
     play_intro(gb).await?;
     init_after_intro(gb);
-    prepare_title_screen(gb).await
+    prepare_title_screen_names(gb);
+    Ok(())
 }
 
 /// `Init` do `PlayIntro`: czyszczenie pamięci, `LoadSGB` i ustawienia ekranu (wspólne z etapami intro kolejki

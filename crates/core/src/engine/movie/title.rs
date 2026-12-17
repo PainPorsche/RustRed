@@ -22,7 +22,7 @@ use crate::home::pokemon::{load_front_sprite_by_mon_index, play_cry};
 use crate::home::random::random;
 use crate::home::text::{Src, coord, place_string};
 use crate::home::vblank::{delay_frame, vblank_interrupt};
-use crate::hw::ch;
+use crate::hw::{PAD_B, PAD_SELECT, PAD_UP, ch};
 use crate::mem::{Gb, V_CHARS1, V_CHARS2};
 
 /// `vTitleLogo2` ($9310) jako indeks kafelka VRAM.
@@ -60,25 +60,15 @@ pub async fn load_copyright_and_text_box_tiles(gb: &mut Gb) -> GameResult {
     Ok(())
 }
 
-/// Imiona debugowe, zerowanie flag, ekran tytułowy z menu głównym i — po NEW GAME — nowa gra.
+/// Imiona debugowe i zerowanie flag przed ekranem tytułowym.
 ///
 /// # Źródło asm
-/// `engine/movie/title.asm` → `PrepareTitleScreen` (`CopyDebugName` × 2 — po 11 bajtów od `"NINTEN@"` i `"SONY@"`,
-/// `hWY = 0`, `wLetterPrintingDelayFlags = 0`, `wStatusFlags6/7` i `wElite4Flags` = 0), dalej `DisplayTitleScreen`
-/// i `MainMenu` (B w menu wraca do `DisplayTitleScreen`).
+/// `engine/movie/title.asm` → `PrepareTitleScreen` do `DisplayTitleScreen` (`CopyDebugName` × 2 — po 11 bajtów od
+/// `"NINTEN@"` i `"SONY@"`, `hWY = 0`, `wLetterPrintingDelayFlags = 0`, `wStatusFlags6/7` i `wElite4Flags` = 0).
 ///
 /// # Uproszczenia
 /// `CopyDebugName` kopiuje 11 bajtów, więc za `"SONY@"` trafia 6 bajtów kodu ROM-u (`LoadMonData_`) — port wpisuje
 /// tam zera (D50; imiona i tak nadpisuje `PrepareOakSpeech`).
-///
-/// # Errors
-/// [`crate::exec::Interrupt::SoftReset`].
-pub async fn prepare_title_screen(gb: &mut Gb) -> GameResult {
-    prepare_title_screen_names(gb);
-    title_screen_and_main_menu(gb, false).await
-}
-
-/// `PrepareTitleScreen` do `DisplayTitleScreen`: imiona debugowe i zerowanie flag.
 pub(crate) fn prepare_title_screen_names(gb: &mut Gb) {
     let debug = gb.data.text.encode("NINTEN@SONY@").unwrap_or_default();
     for (slot, byte) in gb
@@ -109,8 +99,11 @@ pub(crate) fn prepare_title_screen_names(gb: &mut Gb) {
 /// menu głównego (etap „Menu” kolejki kroków gry, ETAP R32).
 pub(crate) async fn title_screen_and_main_menu(gb: &mut Gb, mut from_menu: bool) -> GameResult {
     loop {
-        if !std::mem::take(&mut from_menu) {
-            display_title_screen(gb).await?;
+        let title = !std::mem::take(&mut from_menu);
+        if title && display_title_screen(gb).await? {
+            crate::engine::movie::oak_speech::clear_save::do_clear_save_dialogue(gb).await?;
+            crate::home::init::init_to_title_screen(gb).await?; // `jp Init`
+            continue;
         }
         match main_menu(gb).await? {
             MainMenuChoice::NewGame => return start_new_game(gb).await,
@@ -120,7 +113,8 @@ pub(crate) async fn title_screen_and_main_menu(gb: &mut Gb, mut from_menu: bool)
     }
 }
 
-/// Ekran tytułowy: odbijające się logo, wjazd napisu wersji i kolejne Pokémony do przerwania przez gracza.
+/// Ekran tytułowy: odbijające się logo, wjazd napisu wersji i kolejne Pokémony do przerwania przez gracza; `true` =
+/// trzymane UP+SELECT+B (`.doClearSaveDialogue` — kasowanie zapisu, ETAP R38), `false` = menu główne.
 ///
 /// # Źródło asm
 /// `engine/movie/title.asm` → `DisplayTitleScreen` (grafiki przy wyłączonym LCD, kafelki logo, `DrawPlayerCharacter`,
@@ -134,12 +128,12 @@ pub(crate) async fn title_screen_and_main_menu(gb: &mut Gb, mut from_menu: bool)
 ///
 /// # Uproszczenia
 /// Dźwięki i muzyka pominięte; czekanie na koniec dźwięku (`WaitForSoundToFinish`) i krzyku — z golden trace'ów
-/// (D49). UP+SELECT+B (`DoClearSaveDialogue`, kasowanie zapisu) — ETAP R29, tu menu główne jak zwykle.
+/// (D49).
 ///
 /// # Errors
 /// [`crate::exec::Interrupt::SoftReset`].
 #[allow(clippy::too_many_lines)] // jedna procedura `DisplayTitleScreen` z asm
-pub async fn display_title_screen(gb: &mut Gb) -> GameResult {
+pub async fn display_title_screen(gb: &mut Gb) -> GameResult<bool> {
     gb_pal_white_out(gb);
     gb.hram.auto_bg_transfer_enabled = 1;
     gb.hram.tile_animations = 0;
@@ -248,8 +242,9 @@ pub async fn display_title_screen(gb: &mut Gb) -> GameResult {
     title_screen_copy_tile_map_to_vram(gb, 0x9C).await;
     delay3(gb).await;
     load_gb_pal(gb);
-    // UP+SELECT+B → DoClearSaveDialogue (R34); `_DEBUG` + SELECT → DebugMenu (tylko wersja debug).
-    Ok(())
+    // `_DEBUG` + SELECT → DebugMenu tylko w wersji debug.
+    let keys = PAD_UP | PAD_SELECT | PAD_B;
+    Ok(gb.hram.joy_held & keys == keys)
 }
 
 /// Losuje innego Pokémona z `TitleMons` i wysuwa obecnego w lewo.

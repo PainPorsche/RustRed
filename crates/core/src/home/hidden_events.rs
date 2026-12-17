@@ -8,7 +8,7 @@ use crate::exec::GameResult;
 use crate::home::text::{coord, peek};
 use crate::home::text_script::print_predef_text_id;
 use crate::home::window::enable_auto_text_box_drawing;
-use crate::hw::{PAD_A, SPRITE_FACING_UP, sprite1};
+use crate::hw::{BIT_NO_AUTO_TEXT_BOX, PAD_A, SPRITE_FACING_UP, sprite1};
 use crate::mem::Gb;
 
 /// A w `OverworldLoop`: ukryty obiekt, potem półka/rzeźba, potem drzwi na kartę; wynik w `hItemAlreadyFound`
@@ -20,7 +20,7 @@ use crate::mem::Gb;
 ///
 /// # Uproszczenia
 /// Procedury ukrytych obiektów inne niż tekst predef (`call EnableAutoTextBoxDrawing` + `tx_pre_jump`) oraz przedmioty
-/// i monety (ETAP R37), np. PC, kosze w Vermilion — kolejne etapy: komunikat w konsoli, A uznane za obsłużone (jak po
+/// i monety (ETAP R37) i komputery (ETAP R38), np. kosze w Vermilion — kolejne etapy: komunikat w konsoli, A uznane za obsłużone (jak po
 /// wykonaniu procedury).
 ///
 /// # Errors
@@ -38,6 +38,9 @@ pub async fn check_for_hidden_event_or_bookshelf_or_card_key_door(gb: &mut Gb) -
             }
             HiddenFunction::Other(name) if name == "HiddenItems" => Box::pin(hidden_items(gb)).await?,
             HiddenFunction::Other(name) if name == "HiddenCoins" => Box::pin(hidden_coins(gb)).await?,
+            HiddenFunction::Other(name) if name == "OpenPokemonCenterPC" => {
+                open_pokemon_center_pc(gb).await?;
+            }
             HiddenFunction::Other(name) => gb.port.log(&format!("[A] ukryty obiekt: {name} — kolejny etap")),
         }
         gb.hram.item_already_found = 0;
@@ -50,6 +53,26 @@ pub async fn check_for_hidden_event_or_bookshelf_or_card_key_door(gb: &mut Gb) -
         0xFF
     };
     Ok(())
+}
+
+/// Komputer w Centrum Pokémon (gracz patrzy w górę).
+///
+/// # Źródło asm
+/// `engine/events/hidden_events/pokecenter_pc.asm` → `OpenPokemonCenterPC` (`1 << BIT_NO_AUTO_TEXT_BOX`,
+/// `PokemonCenterPCText` → `script_pokecenter_pc`).
+///
+/// # Errors
+/// Soft reset w menu i tekstach.
+async fn open_pokemon_center_pc(gb: &mut Gb) -> GameResult {
+    if gb.wram.spr1(sprite1::FACING_DIRECTION) != SPRITE_FACING_UP {
+        return Ok(());
+    }
+    enable_auto_text_box_drawing(gb);
+    gb.wram.auto_text_box_drawing_control = 1 << BIT_NO_AUTO_TEXT_BOX;
+    let Some(id) = gb.data.text.predef_id("PokemonCenterPCText") else {
+        return Ok(());
+    };
+    print_predef_text_id(gb, id).await
 }
 
 /// Tekst półki albo rzeźby przed graczem patrzącym w górę (kafelek (8, 7) ekranu i tileset w `BookshelfTileIDs`).

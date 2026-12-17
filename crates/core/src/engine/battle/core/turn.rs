@@ -868,9 +868,19 @@ pub(crate) async fn get_max_pp(gb: &mut Gb, id: u8, pp: u8, vblank: bool) {
     gb.copy_bytes_to(W_NAME_BUFFER, &data); // wMoveData
     let base = data[5];
     gb.w8(W_NAME_BUFFER + 6, (pp & 0xC0) | base); // wPPUpCountAndMaxPP
-    crate::home::update_sprites::work_vblank_at(gb, "_Divide", vblank).await;
+    gb.w8(W_MAX_PP, 0); // wUsingPPUp (ten sam bajt)
+    // ETAP R38: kilka ruchów w jednej klatce (ekran statusu) — ruch rozstrzyga `wCurrentMenuItem` z trace'u.
+    let this_move = |gb: &Gb| {
+        crate::home::update_sprites::expected_column(gb, "wCurrentMenuItem")
+            .is_none_or(|want| want == u32::from(gb.wram.current_menu_item))
+    };
+    if this_move(gb) {
+        crate::home::update_sprites::work_vblank_at(gb, "_Divide", vblank).await;
+    }
     // ETAP R11: VBlank bywa też w pętli `AddBonusPP` (wyrocznia `# pc`; w grze bez).
-    crate::home::update_sprites::work_vblank_at(gb, "AddBonusPP", false).await;
+    if this_move(gb) {
+        crate::home::update_sprites::work_vblank_at(gb, "AddBonusPP", false).await;
+    }
     let ups = pp >> 6;
     let bonus = (base / 5).min(7);
     let mut value = (pp & 0xC0) | base;

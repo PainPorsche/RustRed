@@ -10,6 +10,8 @@ use crate::ram::{W_ENEMY_MON_DVS, W_ENEMY_MON_HP, W_ENEMY_MON_MAX_HP, W_ENEMY_MO
 
 /// `PARTYMON_STRUCT_LENGTH`.
 const PARTYMON_STRUCT_LENGTH: usize = 44;
+/// `BOXMON_STRUCT_LENGTH` (= `MON_LEVEL` w `party_struct`).
+const BOXMON_STRUCT_LENGTH: u16 = 33;
 /// `MON_MOVES` w `party_struct`.
 const MON_MOVES: usize = 8;
 /// `MON_DVS`.
@@ -235,6 +237,87 @@ pub async fn add_enemy_party_mon(gb: &mut Gb) -> bool {
         mon[slot..slot + 2].copy_from_slice(&value);
     }
     gb.copy_bytes_to(at, &mon);
+    true
+}
+
+/// `BOX_TO_PARTY` (`wMoveMonType`).
+pub const BOX_TO_PARTY: u8 = 0;
+/// `PARTY_TO_BOX` (`wMoveMonType`).
+pub const PARTY_TO_BOX: u8 = 1;
+
+/// Kopiuje Pokémona `wWhichPokemon` z pudełka na koniec drużyny (`wMoveMonType` = [`BOX_TO_PARTY`], poziom
+/// i statystyki liczone od nowa z doświadczenia) albo z drużyny na koniec pudełka ([`PARTY_TO_BOX`]); `false`, gdy
+/// cel jest pełny (w asm ustawiony carry). Źródło usuwa dopiero
+/// [`crate::engine::pokemon::remove_mon::remove_pokemon`].
+///
+/// # Źródło asm
+/// `home/move_mon.asm` → `MoveMon`; `engine/pokemon/add_mon.asm` → `_MoveMon` (`.partyOrBoxNotFull`, `.copySpecies`,
+/// `.findMonDataSrc`, `.copyMonData`, `.findOTdest`, `.copyOT`, `.findNickSrc`, `.copyNick`, `.done`);
+/// `engine/pokemon/experience.asm` → `CalcLevelFromExperience`; `home/move_mon.asm` → `CalcStats`.
+///
+/// # Zgodność ze sprzętem
+/// HP i status przechodzą bez zmian (także do pudełka i z powrotem); w pudełku poziom jest w `MON_BOX_LEVEL`.
+///
+/// # Uproszczenia
+/// Żłobek (`DAYCARE_TO_PARTY`, `PARTY_TO_DAYCARE`) — etap R47.
+pub async fn move_mon(gb: &mut Gb) -> bool {
+    use crate::home::update_sprites::copy_data_split_from;
+    use crate::ram::{
+        W_BOX_COUNT, W_BOX_MON_NICKS, W_BOX_MON_OT, W_BOX_MONS, W_LOADED_MON, W_MOVE_MON_TYPE, W_PARTY_COUNT,
+        W_PARTY_MON_NICKS, W_PARTY_MON_OT, W_PARTY_MONS,
+    };
+    const PARTY: [u16; 5] = [W_PARTY_COUNT, W_PARTY_MONS, W_PARTY_MON_OT, W_PARTY_MON_NICKS, 44];
+    const BOX: [u16; 5] = [
+        W_BOX_COUNT,
+        W_BOX_MONS,
+        W_BOX_MON_OT,
+        W_BOX_MON_NICKS,
+        BOXMON_STRUCT_LENGTH,
+    ];
+    let to_party = gb.r8(W_MOVE_MON_TYPE) == BOX_TO_PARTY;
+    let (from, to, capacity) = if to_party {
+        (BOX, PARTY, PARTY_LENGTH)
+    } else {
+        (PARTY, BOX, crate::engine::pokemon::bills_pc::MONS_PER_BOX)
+    };
+    let [_, from_mons, from_ots, from_nicks, from_len] = from;
+    let [count, to_mons, to_ots, to_nicks, to_len] = to;
+    let last = gb.r8(count);
+    if last >= capacity {
+        return false;
+    }
+    gb.w8(count, last + 1);
+    let last = u16::from(last);
+    let species = gb.wram.cur_party_species;
+    gb.w8(count + 1 + last, species);
+    gb.w8(count + 2 + last, 0xFF);
+    let which = u16::from(gb.wram.which_pokemon);
+    let names = u16::from(NAME_LENGTH);
+    let bytes = |gb: &Gb, at: u16, len: u16| -> Vec<u8> { (0..len).map(|i| gb.r8(at + i)).collect() };
+    let mon = to_mons + last * to_len;
+    let source = from_mons + which * from_len;
+    let data = bytes(gb, source, BOXMON_STRUCT_LENGTH);
+    copy_data_split_from(gb, Some(source), mon, &data).await;
+    if !to_party {
+        let level = gb.r8(source + BOXMON_STRUCT_LENGTH); // MON_LEVEL
+        gb.w8(mon + 3, level); // MON_BOX_LEVEL
+    }
+    for (source, target) in [(from_ots, to_ots), (from_nicks, to_nicks)] {
+        let source = source + which * names;
+        let name = bytes(gb, source, names);
+        copy_data_split_from(gb, Some(source), target + last * names, &name).await;
+    }
+    if !to_party {
+        return true;
+    }
+    gb.wram.mon_data_location = crate::engine::pokemon::bills_pc::BOX_DATA; // (wMoveMonType >> 1) + 2
+    crate::engine::pokemon::evos_moves::load_mon_data_split(gb).await;
+    let growth = gb.wram.mon_header.get(19).copied().unwrap_or(0);
+    let exp = (0..3).fold(0_u32, |acc, i| acc << 8 | u32::from(gb.r8(W_LOADED_MON + 14 + i)));
+    let level = crate::engine::battle::experience::calc_level_from_experience(gb, growth, exp).await;
+    gb.wram.cur_enemy_level = level;
+    gb.w8(mon + BOXMON_STRUCT_LENGTH, level);
+    crate::engine::pokemon::evos_moves::calc_stats(gb, mon, true).await;
     true
 }
 

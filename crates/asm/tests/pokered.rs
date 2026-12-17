@@ -979,11 +979,19 @@ fn maszyny_tm_hm_z_pokered() {
             i + 1
         );
     }
-    assert_eq!(data.pokemon.base_stats.len(), 150); // bez MEW (`MewBaseStats` w osobnym pliku)
+    assert_eq!(data.pokemon.base_stats.len(), 151);
     let table = at("BaseStats");
     for (i, base) in data.pokemon.base_stats.iter().enumerate() {
-        let entry = table + i * 28;
+        // ETAP R38: MEW ma statystyki w osobnym miejscu (`MewBaseStats`).
+        let entry = if i == 150 {
+            at("MewBaseStats")
+        } else {
+            table + i * 28
+        };
         assert_eq!(rom[entry], base.dex);
+        assert_eq!(rom[entry + 1..entry + 6], base.stats, "gatunek {}", base.dex);
+        assert_eq!(rom[entry + 10], base.sprite_dim, "gatunek {}", base.dex);
+        assert_eq!(rom[entry + 19], base.growth_rate, "gatunek {}", base.dex);
         assert_eq!(rom[entry + 20..entry + 27], base.tmhm, "gatunek {}", base.dex);
     }
 }
