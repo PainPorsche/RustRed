@@ -196,7 +196,7 @@ kolejności z raportu po R3 (R4–R12); właściciel nie zatwierdził jej formal
     systemowego w tym samym procesie (viewport egui, klawiatura z tego okna, F1 i BEST jak w oknie głównym), powrót
     jednym kliknięciem albo przez zamknięcie okna; bez procesów potomnych. Raport:
     [etapy/ETAP-R35.md](etapy/ETAP-R35.md). Wydane jako v0.29.0. — commit `c419b60` + dokumentacja.
-### Do wersji v1.0.0 (R36–R65)
+### Do wersji v1.0.0 (R36–R66)
 
 **Wersja 1.0 = całą grę Red da się przejść** od intro do Hall of Fame i dalej (Cerulean Cave), bez teleportów
 i komunikatów „kolejny etap”, z dźwiękiem, na macOS, Linuksie i Windowsie. Lista powstała 2026-12-16 z porównania
@@ -207,7 +207,7 @@ fabuła w kolejności przechodzenia gry, na końcu dźwięk i sprawdzenie cało�
 
 **Każdy krok fabuły obejmuje** skrypty map, rozmowy (`text_asm`), ukryte zdarzenia, trenerów ze skryptem innym niż
 ogólny (R25), golden trace klatka w klatkę dla walk z liderami i głównych scen (zwykłe rozmowy: zgodne teksty,
-flagi i przedmioty — D101), dłuższe nagranie głównej drogi (R43), zmianę „jeszcze nie działa” na działające w kolejce #11/#20 i Walkthrough.
+flagi i przedmioty — D101), dłuższe nagranie głównej drogi (R44), zmianę „jeszcze nie działa” na działające w kolejce #11/#20 i Walkthrough.
 
 **A. Mechaniki potrzebne do przejścia gry**
 
@@ -221,100 +221,106 @@ flagi i przedmioty — D101), dłuższe nagranie głównej drogi (R43), zmianę 
 38. [x] **R38 — Komputery PC** (D104). Menu komputera, PC Billa (12 pudełek w SRAM, `MoveMon`, `RemovePokemon`, ekran
     statusu z pudełka), PC gracza, PC Oaka, `MewBaseStats`, kasowanie zapisu z ekranu tytułowego (`clear_save`); PC ligi
     z Hall of Fame w R62. Raport: [etapy/ETAP-R38.md](etapy/ETAP-R38.md). Wydane jako v0.32.0. — commit `a4a317e` + dokumentacja.
-39. [ ] **R39 — Pozostałe przedmioty i karta trenera.** Escape Rope, Repel, X… i Guard Spec. w walce, Poké Doll, Poké
-    Flute, Ether / Elixir / PP Up, TOWN MAP, Coin Case, EXP. ALL, lek bez drużyny; karta trenera w menu START
-    (`draw_badges`).
-40. [ ] **R40 — Ruchy pola: Cut, Strength, Flash, Dig, Teleport.** `cut`, `cut2`, `push_boulder`, `dust_smoke`,
+39. [x] **R39 — Pozostałe przedmioty** (D105, podział D71). Escape Rope (z animacją wyjścia i wejścia na mapę
+    `LeaveMapAnim`/`EnterMapAnim` i `HandleFlyWarpOrDungeonWarp`), REPEL / SUPER / MAX REPEL z „REPEL's effect wore off.”,
+    X ATTACK / DEFEND / SPEED / SPECIAL, X ACCURACY, GUARD SPEC. i DIRE HIT w walce, POKé DOLL, POKé FLUTE (walka
+    z melodią; Snorlax — zdarzenie, walka ze skryptem Route 12/16 w R55), PP UP, ETHER, MAX ETHER, ELIXER,
+    MAX ELIXER, COIN CASE, CARD KEY (błąd oryginału), Pokédex z torby, EXP. ALL, lek bez drużyny. Raport:
+    [etapy/ETAP-R39.md](etapy/ETAP-R39.md). — commit `a375682` + dokumentacja.
+40. [ ] **R40 — Karta trenera i TOWN MAP z torby** (wydzielone z R39, D105). `StartMenu_TrainerInfo`,
+    `DrawTrainerInfo`, `engine/menus/draw_badges.asm` (dziś komunikat w `start_sub_menus.rs`), przedmiot TOWN MAP
+    (`DisplayTownMap`, kursor, `TownMapOrder`; D92). Klatka w klatkę: karta trenera i TOWN MAP.
+41. [ ] **R41 — Ruchy pola: Cut, Strength, Flash, Dig, Teleport.** `cut`, `cut2`, `push_boulder`, `dust_smoke`,
     ciemne jaskinie, warpy lochów (`DungeonWarpList`, dziury w podłodze), animacje wejścia i wyjścia z mapy.
-41. [ ] **R41 — Rower, Surf, Fly i wędki.** Stan `wWalkBikeSurfState`, kolizje na wodzie, walki na wodzie i po
+42. [ ] **R42 — Rower, Surf, Fly i wędki.** Stan `wWalkBikeSurfState`, kolizje na wodzie, walki na wodzie i po
     wędkowaniu, wybór miasta do lotu (`LoadTownMap_Fly`), grafika roweru i Surfa.
-42. [ ] **R42 — Wspólne zdarzenia map.** Wymiany z NPC z animacją (`in_game_trades`, `trade`, `trade2`,
+43. [ ] **R43 — Wspólne zdarzenia map.** Wymiany z NPC z animacją (`in_game_trades`, `trade`, `trade2`,
     `evolve_trade`), pomocnicy Oaka (`oaks_aide`), windy, kafelki obracające (`spinners`), ukryte teksty
     (półki, plakaty, posągi sal, ławki, tablice szkolne — `hidden_events/`), ekran `display_pokedex`;
     podmiana bloków mapy w trakcie gry (`update_map`: drzwi, bramy, przełączniki), pozostałe menu dwóch opcji
     (`TwoOptionMenu`).
 
-43. [ ] **R43 — Nagrania i powtórki** (D101). Nagranie = stan początkowy (SRAM albo nowa gra), ustawienia, ziarno
+44. [ ] **R44 — Nagrania i powtórki** (D101). Nagranie = stan początkowy (SRAM albo nowa gra), ustawienia, ziarno
     losowości i przyciski klatka po klatce; odtworzenie w `headless` w turbo z sumami kontrolnymi pamięci co N klatek
     i wskazaniem pierwszego rozjazdu. Nagranie głównej drogi rośnie z każdym krokiem fabuły. Plik nagrania to dane
     niezaufane (limity, `proptest`). Do tego **mała próba** porównania na żywo w `crates/golden`: spacer po Pallet Town
     z emulatorem obok, porównanie pamięci co klatkę; wynik próby = decyzja właściciela, czy rozwijać.
-44. [ ] **R44 — PORSCHE: chodzenie, przejścia, sceny, profile** (D101). Tylko tempo, zasady i pamięć gry jak w PAIN (testy
+45. [ ] **R45 — PORSCHE: chodzenie, przejścia, sceny, profile** (D101). Tylko tempo, zasady i pamięć gry jak w PAIN (testy
     `porsche_*`). Szybsze chodzenie (domyślnie w PORSCHE **1,3×**), szybsze przejścia map, menu, leczenie i zapis, szybsze
     sceny, w których gracz tylko patrzy; w Ustawieniach osobna prędkość chodzenia, tekstu, walk, przejść i scen,
     zapamiętywana w `ustawienia.txt`. Kolejne kroki fabuły oznaczają swoje sceny do przyspieszenia.
 
 **B. Fabuła w kolejności przechodzenia**
 
-45. [ ] **R45 — Od Pallet Town do Brocka.** Mapa od Daisy, pokaz łapania starca, rywal na Route 22, przewodnicy
+46. [ ] **R46 — Od Pallet Town do Brocka.** Mapa od Daisy, pokaz łapania starca, rywal na Route 22, przewodnicy
     w Pewter, muzeum, Brock (pierwszy lider: odznaka, TM). Mapy: BluesHouse, Route1, ViridianCity (reszta),
     ViridianSchoolHouse, ViridianNicknameHouse, Route2, Route2Gate, Route2TradeHouse, ViridianForestSouthGate,
     ViridianForestNorthGate, DiglettsCave, DiglettsCaveRoute2, DiglettsCaveRoute11, Route22, PewterCity, PewterGym, PewterMart,
     PewterNidoranHouse, PewterSpeechHouse, Museum1F, Museum2F.
-46. [ ] **R46 — Mt. Moon i Cerulean.** Skamielina, rywal w Cerulean, złodziej TM28, Misty, sklep z rowerami. Mapy:
+47. [ ] **R47 — Mt. Moon i Cerulean.** Skamielina, rywal w Cerulean, złodziej TM28, Misty, sklep z rowerami. Mapy:
     Route3, Route4, MtMoon1F, MtMoonB1F, MtMoonB2F, CeruleanCity, CeruleanCity_2, CeruleanGym, CeruleanMart,
     CeruleanBadgeHouse, CeruleanTrashedHouse, CeruleanTradeHouse, BikeShop.
-47. [ ] **R47 — Nugget Bridge, Bill i droga do Vermilion.** Rakieta na moście, Bill i bilet, żłobek (`daycare_exp`).
+48. [ ] **R48 — Nugget Bridge, Bill i droga do Vermilion.** Rakieta na moście, Bill i bilet, żłobek (`daycare_exp`).
     Mapy: Route24, Route25, BillsHouse, Route5, Route5Gate, Route6, Route6Gate, UndergroundPathRoute5,
     UndergroundPathRoute6, UndergroundPathNorthSouth, Daycare.
-48. [ ] **R48 — Vermilion, S.S. Anne i Lt. Surge.** Rywal na statku, kapitan (HM01), odpłynięcie statku, zagadka
+49. [ ] **R49 — Vermilion, S.S. Anne i Lt. Surge.** Rywal na statku, kapitan (HM01), odpłynięcie statku, zagadka
     koszy, Surge. Mapy: VermilionCity, VermilionDock, VermilionGym, VermilionMart, VermilionPidgeyHouse,
     VermilionTradeHouse, VermilionOldRodHouse, PokemonFanClub, SSAnne1F, SSAnne1FRooms, SSAnne2F, SSAnne2FRooms, SSAnne3F,
     SSAnneB1F, SSAnneB1FRooms, SSAnneBow, SSAnneKitchen, SSAnneCaptainsRoom.
-49. [ ] **R49 — Rock Tunnel, Lavender i przejścia do Celadon.** Mapy: Route7, Route8, Route9, Route10, Route11,
+50. [ ] **R50 — Rock Tunnel, Lavender i przejścia do Celadon.** Mapy: Route7, Route8, Route9, Route10, Route11,
     RockTunnel1F, RockTunnelB1F, Route7Gate, Route8Gate (strażnicy `saffron_guards`), Route11Gate1F, Route11Gate2F,
     UndergroundPathRoute7, UndergroundPathRoute7Copy, UndergroundPathRoute8, UndergroundPathWestEast, LavenderTown,
     LavenderMart, LavenderCuboneHouse, NameRatersHouse (zmiana przezwiska).
-50. [ ] **R50 — Celadon i Erika.** Dom towarowy z windą i automatami (`vending_machine`), Eevee, herbaciarnia, Erika.
+51. [ ] **R51 — Celadon i Erika.** Dom towarowy z windą i automatami (`vending_machine`), Eevee, herbaciarnia, Erika.
     Mapy: CeladonCity, CeladonGym, CeladonMart1F, CeladonMart2F, CeladonMart3F, CeladonMart4F, CeladonMart5F,
     CeladonMartRoof, CeladonMartElevator, CeladonMansion1F, CeladonMansion2F, CeladonMansion3F (dyplom),
     CeladonMansionRoof, CeladonMansionRoofHouse, CeladonDiner, CeladonChiefHouse, CeladonHotel.
-51. [ ] **R51 — Game Corner.** Automaty do gry (`engine/slots/`), monety, nagrody (`prize_menu`), wejście do kryjówki.
+52. [ ] **R52 — Game Corner.** Automaty do gry (`engine/slots/`), monety, nagrody (`prize_menu`), wejście do kryjówki.
     Mapy: GameCorner, GameCornerPrizeRoom.
-52. [ ] **R52 — Rocket Hideout.** Kafelki obracające, klucz do windy, Giovanni, Silph Scope. Mapy: RocketHideoutB1F,
+53. [ ] **R53 — Rocket Hideout.** Kafelki obracające, klucz do windy, Giovanni, Silph Scope. Mapy: RocketHideoutB1F,
     RocketHideoutB2F, RocketHideoutB3F, RocketHideoutB4F, RocketHideoutElevator.
-53. [ ] **R53 — Pokémon Tower.** Walka z duchem, rywal, Marowak (`ghost_marowak_anim`), Pan Fuji i Poké Flute. Mapy:
+54. [ ] **R54 — Pokémon Tower.** Walka z duchem, rywal, Marowak (`ghost_marowak_anim`), Pan Fuji i Poké Flute. Mapy:
     PokemonTower1F, PokemonTower2F, PokemonTower3F, PokemonTower4F, PokemonTower5F, PokemonTower6F, PokemonTower7F,
     MrFujisHouse.
-54. [ ] **R54 — Snorlax, Cycling Road i Koga.** Niewidzialne ściany sali. Mapy: Route12, Route12Gate1F, Route12Gate2F,
+55. [ ] **R55 — Snorlax, Cycling Road i Koga.** Niewidzialne ściany sali. Mapy: Route12, Route12Gate1F, Route12Gate2F,
     Route12SuperRodHouse, Route13, Route14, Route15, Route15Gate1F, Route15Gate2F, Route16, Route16Gate1F, Route16Gate2F,
     Route16FlyHouse (HM02), Route17, Route18, Route18Gate1F, Route18Gate2F, FuchsiaCity, FuchsiaGym, FuchsiaMart,
     FuchsiaMeetingRoom, FuchsiaBillsGrandpasHouse, FuchsiaGoodRodHouse.
-55. [ ] **R55 — Safari Zone.** Limit kroków i kul, walka z przynętą i kamieniem (`safari_zone`), HM03, złote zęby
+56. [ ] **R56 — Safari Zone.** Limit kroków i kul, walka z przynętą i kamieniem (`safari_zone`), HM03, złote zęby
     i HM04. Mapy: SafariZoneGate, SafariZoneCenter, SafariZoneEast, SafariZoneNorth, SafariZoneWest,
     SafariZoneCenterRestHouse, SafariZoneEastRestHouse, SafariZoneNorthRestHouse, SafariZoneWestRestHouse,
     SafariZoneSecretHouse, WardensHouse.
-56. [ ] **R56 — Saffron i Sabrina.** Napój dla strażników, dojo (Hitmonlee / Hitmonchan), teleporty sali. Mapy:
+57. [ ] **R57 — Saffron i Sabrina.** Napój dla strażników, dojo (Hitmonlee / Hitmonchan), teleporty sali. Mapy:
     SaffronCity, SaffronGym, FightingDojo, SaffronMart, SaffronPidgeyHouse, MrPsychicsHouse, CopycatsHouse1F,
     CopycatsHouse2F.
-57. [ ] **R57 — Silph Co.** Drzwi na kartę (`card_key`), teleporty, winda, rywal, Lapras, Giovanni, Master Ball. Mapy:
+58. [ ] **R58 — Silph Co.** Drzwi na kartę (`card_key`), teleporty, winda, rywal, Lapras, Giovanni, Master Ball. Mapy:
     SilphCo1F, SilphCo2F, SilphCo3F, SilphCo4F, SilphCo5F, SilphCo6F, SilphCo7F, SilphCo8F, SilphCo9F, SilphCo10F,
     SilphCo11F, SilphCoElevator.
-58. [ ] **R58 — Morze, Seafoam Islands i Power Plant.** Głazy i prądy wody, Articuno, Zapdos, Voltorby-przedmioty.
+59. [ ] **R59 — Morze, Seafoam Islands i Power Plant.** Głazy i prądy wody, Articuno, Zapdos, Voltorby-przedmioty.
     Mapy: Route19, Route20, Route21, SeafoamIslands1F, SeafoamIslandsB1F, SeafoamIslandsB2F, SeafoamIslandsB3F,
     SeafoamIslandsB4F, PowerPlant.
-59. [ ] **R59 — Cinnabar i Blaine.** Przełączniki w rezydencji, sekretny klucz, quizy sali, wskrzeszanie skamielin
+60. [ ] **R60 — Cinnabar i Blaine.** Przełączniki w rezydencji, sekretny klucz, quizy sali, wskrzeszanie skamielin
     (`cinnabar_lab`). Mapy: CinnabarIsland, CinnabarGym, CinnabarMart, CinnabarLab, CinnabarLabTradeRoom,
     CinnabarLabMetronomeRoom, CinnabarLabFossilRoom, PokemonMansion1F, PokemonMansion2F, PokemonMansion3F,
     PokemonMansionB1F.
-60. [ ] **R60 — Giovanni, drugi rywal i Victory Road.** Kontrola odznak, głazy na przyciskach, Moltres. Mapy:
+61. [ ] **R61 — Giovanni, drugi rywal i Victory Road.** Kontrola odznak, głazy na przyciskach, Moltres. Mapy:
     ViridianGym, Route22Gate, Route23, VictoryRoad1F, VictoryRoad2F, VictoryRoad3F, IndigoPlateau, IndigoPlateauLobby.
-61. [ ] **R61 — Elite Four i mistrz.** Mapy: LoreleisRoom, BrunosRoom, AgathasRoom, LancesRoom, ChampionsRoom.
-62. [ ] **R62 — Hall of Fame i gra po lidze.** Zapis drużyny w SRAM, napisy końcowe (`credits`), powrót do Pallet Town,
+62. [ ] **R62 — Elite Four i mistrz.** Mapy: LoreleisRoom, BrunosRoom, AgathasRoom, LancesRoom, ChampionsRoom.
+63. [ ] **R63 — Hall of Fame i gra po lidze.** Zapis drużyny w SRAM, napisy końcowe (`credits`), powrót do Pallet Town,
     PC ligi (`league_pc`), dyplom za 151, Cerulean Cave z Mewtwo. Mapy: HallOfFame, CeruleanCave1F, CeruleanCave2F,
     CeruleanCaveB1F.
 
 **C. Dźwięk**
 
-63. [ ] **R63 — Efekty, krzyki i wyjście dźwięku.** Cztery kanały Game Boya (APU) w Ruście, pełne `engine_1–3`,
+64. [ ] **R64 — Efekty, krzyki i wyjście dźwięku.** Cztery kanały Game Boya (APU) w Ruście, pełne `engine_1–3`,
     efekty i krzyki poza walką, głośność w Ustawieniach. Dźwięk należy do 1.0 (D101); wybór biblioteki
     wyjścia dźwięku wymaga osobnej zgody właściciela.
-64. [ ] **R64 — Muzyka.** Wszystkie utwory z `audio/music/`, zmiany na mapach, w walkach i scenach, wyciszanie. Czasy
+65. [ ] **R65 — Muzyka.** Wszystkie utwory z `audio/music/`, zmiany na mapach, w walkach i scenach, wyciszanie. Czasy
     efektów z tabel (D49) zastępuje prawdziwy silnik; golden trace'y muszą zostać zgodne.
 
 **D. Zamknięcie**
 
-65. [ ] **R65 — Przejście całej gry i wydanie v1.0.0.** Przejście od NEW GAME do Hall of Fame bez teleportów; znane
+66. [ ] **R66 — Przejście całej gry i wydanie v1.0.0.** Przejście od NEW GAME do Hall of Fame bez teleportów; znane
     różnice czasu z `PROGRESS.md` (VBlank w długiej pracy, czas przy wyłączonym LCD) poprawione albo opisane; brak
     „kolejny etap” w kodzie; `.sav` wymienny z emulatorem; trace'y albo testy gałęzi
     „bez trace'u” z `PROGRESS.md` (m.in. AI liderów z przedmiotami, ruchy wieloturowe przeciwnika); ręczne próby na Linuksie, Windowsie i ekranie 60 Hz; przegląd

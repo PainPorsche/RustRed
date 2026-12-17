@@ -6,6 +6,17 @@
 
 ### [Unreleased]
 
+#### Dodano
+- ETAP R39: pozostałe przedmioty — ESCAPE ROPE (gracz obraca się, odlatuje i ląduje przed ostatnim Centrum Pokémon),
+  REPEL / SUPER REPEL / MAX REPEL z komunikatem „REPEL's effect wore off.”, X ATTACK / DEFEND / SPEED / SPECIAL,
+  X ACCURACY, GUARD SPEC. i DIRE HIT w walce, POKé DOLL (ucieczka z dzikiej walki), POKé FLUTE (budzi śpiące Pokémony
+  z melodią; obok Snorlaxa na Route 12 i 16 — gotowe zdarzenie), PP UP, ETHER, MAX ETHER, ELIXER i MAX ELIXER z menu
+  ruchów, COIN CASE, EXP. ALL w walce, „You don't have any #MON!” przy leku bez drużyny. Opis:
+  [docs/etapy/ETAP-R39.md](docs/etapy/ETAP-R39.md).
+
+#### Zmieniono
+- Plan: karta trenera i TOWN MAP z torby to osobny krok R40; dalsze kroki mają numery o jeden wyższe (R41–R66).
+
 ### [0.32.0] - 2026-12-17
 
 #### Dodano
@@ -569,6 +580,17 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 ## Wersja ENG
 
 ### [Unreleased]
+
+#### Added
+- Stage R39: the remaining items — ESCAPE ROPE (the player spins, flies off and lands in front of the last Pokémon
+  Center), REPEL / SUPER REPEL / MAX REPEL with “REPEL's effect wore off.”, X ATTACK / DEFEND / SPEED / SPECIAL,
+  X ACCURACY, GUARD SPEC. and DIRE HIT in battle, POKé DOLL (escape from a wild battle), POKé FLUTE (wakes sleeping
+  Pokémon with its tune; next to Snorlax on Route 12 and 16 it sets the event), PP UP, ETHER, MAX ETHER, ELIXER and
+  MAX ELIXER with the move menu, COIN CASE, EXP. ALL in battle, “You don't have any #MON!” for medicine without
+  a party. Details (Polish): [docs/etapy/ETAP-R39.md](docs/etapy/ETAP-R39.md).
+
+#### Changed
+- Plan: the trainer card and TOWN MAP from the bag are a separate step R40; later steps move up by one (R41–R66).
 
 ### [0.32.0] - 2026-12-17
 

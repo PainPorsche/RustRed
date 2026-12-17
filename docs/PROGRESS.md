@@ -1,11 +1,19 @@
 # RustRed — postęp i zasady pracy (przekazanie do nowej sesji)
 
-Stan na 2026-12-17 (po R38, wydanie v0.32.0 z R38; wcześniej v0.31.0 — R37; v0.30.0 — R36; v0.29.0 — R35; v0.28.0 — R34; wcześniej v0.27.0 — R33; v0.26.0 — R32; v0.25.0 — R31; v0.24.0 — R30; v0.23.0 — R29; v0.22.0 — R28; v0.21.0 — R27; v0.20.0 — R26; v0.19.0 — R25; v0.18.0 — R24; v0.17.0 — R23, v0.16.0 — R22, v0.15.0 — R21, v0.14.0 — R20, v0.13.0 — R19, v0.12.0 — R18, v0.11.0 — R17, v0.10.0 — R16, v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13,
+Stan na 2026-12-18 (po R39 — niewydany; wydanie v0.32.0 z R38; wcześniej v0.31.0 — R37; v0.30.0 — R36; v0.29.0 — R35; v0.28.0 — R34; wcześniej v0.27.0 — R33; v0.26.0 — R32; v0.25.0 — R31; v0.24.0 — R30; v0.23.0 — R29; v0.22.0 — R28; v0.21.0 — R27; v0.20.0 — R26; v0.19.0 — R25; v0.18.0 — R24; v0.17.0 — R23, v0.16.0 — R22, v0.15.0 — R21, v0.14.0 — R20, v0.13.0 — R19, v0.12.0 — R18, v0.11.0 — R17, v0.10.0 — R16, v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13,
 v0.6.0 — R12, v0.5.0 — R11, v0.4.x — R9, R10, procesy D71 i D72). Plan kroków ze statusami: [PLAN.md](PLAN.md).
-Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered → 459 testów, 0 nieudanych; clippy
+Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered → 466 testów, 0 nieudanych; clippy
 (z cechami i bez), rustdoc, fmt, `cargo deny`, `cargo audit`, gitleaks bez uwag.
 
 ## Stan
+
+**ETAP R39 (pozostałe przedmioty) jest UKOŃCZONY** z podziałem D71 (D105): kod `a375682`, raport
+[etapy/ETAP-R39.md](etapy/ETAP-R39.md); Escape Rope z animacją wyjścia i wejścia (`HandleFlyWarpOrDungeonWarp`,
+`_LeaveMapAnim`, `EnterMapAnim`), Repel z wygaśnięciem, X… / GUARD SPEC. / DIRE HIT w walce, POKé DOLL, POKé FLUTE,
+PP UP / ETHER / ELIXER, COIN CASE, EXP. ALL, lek bez drużyny; 5 nowych golden trace'ów (`repel`, `przedmioty_walka`,
+`pp_przedmioty`, `lina`, `exp_all` — razem 88), dawne zgodne. UI bez zmian. Kolejka kroków i Walkthrough bez zmian
+(„flet” i „snorlax” czekają na skrypty map R54/R55). D105: **R40** karta trenera i TOWN MAP z torby, dawne R40–R65
+to R41–R66. Następny krok: **R40**.
 
 **ETAP R38 (komputery PC) jest UKOŃCZONY** bez podziału (D104): kod `a4a317e`, raport
 [etapy/ETAP-R38.md](etapy/ETAP-R38.md); menu komputera w Centrum, PC Billa z 12 pudełkami w SRAM, PC gracza, PC Oaka,
@@ -376,7 +384,8 @@ Pełna lista z uzasadnieniami: [DECYZJE.md](DECYZJE.md) (D1–D51) i [DECYZJE-ME
   `hItemPrice` (asm czyta bajty ROM-u spod wskaźnika zero). Bez trace'u: FULL RESTORE, MAX POTION, HYPER POTION,
   napoje, BURN HEAL, ICE HEAL, AWAKENING, PARLYZ HEAL, FULL HEAL, MAX REVIVE, „This isn't the time…” (witaminy),
   łączenie pozycji ponad 99, lek przy wiązaniu (Wrap). Torba z menu START, Softboiled, witaminy i Rare Candy — R23
-  (zrobione); Poké Ball — R21 (zrobione); TM/HM i kamienie — R36 (zrobione); Itemfinder — R37 (zrobione); pozostałe przedmioty zapisują `[R39]` albo `[R41]`.
+  (zrobione); Poké Ball — R21 (zrobione); TM/HM i kamienie — R36 (zrobione); Itemfinder — R37 (zrobione); pozostałe
+  przedmioty — R39 (zrobione; TOWN MAP `[R40]`, rower i wędki `[R42]`, przynęta i kamień Safari `[R56]`).
 - R21: nowe miejsca VBlank (`AddNTimes` w `GetMonName` po złapaniu, `CenterMonName` w HUD-zie przeciwnika) z wyroczni
   tylko w testach; w grze bez — przy innym gatunku gra może się różnić o klatkę. Wszystkie trace'y łapią RATTATĘ;
   bez trace'u: „You missed” i jedno potrząśnięcie (testy jednostkowe), MASTER BALL, status przeciwnika przy rzucie,
@@ -387,15 +396,15 @@ Pełna lista z uzasadnieniami: [DECYZJE.md](DECYZJE.md) (D1–D51) i [DECYZJE-ME
   `WaitForSoundToFinish` poza walką czeka też na perkusję muzyki (D86) — w grze tabela efektów, więc czekania mogą
   się różnić o klatkę lub kilka. Bez trace'u: zastępca albo Minimize przeciwnika po STATS w walce (błąd oryginału
   odtworzony), Pokémon z 0 HP lub statusem na ekranie statusu, poziom 100, `SWITCH` przy jednym Pokémonie, ruchy pola
-  z odznakami, DIG i TELEPORT (`[R40]`, `[R41]`; SOFTBOILED — R23), ekran statusu ze żłobka (z pudełka — R38, zrobione).
+  z odznakami, DIG i TELEPORT (`[R41]`, `[R42]`; SOFTBOILED — R23), ekran statusu ze żłobka (z pudełka — R38, zrobione).
 - R23: pętla `HandleMenuInput_` poza walką ≈ 68,9 obrotu na klatkę (D87) — w grze stała 69, więc ▼ na długiej liście
   może migać o klatkę wcześniej lub później niż na Game Boyu; w testach wyrocznia liczników migania. Poza walką
   emulator nie czekał na `SFX_PRESS_AB` przed `SFX_HEAL_HP` (przyczyna nieustalona; w grze tabela — leki z menu START
   mogą być o kilkanaście klatek wolniejsze). Nowe miejsca VBlank (drugie przerwanie `CalcStat`, `_Multiply`
   w `DrawHP2`, `CopyData` OAM ikon) tylko w testach. Bez trace'u: TOSS przedmiotu do zera, Softboiled „Not healthy
   enough.” i wybór samego siebie, witamina bez efektu i Rare Candy na poziomie 100, lek bez efektu poza walką,
-  „You can't use items here” (kabel), rower i przedmioty zamykające menu START (R39, R41; Itemfinder — R37, zrobiony), X… poza walką,
-  `POKé FLUTE` (R39), ewolucja przerwana B po Rare Candy.
+  „You can't use items here” (kabel), rower i wędki (R42; Escape Rope i Poké Flute — R39, zrobione; Itemfinder — R37,
+  zrobiony), X… poza walką, ewolucja przerwana B po Rare Candy.
 - R24: obrazki trenerów w grze z tabeli `TRAINER_UNCOMPRESS_FRAMES` (Rival1Pic 31, BugCatcherPic 32 klatki; po walce
   emulator mierzy o 2 więcej, w grze ta sama wartość), inne klasy bez pomiaru (0 klatek — gra szybsza). Obrazek
   Pokémona w walce z trenerem, przeplatanie obrazka z tyłu i nowe miejsca VBlank (D88) tylko z wyroczni w testach.
@@ -439,11 +448,18 @@ Pełna lista z uzasadnieniami: [DECYZJE.md](DECYZJE.md) (D1–D51) i [DECYZJE-ME
   (`ResetStatusAndHalveMoneyOnBlackout`) leczenie nadal bez nich. Dźwięki Itemfindera w grze z tabeli (do kilku klatek
   różnicy: `SFX_PURCHASE` 19 ze sklepu, w tym trace'ie 17). VBlank w kopii wiersza mapy (`ScheduleNorthRowRedraw`, las)
   tylko z wyroczni w testach. Bez trace'u: recepcja klubu z Pokédexem, MAGIKARP i JIGGLYPUFF (testy stanu), przedmiot
-  na mapie z walką (Voltorby — R58), 6 Poké Balli w maszynie. Ławki w Centrach (R42) piszą w konsoli.
+  na mapie z walką (Voltorby — R59), 6 Poké Balli w maszynie. Ławki w Centrach (R43) piszą w konsoli.
 - R38: VBlanki przy pudełkach w grze z liczby cykli (D104; koniec zapisu ±1 klatka), w kopiach i przesunięciach list
   tylko z wyroczni w testach; krzyk przy DEPOSIT, WITHDRAW i RELEASE z tabeli. Bez trace'u: pełne pudełko, drużyna,
   plecak i PC, odmowa odłożenia ostatniego, NO przy RELEASE, BILL's PC, MEW (test stanu). PKMN LEAGUE pisze w konsoli
-  (R62). Kasowanie zapisu nie usuwa plików `.sav` — launcher przy następnym starcie wczyta najnowszy.
+  (R63). Kasowanie zapisu nie usuwa plików `.sav` — launcher przy następnym starcie wczyta najnowszy.
+- R39: VBlanki z wyroczni tylko w testach (D105: początek `IsKeyItem_`, kopia ekranu we flecie, kopia widoku w
+  `LoadCurrentMapView`, dzielenie w `DivideExpDataByNumMonsGainingExp`) — w grze bez nich, przy innej torbie, mapie
+  albo drużynie gra może różnić się o klatkę. Melodia fletu na mapie (Snorlax) 576 klatek z sumy nut, bez pomiaru;
+  `SFX_TELEPORT_ENTER_2` (kanał 8) nie nadpisuje czasu końca `ENTER_1` (port liczy jeden czas efektu). Bez trace'u:
+  X DEFEND / SPEED / SPECIAL, GUARD SPEC., DIRE HIT (testy stanu), POKé FLUTE w walce z trenerem, Snorlax (skrypty
+  R55), MAX ELIXER, ETHER bez efektu, Escape Rope na padzie teleportu, COIN CASE, CARD KEY, Pokédex z torby, EXP. ALL
+  z awansem poziomu i przy omdlałym Pokémonie.
 - Osobne okno (#10, R35): płynność zmierzona tylko na ekranie 120 Hz (59–60 kl./s; przy zminimalizowanym launcherze
   54–58, bo `eframe` usypia wtedy wątek okna na 10 ms); ekran 60 Hz (dwa okna z vsync), Linux i Windows niesprawdzone;
   klawisze w prawdziwym oknie gry nienaciskane (fokus zmierzony, odczyt klawiszy w testach). Gra liczy klatki w swoim
