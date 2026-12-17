@@ -7,7 +7,7 @@ Data: 2026-12-16. Decyzja: D103 (bez podziału; `GivePokemon` przeniesione z R42
 | Hash | Tytuł |
 |---|---|
 | `e0592d9` | ETAP R37: Centrum Pokémon i przedmioty na mapie |
-| (ten commit) | ETAP R37 — dokumentacja |
+| `0fd28d2` | ETAP R37 — dokumentacja |
 
 ## Co zrobiono
 

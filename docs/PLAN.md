@@ -217,7 +217,7 @@ flagi i przedmioty — D101), dłuższe nagranie głównej drogi (R43), zmianę 
 37. [x] **R37 — Centrum Pokémon i przedmioty na mapie** (D103). Siostra (leczenie, `healing_machine`,
     `SetLastBlackoutMap`), `PickUpItem`, `hidden_items` i `hidden_coins`, Itemfinder, recepcja klubu kablowego bez kabla;
     11 map Centrów z rozmowami, w tym MAGIKARP (`GivePokemon`) i JIGGLYPUFF. Raport:
-    [etapy/ETAP-R37.md](etapy/ETAP-R37.md). — commit `e0592d9` + dokumentacja.
+    [etapy/ETAP-R37.md](etapy/ETAP-R37.md). Wydane jako v0.31.0. — commit `e0592d9` + dokumentacja.
 38. [ ] **R38 — Komputery PC.** PC Billa (12 pudełek: odkładanie, pobieranie, wypuszczanie, zmiana pudełka z zapisem,
     `remove_mon`), statystyki MEW (`MewBaseStats`, luka z R36), PC gracza (przedmioty), PC Oaka, menu `pc`; ekran statusu Pokémona z pudełka; kasowanie zapisu z ekranu
     tytułowego (`clear_save`).
