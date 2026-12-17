@@ -1,18 +1,23 @@
 # RustRed — postęp i zasady pracy (przekazanie do nowej sesji)
 
-Stan na 2026-12-17 (po R37, wydanie v0.31.0 z R37; wcześniej v0.30.0 — R36; v0.29.0 — R35; v0.28.0 — R34; wcześniej v0.27.0 — R33; v0.26.0 — R32; v0.25.0 — R31; v0.24.0 — R30; v0.23.0 — R29; v0.22.0 — R28; v0.21.0 — R27; v0.20.0 — R26; v0.19.0 — R25; v0.18.0 — R24; v0.17.0 — R23, v0.16.0 — R22, v0.15.0 — R21, v0.14.0 — R20, v0.13.0 — R19, v0.12.0 — R18, v0.11.0 — R17, v0.10.0 — R16, v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13,
+Stan na 2026-12-17 (po R38, niewydany; wydanie v0.31.0 z R37; wcześniej v0.30.0 — R36; v0.29.0 — R35; v0.28.0 — R34; wcześniej v0.27.0 — R33; v0.26.0 — R32; v0.25.0 — R31; v0.24.0 — R30; v0.23.0 — R29; v0.22.0 — R28; v0.21.0 — R27; v0.20.0 — R26; v0.19.0 — R25; v0.18.0 — R24; v0.17.0 — R23, v0.16.0 — R22, v0.15.0 — R21, v0.14.0 — R20, v0.13.0 — R19, v0.12.0 — R18, v0.11.0 — R17, v0.10.0 — R16, v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13,
 v0.6.0 — R12, v0.5.0 — R11, v0.4.x — R9, R10, procesy D71 i D72). Plan kroków ze statusami: [PLAN.md](PLAN.md).
-Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered → 446 testów, 0 nieudanych; clippy
+Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered → 459 testów, 0 nieudanych; clippy
 (z cechami i bez), rustdoc, fmt, `cargo deny`, `cargo audit`, gitleaks bez uwag.
 
 ## Stan
+
+**ETAP R38 (komputery PC) jest UKOŃCZONY** bez podziału (D104): kod `a4a317e`, raport
+[etapy/ETAP-R38.md](etapy/ETAP-R38.md); menu komputera w Centrum, PC Billa z 12 pudełkami w SRAM, PC gracza, PC Oaka,
+statystyki MEW, kasowanie zapisu z ekranu tytułowego; 4 nowe golden trace'y (`pc_gracz`, `pc_bill`, `pc_pudelko`,
+`kasowanie_zapisu` — razem 83), dawne zgodne. UI bez zmian. Kolejka kroków i Walkthrough bez zmian. Następny krok:
+**R39** (pozostałe przedmioty i karta trenera). Niewydane.
 
 **ETAP R37 (Centrum Pokémon i przedmioty na mapie) jest UKOŃCZONY** bez podziału (D103): kod `e0592d9`, raport
 [etapy/ETAP-R37.md](etapy/ETAP-R37.md); siostra z maszyną leczącą w 11 Centrach, `PickUpItem`, ukryte przedmioty
 i monety, Itemfinder, recepcja klubu bez kabla, `GivePokemon` (MAGIKARP); parser `rustred_asm::events`; 4 nowe golden
 trace'y (`centrum`, `przedmiot_mapa`, `ukryty_przedmiot`, `monety` — razem 79), dawne zgodne. UI bez zmian. Kolejka
-kroków i Walkthrough bez zmian (żaden krok „jeszcze nie działa” nie zależał od R37). Następny krok: **R38** (komputery
-PC). Wydane jako v0.31.0 (przegląd różnicy od v0.30.0 bez znalezisk).
+kroków i Walkthrough bez zmian (żaden krok „jeszcze nie działa” nie zależał od R37). Wydane jako v0.31.0 (przegląd różnicy od v0.30.0 bez znalezisk).
 
 **ETAP R36 (TM/HM i kamienie ewolucyjne) jest UKOŃCZONY** (D102): kod `a5674d2`, raport
 [etapy/ETAP-R36.md](etapy/ETAP-R36.md); `ItemUseTMHM`, `ItemUseEvoStone`, ABLE / NOT ABLE, nazwy i ceny TM, parser
@@ -382,7 +387,7 @@ Pełna lista z uzasadnieniami: [DECYZJE.md](DECYZJE.md) (D1–D51) i [DECYZJE-ME
   `WaitForSoundToFinish` poza walką czeka też na perkusję muzyki (D86) — w grze tabela efektów, więc czekania mogą
   się różnić o klatkę lub kilka. Bez trace'u: zastępca albo Minimize przeciwnika po STATS w walce (błąd oryginału
   odtworzony), Pokémon z 0 HP lub statusem na ekranie statusu, poziom 100, `SWITCH` przy jednym Pokémonie, ruchy pola
-  z odznakami, DIG i TELEPORT (`[R40]`, `[R41]`; SOFTBOILED — R23), ekran statusu z PC (pudełko, żłobek).
+  z odznakami, DIG i TELEPORT (`[R40]`, `[R41]`; SOFTBOILED — R23), ekran statusu ze żłobka (z pudełka — R38, zrobione).
 - R23: pętla `HandleMenuInput_` poza walką ≈ 68,9 obrotu na klatkę (D87) — w grze stała 69, więc ▼ na długiej liście
   może migać o klatkę wcześniej lub później niż na Game Boyu; w testach wyrocznia liczników migania. Poza walką
   emulator nie czekał na `SFX_PRESS_AB` przed `SFX_HEAL_HP` (przyczyna nieustalona; w grze tabela — leki z menu START
@@ -428,13 +433,17 @@ Pełna lista z uzasadnieniami: [DECYZJE.md](DECYZJE.md) (D1–D51) i [DECYZJE-ME
   Viridian Mart i 25 mapami trenerów, dźwięk, rower, Surf, lot, czas pracy przy wyłączonym LCD.
 - Tylko wersja Red: `_RED` na stałe w parserze; wybór Red/Blue — zadanie dodatkowe RB (D62, z R9).
 - R36: VBlank w menu z ABLE / NOT ABLE w grze w stałych miejscach (pomiar z sześcioma Pokémonami); `SFX_HEAL_AILMENT`
-  poza walką 26 klatek. Port nie ma statystyk MEW (`MewBaseStats`; `GetMonHeader` zostawia poprzedni nagłówek) — R38.
+  poza walką 26 klatek. Statystyki MEW — R38 (zrobione).
   Bez trace'u: rezygnacja z nauki z TM, kamień Eevee, MOON STONE, TM w walce, pełna torba przy kupnie TM.
 - R37: VBlanki w `HealParty` przy dużej drużynie z liczby cykli (D103) i po całej pracy, nie w jej środku; po porażce
   (`ResetStatusAndHalveMoneyOnBlackout`) leczenie nadal bez nich. Dźwięki Itemfindera w grze z tabeli (do kilku klatek
   różnicy: `SFX_PURCHASE` 19 ze sklepu, w tym trace'ie 17). VBlank w kopii wiersza mapy (`ScheduleNorthRowRedraw`, las)
   tylko z wyroczni w testach. Bez trace'u: recepcja klubu z Pokédexem, MAGIKARP i JIGGLYPUFF (testy stanu), przedmiot
-  na mapie z walką (Voltorby — R58), 6 Poké Balli w maszynie. Ławki w Centrach (R42) i PC (R38) piszą w konsoli.
+  na mapie z walką (Voltorby — R58), 6 Poké Balli w maszynie. Ławki w Centrach (R42) piszą w konsoli.
+- R38: VBlanki przy pudełkach w grze z liczby cykli (D104; koniec zapisu ±1 klatka), w kopiach i przesunięciach list
+  tylko z wyroczni w testach; krzyk przy DEPOSIT, WITHDRAW i RELEASE z tabeli. Bez trace'u: pełne pudełko, drużyna,
+  plecak i PC, odmowa odłożenia ostatniego, NO przy RELEASE, BILL's PC, MEW (test stanu). PKMN LEAGUE pisze w konsoli
+  (R62). Kasowanie zapisu nie usuwa plików `.sav` — launcher przy następnym starcie wczyta najnowszy.
 - Osobne okno (#10, R35): płynność zmierzona tylko na ekranie 120 Hz (59–60 kl./s; przy zminimalizowanym launcherze
   54–58, bo `eframe` usypia wtedy wątek okna na 10 ms); ekran 60 Hz (dwa okna z vsync), Linux i Windows niesprawdzone;
   klawisze w prawdziwym oknie gry nienaciskane (fokus zmierzony, odczyt klawiszy w testach). Gra liczy klatki w swoim

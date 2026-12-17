@@ -218,9 +218,9 @@ flagi i przedmioty — D101), dłuższe nagranie głównej drogi (R43), zmianę 
     `SetLastBlackoutMap`), `PickUpItem`, `hidden_items` i `hidden_coins`, Itemfinder, recepcja klubu kablowego bez kabla;
     11 map Centrów z rozmowami, w tym MAGIKARP (`GivePokemon`) i JIGGLYPUFF. Raport:
     [etapy/ETAP-R37.md](etapy/ETAP-R37.md). Wydane jako v0.31.0. — commit `e0592d9` + dokumentacja.
-38. [ ] **R38 — Komputery PC.** PC Billa (12 pudełek: odkładanie, pobieranie, wypuszczanie, zmiana pudełka z zapisem,
-    `remove_mon`), statystyki MEW (`MewBaseStats`, luka z R36), PC gracza (przedmioty), PC Oaka, menu `pc`; ekran statusu Pokémona z pudełka; kasowanie zapisu z ekranu
-    tytułowego (`clear_save`).
+38. [x] **R38 — Komputery PC** (D104). Menu komputera, PC Billa (12 pudełek w SRAM, `MoveMon`, `RemovePokemon`, ekran
+    statusu z pudełka), PC gracza, PC Oaka, `MewBaseStats`, kasowanie zapisu z ekranu tytułowego (`clear_save`); PC ligi
+    z Hall of Fame w R62. Raport: [etapy/ETAP-R38.md](etapy/ETAP-R38.md). — commit `a4a317e` + dokumentacja.
 39. [ ] **R39 — Pozostałe przedmioty i karta trenera.** Escape Rope, Repel, X… i Guard Spec. w walce, Poké Doll, Poké
     Flute, Ether / Elixir / PP Up, TOWN MAP, Coin Case, EXP. ALL, lek bez drużyny; karta trenera w menu START
     (`draw_badges`).

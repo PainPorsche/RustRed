@@ -6,6 +6,15 @@
 
 ### [Unreleased]
 
+#### Dodano
+- ETAP R38: komputery PC — PC Billa (odkładanie, pobieranie i wypuszczanie Pokémonów, 12 pudełek, zmiana pudełka
+  z zapisem gry, STATS z pudełka), PC gracza na przedmioty (w Centrum i w pokoju Reda), PC Oaka z oceną Pokédexu,
+  statystyki MEW, kasowanie zapisu z ekranu tytułowego (UP+SELECT+B). Opis:
+  [docs/etapy/ETAP-R38.md](docs/etapy/ETAP-R38.md).
+
+#### Bezpieczeństwo
+- Plik `.sav` z ponad 20 Pokémonami w pudełku, ponad 50 przedmiotami w PC albo złym numerem pudełka jest odrzucany.
+
 ### [0.31.0] - 2026-12-17
 
 #### Dodano
@@ -558,6 +567,15 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 ## Wersja ENG
 
 ### [Unreleased]
+
+#### Added
+- Stage R38: PCs — Bill's PC (depositing, withdrawing and releasing Pokémon, 12 boxes, changing the box with a game save,
+  STATS from a box), the player's PC for items (in Pokémon Centers and in Red's room), Oak's PC with the Pokédex rating,
+  MEW's stats, and clearing the save from the title screen (UP+SELECT+B). Details (Polish):
+  [docs/etapy/ETAP-R38.md](docs/etapy/ETAP-R38.md).
+
+#### Security
+- A `.sav` file with more than 20 Pokémon in a box, more than 50 items in the PC or an invalid box number is rejected.
 
 ### [0.31.0] - 2026-12-17
 
