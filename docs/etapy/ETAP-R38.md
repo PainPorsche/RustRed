@@ -7,7 +7,7 @@ Data: 2026-12-17. Decyzja: D104 (bez podziału).
 | Hash | Tytuł |
 |---|---|
 | `a4a317e` | ETAP R38: Komputery PC |
-| (ten commit) | ETAP R38 — dokumentacja |
+| `032d60b` | ETAP R38 — dokumentacja |
 
 ## Co zrobiono
 

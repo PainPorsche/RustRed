@@ -6,6 +6,8 @@
 
 ### [Unreleased]
 
+### [0.32.0] - 2026-12-17
+
 #### Dodano
 - ETAP R38: komputery PC — PC Billa (odkładanie, pobieranie i wypuszczanie Pokémonów, 12 pudełek, zmiana pudełka
   z zapisem gry, STATS z pudełka), PC gracza na przedmioty (w Centrum i w pokoju Reda), PC Oaka z oceną Pokédexu,
@@ -567,6 +569,8 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 ## Wersja ENG
 
 ### [Unreleased]
+
+### [0.32.0] - 2026-12-17
 
 #### Added
 - Stage R38: PCs — Bill's PC (depositing, withdrawing and releasing Pokémon, 12 boxes, changing the box with a game save,

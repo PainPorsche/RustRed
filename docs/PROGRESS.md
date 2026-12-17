@@ -1,6 +1,6 @@
 # RustRed — postęp i zasady pracy (przekazanie do nowej sesji)
 
-Stan na 2026-12-17 (po R38, niewydany; wydanie v0.31.0 z R37; wcześniej v0.30.0 — R36; v0.29.0 — R35; v0.28.0 — R34; wcześniej v0.27.0 — R33; v0.26.0 — R32; v0.25.0 — R31; v0.24.0 — R30; v0.23.0 — R29; v0.22.0 — R28; v0.21.0 — R27; v0.20.0 — R26; v0.19.0 — R25; v0.18.0 — R24; v0.17.0 — R23, v0.16.0 — R22, v0.15.0 — R21, v0.14.0 — R20, v0.13.0 — R19, v0.12.0 — R18, v0.11.0 — R17, v0.10.0 — R16, v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13,
+Stan na 2026-12-17 (po R38, wydanie v0.32.0 z R38; wcześniej v0.31.0 — R37; v0.30.0 — R36; v0.29.0 — R35; v0.28.0 — R34; wcześniej v0.27.0 — R33; v0.26.0 — R32; v0.25.0 — R31; v0.24.0 — R30; v0.23.0 — R29; v0.22.0 — R28; v0.21.0 — R27; v0.20.0 — R26; v0.19.0 — R25; v0.18.0 — R24; v0.17.0 — R23, v0.16.0 — R22, v0.15.0 — R21, v0.14.0 — R20, v0.13.0 — R19, v0.12.0 — R18, v0.11.0 — R17, v0.10.0 — R16, v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13,
 v0.6.0 — R12, v0.5.0 — R11, v0.4.x — R9, R10, procesy D71 i D72). Plan kroków ze statusami: [PLAN.md](PLAN.md).
 Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered → 459 testów, 0 nieudanych; clippy
 (z cechami i bez), rustdoc, fmt, `cargo deny`, `cargo audit`, gitleaks bez uwag.
@@ -11,7 +11,7 @@ Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered
 [etapy/ETAP-R38.md](etapy/ETAP-R38.md); menu komputera w Centrum, PC Billa z 12 pudełkami w SRAM, PC gracza, PC Oaka,
 statystyki MEW, kasowanie zapisu z ekranu tytułowego; 4 nowe golden trace'y (`pc_gracz`, `pc_bill`, `pc_pudelko`,
 `kasowanie_zapisu` — razem 83), dawne zgodne. UI bez zmian. Kolejka kroków i Walkthrough bez zmian. Następny krok:
-**R39** (pozostałe przedmioty i karta trenera). Niewydane.
+**R39** (pozostałe przedmioty i karta trenera). Wydane jako v0.32.0 (przegląd różnicy od v0.31.0 bez znalezisk).
 
 **ETAP R37 (Centrum Pokémon i przedmioty na mapie) jest UKOŃCZONY** bez podziału (D103): kod `e0592d9`, raport
 [etapy/ETAP-R37.md](etapy/ETAP-R37.md); siostra z maszyną leczącą w 11 Centrach, `PickUpItem`, ukryte przedmioty
