@@ -1,11 +1,18 @@
 # RustRed — postęp i zasady pracy (przekazanie do nowej sesji)
 
-Stan na 2026-12-18 (po R40, wydanie v0.34.0 z R40; wcześniej v0.33.0 — R39; wcześniej v0.32.0 — R38; wcześniej v0.31.0 — R37; v0.30.0 — R36; v0.29.0 — R35; v0.28.0 — R34; wcześniej v0.27.0 — R33; v0.26.0 — R32; v0.25.0 — R31; v0.24.0 — R30; v0.23.0 — R29; v0.22.0 — R28; v0.21.0 — R27; v0.20.0 — R26; v0.19.0 — R25; v0.18.0 — R24; v0.17.0 — R23, v0.16.0 — R22, v0.15.0 — R21, v0.14.0 — R20, v0.13.0 — R19, v0.12.0 — R18, v0.11.0 — R17, v0.10.0 — R16, v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13,
+Stan na 2026-12-18 (po R41, niewydany; wydanie v0.34.0 z R40; wcześniej v0.33.0 — R39; wcześniej v0.32.0 — R38; wcześniej v0.31.0 — R37; v0.30.0 — R36; v0.29.0 — R35; v0.28.0 — R34; wcześniej v0.27.0 — R33; v0.26.0 — R32; v0.25.0 — R31; v0.24.0 — R30; v0.23.0 — R29; v0.22.0 — R28; v0.21.0 — R27; v0.20.0 — R26; v0.19.0 — R25; v0.18.0 — R24; v0.17.0 — R23, v0.16.0 — R22, v0.15.0 — R21, v0.14.0 — R20, v0.13.0 — R19, v0.12.0 — R18, v0.11.0 — R17, v0.10.0 — R16, v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13,
 v0.6.0 — R12, v0.5.0 — R11, v0.4.x — R9, R10, procesy D71 i D72). Plan kroków ze statusami: [PLAN.md](PLAN.md).
-Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered → 472 testów, 0 nieudanych; clippy
+Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered → 484 testy, 0 nieudanych; clippy
 (z cechami i bez), rustdoc, fmt, `cargo deny`, `cargo audit`, gitleaks bez uwag.
 
 ## Stan
+
+**ETAP R41 (ruchy pola) jest UKOŃCZONY** bez podziału (D107): kod `cc7d168`, raport
+[etapy/ETAP-R41.md](etapy/ETAP-R41.md); z menu drużyny CUT (drzewo, trawa, `RedrawMapView`), STRENGTH (krzyk, głaz
+z kurzem), FLASH, DIG, TELEPORT, sprawdzenie odznak; warpy lochów (`IsPlayerOnDungeonWarp`, `DungeonWarpList`,
+`LeaveMapThroughHoleAnim`) ze skryptami Seafoam Islands 1F, B1F, B2F; 4 nowe golden trace'y (`ciecie`, `teleport`,
+`flash_dig`, `sila_dziura` — razem 94), dawne zgodne. UI bez zmian. Kolejka kroków i Walkthrough bez zmian (kroki
+„jeszcze nie działa” czekają na skrypty map). Następny krok: **R42** (rower, Surf, Fly, wędki). Niewydany.
 
 **ETAP R40 (karta trenera i TOWN MAP z torby) jest UKOŃCZONY** bez podziału (D106): kod `ad99ff6`, raport
 [etapy/ETAP-R40.md](etapy/ETAP-R40.md); karta trenera w menu START (`StartMenu_TrainerInfo`, `DrawTrainerInfo`,
@@ -403,7 +410,7 @@ Pełna lista z uzasadnieniami: [DECYZJE.md](DECYZJE.md) (D1–D51) i [DECYZJE-ME
   `WaitForSoundToFinish` poza walką czeka też na perkusję muzyki (D86) — w grze tabela efektów, więc czekania mogą
   się różnić o klatkę lub kilka. Bez trace'u: zastępca albo Minimize przeciwnika po STATS w walce (błąd oryginału
   odtworzony), Pokémon z 0 HP lub statusem na ekranie statusu, poziom 100, `SWITCH` przy jednym Pokémonie, ruchy pola
-  z odznakami, DIG i TELEPORT (`[R41]`, `[R42]`; SOFTBOILED — R23), ekran statusu ze żłobka (z pudełka — R38, zrobione).
+  z odznakami (R41, zrobione: CUT, STRENGTH, FLASH, DIG, TELEPORT; FLY i SURF — R42; SOFTBOILED — R23), ekran statusu ze żłobka (z pudełka — R38, zrobione).
 - R23: pętla `HandleMenuInput_` poza walką ≈ 68,9 obrotu na klatkę (D87) — w grze stała 69, więc ▼ na długiej liście
   może migać o klatkę wcześniej lub później niż na Game Boyu; w testach wyrocznia liczników migania. Poza walką
   emulator nie czekał na `SFX_PRESS_AB` przed `SFX_HEAL_HP` (przyczyna nieustalona; w grze tabela — leki z menu START
@@ -471,6 +478,10 @@ Pełna lista z uzasadnieniami: [DECYZJE.md](DECYZJE.md) (D1–D51) i [DECYZJE-ME
   migające z pętli 69 obrotów na klatkę (D87); VBlank w `UpdateSprites` listy torby przy wielu NPC tylko z trace'u
   w testach — w grze lista bywa o klatkę szybsza. Bez trace'u: TOWN MAP z mapy zewnętrznej i w lochu, z pełną torbą,
   w walce („This isn't the time…”), karta z 8 odznakami i czasem ≥ 100 godzin, palety SGB karty i mapy (pominięte).
+- R41: VBlank w `CopyData` po `LoadCurrentMapView` w CUT w grze zawsze (D107; w testach wyrocznia); `SFX_CUT` 24
+  i `SFX_PUSH_BOULDER` 51 klatek z sumy nut, bez pomiaru. Bez trace'u: drzewo w sali ($50), kolizje za głazem (schody,
+  wysokość, sprite), głaz przy dolnej krawędzi (błąd `AdjustOAMBlockYPos2`), DIG z budynku i odmowa, TELEPORT na
+  Indigo Plateau. Dziury Victory Road 3F i Pokémon Mansion 3F — R61, R60; prądy Seafoam B3F/B4F — R42/R59.
 - Osobne okno (#10, R35): płynność zmierzona tylko na ekranie 120 Hz (59–60 kl./s; przy zminimalizowanym launcherze
   54–58, bo `eframe` usypia wtedy wątek okna na 10 ms); ekran 60 Hz (dwa okna z vsync), Linux i Windows niesprawdzone;
   klawisze w prawdziwym oknie gry nienaciskane (fokus zmierzony, odczyt klawiszy w testach). Gra liczy klatki w swoim

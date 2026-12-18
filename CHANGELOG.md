@@ -6,6 +6,13 @@
 
 ### [Unreleased]
 
+#### Dodano
+- ETAP R41: ruchy pola z menu drużyny — CUT (drzewo albo trawa przed graczem, liście i nowy blok mapy), STRENGTH
+  (tekst z krzykiem, pchanie głazów z kurzem), FLASH (rozjaśnia ciemną jaskinię), DIG (ucieczka z lochu) i TELEPORT
+  (z mapy zewnętrznej do ostatniego Centrum Pokémon); bez odznaki „No! A new BADGE is required.”. Dziury w podłodze
+  Seafoam Islands: wepchnięty głaz spada piętro niżej, gracz spada przez dziurę z animacją. Opis:
+  [docs/etapy/ETAP-R41.md](docs/etapy/ETAP-R41.md).
+
 ### [0.34.0] - 2026-12-18
 
 #### Dodano
@@ -589,6 +596,13 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 ## Wersja ENG
 
 ### [Unreleased]
+
+#### Added
+- Stage R41: field moves from the party menu — CUT (a tree or grass in front of the player, leaves and a new map
+  block), STRENGTH (text with the cry, pushing boulders with dust), FLASH (lights up a dark cave), DIG (escape from
+  a dungeon) and TELEPORT (from an outdoor map to the last Pokémon Center); without the badge “No! A new BADGE is
+  required.”. Holes in the Seafoam Islands floor: a pushed boulder falls one floor down, the player falls through
+  a hole with an animation. Details (Polish): [docs/etapy/ETAP-R41.md](docs/etapy/ETAP-R41.md).
 
 ### [0.34.0] - 2026-12-18
 
