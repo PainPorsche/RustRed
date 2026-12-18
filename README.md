@@ -13,7 +13,7 @@ RustRed zastępuje projekt PyRed [Hardware] (Python), który służy tylko jako 
 
 ![RustRed — okno w trybie jasnym (PL)](assets/zrzut_pl.png)
 
-> **Stan: ETAP R39 — pozostałe przedmioty (v0.33.0).** „Odpal grę” włącza konsolę: ekran copyright, logo Game Freak, walka
+> **Stan: ETAP R40 — karta trenera i TOWN MAP (niewydane; ostatnie wydanie v0.33.0).** „Odpal grę” włącza konsolę: ekran copyright, logo Game Freak, walka
 > Nidorino z Gengarem, ekran tytułowy i menu główne, a po NEW GAME — przemowa profesora Oaka, imiona, pokój Reda, Oak
 > prowadzący do laboratorium i wybór startera. Można chodzić po całym świecie (schody, drzwi, przejścia map, LOKACJE),
 > czytać tabliczki, rozmawiać z NPC, otwierać menu START i OPTION, a w trawie walczyć z dzikimi Pokémonami: uciec albo
@@ -55,7 +55,8 @@ RustRed zastępuje projekt PyRed [Hardware] (Python), który służy tylko jako 
 > pokazują nazwy i ceny TM (R36). Siostry w Centrach Pokémon leczą drużynę, a przedmioty leżące na mapach i ukryte
 > (z Itemfinderem) trafiają do plecaka (R37). Działają komputery: pudełka z Pokémonami, przedmioty w PC i ocena
 > Pokédexu (R38). Działają pozostałe przedmioty: ESCAPE ROPE, REPEL, X… w walce, POKé DOLL, POKé FLUTE, PP UP, ETHER
-> i ELIXER, COIN CASE, EXP. ALL (R39).
+> i ELIXER, COIN CASE, EXP. ALL (R39). Działa karta trenera w menu START (zdjęcie, imię, pieniądze, czas gry, odznaki
+> i twarze liderów) i przedmiot TOWN MAP (mapa regionu z kursorem po miejscach, R40).
 > Plan: [docs/PLAN.md](docs/PLAN.md).
 
 ### Funkcje
@@ -160,6 +161,7 @@ porównującymi pamięć z emulatorem klatka po klatce.
 | R37 | Centrum Pokémon, przedmioty na mapie i ukryte, Itemfinder | ✅ 2026-12-16 (v0.31.0) |
 | R38 | Komputery PC: pudełka z Pokémonami, przedmioty, ocena Oaka; kasowanie zapisu | ✅ 2026-12-17 (v0.32.0) |
 | R39 | Pozostałe przedmioty: Escape Rope, Repel, X…, Poké Doll, Poké Flute, PP Up i Ether, EXP. ALL | ✅ 2026-12-18 (v0.33.0) |
+| R40 | Karta trenera z odznakami, przedmiot TOWN MAP | ✅ 2026-12-18 |
 | RB | Wybór wersji Red / Blue (zadanie dodatkowe) | planowany |
 
 ### Instalacja
@@ -278,7 +280,7 @@ RustRed replaces the PyRed [Hardware] project (Python), which serves only as an 
 
 ![RustRed — window in dark mode (EN)](assets/zrzut_en.png)
 
-> **Status: stage R39 — the remaining items (v0.33.0).** “Run game” powers on the console: copyright screen, Game Freak logo,
+> **Status: stage R40 — the trainer card and the TOWN MAP (unreleased; latest release v0.33.0).** “Run game” powers on the console: copyright screen, Game Freak logo,
 > Nidorino vs Gengar fight, title screen and main menu, and after NEW GAME — Professor Oak's speech, names, Red's room,
 > Oak leading you to the lab and choosing a starter. You can walk around the whole world (stairs, doors, map
 > transitions, LOCATIONS), read signs, talk to NPCs, open the START menu and OPTION, and fight wild Pokémon in the
@@ -320,7 +322,9 @@ RustRed replaces the PyRed [Hardware] project (Python), which serves only as an 
 > TMs and HMs from the bag teach moves (party menu with ABLE / NOT ABLE), evolution stones work, and marts show TM names
 > and prices (R36). Nurses in Pokémon Centers heal the party, and items lying on maps or hidden (with the Itemfinder) go
 > into the bag (R37). PCs work: Pokémon boxes, item storage and the Pokédex rating (R38). The remaining items work:
-> ESCAPE ROPE, REPEL, X… in battle, POKé DOLL, POKé FLUTE, PP UP, ETHER and ELIXER, COIN CASE, EXP. ALL (R39).
+> ESCAPE ROPE, REPEL, X… in battle, POKé DOLL, POKé FLUTE, PP UP, ETHER and ELIXER, COIN CASE, EXP. ALL (R39). The
+> trainer card in the START menu (photo, name, money, play time, badges and gym leader faces) and the TOWN MAP item
+> (region map with a cursor over the places) work (R40).
 > Plan (Polish): [docs/PLAN.md](docs/PLAN.md).
 
 ### Features
@@ -424,6 +428,7 @@ compare memory with an emulator frame by frame.
 | R37 | Pokémon Centers, items on the map and hidden ones, Itemfinder | ✅ 2026-12-16 (v0.31.0) |
 | R38 | PCs: Pokémon boxes, item storage, Oak's rating; clearing the save | ✅ 2026-12-17 (v0.32.0) |
 | R39 | The remaining items: Escape Rope, Repel, X…, Poké Doll, Poké Flute, PP Up and Ether, EXP. ALL | ✅ 2026-12-18 (v0.33.0) |
+| R40 | Trainer card with badges, the TOWN MAP item | ✅ 2026-12-18 |
 | RB | Choosing the Red / Blue version (additional task) | planned |
 
 ### Installation

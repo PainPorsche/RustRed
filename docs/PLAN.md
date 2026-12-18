@@ -227,9 +227,10 @@ flagi i przedmioty — D101), dłuższe nagranie głównej drogi (R44), zmianę 
     z melodią; Snorlax — zdarzenie, walka ze skryptem Route 12/16 w R55), PP UP, ETHER, MAX ETHER, ELIXER,
     MAX ELIXER, COIN CASE, CARD KEY (błąd oryginału), Pokédex z torby, EXP. ALL, lek bez drużyny. Raport:
     [etapy/ETAP-R39.md](etapy/ETAP-R39.md). Wydane jako v0.33.0. — commit `a375682` + dokumentacja.
-40. [ ] **R40 — Karta trenera i TOWN MAP z torby** (wydzielone z R39, D105). `StartMenu_TrainerInfo`,
-    `DrawTrainerInfo`, `engine/menus/draw_badges.asm` (dziś komunikat w `start_sub_menus.rs`), przedmiot TOWN MAP
-    (`DisplayTownMap`, kursor, `TownMapOrder`; D92). Klatka w klatkę: karta trenera i TOWN MAP.
+40. [x] **R40 — Karta trenera i TOWN MAP z torby** (wydzielone z R39, D105; D106). `StartMenu_TrainerInfo`,
+    `DrawTrainerInfo` (zdjęcie `RedPicFront`, imię, pieniądze, czas gry), `DrawBadges` (twarze liderów i odznaki),
+    przedmiot TOWN MAP (`DisplayTownMap`, kursor po `TownMapOrder`, `ItemUseTownMap`); FLY — R42, Daisy — R46.
+    Raport: [etapy/ETAP-R40.md](etapy/ETAP-R40.md). — commit `ad99ff6` + dokumentacja.
 41. [ ] **R41 — Ruchy pola: Cut, Strength, Flash, Dig, Teleport.** `cut`, `cut2`, `push_boulder`, `dust_smoke`,
     ciemne jaskinie, warpy lochów (`DungeonWarpList`, dziury w podłodze), animacje wejścia i wyjścia z mapy.
 42. [ ] **R42 — Rower, Surf, Fly i wędki.** Stan `wWalkBikeSurfState`, kolizje na wodzie, walki na wodzie i po
