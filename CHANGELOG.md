@@ -6,6 +6,8 @@
 
 ### [Unreleased]
 
+### [0.34.0] - 2026-12-18
+
 #### Dodano
 - ETAP R40: karta trenera w menu START — zdjęcie gracza, imię, pieniądze, czas gry, twarze liderów i zdobyte odznaki;
   przedmiot TOWN MAP z torby — mapa regionu z graczem i migającym kursorem przesuwanym po miejscach (góra / dół,
@@ -587,6 +589,8 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 ## Wersja ENG
 
 ### [Unreleased]
+
+### [0.34.0] - 2026-12-18
 
 #### Added
 - Stage R40: the trainer card in the START menu — player photo, name, money, play time, gym leader faces and earned

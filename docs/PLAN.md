@@ -230,7 +230,7 @@ flagi i przedmioty — D101), dłuższe nagranie głównej drogi (R44), zmianę 
 40. [x] **R40 — Karta trenera i TOWN MAP z torby** (wydzielone z R39, D105; D106). `StartMenu_TrainerInfo`,
     `DrawTrainerInfo` (zdjęcie `RedPicFront`, imię, pieniądze, czas gry), `DrawBadges` (twarze liderów i odznaki),
     przedmiot TOWN MAP (`DisplayTownMap`, kursor po `TownMapOrder`, `ItemUseTownMap`); FLY — R42, Daisy — R46.
-    Raport: [etapy/ETAP-R40.md](etapy/ETAP-R40.md). — commit `ad99ff6` + dokumentacja.
+    Raport: [etapy/ETAP-R40.md](etapy/ETAP-R40.md). Wydane jako v0.34.0. — commit `ad99ff6` + dokumentacja.
 41. [ ] **R41 — Ruchy pola: Cut, Strength, Flash, Dig, Teleport.** `cut`, `cut2`, `push_boulder`, `dust_smoke`,
     ciemne jaskinie, warpy lochów (`DungeonWarpList`, dziury w podłodze), animacje wejścia i wyjścia z mapy.
 42. [ ] **R42 — Rower, Surf, Fly i wędki.** Stan `wWalkBikeSurfState`, kolizje na wodzie, walki na wodzie i po

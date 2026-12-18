@@ -7,7 +7,7 @@ Data: 2026-12-18. Decyzja: D106 (bez podziału).
 | Hash | Tytuł |
 |---|---|
 | `ad99ff6` | ETAP R40: Karta trenera i TOWN MAP z torby |
-| (ten commit) | ETAP R40 — dokumentacja |
+| `8b4495d` | ETAP R40 — dokumentacja |
 
 ## Co zrobiono
 
