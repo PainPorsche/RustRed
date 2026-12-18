@@ -6,6 +6,8 @@
 
 ### [Unreleased]
 
+### [0.33.0] - 2026-12-18
+
 #### Dodano
 - ETAP R39: pozostałe przedmioty — ESCAPE ROPE (gracz obraca się, odlatuje i ląduje przed ostatnim Centrum Pokémon),
   REPEL / SUPER REPEL / MAX REPEL z komunikatem „REPEL's effect wore off.”, X ATTACK / DEFEND / SPEED / SPECIAL,
@@ -580,6 +582,8 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 ## Wersja ENG
 
 ### [Unreleased]
+
+### [0.33.0] - 2026-12-18
 
 #### Added
 - Stage R39: the remaining items — ESCAPE ROPE (the player spins, flies off and lands in front of the last Pokémon

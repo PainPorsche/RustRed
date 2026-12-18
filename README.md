@@ -13,7 +13,7 @@ RustRed zastępuje projekt PyRed [Hardware] (Python), który służy tylko jako 
 
 ![RustRed — okno w trybie jasnym (PL)](assets/zrzut_pl.png)
 
-> **Stan: ETAP R39 — pozostałe przedmioty (po v0.32.0).** „Odpal grę” włącza konsolę: ekran copyright, logo Game Freak, walka
+> **Stan: ETAP R39 — pozostałe przedmioty (v0.33.0).** „Odpal grę” włącza konsolę: ekran copyright, logo Game Freak, walka
 > Nidorino z Gengarem, ekran tytułowy i menu główne, a po NEW GAME — przemowa profesora Oaka, imiona, pokój Reda, Oak
 > prowadzący do laboratorium i wybór startera. Można chodzić po całym świecie (schody, drzwi, przejścia map, LOKACJE),
 > czytać tabliczki, rozmawiać z NPC, otwierać menu START i OPTION, a w trawie walczyć z dzikimi Pokémonami: uciec albo
@@ -159,7 +159,7 @@ porównującymi pamięć z emulatorem klatka po klatce.
 | R36 | TM/HM i kamienie ewolucyjne, nazwy i ceny TM | ✅ 2026-12-16 (v0.30.0) |
 | R37 | Centrum Pokémon, przedmioty na mapie i ukryte, Itemfinder | ✅ 2026-12-16 (v0.31.0) |
 | R38 | Komputery PC: pudełka z Pokémonami, przedmioty, ocena Oaka; kasowanie zapisu | ✅ 2026-12-17 (v0.32.0) |
-| R39 | Pozostałe przedmioty: Escape Rope, Repel, X…, Poké Doll, Poké Flute, PP Up i Ether, EXP. ALL | ✅ 2026-12-18 |
+| R39 | Pozostałe przedmioty: Escape Rope, Repel, X…, Poké Doll, Poké Flute, PP Up i Ether, EXP. ALL | ✅ 2026-12-18 (v0.33.0) |
 | RB | Wybór wersji Red / Blue (zadanie dodatkowe) | planowany |
 
 ### Instalacja
@@ -278,7 +278,7 @@ RustRed replaces the PyRed [Hardware] project (Python), which serves only as an 
 
 ![RustRed — window in dark mode (EN)](assets/zrzut_en.png)
 
-> **Status: stage R39 — the remaining items (after v0.32.0).** “Run game” powers on the console: copyright screen, Game Freak logo,
+> **Status: stage R39 — the remaining items (v0.33.0).** “Run game” powers on the console: copyright screen, Game Freak logo,
 > Nidorino vs Gengar fight, title screen and main menu, and after NEW GAME — Professor Oak's speech, names, Red's room,
 > Oak leading you to the lab and choosing a starter. You can walk around the whole world (stairs, doors, map
 > transitions, LOCATIONS), read signs, talk to NPCs, open the START menu and OPTION, and fight wild Pokémon in the
@@ -423,7 +423,7 @@ compare memory with an emulator frame by frame.
 | R36 | TMs/HMs and evolution stones, TM names and prices | ✅ 2026-12-16 (v0.30.0) |
 | R37 | Pokémon Centers, items on the map and hidden ones, Itemfinder | ✅ 2026-12-16 (v0.31.0) |
 | R38 | PCs: Pokémon boxes, item storage, Oak's rating; clearing the save | ✅ 2026-12-17 (v0.32.0) |
-| R39 | The remaining items: Escape Rope, Repel, X…, Poké Doll, Poké Flute, PP Up and Ether, EXP. ALL | ✅ 2026-12-18 |
+| R39 | The remaining items: Escape Rope, Repel, X…, Poké Doll, Poké Flute, PP Up and Ether, EXP. ALL | ✅ 2026-12-18 (v0.33.0) |
 | RB | Choosing the Red / Blue version (additional task) | planned |
 
 ### Installation

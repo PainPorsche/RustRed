@@ -226,7 +226,7 @@ flagi i przedmioty — D101), dłuższe nagranie głównej drogi (R44), zmianę 
     X ATTACK / DEFEND / SPEED / SPECIAL, X ACCURACY, GUARD SPEC. i DIRE HIT w walce, POKé DOLL, POKé FLUTE (walka
     z melodią; Snorlax — zdarzenie, walka ze skryptem Route 12/16 w R55), PP UP, ETHER, MAX ETHER, ELIXER,
     MAX ELIXER, COIN CASE, CARD KEY (błąd oryginału), Pokédex z torby, EXP. ALL, lek bez drużyny. Raport:
-    [etapy/ETAP-R39.md](etapy/ETAP-R39.md). — commit `a375682` + dokumentacja.
+    [etapy/ETAP-R39.md](etapy/ETAP-R39.md). Wydane jako v0.33.0. — commit `a375682` + dokumentacja.
 40. [ ] **R40 — Karta trenera i TOWN MAP z torby** (wydzielone z R39, D105). `StartMenu_TrainerInfo`,
     `DrawTrainerInfo`, `engine/menus/draw_badges.asm` (dziś komunikat w `start_sub_menus.rs`), przedmiot TOWN MAP
     (`DisplayTownMap`, kursor, `TownMapOrder`; D92). Klatka w klatkę: karta trenera i TOWN MAP.

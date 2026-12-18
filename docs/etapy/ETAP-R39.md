@@ -7,7 +7,7 @@ Data: 2026-12-18. Decyzja: D105 (podział D71: karta trenera i TOWN MAP z torby 
 | Hash | Tytuł |
 |---|---|
 | `a375682` | ETAP R39: Pozostałe przedmioty |
-| (ten commit) | ETAP R39 — dokumentacja |
+| `06bf026` | ETAP R39 — dokumentacja |
 
 ## Co zrobiono
 
