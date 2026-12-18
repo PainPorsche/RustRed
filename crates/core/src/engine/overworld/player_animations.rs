@@ -1,5 +1,5 @@
 //! `engine/overworld/player_animations.asm`: `_HandleMidJump` — skok z półki; `EnterMapAnim` i `_LeaveMapAnim`
-//! — obrót gracza przy ucieczce (Escape Rope) i na padzie teleportu (ETAP R39).
+//! — obrót gracza przy ucieczce (Escape Rope) i na padzie teleportu (ETAP R39); wyjście przez dziurę (ETAP R41).
 
 use crate::exec::GameResult;
 use crate::home::audio::{Sfx, play_sound};
@@ -137,7 +137,7 @@ pub async fn enter_map_anim(gb: &mut Gb) {
 /// `GetPlayerTeleportAnimFrameDelay`; `home/overworld.asm` → `LeaveMapAnim`.
 ///
 /// # Uproszczenia
-/// Lot (ptak, `DoFlyAnimation`) — etap R42, dziura (`LeaveMapThroughHoleAnim`) — R41: zapis w konsoli, bez animacji.
+/// Lot (ptak, `DoFlyAnimation`) — etap R42: zapis w konsoli, bez animacji.
 pub async fn leave_map_anim(gb: &mut Gb) {
     init_facing_direction_list(gb);
     is_player_standing_on_warp_pad_or_hole(gb);
@@ -155,9 +155,7 @@ pub async fn leave_map_anim(gb: &mut Gb) {
         }
         1 => {}
         _ => {
-            gb.port.log("[R41] wyjście przez dziurę — kolejny etap");
-            crate::home::fade::gb_fade_out_to_white(gb).await;
-            restore_facing_direction_and_y_screen_pos(gb);
+            leave_map_through_hole_anim(gb).await;
             return;
         }
     }
@@ -169,6 +167,27 @@ pub async fn leave_map_anim(gb: &mut Gb) {
         crate::home::delay::delay_frames(gb, 10).await;
     }
     crate::home::fade::gb_fade_out_to_white(gb).await;
+    restore_facing_direction_and_y_screen_pos(gb);
+}
+
+/// Wyjście przez dziurę: górna połowa gracza zjeżdża o 8 pikseli w dół (dolna znika), po 2 klatkach znika cały
+/// sprite, ekran blednie do bieli.
+///
+/// # Źródło asm
+/// `engine/overworld/player_animations.asm` → `LeaveMapThroughHoleAnim` (ETAP R41).
+async fn leave_map_through_hole_anim(gb: &mut Gb) {
+    const HIDDEN_Y: u8 = 160; // SCREEN_HEIGHT_PX + OAM_Y_OFS
+    const OAM: u16 = 0xC300; // wShadowOAM: Y, X, kafelek, atrybuty
+    gb.wram.update_sprites_enabled = 0xFF;
+    gb.w8(OAM + 2 * 4 + 2, gb.r8(OAM + 2));
+    gb.w8(OAM + 3 * 4 + 2, gb.r8(OAM + 4 + 2));
+    gb.w8(OAM, HIDDEN_Y);
+    gb.w8(OAM + 4, HIDDEN_Y);
+    crate::home::delay::delay_frames(gb, 2).await;
+    gb.w8(OAM + 2 * 4, HIDDEN_Y);
+    gb.w8(OAM + 3 * 4, HIDDEN_Y);
+    crate::home::fade::gb_fade_out_to_white(gb).await;
+    gb.wram.update_sprites_enabled = 1;
     restore_facing_direction_and_y_screen_pos(gb);
 }
 

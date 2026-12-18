@@ -388,6 +388,57 @@ pub fn read_fly_warps(text: &str, consts: &Constants) -> AsmResult<Vec<(u8, u8, 
     Ok(result)
 }
 
+/// Warpy lochów (ETAP R41): `DungeonWarpList` (mapa, numer warpu; do `-1`) połączone z kolejnymi wpisami `fly_warp`
+/// pod `DungeonWarpData` — wynik to (mapa, numer warpu, X, Y).
+///
+/// # Errors
+/// Brak końcowego `-1`, wpis `fly_warp` z inną liczbą argumentów, wartość spoza bajtu, różna liczba wpisów obu tabel
+/// albo więcej niż 64 warpy.
+pub fn read_dungeon_warps(text: &str, consts: &Constants) -> AsmResult<Vec<(u8, u8, u8, u8)>> {
+    /// Najwięcej warpów lochów (w pokered 12).
+    const MAX_DUNGEON_WARPS: usize = 64;
+    let list = read_terminated(text, "DungeonWarpList", consts)?;
+    let (pairs, rest) = list.as_chunks::<2>();
+    if !rest.is_empty() || pairs.len() > MAX_DUNGEON_WARPS {
+        return Err(ErrorKind::Invalid("DungeonWarpList: zła liczba bajtów".into()).into());
+    }
+    let mut spots = Vec::new();
+    let mut inside = false;
+    for raw in text.lines() {
+        let line = strip_comment(raw);
+        if let Some(name) = line_label(line) {
+            inside = name == "DungeonWarpData";
+            continue;
+        }
+        let (word, args) = keyword(line.trim());
+        if word == "MACRO" {
+            inside = false; // `special_warp_spec` zaraz za tabelą używa `fly_warp` w treści makra
+        }
+        if !inside || word != "fly_warp" {
+            continue;
+        }
+        let list = split_args(args);
+        let [_, x, y] = list.as_slice() else {
+            return Err(ErrorKind::Invalid("fly_warp: oczekiwano 3 argumentów".into()).into());
+        };
+        let byte = |v: &str| -> AsmResult<u8> { to_byte(consts.eval(v)?, "fly_warp") };
+        spots.push((byte(x)?, byte(y)?));
+        if spots.len() > MAX_DUNGEON_WARPS {
+            return Err(ErrorKind::Invalid("DungeonWarpData: za dużo wpisów".into()).into());
+        }
+    }
+    if spots.len() != pairs.len() {
+        return Err(
+            ErrorKind::Invalid("DungeonWarpData: inna liczba wpisów niż w DungeonWarpList".into()).into(),
+        );
+    }
+    Ok(pairs
+        .iter()
+        .zip(spots)
+        .map(|([map, id], (x, y))| (*map, *id, x, y))
+        .collect())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -485,6 +536,25 @@ mod tests {
     }
 
     #[test]
+    fn warpy_lochow() {
+        let mut c = consts();
+        c.read("DEF SEAFOAM_ISLANDS_B1F EQU $9F\nDEF VICTORY_ROAD_2F EQU $C2\n")
+            .unwrap();
+        let text = "DungeonWarpList:\n\tdb SEAFOAM_ISLANDS_B1F, 1\n\tdb VICTORY_ROAD_2F, 2\n\tdb -1 ; end\n\n\
+                    MACRO fly_warp\n\tevent_displacement \\1_WIDTH, \\2, \\3\nENDM\n\n\
+                    DungeonWarpData:\n\tfly_warp SEAFOAM_ISLANDS_B1F, 18,  7\n\tfly_warp VICTORY_ROAD_2F, 22, 16\n\n\
+                    MACRO special_warp_spec\n\tfly_warp \\1, \\2, \\3\nENDM\n\
+                    NewGameWarp:\n\tfly_warp X, 3, 6\n";
+        assert_eq!(
+            read_dungeon_warps(text, &c).unwrap(),
+            vec![(0x9F, 1, 18, 7), (0xC2, 2, 22, 16)]
+        );
+        let short = text.replace("\tfly_warp VICTORY_ROAD_2F, 22, 16\n", "");
+        assert!(read_dungeon_warps(&short, &c).is_err());
+        assert!(read_dungeon_warps("DungeonWarpList:\n\tdb 1, 2\n", &c).is_err());
+    }
+
+    #[test]
     fn dbsprite_next_terminator_i_etykieta_bez_dwukropka() {
         let c = Constants::new();
         let text = "Oam:\n\tdbsprite 10, 9, 0, 0, $8d, 0\n\tdbsprite 20, 1, 2, 3, $a1, $10\n";
@@ -523,6 +593,7 @@ mod tests {
                 let _ = read_list_at(&text, ".T", 0xFF, &c);
                 let _ = read_pointer_table(&text, "T", &c);
                 let _ = read_fly_warps(&text, &c);
+                let _ = read_dungeon_warps(&text, &c);
             }
         }
     }

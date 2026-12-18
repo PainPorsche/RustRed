@@ -703,6 +703,24 @@ fn to_2bpp(tiles: &[rustred_core::data::Tile]) -> Vec<u8> {
     out
 }
 
+/// Dane ruchów pola (ETAP R41): warpy lochów, bloki ściętych drzew, kafelek kurzu (`.2bpp` jak z `make`).
+#[test]
+fn ruchy_pola_z_pokered() {
+    let Some(dir) = pokered() else { return };
+    let data = load_game_data(&dir).unwrap();
+    let overworld = &data.overworld;
+    assert_eq!(overworld.dungeon_warps.len(), 12);
+    // SEAFOAM_ISLANDS_B1F ($9F), warp 1 → (18, 7); dziewiąty: VICTORY_ROAD_2F → (22, 16).
+    assert_eq!(overworld.dungeon_warps[0], (0x9F, 1, 18, 7));
+    assert_eq!(overworld.dungeon_warps[8], (0xC2, 2, 22, 16));
+    assert_eq!(overworld.cut_tree_block_swaps.len(), 9);
+    assert_eq!(overworld.cut_tree_block_swaps[0], [0x32, 0x6D]);
+    assert_eq!(overworld.cut_tree_block_swaps[8], [0x3D, 0x36]);
+    if let Some(bytes) = built(&dir, "gfx/overworld/smoke.2bpp") {
+        assert_eq!(to_2bpp(&[overworld.smoke_tile]), bytes);
+    }
+}
+
 /// Plik zbudowany przez `make` (`.2bpp`, `.1bpp`) albo `None`, gdy pokered nie jest zbudowany.
 fn built(dir: &PokeredDir, file: &str) -> Option<Vec<u8>> {
     dir.read(file, FileKind::Blocks).ok()

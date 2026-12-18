@@ -1,7 +1,7 @@
 //! `home/start_menu.asm`: menu START (ETAP R5).
 
 use crate::engine::menus::draw_start_menu::draw_start_menu;
-use crate::engine::menus::start_sub_menus::start_sub_menu;
+use crate::engine::menus::start_sub_menus::{StartSubMenuExit, start_sub_menu};
 use crate::exec::GameResult;
 use crate::home::copy2::save_screen_tiles_to_buffer2;
 use crate::home::joypad::joypad;
@@ -67,8 +67,10 @@ pub async fn display_start_menu(gb: &mut Gb) -> GameResult {
             // StartMenu_SaveReset kończy przez `HoldTextDisplayOpen`, nie przez `CloseStartMenu` (ETAP R29).
             return crate::engine::menus::start_sub_menus::start_menu_save_reset(gb).await;
         }
-        if start_sub_menu(gb, item).await? {
-            break; // CloseStartMenu (przedmiot z `UsableItems_CloseMenu`)
+        match start_sub_menu(gb, item).await? {
+            StartSubMenuExit::Redisplay => {}
+            StartSubMenuExit::CloseStartMenu => break, // przedmiot z `UsableItems_CloseMenu`
+            StartSubMenuExit::Closed => return Ok(()), // ruch pola: `CloseTextDisplay` już był (ETAP R41)
         }
     }
     close_start_menu(gb).await

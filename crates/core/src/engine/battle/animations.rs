@@ -1738,6 +1738,55 @@ pub(crate) async fn hide_substitute_show_mon_anim_turn_flipped(gb: &mut Gb) {
     gb.w8(H_WHOSE_TURN, turn ^ 1);
 }
 
+/// `wCoordAdjustmentAmount` ($D08A).
+pub const W_COORD_ADJUSTMENT_AMOUNT: u16 = 0xD08A;
+
+/// X kolejnych `count` wpisów `wShadowOAM` od `sprite` += `wCoordAdjustmentAmount`; wpis z X ≥ 168 chowa się pod
+/// ekran (Y = 160).
+///
+/// # Źródło asm
+/// `engine/battle/animations.asm` → `AdjustOAMBlockXPos2` (`AdjustOAMBlockXPos` z adresem w `de`).
+pub fn adjust_oam_block_x_pos2(gb: &mut Gb, sprite: usize, count: usize) {
+    let amount = gb.r8(W_COORD_ADJUSTMENT_AMOUNT);
+    for i in sprite..sprite + count {
+        let Some(x) = gb.wram.shadow_oam.get(i * 4 + 1).copied() else {
+            return;
+        };
+        let x = x.wrapping_add(amount);
+        if x >= 168
+            && let Some(y) = gb.wram.shadow_oam.get_mut(i * 4)
+        {
+            *y = 160;
+        }
+        if let Some(slot) = gb.wram.shadow_oam.get_mut(i * 4 + 1) {
+            *slot = x;
+        }
+    }
+}
+
+/// Y kolejnych `count` wpisów `wShadowOAM` od `sprite` += `wCoordAdjustmentAmount`; przy Y ≥ 112 błąd oryginału
+/// wpisuje 160 do atrybutów poprzedniego wpisu.
+///
+/// # Źródło asm
+/// `engine/battle/animations.asm` → `AdjustOAMBlockYPos2` (`AdjustOAMBlockYPos` z adresem w `de`).
+pub fn adjust_oam_block_y_pos2(gb: &mut Gb, sprite: usize, count: usize) {
+    let amount = gb.r8(W_COORD_ADJUSTMENT_AMOUNT);
+    for i in sprite..sprite + count {
+        let Some(y) = gb.wram.shadow_oam.get(i * 4).copied() else {
+            return;
+        };
+        let y = y.wrapping_add(amount);
+        if y >= 112 {
+            // `dec hl` / `ld [hli], a`: bajt przed Y to atrybuty poprzedniego wpisu (poza tablicą — `wShadowOAM` − 1).
+            let previous = (0xC300_u16 + u16::try_from(i * 4).unwrap_or(0)).wrapping_sub(1);
+            gb.w8(previous, 160);
+        }
+        if let Some(slot) = gb.wram.shadow_oam.get_mut(i * 4) {
+            *slot = y;
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -42,6 +42,117 @@ pub fn get_tile_and_coords_in_front_of_player(gb: &mut Gb) -> (u8, u8, u8) {
     (d, e, c)
 }
 
+/// `hPlayerFacing` ($FFDB): bit kierunku pchania głazu (`BIT_FACING_DOWN` 0, `_UP` 1, `_LEFT` 2, `_RIGHT` 3).
+const H_PLAYER_FACING: u16 = 0xFFDB;
+/// `hPlayerYCoord` ($FFDC) — tu Y głazu (z przesunięciem 4).
+const H_PLAYER_Y_COORD: u16 = 0xFFDC;
+/// `hPlayerXCoord` ($FFDD) — tu X głazu (z przesunięciem 4).
+const H_PLAYER_X_COORD: u16 = 0xFFDD;
+/// `wBoulderSpriteIndex` ($D718).
+pub const W_BOULDER_SPRITE_INDEX: u16 = 0xD718;
+/// `wTileInFrontOfBoulderAndBoulderCollisionResult` ($D71C).
+pub const W_TILE_IN_FRONT_OF_BOULDER_AND_BOULDER_COLLISION_RESULT: u16 = 0xD71C;
+/// `wSprite01StateData2MapY` ($C214).
+const W_SPRITE01_STATE_DATA2_MAP_Y: u16 = 0xC214;
+
+/// Kafelek dwa pola przed graczem (za głazem): zapis do `wTileInFrontOfBoulderAndBoulderCollisionResult`
+/// i `wTileInFrontOfPlayer`, bit kierunku w `hPlayerFacing`; zwraca kafelek.
+///
+/// # Źródło asm
+/// `engine/overworld/player_state.asm` → `GetTileTwoStepsInFrontOfPlayer` (kafelki (8, 13), (8, 5), (4, 9), (12, 9)).
+///
+/// # Zgodność ze sprzętem
+/// Przy kierunku spoza czterech wartości kafelkiem jest sam kierunek (rejestr `a`), jak w oryginale.
+pub fn get_tile_two_steps_in_front_of_player(gb: &mut Gb) -> u8 {
+    gb.w8(H_PLAYER_FACING, 0);
+    let facing = gb.wram.spr1(sprite1::FACING_DIRECTION);
+    let (bit, x, y) = match facing {
+        SPRITE_FACING_DOWN => (0, 8, 13),
+        SPRITE_FACING_UP => (1, 8, 5),
+        SPRITE_FACING_LEFT => (2, 4, 9),
+        SPRITE_FACING_RIGHT => (3, 12, 9),
+        _ => (8, 0, 0),
+    };
+    let tile = if bit < 8 {
+        gb.w8(H_PLAYER_FACING, 1 << bit);
+        gb.wram.tile(x, y).unwrap_or(0)
+    } else {
+        facing
+    };
+    gb.w8(W_TILE_IN_FRONT_OF_BOULDER_AND_BOULDER_COLLISION_RESULT, tile);
+    gb.wram.tile_in_front_of_player = tile;
+    tile
+}
+
+/// Czy głazu nie da się pchnąć: kafelek za nim nieprzechodni, różnica wysokości, schody ($15) albo inny sprite
+/// za głazem — wynik ($FF = kolizja, 0 = wolne) w `wTileInFrontOfBoulderAndBoulderCollisionResult`.
+///
+/// # Źródło asm
+/// `engine/overworld/player_state.asm` → `CheckForCollisionWhenPushingBoulder` (`.loop`, `.done`,
+/// `CheckForTilePairCollisions2` z `TilePairCollisionsLand`), `CheckForBoulderCollisionWithSprites`
+/// (`.pushingVerticallyLoop`, `.pushingHorizontallyLoop`, `.failure`).
+///
+/// # Zgodność ze sprzętem
+/// Jak w asm: sprawdzane są wszystkie sprite'y 1…`wNumSprites` po `MAPY`/`MAPX`, także ukryte (głaz, który wpadł do
+/// dziury, dalej blokuje swoje stare pole).
+pub fn check_for_collision_when_pushing_boulder(gb: &mut Gb) {
+    let tile = get_tile_two_steps_in_front_of_player(gb);
+    let passable = gb
+        .data
+        .tileset(gb.wram.cur_map_tileset)
+        .is_some_and(|t| t.collision.contains(&tile));
+    let result = if !passable
+        || crate::home::overworld::check_for_tile_pair_collisions2_land(gb)
+        || gb.r8(W_TILE_IN_FRONT_OF_BOULDER_AND_BOULDER_COLLISION_RESULT) == 0x15
+    {
+        0xFF
+    } else {
+        check_for_boulder_collision_with_sprites(gb)
+    };
+    gb.w8(W_TILE_IN_FRONT_OF_BOULDER_AND_BOULDER_COLLISION_RESULT, result);
+}
+
+/// `CheckForBoulderCollisionWithSprites`: $FF, gdy któryś sprite stoi na polu, na które głaz ma się przesunąć.
+fn check_for_boulder_collision_with_sprites(gb: &mut Gb) -> u8 {
+    let boulder = gb.r8(W_BOULDER_SPRITE_INDEX).wrapping_sub(1);
+    let base = W_SPRITE01_STATE_DATA2_MAP_Y.wrapping_add(u16::from(boulder.rotate_left(4)));
+    let (y, x) = (gb.r8(base), gb.r8(base.wrapping_add(1)));
+    gb.w8(H_PLAYER_Y_COORD, y);
+    gb.w8(H_PLAYER_X_COORD, x);
+    let facing = gb.r8(H_PLAYER_FACING);
+    let target = if facing & 0b11 != 0 {
+        (
+            if facing & 1 != 0 {
+                y.wrapping_add(1)
+            } else {
+                y.wrapping_sub(1)
+            },
+            x,
+        )
+    } else {
+        (
+            y,
+            if facing & 0b100 != 0 {
+                x.wrapping_sub(1)
+            } else {
+                x.wrapping_add(1)
+            },
+        )
+    };
+    // `dec c` / `jr z, .success` po każdym sprawdzeniu: przy `wNumSprites` = 0 pętla przechodzi 256 wpisów.
+    let count = match gb.wram.num_sprites {
+        0 => 256,
+        n => u16::from(n),
+    };
+    for i in 0..count {
+        let at = W_SPRITE01_STATE_DATA2_MAP_Y.wrapping_add(i.wrapping_mul(16));
+        if (gb.r8(at), gb.r8(at.wrapping_add(1))) == target {
+            return 0xFF;
+        }
+    }
+    0
+}
+
 /// Czy gracz patrzy na brzeg mapy (stoi na skrajnym polu w kierunku patrzenia).
 ///
 /// # Źródło asm

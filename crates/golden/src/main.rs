@@ -345,6 +345,13 @@ const BATTLE_COLUMNS: &[&str] = &[
     "wObtainedBadges",
     "#wBadgeNumberTile:20",
     "wTownMapSpriteBlinkingEnabled",
+    // ETAP R41: ruchy pola (STRENGTH, CUT, głaz, warp lochu).
+    "wStatusFlags1",
+    "wCutTile",
+    "wBoulderSpriteIndex",
+    "wTileInFrontOfBoulderAndBoulderCollisionResult",
+    "wDungeonWarpDestinationMap",
+    "wWhichDungeonWarp",
 ];
 
 /// Bajty nagłówków połączeń porównywane w każdej klatce (bez `…ConnectionStripSrc` — adres ROM, którego port nie ma).

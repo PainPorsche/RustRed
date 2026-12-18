@@ -9,6 +9,7 @@ pub mod pallet_town;
 pub mod pewter_pokecenter;
 pub mod reds_house_1f;
 pub mod reds_house_2f;
+pub mod seafoam_islands;
 pub mod viridian_city;
 pub mod viridian_mart;
 
@@ -61,6 +62,9 @@ pub async fn run_cur_map_script(gb: &mut Gb) -> GameResult {
         "ViridianCity" => Box::pin(viridian_city::viridian_city_script(gb)).await?,
         "ViridianMart" => Box::pin(viridian_mart::viridian_mart_script(gb)).await?,
         "RedsHouse1F" => crate::home::window::enable_auto_text_box_drawing(gb),
+        "SeafoamIslands1F" | "SeafoamIslandsB1F" | "SeafoamIslandsB2F" => {
+            Box::pin(seafoam_islands::seafoam_islands_script(gb, &label)).await;
+        }
         _ if label.ends_with("Pokecenter") => {
             gb.w8(crate::ram::H_SERIAL_RECEIVE_DATA, 0);
             crate::home::window::enable_auto_text_box_drawing(gb);

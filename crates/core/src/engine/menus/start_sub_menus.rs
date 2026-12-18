@@ -13,8 +13,18 @@ use crate::home::text::{Src, coord, place_string};
 use crate::home::update_sprites::update_sprites;
 use crate::mem::Gb;
 
-/// Pozycja menu START po wybraniu: `false` = wróć do `RedisplayStartMenu`, `true` = zamknij menu
-/// (`CloseStartMenu`).
+/// Jak menu START kończy się po pozycji podmenu.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StartSubMenuExit {
+    /// `RedisplayStartMenu` — menu START od nowa.
+    Redisplay,
+    /// `CloseStartMenu` (przedmiot z `UsableItems_CloseMenu`).
+    CloseStartMenu,
+    /// Menu już zamknięte przez `CloseTextDisplay` (ruch pola z menu drużyny, ETAP R41).
+    Closed,
+}
+
+/// Pozycja menu START po wybraniu i sposób wyjścia z niej ([`StartSubMenuExit`]).
 ///
 /// # Źródło asm
 /// `engine/menus/start_sub_menus.asm` → `StartMenu_Pokemon` (`wPartyCount = 0` → `RedisplayStartMenu`),
@@ -29,7 +39,7 @@ use crate::mem::Gb;
 ///
 /// # Errors
 /// Soft reset z `Joypad`.
-pub async fn start_sub_menu(gb: &mut Gb, item: u8) -> GameResult<bool> {
+pub async fn start_sub_menu(gb: &mut Gb, item: u8) -> GameResult<StartSubMenuExit> {
     match item {
         0 => {
             // StartMenu_Pokedex (ETAP R27).
@@ -39,8 +49,18 @@ pub async fn start_sub_menu(gb: &mut Gb, item: u8) -> GameResult<bool> {
             crate::home::fade::load_gb_pal(gb);
             update_sprites(gb);
         }
-        1 => start_menu_pokemon(gb).await?,
-        2 => return start_menu_item(gb).await,
+        1 => {
+            if start_menu_pokemon(gb).await? {
+                return Ok(StartSubMenuExit::Closed);
+            }
+        }
+        2 => {
+            return Ok(if start_menu_item(gb).await? {
+                StartSubMenuExit::CloseStartMenu
+            } else {
+                StartSubMenuExit::Redisplay
+            });
+        }
         5 => {
             gb.hram.auto_bg_transfer_enabled = 0;
             clear_screen(gb).await;
@@ -52,7 +72,7 @@ pub async fn start_sub_menu(gb: &mut Gb, item: u8) -> GameResult<bool> {
         }
         _ => start_menu_trainer_info(gb).await?,
     }
-    Ok(false)
+    Ok(StartSubMenuExit::Redisplay)
 }
 
 /// Karta trenera z menu START: zdjęcie gracza, imię, pieniądze, czas gry i odznaki; A albo B wraca do menu.
@@ -464,24 +484,24 @@ mod badge {
 }
 
 /// `POKéMON` z menu START: menu drużyny, podmenu z ruchami pola, STATS, SWITCH i CANCEL, ekran statusu i zamiana
-/// kolejności; powrót do `RedisplayStartMenu`.
+/// kolejności; `false` = powrót do `RedisplayStartMenu`, `true` = ruch pola zamknął menu (`CloseTextDisplay`).
 ///
 /// # Źródło asm
 /// `engine/menus/start_sub_menus.asm` → `StartMenu_Pokemon` (`.loop`, `.checkIfPokemonChosen`, `.exitMenu`,
 /// `.chosePokemon`, `.adjustMenuVariablesLoop`, `.storeMenuVariables`, `.choseSwitch`, `.choseStats`,
-/// `.choseOutOfBattleMove`, `.newBadgeRequired`), `SwitchPartyMon_InitVarOrSwapData`.
+/// `.choseOutOfBattleMove`, `.goBackToMap`, `.newBadgeRequired`), `SwitchPartyMon_InitVarOrSwapData`.
 ///
 /// # Uproszczenia
-/// Ruchy pola CUT, STRENGTH, FLASH, DIG, TELEPORT (etap R41) oraz FLY i SURF (R42): zapis w konsoli i powrót
-/// do menu drużyny jak po nieudanym użyciu; bez odznaki „No! A new BADGE is required.” jak na Game Boyu,
-/// SOFTBOILED — jak na Game Boyu (ETAP R23).
+/// FLY i SURF (etap R42): zapis w konsoli i powrót do menu drużyny jak po nieudanym użyciu; bez odznaki
+/// „No! A new BADGE is required.” jak na Game Boyu. CUT, STRENGTH, FLASH, DIG, TELEPORT (ETAP R41) i SOFTBOILED
+/// (ETAP R23) — jak na Game Boyu.
 ///
 /// # Errors
 /// Soft reset w menu i tekstach.
-pub async fn start_menu_pokemon(gb: &mut Gb) -> GameResult {
+pub async fn start_menu_pokemon(gb: &mut Gb) -> GameResult<bool> {
     use crate::ram::{W_MENU_ITEM_TO_SWAP, W_PARTY_MENU_TYPE_OR_MESSAGE_ID};
     if gb.wram.party_count == 0 {
-        return Ok(());
+        return Ok(false);
     }
     'start: loop {
         gb.w8(W_MENU_ITEM_TO_SWAP, 0);
@@ -494,7 +514,7 @@ pub async fn start_menu_pokemon(gb: &mut Gb) -> GameResult {
                 crate::home::palettes::gb_pal_white_out_with_delay3(gb).await;
                 restore_screen_tiles_and_reload_tile_patterns(gb).await;
                 crate::home::fade::load_gb_pal(gb);
-                return Ok(());
+                return Ok(false);
             }
             let (keys, max, item) = field_move_mon_menu(gb).await?;
             let go_back = if keys & crate::hw::PAD_B != 0 {
@@ -520,8 +540,19 @@ pub async fn start_menu_pokemon(gb: &mut Gb) -> GameResult {
                 crate::home::reload_tiles::reload_map_data(gb);
                 continue 'start;
             } else {
-                chose_out_of_battle_move(gb, item).await?;
-                true
+                match chose_out_of_battle_move(gb, item).await? {
+                    FieldMoveExit::Loop => true,
+                    FieldMoveExit::GoBackToMap => {
+                        // .goBackToMap
+                        restore_screen_tiles_and_reload_tile_patterns(gb).await;
+                        crate::home::text_script::close_text_display(gb).await;
+                        return Ok(true);
+                    }
+                    FieldMoveExit::CloseTextDisplay => {
+                        crate::home::text_script::close_text_display(gb).await;
+                        return Ok(true);
+                    }
+                }
             };
             if go_back {
                 // .loop
@@ -566,48 +597,120 @@ async fn field_move_mon_menu(gb: &mut Gb) -> GameResult<(u8, u8, u8)> {
     Ok((keys, b, gb.wram.current_menu_item))
 }
 
-/// Ruch pola nr `item` z `wFieldMoves`: bez wymaganej odznaki „No! A new BADGE is required.”, SOFTBOILED —
-/// [`softboiled`], inaczej zapis w konsoli (kolejne etapy).
+/// Wyjście z ruchu pola w menu drużyny.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum FieldMoveExit {
+    /// `.loop` — z powrotem do menu drużyny.
+    Loop,
+    /// `.goBackToMap` — ekran z bufora 2 i `CloseTextDisplay`.
+    GoBackToMap,
+    /// `jp CloseTextDisplay` (CUT).
+    CloseTextDisplay,
+}
+
+/// Ruch pola nr `item` z `wFieldMoves`: sprawdzenie odznaki (`wObtainedBadges`), potem CUT, STRENGTH, FLASH, DIG,
+/// TELEPORT i SOFTBOILED; FLY i SURF — zapis w konsoli (etap R42).
 ///
 /// # Źródło asm
 /// `engine/menus/start_sub_menus.asm` → `StartMenu_Pokemon.choseOutOfBattleMove` (`GetPartyMonName`,
-/// `.outOfBattleMovePointers`, `.cut`, `.fly`, `.surf`, `.strength`, `.flash`, `.newBadgeRequired`).
+/// `.outOfBattleMovePointers`, `.cut`, `.fly`, `.surf`, `.strength`, `.flash`, `.dig`, `.teleport`,
+/// `.canTeleport`, `.newBadgeRequired`), teksty `_FlashLightsAreaText`, `_WarpToLastPokemonCenterText`,
+/// `_CannotUseTeleportNowText`, `_NewBadgeRequiredText`.
+///
+/// # Zgodność ze sprzętem
+/// TELEPORT działa tylko na mapie zewnętrznej (`CheckIfInOutsideMap`), DIG to Escape Rope jako `wPseudoItemID`.
 ///
 /// # Errors
-/// Soft reset w tekście.
-async fn chose_out_of_battle_move(gb: &mut Gb, item: u8) -> GameResult {
+/// Soft reset w tekstach.
+async fn chose_out_of_battle_move(gb: &mut Gb, item: u8) -> GameResult<FieldMoveExit> {
+    use crate::ram::{W_ACTION_RESULT_OR_TOOK_BATTLE_TURN, W_CUR_ITEM, W_PSEUDO_ITEM_ID};
     let which = gb.wram.which_pokemon;
     crate::home::names::get_party_mon_name(gb, which);
     let index = gb.r8(crate::ram::W_FIELD_MOVES + u16::from(item));
     let badges = gb.wram.obtained_badges[0];
-    let (name, needed) = match index {
-        1 => ("CUT", Some(badge::CASCADE)),
-        2 => ("FLY", Some(badge::THUNDER)),
-        3 | 4 => ("SURF", Some(badge::SOUL)),
-        5 => ("STRENGTH", Some(badge::RAINBOW)),
-        6 => ("FLASH", Some(badge::BOULDER)),
-        7 => ("DIG", None),
-        8 => ("TELEPORT", None),
-        _ => ("SOFTBOILED", None),
+    let needed = match index {
+        1 => Some(badge::CASCADE),
+        2 => Some(badge::THUNDER),
+        3 | 4 => Some(badge::SOUL),
+        5 => Some(badge::RAINBOW),
+        6 => Some(badge::BOULDER),
+        _ => None,
     };
     if let Some(bit) = needed
         && badges & (1 << bit) == 0
     {
-        let src = crate::engine::movie::oak_speech::oak_speech::far_text(gb, &["_NewBadgeRequiredText"]);
-        return crate::home::text::print_text(gb, src).await;
+        print_far(gb, "_NewBadgeRequiredText").await?;
+        return Ok(FieldMoveExit::Loop);
     }
-    if name == "SOFTBOILED" {
-        return softboiled(gb).await;
+    match index {
+        1 => {
+            crate::engine::overworld::cut::used_cut(gb).await?;
+            if gb.r8(W_ACTION_RESULT_OR_TOOK_BATTLE_TURN) == 0 {
+                return Ok(FieldMoveExit::Loop);
+            }
+            Ok(FieldMoveExit::CloseTextDisplay)
+        }
+        2..=4 => {
+            let name = if index == 2 { "FLY" } else { "SURF" };
+            gb.port
+                .log(&format!("[R42] ruch pola {name} poza walką — kolejny etap"));
+            Ok(FieldMoveExit::Loop)
+        }
+        5 => {
+            crate::engine::overworld::field_move_messages::print_strength_text(gb).await?;
+            crate::home::palettes::gb_pal_white_out_with_delay3(gb).await;
+            Ok(FieldMoveExit::GoBackToMap)
+        }
+        6 => {
+            gb.wram.map_pal_offset = 0;
+            print_far(gb, "_FlashLightsAreaText").await?;
+            crate::home::palettes::gb_pal_white_out_with_delay3(gb).await;
+            Ok(FieldMoveExit::GoBackToMap)
+        }
+        7 => {
+            gb.w8(W_CUR_ITEM, ESCAPE_ROPE);
+            gb.w8(W_PSEUDO_ITEM_ID, ESCAPE_ROPE);
+            crate::engine::items::item_effects::use_item_(gb).await?;
+            if gb.r8(W_ACTION_RESULT_OR_TOOK_BATTLE_TURN) == 0 {
+                return Ok(FieldMoveExit::Loop);
+            }
+            crate::home::palettes::gb_pal_white_out_with_delay3(gb).await;
+            Ok(FieldMoveExit::GoBackToMap)
+        }
+        8 => teleport(gb).await,
+        _ => {
+            softboiled(gb).await?;
+            Ok(FieldMoveExit::Loop)
+        }
     }
-    let step = if matches!(name, "FLY" | "SURF") {
-        "R42"
-    } else {
-        "R41"
-    };
-    gb.port
-        .log(&format!("[{step}] ruch pola {name} poza walką — kolejny etap"));
-    Ok(())
 }
+
+/// `.teleport`: poza mapą zewnętrzną „X can't use TELEPORT now.”, inaczej „Warp to the last #MON CENTER.”, warp
+/// ucieczki (`BIT_FLY_WARP`, `BIT_ESCAPE_WARP`), 60 klatek i wybielenie ekranu.
+///
+/// # Errors
+/// Soft reset w tekstach.
+async fn teleport(gb: &mut Gb) -> GameResult<FieldMoveExit> {
+    if !crate::home::overworld_maps::check_if_in_outside_map(gb) {
+        let which = gb.wram.which_pokemon;
+        crate::home::names::get_party_mon_name(gb, which);
+        print_far(gb, "_CannotUseTeleportNowText").await?;
+        return Ok(FieldMoveExit::Loop);
+    }
+    print_far(gb, "_WarpToLastPokemonCenterText").await?;
+    gb.wram.status_flags6 |=
+        (1 << crate::hw::BIT_FLY_WARP) | (1 << crate::engine::battle::consts::BIT_ESCAPE_WARP);
+    gb.wram.status_flags4 |= 1 << BIT_UNKNOWN_4_1;
+    gb.wram.status_flags4 &= !(1 << crate::hw::BIT_NO_BATTLES);
+    crate::home::delay::delay_frames(gb, 60).await;
+    crate::home::palettes::gb_pal_white_out_with_delay3(gb).await;
+    Ok(FieldMoveExit::GoBackToMap)
+}
+
+/// `wStatusFlags4`, bit `BIT_UNKNOWN_4_1`.
+const BIT_UNKNOWN_4_1: u8 = 1;
+/// Numer przedmiotu `ESCAPE_ROPE`.
+const ESCAPE_ROPE: u8 = 0x1D;
 
 /// SOFTBOILED z menu drużyny: przy HP większym niż 1/5 max HP użycie mikstury (`POTION` jako `wPseudoItemID`) na
 /// innego Pokémona, inaczej „Not healthy enough.”.

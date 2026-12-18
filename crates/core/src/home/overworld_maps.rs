@@ -683,11 +683,15 @@ pub fn load_destination_warp_position(gb: &mut Gb, warp: u8) {
 /// `home/overworld.asm` → `RunMapScript` (`TryPushingBoulder`, `RunNPCMovementScript`, skrypt z `wCurMapScriptPtr`).
 ///
 /// # Uproszczenia
-/// Głaz Strength i skrypty map, których nie ma jeszcze w [`crate::scripts`] — kolejne etapy.
+/// Skrypty map, których nie ma jeszcze w [`crate::scripts`] — kolejne etapy (głaz STRENGTH — ETAP R41).
 ///
 /// # Errors
 /// [`crate::exec::Interrupt::SoftReset`] (teksty w skryptach map).
 pub async fn run_map_script(gb: &mut Gb) -> crate::exec::GameResult {
+    crate::engine::overworld::push_boulder::try_pushing_boulder(gb);
+    if gb.wram.misc_flags & (1 << crate::engine::overworld::push_boulder::BIT_BOULDER_DUST) != 0 {
+        crate::engine::overworld::push_boulder::do_boulder_dust_animation(gb).await;
+    }
     run_npc_movement_script(gb);
     crate::scripts::run_cur_map_script(gb).await
 }

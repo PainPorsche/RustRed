@@ -835,6 +835,13 @@ pub struct OverworldData {
     pub warp_pad_hole: Vec<[u8; 3]>,
     /// `FlyWarpDataPtr` (`data/maps/special_warps.asm`): mapa, X, Y — punkt lądowania lotu (start LOKACJI miast).
     pub fly_warps: Vec<(u8, u8, u8)>,
+    /// `DungeonWarpList` + `DungeonWarpData` (`data/maps/special_warps.asm`): mapa, numer warpu, X, Y — miejsce
+    /// lądowania po dziurze (ETAP R41).
+    pub dungeon_warps: Vec<(u8, u8, u8, u8)>,
+    /// `CutTreeBlockSwaps` (`data/tilesets/cut_tree_blocks.asm`): blok z drzewem → blok po ścięciu (ETAP R41).
+    pub cut_tree_block_swaps: Vec<[u8; 2]>,
+    /// `SSAnneSmokePuffTile` (`gfx/overworld/smoke.png`): kurz spod popchniętego głazu (ETAP R41).
+    pub smoke_tile: Tile,
     /// `FlowerTile1–3` (`home/vcopy.asm`, `gfx/tilesets/flower/flower*.png`): klatki animacji kwiatów.
     pub flower_tiles: Vec<Tile>,
     /// `EmotionBubbles` (`gfx/emotes/shock.png`, `question.png`, `happy.png`): po 4 kafelki.
@@ -868,6 +875,9 @@ impl Default for OverworldData {
             dungeon_tilesets: Vec::new(),
             warp_pad_hole: Vec::new(),
             fly_warps: Vec::new(),
+            dungeon_warps: Vec::new(),
+            cut_tree_block_swaps: Vec::new(),
+            smoke_tile: [0; 64],
             flower_tiles: Vec::new(),
             emotion_bubbles: Vec::new(),
             emotion_bubble_oam: Vec::new(),

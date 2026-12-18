@@ -386,7 +386,7 @@ async fn overworld_iteration(gb: &mut Gb, lag: &mut bool) -> GameResult<Next> {
             if gb.wram.status_flags6 & ((1 << crate::hw::BIT_FLY_WARP) | (1 << crate::hw::BIT_DUNGEON_WARP))
                 != 0
             {
-                // ETAP R39: Escape Rope (lot i lochy — R41, R42).
+                // ETAP R39: Escape Rope; ETAP R41: DIG, TELEPORT i dziury w lochach (lot — R42).
                 handle_fly_warp_or_dungeon_warp(gb).await;
                 return Ok(Next::EnterMap);
             }
@@ -925,6 +925,15 @@ pub async fn check_for_jumping_and_tile_pair_collisions(gb: &mut Gb) -> bool {
         return false;
     }
     gb.wram.tile_player_standing_on = gb.wram.tile(8, 9).unwrap_or(0);
+    let table = tile_pair_collisions_land(gb);
+    // ETAP R25: na mapie ze skryptem trenerów praca na początku kroku potrafi przekroczyć klatkę — VBlank w pętli
+    // `CheckForTilePairCollisions` (w testach z wyroczni `# pc`, w grze bez).
+    crate::home::update_sprites::work_vblank_at(gb, "CheckForTilePairCollisions", false).await;
+    check_for_tile_pair_collisions(gb, &table)
+}
+
+/// `TilePairCollisionsLand` jako ciąg bajtów z końcowym $FF.
+fn tile_pair_collisions_land(gb: &Gb) -> Vec<u8> {
     let mut table: Vec<u8> = gb
         .data
         .overworld
@@ -934,9 +943,17 @@ pub async fn check_for_jumping_and_tile_pair_collisions(gb: &mut Gb) -> bool {
         .copied()
         .collect();
     table.push(0xFF);
-    // ETAP R25: na mapie ze skryptem trenerów praca na początku kroku potrafi przekroczyć klatkę — VBlank w pętli
-    // `CheckForTilePairCollisions` (w testach z wyroczni `# pc`, w grze bez).
-    crate::home::update_sprites::work_vblank_at(gb, "CheckForTilePairCollisions", false).await;
+    table
+}
+
+/// Kolizja par kafelków na lądzie między kafelkiem pod graczem ((8, 9) → `wTilePlayerStandingOn`)
+/// a `wTileInFrontOfPlayer`; `true` = kolizja (różnica wysokości).
+///
+/// # Źródło asm
+/// `home/overworld.asm` → `CheckForTilePairCollisions2` z `TilePairCollisionsLand` (pchanie głazu, ETAP R41).
+pub fn check_for_tile_pair_collisions2_land(gb: &mut Gb) -> bool {
+    gb.wram.tile_player_standing_on = gb.wram.tile(8, 9).unwrap_or(0);
+    let table = tile_pair_collisions_land(gb);
     check_for_tile_pair_collisions(gb, &table)
 }
 

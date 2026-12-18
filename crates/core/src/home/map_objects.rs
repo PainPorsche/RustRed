@@ -1,8 +1,53 @@
 //! `home/map_objects.asm`: `StartSimulatingJoypadStates`, `SetSpriteFacingDirection(AndDelay)`, `DecodeRLEList`,
-//! `SetSpriteMovementBytesToFF` (ETAP R8a), `IsItemInBag` (ETAP R26).
+//! `SetSpriteMovementBytesToFF` (ETAP R8a), `IsItemInBag` (ETAP R26), `ArePlayerCoordsInArray`, `CheckCoords`,
+//! `CheckBoulderCoords` (ETAP R41).
 
 use crate::hw::{BIT_SCRIPTED_MOVEMENT_STATE, sprite2};
 use crate::mem::Gb;
+
+/// `wCoordIndex` ($CD3D): numer (od 1) pasującego wpisu tablicy współrzędnych.
+pub const W_COORD_INDEX: u16 = 0xCD3D;
+
+/// Czy (`y`, `x`) jest w tablicy par (Y, X); `wCoordIndex` = numer wpisu (od 1) przy trafieniu, inaczej liczba
+/// przejrzanych wpisów.
+///
+/// # Źródło asm
+/// `home/map_objects.asm` → `CheckCoords` (`.loop`, `.compareXCoord`, `.notInArray`).
+///
+/// # Zgodność ze sprzętem
+/// Licznik rośnie przy każdym wpisie, także przy niepasującym Y — jak w asm.
+pub fn check_coords(gb: &mut Gb, y: u8, x: u8, coords: &[(u8, u8)]) -> bool {
+    let mut index = 0_u8;
+    for &(cy, cx) in coords {
+        index = index.wrapping_add(1);
+        gb.w8(W_COORD_INDEX, index);
+        if cy == y && cx == x {
+            return true;
+        }
+    }
+    gb.w8(W_COORD_INDEX, index);
+    false
+}
+
+/// [`check_coords`] dla pozycji gracza (`wYCoord`, `wXCoord`).
+///
+/// # Źródło asm
+/// `home/map_objects.asm` → `ArePlayerCoordsInArray`.
+pub fn are_player_coords_in_array(gb: &mut Gb, coords: &[(u8, u8)]) -> bool {
+    let (y, x) = (gb.wram.y_coord, gb.wram.x_coord);
+    check_coords(gb, y, x, coords)
+}
+
+/// [`check_coords`] dla pozycji głazu `hSpriteIndex` (`MAPY`/`MAPX` minus 4).
+///
+/// # Źródło asm
+/// `home/map_objects.asm` → `CheckBoulderCoords`.
+pub fn check_boulder_coords(gb: &mut Gb, coords: &[(u8, u8)]) -> bool {
+    let offset = gb.hram.text_id.rotate_left(4);
+    let y = gb.wram.spr2(offset | sprite2::MAP_Y).wrapping_sub(4);
+    let x = gb.wram.spr2(offset | sprite2::MAP_X).wrapping_sub(4);
+    check_coords(gb, y, x, coords)
+}
 
 /// Włącza symulowanie przycisków przez grę.
 ///

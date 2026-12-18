@@ -144,8 +144,20 @@ pub fn load_overworld_data(dir: &PokeredDir, consts: &Constants) -> AsmResult<Ov
     .and_then(|b| rows::<3>(&b, "WarpPadAndHoleData"))
     .map_err(|e| e.in_file(pad_file))?;
     let fly_file = "data/maps/special_warps.asm";
-    let fly_warps =
-        read_fly_warps(&dir.read_text(fly_file, FileKind::Asm)?, consts).map_err(|e| e.in_file(fly_file))?;
+    let fly_text = dir.read_text(fly_file, FileKind::Asm)?;
+    let fly_warps = read_fly_warps(&fly_text, consts).map_err(|e| e.in_file(fly_file))?;
+    // ETAP R41: warpy lochów, bloki ściętych drzew, kafelek kurzu spod głazu.
+    let dungeon_warps =
+        crate::tables::read_dungeon_warps(&fly_text, consts).map_err(|e| e.in_file(fly_file))?;
+    let cut_file = "data/tilesets/cut_tree_blocks.asm";
+    let cut_tree_block_swaps = read_terminated(
+        &dir.read_text(cut_file, FileKind::Asm)?,
+        "CutTreeBlockSwaps",
+        consts,
+    )
+    .and_then(|b| rows::<2>(&b, "CutTreeBlockSwaps"))
+    .map_err(|e| e.in_file(cut_file))?;
+    let smoke = read_tiles(dir, "gfx/overworld/smoke.png", 1)?;
     // ETAP R37: maszyna lecząca, ukryte przedmioty i monety, domy Safari Zone bez powrotu po porażce.
     let machine_file = "engine/overworld/healing_machine.asm";
     let heal_machine_oam = read_label_bytes(
@@ -200,6 +212,9 @@ pub fn load_overworld_data(dir: &PokeredDir, consts: &Constants) -> AsmResult<Ov
         dungeon_tilesets,
         warp_pad_hole,
         fly_warps,
+        dungeon_warps,
+        cut_tree_block_swaps,
+        smoke_tile: smoke.first().copied().unwrap_or([0; 64]),
         flower_tiles: flower_tiles(dir)?,
         emotion_bubbles: emotion_bubbles(dir)?,
         emotion_bubble_oam: {

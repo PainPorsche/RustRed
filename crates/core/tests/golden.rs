@@ -843,6 +843,44 @@ fn town_map_klatka_w_klatke() {
     );
 }
 
+/// CUT z menu drużyny na Route 2 (ETAP R41): bez odznaki „No! A new BADGE is required.”, potem drzewo i trawa —
+/// tekst, liście w OAM, podmiana bloku mapy i przerysowanie widoku.
+#[test]
+fn ciecie_klatka_w_klatke() {
+    check(
+        include_str!("golden/ciecie.wej"),
+        include_str!("golden/ciecie.csv"),
+    );
+}
+
+/// TELEPORT (ETAP R41): w bramie lasu „can't use TELEPORT now.”, na Route 2 teleport do ostatniego Centrum.
+#[test]
+fn teleport_klatka_w_klatke() {
+    check(
+        include_str!("golden/teleport.wej"),
+        include_str!("golden/teleport.csv"),
+    );
+}
+
+/// FLASH i DIG w ciemnym Rock Tunnel 1F (ETAP R41): `wMapPalOffset` = 0, potem ucieczka jak Escape Rope.
+#[test]
+fn flash_i_dig_klatka_w_klatke() {
+    check(
+        include_str!("golden/flash_dig.wej"),
+        include_str!("golden/flash_dig.csv"),
+    );
+}
+
+/// STRENGTH i dziura w Seafoam Islands 1F (ETAP R41): tekst z krzykiem, `BoulderText`, pchanie głazu z kurzem,
+/// głaz w dziurze spada na B1F (`HideObject`/`ShowObject`), gracz spada przez warp lochu (`LeaveMapThroughHoleAnim`).
+#[test]
+fn sila_i_dziura_klatka_w_klatke() {
+    check(
+        include_str!("golden/sila_dziura.wej"),
+        include_str!("golden/sila_dziura.csv"),
+    );
+}
+
 /// Viridian Forest przy pełnym plecaku (ETAP R37): ukryty przedmiot i kula z mapy zostają, po zwolnieniu miejsca
 /// `POKé BALL` trafia do plecaka, a obiekt znika.
 #[test]
@@ -2479,6 +2517,75 @@ fn karta_i_town_map_bez_wyroczni() {
             "wCurMap",
             "#wTileMap",
             "#vChars2",
+        ] {
+            let want = golden.rows.last().unwrap()[at(column)];
+            assert_eq!(gb.read_column(column), Some(want), "{name}: {column}");
+        }
+    }
+}
+
+/// Ruchy pola w grze bez wyroczni (ETAP R41): przyciski i poki z nagrań `ciecie`, `teleport`, `flash_dig`
+/// i `sila_dziura` dają ten sam stan końcowy co emulator (mapa i pozycja, bloki po ścięciu, paleta jaskini, flagi
+/// ruchów i warpów, obiekty po głazie w dziurze, ekran).
+#[test]
+fn ruchy_pola_bez_wyroczni() {
+    let Some(data) = game_data() else { return };
+    let data = Rc::new(data);
+    for (name, wej, csv) in [
+        (
+            "ciecie",
+            include_str!("golden/ciecie.wej"),
+            include_str!("golden/ciecie.csv"),
+        ),
+        (
+            "teleport",
+            include_str!("golden/teleport.wej"),
+            include_str!("golden/teleport.csv"),
+        ),
+        (
+            "flash_dig",
+            include_str!("golden/flash_dig.wej"),
+            include_str!("golden/flash_dig.csv"),
+        ),
+        (
+            "sila_dziura",
+            include_str!("golden/sila_dziura.wej"),
+            include_str!("golden/sila_dziura.csv"),
+        ),
+    ] {
+        let script = Script::parse(wej).unwrap();
+        let golden = TraceFile::parse(csv).unwrap();
+        let port = Rc::new(HostPort::new());
+        let mut gb = start_without_oracle(&data, &port, csv);
+        gb.trace_pokes = Some(
+            script
+                .recorded_pokes()
+                .into_iter()
+                .map(|(frame, target, value)| (frame, Gb::address_of(&target).unwrap(), value))
+                .collect(),
+        );
+        gb.start_trace(&["wCurMap"]);
+        let mut task = Task::new(overworld_loop(&mut gb));
+        assert_eq!(task.step(), Step::Running);
+        for pad in script.recorded_inputs() {
+            port.set_exact(pad);
+            assert_eq!(task.step(), Step::Running);
+        }
+        drop(task);
+        let at = |column: &str| golden.columns.iter().position(|c| c == column).unwrap();
+        for column in [
+            "wCurMap",
+            "wYCoord",
+            "wXCoord",
+            "wMapPalOffset",
+            "wStatusFlags1",
+            "wStatusFlags6",
+            "wCutTile",
+            "wWhichDungeonWarp",
+            "#wOverworldMap",
+            "#wToggleableObjectFlags:32",
+            "#wEventFlags:320",
+            "#wTileMap",
         ] {
             let want = golden.rows.last().unwrap()[at(column)];
             assert_eq!(gb.read_column(column), Some(want), "{name}: {column}");

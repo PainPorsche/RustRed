@@ -70,6 +70,10 @@ pub enum Sfx {
     TeleportEnter1,
     /// `SFX_TELEPORT_ENTER_2` (lądowanie; ETAP R39).
     TeleportEnter2,
+    /// `SFX_CUT` (ścięcie drzewa, kurz spod głazu; ETAP R41).
+    Cut,
+    /// `SFX_PUSH_BOULDER` (pchnięcie głazu; ETAP R41).
+    PushBoulder,
 }
 
 impl Sfx {
@@ -106,6 +110,8 @@ impl Sfx {
             Self::TeleportExit2 => "SFX_TELEPORT_EXIT_2",
             Self::TeleportEnter1 => "SFX_TELEPORT_ENTER_1",
             Self::TeleportEnter2 => "SFX_TELEPORT_ENTER_2",
+            Self::Cut => "SFX_CUT",
+            Self::PushBoulder => "SFX_PUSH_BOULDER",
         }
     }
 
@@ -121,7 +127,8 @@ impl Sfx {
     /// `ukryty_przedmiot` — ETAP R37); `SFX_ENTER_PC` 22, `SFX_TURN_OFF_PC` 18 i `SFX_WITHDRAW_DEPOSIT` 32 (trace'y
     /// `pc_bill` i `pc_gracz` — ETAP R38), `SFX_TURN_ON_PC` 69 (suma nut; gracz zwykle przerywa go dźwiękiem A);
     /// `SFX_TELEPORT_EXIT_1` i `SFX_TELEPORT_ENTER_1` 80 (5 nut × 16 na kanale 5; koniec `ENTER_1` zgodny z trace'em
-    /// `lina` — ETAP R39), `SFX_TELEPORT_EXIT_2` 16, `SFX_TELEPORT_ENTER_2` 11 (kanał 8, suma nut).
+    /// `lina` — ETAP R39), `SFX_TELEPORT_EXIT_2` 16, `SFX_TELEPORT_ENTER_2` 11 (kanał 8, suma nut); `SFX_CUT` 24 i
+    /// `SFX_PUSH_BOULDER` 51 (kanał 8, suma nut — ETAP R41).
     #[must_use]
     pub const fn frames(self) -> u8 {
         match self {
@@ -151,6 +158,8 @@ impl Sfx {
             Self::PressAb => 17,
             Self::Purchase => 19,
             Self::Save => SFX_SAVE_FRAMES,
+            Self::Cut => 24,
+            Self::PushBoulder => 51,
         }
     }
 }
