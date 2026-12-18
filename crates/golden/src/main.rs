@@ -341,6 +341,10 @@ const BATTLE_COLUMNS: &[&str] = &[
     "wMoveMonType",
     "wNameListType",
     "#wLoadedMon:44",
+    // ETAP R40: karta trenera (odznaki, ramki i rzędy `DrawBadges` — unia z `wWhichTownMapLocation`) i TOWN MAP.
+    "wObtainedBadges",
+    "#wBadgeNumberTile:20",
+    "wTownMapSpriteBlinkingEnabled",
 ];
 
 /// Bajty nagłówków połączeń porównywane w każdej klatce (bez `…ConnectionStripSrc` — adres ROM, którego port nie ma).

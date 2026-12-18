@@ -823,6 +823,26 @@ fn exp_all_klatka_w_klatke() {
     );
 }
 
+/// Karta trenera z menu START (ETAP R40): zdjęcie, imię, pieniądze, czas, twarze liderów; po `poke wObtainedBadges`
+/// cztery odznaki zamiast twarzy.
+#[test]
+fn karta_trenera_klatka_w_klatke() {
+    check(
+        include_str!("golden/karta_trenera.wej"),
+        include_str!("golden/karta_trenera.csv"),
+    );
+}
+
+/// TOWN MAP z torby (ETAP R40): gracz i migający kursor, przewijanie `TownMapOrder` w obie strony z zawinięciem,
+/// powtarzanie przytrzymanej góry, wyjście B do torby.
+#[test]
+fn town_map_klatka_w_klatke() {
+    check(
+        include_str!("golden/town_map.wej"),
+        include_str!("golden/town_map.csv"),
+    );
+}
+
 /// Viridian Forest przy pełnym plecaku (ETAP R37): ukryty przedmiot i kula z mapy zostają, po zwolnieniu miejsca
 /// `POKé BALL` trafia do plecaka, a obiekt znika.
 #[test]
@@ -2401,6 +2421,64 @@ fn przedmioty_r39_bez_wyroczni() {
             "wYCoord",
             "wStatusFlags6",
             "wIsInBattle",
+        ] {
+            let want = golden.rows.last().unwrap()[at(column)];
+            assert_eq!(gb.read_column(column), Some(want), "{name}: {column}");
+        }
+    }
+}
+
+/// Karta trenera i TOWN MAP w grze bez wyroczni (ETAP R40): przyciski z nagrań `karta_trenera` i `town_map` dają
+/// ten sam stan końcowy co w emulatorze (czas zdjęcia z tabeli, `UpdateSprites` listy bez przerwania); OAM pominięte —
+/// NPC chodzą z losowością gry, nie z wartościami `Random` emulatora.
+#[test]
+fn karta_i_town_map_bez_wyroczni() {
+    let Some(data) = game_data() else { return };
+    let data = Rc::new(data);
+    for (name, wej, csv) in [
+        (
+            "karta_trenera",
+            include_str!("golden/karta_trenera.wej"),
+            include_str!("golden/karta_trenera.csv"),
+        ),
+        (
+            "town_map",
+            include_str!("golden/town_map.wej"),
+            include_str!("golden/town_map.csv"),
+        ),
+    ] {
+        let script = Script::parse(wej).unwrap();
+        let golden = TraceFile::parse(csv).unwrap();
+        let port = Rc::new(HostPort::new());
+        let mut gb = start_without_oracle(&data, &port, csv);
+        // `poke wObtainedBadges $A5` w nagraniu `karta_trenera`.
+        gb.trace_pokes = Some(
+            script
+                .recorded_pokes()
+                .into_iter()
+                .map(|(frame, target, value)| (frame, Gb::address_of(&target).unwrap(), value))
+                .collect(),
+        );
+        gb.start_trace(&["wCurMap"]);
+        let mut task = Task::new(overworld_loop(&mut gb));
+        assert_eq!(task.step(), Step::Running);
+        for pad in script.recorded_inputs() {
+            port.set_exact(pad);
+            assert_eq!(task.step(), Step::Running);
+        }
+        drop(task);
+        let at = |column: &str| golden.columns.iter().position(|c| c == column).unwrap();
+        for column in [
+            "wObtainedBadges",
+            "#wBadgeNumberTile:20",
+            "wTownMapSpriteBlinkingEnabled",
+            "wUpdateSpritesEnabled",
+            "hTileAnimations",
+            "hJoy7",
+            "wNumBagItems",
+            "wCurMap",
+            "#wTileMap",
+            "#vChars2",
         ] {
             let want = golden.rows.last().unwrap()[at(column)];
             assert_eq!(gb.read_column(column), Some(want), "{name}: {column}");

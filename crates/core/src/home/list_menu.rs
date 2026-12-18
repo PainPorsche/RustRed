@@ -58,7 +58,12 @@ pub async fn display_list_menu_id(gb: &mut Gb) -> GameResult<bool> {
     gb.w8(W_LIST_COUNT, count);
     gb.wram.text_box_id = LIST_MENU_BOX;
     display_text_box_id(gb).await?;
-    crate::home::update_sprites::update_sprites(gb);
+    // ETAP R40: przy wielu NPC (laboratorium Oaka) VBlank przerywa `UpdateSprites` — w testach miejsce z trace'u.
+    if gb.sprite_interrupts.is_some() {
+        crate::home::update_sprites::update_sprites_split(gb).await;
+    } else {
+        crate::home::update_sprites::update_sprites(gb);
+    }
     gb.wram.menu_watch_moving_out_of_bounds = 1;
     gb.wram.max_menu_item = if count < 2 { count } else { 2 };
     gb.wram.top_menu_item_y = 4;

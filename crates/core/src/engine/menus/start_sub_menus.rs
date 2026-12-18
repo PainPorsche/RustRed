@@ -1,11 +1,15 @@
 //! `engine/menus/start_sub_menus.asm`: pozycje menu START (ETAP R5: `POKéMON` przy pustej drużynie, OPTION; ETAP R22:
-//! menu drużyny, ekran statusu, zamiana kolejności; ETAP R23: torba — USE i TOSS, Softboiled).
+//! menu drużyny, ekran statusu, zamiana kolejności; ETAP R23: torba — USE i TOSS, Softboiled; ETAP R40: karta
+//! trenera).
 
 use crate::engine::menus::main_menu::display_option_menu;
 use crate::exec::GameResult;
 use crate::home::copy2::{clear_screen, load_screen_tiles_from_buffer2};
 use crate::home::load_font::load_text_box_tile_patterns;
-use crate::home::text::coord;
+use std::rc::Rc;
+
+use crate::home::print_num::{LEADING_ZEROES, LEFT_ALIGN, print_number};
+use crate::home::text::{Src, coord, place_string};
 use crate::home::update_sprites::update_sprites;
 use crate::mem::Gb;
 
@@ -20,8 +24,8 @@ use crate::mem::Gb;
 /// `LoadGBPal`, `UpdateSprites`; ETAP R27).
 ///
 /// # Uproszczenia
-/// Karta trenera — kolejny etap (R34): tu komunikat w konsoli i powrót do menu (na Game Boyu otworzyłby się jej
-/// ekran). SAVE — [`start_menu_save_reset`] (wołane wprost z menu START).
+/// Karta trenera — [`start_menu_trainer_info`] (ETAP R40). SAVE — [`start_menu_save_reset`] (wołane wprost z menu
+/// START).
 ///
 /// # Errors
 /// Soft reset z `Joypad`.
@@ -46,15 +50,210 @@ pub async fn start_sub_menu(gb: &mut Gb, item: u8) -> GameResult<bool> {
             load_text_box_tile_patterns(gb).await;
             update_sprites(gb);
         }
-        _ => {
-            let name = ["POKéDEX", "POKéMON", "ITEM", "karta trenera"]
-                .get(usize::from(item))
-                .copied()
-                .unwrap_or("?");
-            gb.port.log(&format!("[MENU] {name} — kolejny etap (R34)"));
-        }
+        _ => start_menu_trainer_info(gb).await?,
     }
     Ok(false)
+}
+
+/// Karta trenera z menu START: zdjęcie gracza, imię, pieniądze, czas gry i odznaki; A albo B wraca do menu.
+///
+/// # Źródło asm
+/// `engine/menus/start_sub_menus.asm` → `StartMenu_TrainerInfo` (`GBPalWhiteOut`, `ClearScreen`, `UpdateSprites`,
+/// `hTileAnimations` = 0, `DrawTrainerInfo`, `predef DrawBadges`, `GBPalNormal`, `WaitForTextScrollButtonPress`,
+/// `GBPalWhiteOut`, `LoadFontTilePatterns`, `LoadScreenTilesFromBuffer2`, `ReloadMapData`, `LoadGBPal`,
+/// `jp RedisplayStartMenu`).
+///
+/// # Zgodność ze sprzętem
+/// `WaitForTextScrollButtonPress` miga ▼ w (18, 16) — na karcie to prawa krawędź ramki odznak, więc co kilkanaście
+/// klatek pojawia się tam strzałka (jak na Game Boyu).
+///
+/// # Uproszczenia
+/// Palety Super Game Boya (`SET_PAL_TRAINER_CARD`, `RunDefaultPaletteCommand`) pominięte.
+///
+/// # Errors
+/// Soft reset z `Joypad`.
+pub async fn start_menu_trainer_info(gb: &mut Gb) -> GameResult {
+    crate::home::palettes::gb_pal_white_out(gb);
+    clear_screen(gb).await;
+    update_sprites(gb);
+    let tile_animations = gb.hram.tile_animations;
+    gb.hram.tile_animations = 0;
+    draw_trainer_info(gb).await?;
+    crate::engine::menus::draw_badges::draw_badges(gb);
+    crate::home::palettes::gb_pal_normal(gb);
+    crate::home::text::wait_for_text_scroll_button_press(gb).await?;
+    crate::home::palettes::gb_pal_white_out(gb);
+    crate::home::load_font::load_font_tile_patterns(gb).await;
+    load_screen_tiles_from_buffer2(gb);
+    crate::home::reload_tiles::reload_map_data(gb);
+    crate::home::fade::load_gb_pal(gb);
+    gb.hram.tile_animations = tile_animations;
+    Ok(())
+}
+
+/// Kafelek spacji (`' '`).
+const SPACE: u8 = 0x7F;
+/// Kafelek tła karty (`vChars1` $57).
+const TRAINER_CARD_BACKGROUND: u8 = 0xD7;
+/// Kafelek dwukropka (`vChars1` $56).
+const COLON: u8 = 0xD6;
+/// Kafelek kółka (`vChars2` $76, `CircleTile`).
+const CIRCLE: u8 = 0x76;
+/// `<NEXT>`: następna linia `PlaceString`.
+const NEXT: u8 = 0x4E;
+/// `MONEY_SIGN` (`PrintBCDNumber`).
+const MONEY_SIGN: u8 = 0x20;
+/// `LEADING_ZEROES` w `PrintBCDNumber` (bit 7 — w asm „pomijaj zera wiodące”).
+const BCD_LEADING_ZEROES: u8 = 0x80;
+/// `LEFT_ALIGN` w `PrintBCDNumber`.
+const BCD_LEFT_ALIGN: u8 = 0x40;
+
+/// Napis z `charmap` (fragmenty) z `<NEXT>` między nimi i `@` na końcu.
+fn card_text(gb: &Gb, parts: &[&str]) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    for (i, part) in parts.iter().enumerate() {
+        if i > 0 {
+            bytes.push(NEXT);
+        }
+        bytes.extend(gb.data.text.encode(part).unwrap_or_default());
+    }
+    bytes.push(crate::hw::ch::TERMINATOR);
+    bytes
+}
+
+/// Zdjęcie gracza w prawym górnym rogu, grafika karty (ramki, imiona i twarze liderów, numery odznak, dwukropek,
+/// tło), dwie ramki, „BADGES”, imię, pieniądze i czas gry.
+///
+/// # Źródło asm
+/// `engine/menus/start_sub_menus.asm` → `DrawTrainerInfo` (`predef DisplayPicCenteredOrUpperRight` z `RedPicFront`,
+/// `DisableLCD`, `TrainerInfo_DrawVerticalLine`, `CopyData` `vChars2` $07 → $00 ($1C kafelków),
+/// `TrainerInfo_FarCopyData`, `FarCopyData2`, `EnableLCD`, `TrainerInfo_DrawTextBox`, `TrainerInfo_BadgesText`,
+/// `TrainerInfo_NameMoneyTimeText`, `PlaceString`, `PrintBCDNumber`, `PrintNumber`).
+///
+/// # Zgodność ze sprzętem
+/// Zdjęcie 7 × 7 od (15, 1) wychodzi za prawą krawędź i zawija się do kolumn 0–1 kolejnego wiersza — stąd
+/// czyszczenie tych kolumn spacjami; kopia kafelków o 7 w lewo przesuwa obrazek o kolumnę. `BlankLeaderNames` jest
+/// kopiowane razem z kółkiem leżącym za nim w ROM-ie ($17 kafelków).
+///
+/// # Errors
+/// Soft reset z `Joypad` w `PrintLetterDelay` cyfr pieniędzy.
+async fn draw_trainer_info(gb: &mut Gb) -> GameResult {
+    use crate::mem::{V_CHARS1, V_CHARS2};
+    if let Some(pic) = gb.data.oak_speech.pic("RedPicFront").cloned() {
+        crate::home::pics::load_trainer_card_pic(gb, &pic, V_CHARS2).await;
+        gb.hram.start_tile_id = 0;
+        crate::engine::battle::core::copy_uncompressed_pic_to_hl(gb, coord(15, 1), 0);
+    }
+    crate::home::lcd::disable_lcd(gb);
+    trainer_info_draw_vertical_line(gb, coord(0, 2), SPACE);
+    trainer_info_draw_vertical_line(gb, coord(1, 2), SPACE);
+    for i in 0..0x1C_usize {
+        let from = usize::from(V_CHARS2) + 7 + i;
+        if let Some(tile) = gb.vram.tiles.get(from).copied() {
+            gb.vram
+                .write_tiles(V_CHARS2 + u16::try_from(i).unwrap_or(0), &[tile]);
+        }
+    }
+    let card = gb.data.trainer_card.clone();
+    gb.vram
+        .write_tiles(V_CHARS2 + 0x77, card.text_box.get(..8).unwrap_or(&[]));
+    gb.vram.write_tiles(V_CHARS2 + 0x60, &card.leader_names);
+    gb.vram.write_tiles(V_CHARS1 + 0x58, &card.badge_numbers);
+    gb.vram.write_tiles(V_CHARS2 + 0x20, &card.faces_and_badges);
+    if let Some(colon) = gb.data.text.text_box_tiles.get(13).copied() {
+        gb.vram.write_tiles(V_CHARS1 + 0x56, &[colon]);
+    }
+    gb.vram
+        .write_tiles(V_CHARS1 + 0x57, card.text_box.get(8..9).unwrap_or(&[]));
+    crate::home::lcd::enable_lcd(gb);
+    trainer_info_draw_text_box(gb, coord(0, 0), 18, 1);
+    trainer_info_draw_text_box(gb, coord(1, 10), 16, 3);
+    trainer_info_draw_vertical_line(gb, coord(0, 10), TRAINER_CARD_BACKGROUND);
+    trainer_info_draw_vertical_line(gb, coord(19, 10), TRAINER_CARD_BACKGROUND);
+    let mut badges = vec![CIRCLE];
+    badges.extend(gb.data.text.encode("BADGES").unwrap_or_default());
+    badges.extend([CIRCLE, crate::hw::ch::TERMINATOR]);
+    place_string(gb, Src::Bytes(Rc::from(badges), 0), coord(6, 9)).await?;
+    let labels = card_text(gb, &["NAME/", "MONEY/", "TIME/"]);
+    place_string(gb, Src::Bytes(Rc::from(labels), 0), coord(2, 2)).await?;
+    place_string(gb, Src::Ram(crate::ram::W_PLAYER_NAME), coord(7, 2)).await?;
+    crate::home::print_bcd::print_bcd_number(
+        gb,
+        crate::ram::W_PLAYER_MONEY,
+        coord(8, 4),
+        3 | BCD_LEADING_ZEROES | BCD_LEFT_ALIGN | MONEY_SIGN,
+    )
+    .await?;
+    let hours = u32::from(gb.wram.play_time_hours);
+    let hl = print_number(gb, coord(9, 6), hours, 3, LEFT_ALIGN);
+    gb.w8(hl, COLON);
+    let minutes = u32::from(gb.wram.play_time_minutes);
+    print_number(gb, hl.wrapping_add(1), minutes, 2, LEADING_ZEROES);
+    Ok(())
+}
+
+/// Ramka karty o wysokości 6 od `hl`: szerokość `width` + 2 kafelki; `next_row` = odległość od końca wiersza ramki
+/// do początku następnego (zapisane w `wTrainerInfoTextBox…`).
+///
+/// # Źródło asm
+/// `engine/menus/start_sub_menus.asm` → `DrawTrainerInfo` (`wTrainerInfoTextBoxWidthPlus1`,
+/// `wTrainerInfoTextBoxWidth`, `wTrainerInfoTextBoxNextRowOffset`), `TrainerInfo_DrawTextBox`,
+/// `TrainerInfo_DrawHorizontalEdge`, `TrainerInfo_NextTextBoxRow`.
+///
+/// # Zgodność ze sprzętem
+/// Odległość 0 w `TrainerInfo_NextTextBoxRow` to 256 kafelków (pętla `dec a` do zera).
+fn trainer_info_draw_text_box(gb: &mut Gb, hl: u16, width: u8, next_row: u8) {
+    use crate::ram::{
+        W_TRAINER_INFO_TEXT_BOX_NEXT_ROW_OFFSET, W_TRAINER_INFO_TEXT_BOX_WIDTH,
+        W_TRAINER_INFO_TEXT_BOX_WIDTH_PLUS1,
+    };
+    gb.w8(W_TRAINER_INFO_TEXT_BOX_WIDTH_PLUS1, width.wrapping_add(1));
+    gb.w8(W_TRAINER_INFO_TEXT_BOX_WIDTH, width);
+    gb.w8(W_TRAINER_INFO_TEXT_BOX_NEXT_ROW_OFFSET, next_row);
+    let next = |gb: &Gb, hl: u16| {
+        let offset = gb.r8(W_TRAINER_INFO_TEXT_BOX_NEXT_ROW_OFFSET).wrapping_sub(1);
+        hl.wrapping_add(u16::from(offset)).wrapping_add(1)
+    };
+    let mut hl = trainer_info_draw_horizontal_edge(gb, hl, 0x79, 0x7A, 0x7B);
+    hl = next(gb, hl);
+    let plus1 = u16::from(gb.r8(W_TRAINER_INFO_TEXT_BOX_WIDTH_PLUS1));
+    for _ in 0..6 {
+        gb.w8(hl, 0x7C);
+        hl = hl.wrapping_add(plus1);
+        gb.w8(hl, 0x78);
+        hl = next(gb, hl);
+    }
+    trainer_info_draw_horizontal_edge(gb, hl, 0x7D, 0x77, 0x7E);
+}
+
+/// Krawędź pozioma ramki karty: róg `corner`, `wTrainerInfoTextBoxWidth` kafelków `edge`, róg `end`; zwraca adres
+/// drugiego rogu.
+///
+/// # Źródło asm
+/// `engine/menus/start_sub_menus.asm` → `TrainerInfo_DrawHorizontalEdge`.
+///
+/// # Zgodność ze sprzętem
+/// Szerokość 0 to 256 kafelków (pętla `dec c` do zera).
+fn trainer_info_draw_horizontal_edge(gb: &mut Gb, hl: u16, corner: u8, edge: u8, end: u8) -> u16 {
+    gb.w8(hl, corner);
+    let mut hl = hl.wrapping_add(1);
+    let width = gb.r8(crate::ram::W_TRAINER_INFO_TEXT_BOX_WIDTH).wrapping_sub(1);
+    for _ in 0..=width {
+        gb.w8(hl, edge);
+        hl = hl.wrapping_add(1);
+    }
+    gb.w8(hl, end);
+    hl
+}
+
+/// Pionowa linia 8 kafelków `tile` od `hl` w dół.
+///
+/// # Źródło asm
+/// `engine/menus/start_sub_menus.asm` → `TrainerInfo_DrawVerticalLine`.
+fn trainer_info_draw_vertical_line(gb: &mut Gb, hl: u16, tile: u8) {
+    for row in 0..8 {
+        gb.w8(hl.wrapping_add(row * 20), tile);
+    }
 }
 
 /// SAVE z menu START: menu zapisu, przywrócenie ekranu i zamknięcie okna po puszczeniu A.

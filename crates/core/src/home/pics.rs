@@ -201,6 +201,38 @@ pub async fn load_trainer_pic_tiles(gb: &mut Gb, pic: &MonPic, de: u16) {
     copy_video_data(gb, de, &tiles).await;
 }
 
+/// Przerwania `VBlank` w trakcie dekompresji `RedPicFront` na karcie trenera (`DisplayPicCenteredOrUpperRight`
+/// w `DrawTrainerInfo`), z golden trace'u `karta_trenera` (ETAP R40): 4 więcej niż w przemowie Oaka (inna praca
+/// `VBlank` na mapie).
+pub const TRAINER_CARD_UNCOMPRESS_FRAMES: u8 = 36;
+
+/// Zdjęcie gracza na karcie trenera do VRAM od kafelka `de`: dekompresja (w testach czas z wyroczni `# pc` — także
+/// `FillMemory` czyszczenia buforów i `CopyData` bufora 1 do 0, w grze [`TRAINER_CARD_UNCOMPRESS_FRAMES`])
+/// i `CopyVideoData` 49 kafelków.
+///
+/// # Źródło asm
+/// `engine/movie/oak_speech/oak_speech.asm` → `DisplayPicCenteredOrUpperRight` (`UncompressSpriteFromDE`,
+/// `CopyData` `sSpriteBuffer1` → `sSpriteBuffer0`, `InterlaceMergeSpriteBuffers`).
+///
+/// # Uproszczenia
+/// Jak [`load_mon_front_sprite`]: grafika z PNG (D24), czas dekompresji zmierzony.
+pub async fn load_trainer_card_pic(gb: &mut Gb, pic: &MonPic, de: u16) {
+    if gb.vblank_labels.is_some() {
+        while uncompress_oracle(gb)
+            || crate::home::update_sprites::oracle(gb)
+                .is_some_and(|(label, ..)| label.starts_with("FillMemory") || label == "CopyData")
+        {
+            vblank_interrupt(gb).await;
+        }
+    } else if gb.io.lcd_on() {
+        for _ in 0..TRAINER_CARD_UNCOMPRESS_FRAMES {
+            vblank_interrupt(gb).await;
+        }
+    }
+    let tiles = centered_pic(pic);
+    copy_video_data(gb, de, &tiles).await;
+}
+
 /// Czy wyrocznia `# pc` bieżącej klatki wskazuje procedurę dekompresji albo wyrównania obrazka.
 fn uncompress_oracle(gb: &Gb) -> bool {
     crate::home::update_sprites::oracle(gb).is_some_and(|(label, ..)| {

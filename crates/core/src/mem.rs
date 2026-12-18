@@ -1828,6 +1828,7 @@ pub(crate) mod tests {
             oak_speech: crate::data::OakSpeechData::default(),
             pokemon: crate::data::PokemonData::default(),
             town_map: crate::data::TownMapData::default(),
+            trainer_card: crate::data::TrainerCardData::default(),
             story: Vec::new(),
             walkthrough: Vec::new(),
             sgb: crate::data::SgbData::default(),

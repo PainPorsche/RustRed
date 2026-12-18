@@ -58,6 +58,7 @@ pub fn load_game_data(dir: &PokeredDir) -> AsmResult<GameData> {
         pokemon: crate::pokemon::load_pokemon_data(dir, &consts)?,
         battle: crate::battle::load_battle_data(dir, &consts)?,
         town_map: crate::town_map::load_town_map_data(dir, &consts)?,
+        trainer_card: crate::trainer_card::load_trainer_card_data(dir)?,
         story,
         walkthrough,
         sgb: crate::sgb::load_sgb_data(dir, &consts)?,
@@ -65,7 +66,7 @@ pub fn load_game_data(dir: &PokeredDir) -> AsmResult<GameData> {
 }
 
 /// Kafelki z pliku PNG; `count` = oczekiwana liczba kafelków.
-fn read_tiles(dir: &PokeredDir, file: &str, count: usize) -> AsmResult<Vec<Tile>> {
+pub(crate) fn read_tiles(dir: &PokeredDir, file: &str, count: usize) -> AsmResult<Vec<Tile>> {
     let tiles = decode_png(&dir.read(file, FileKind::Png)?)
         .map_err(|e| e.in_file(file))?
         .tiles();

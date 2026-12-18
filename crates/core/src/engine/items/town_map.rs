@@ -1,4 +1,5 @@
-//! `engine/items/town_map.asm`: mapa regionu z gniazdami gatunku (AREA w Pokédexie, `LoadTownMap_Nest`, ETAP R28).
+//! `engine/items/town_map.asm`: mapa regionu z gniazdami gatunku (AREA w Pokédexie, `LoadTownMap_Nest`, ETAP R28)
+//! i przedmiot TOWN MAP (`DisplayTownMap`, ETAP R40).
 
 use std::rc::Rc;
 
@@ -94,6 +95,94 @@ fn is_label(label: &str, name: &str) -> bool {
 /// Napis z `charmap` jako źródło dla `PlaceString`.
 fn fixed(gb: &Gb, text: &str) -> Src {
     Src::Bytes(Rc::from(gb.data.text.encode(text).unwrap_or_default()), 0)
+}
+
+/// Przedmiot TOWN MAP: mapa regionu z graczem nad bieżącą mapą i migającym kursorem; góra i dół przesuwają kursor
+/// po `TownMapOrder` (z zawinięciem), nazwa miejsca w górnym wierszu; A albo B wychodzi.
+///
+/// # Źródło asm
+/// `engine/items/town_map.asm` → `DisplayTownMap` (`LoadTownMap`, `wUpdateSpritesEnabled` = $FF, `hJoy7` = 1,
+/// `DrawPlayerOrBirdSprite`, `PlaceString` w (1, 0), `CopyData` sprite'ów 0–3 do kopii, `CopyVideoDataDouble`
+/// `TownMapCursor` → `vSprites` $04, `.townMapLoop`, `.enterLoop`, `.copyMapName`, `.inputLoop`, `.pressedUp`,
+/// `.pressedDown`, `ExitTownMap`).
+///
+/// # Zgodność ze sprzętem
+/// Kursor na starcie stoi nad bieżącą mapą, choć `wWhichTownMapLocation` = 0 — pierwsze naciśnięcie góry przenosi go
+/// na drugi wpis `TownMapOrder` (jak na Game Boyu). `TownMapCoordsToOAMCoords` zapisuje współrzędne pod adres nazwy
+/// w ROM-ie (rejestr MBC bez skutku) — pominięte. `wWhichTownMapLocation` spoza listy (zła pamięć) daje mapę 0.
+///
+/// # Uproszczenia
+/// Palety SGB (`SET_PAL_TOWN_MAP`, `RunDefaultPaletteCommand`) pominięte.
+///
+/// # Errors
+/// Soft reset z `Joypad`.
+pub async fn display_town_map(gb: &mut Gb) -> GameResult {
+    use crate::hw::{PAD_A, PAD_B, PAD_DOWN, PAD_UP};
+    use crate::ram::W_WHICH_TOWN_MAP_LOCATION;
+    load_town_map(gb).await;
+    let saved = gb.wram.update_sprites_enabled;
+    gb.wram.update_sprites_enabled = 0xFF;
+    gb.hram.joy7 = 1;
+    let mut map = gb.wram.cur_map;
+    draw_player_or_bird_sprite(gb, map, 0);
+    place_string(gb, Src::Ram(W_NAME_BUFFER), coord(1, 0)).await?;
+    gb.copy_mem(W_SHADOW_OAM, W_SHADOW_OAM_BACKUP, 16);
+    let cursor = gb.data.town_map.cursor.clone();
+    crate::home::copy2::copy_video_data_double_tiles(gb, u16::from(NEST_ICON_TILE), &cursor).await;
+    gb.w8(W_WHICH_TOWN_MAP_LOCATION, 0);
+    let count = u8::try_from(gb.data.town_map.order.len()).unwrap_or(u8::MAX);
+    loop {
+        // .enterLoop
+        let name = load_town_map_entry(gb, map, W_TOWN_MAP_COORDS);
+        let coords = gb.r8(W_TOWN_MAP_COORDS);
+        let (b, c) = town_map_coords_to_oam_coords(gb, coords, None);
+        gb.w8(W_OAM_BASE_TILE, NEST_ICON_TILE);
+        write_town_map_sprite_oam(gb, W_SHADOW_OAM + 4 * 4, b, c);
+        let mut bytes = gb.data.text.encode(&name).unwrap_or_default();
+        bytes.push(ch::TERMINATOR);
+        gb.copy_bytes_to(W_NAME_BUFFER, &bytes);
+        place_string(gb, Src::Ram(W_NAME_BUFFER), coord(1, 0)).await?;
+        gb.copy_mem(W_SHADOW_OAM + 4 * 4, W_SHADOW_OAM_BACKUP + 4 * 4, 16);
+        // .inputLoop
+        let pressed = loop {
+            town_map_sprite_blinking_animation(gb).await;
+            crate::home::joypad2::joypad_low_sensitivity(gb).await?;
+            let b = gb.hram.joy5;
+            if b & (PAD_A | PAD_B | PAD_UP | PAD_DOWN) != 0 {
+                break b;
+            }
+        };
+        crate::home::audio::play_sound(gb, crate::home::audio::Sfx::Tink);
+        let index = gb.r8(W_WHICH_TOWN_MAP_LOCATION);
+        let index = if pressed & PAD_UP != 0 {
+            let up = index.wrapping_add(1);
+            if up == count { 0 } else { up }
+        } else if pressed & PAD_DOWN != 0 {
+            let down = index.wrapping_sub(1);
+            if down == u8::MAX {
+                count.wrapping_sub(1)
+            } else {
+                down
+            }
+        } else {
+            gb.w8(W_TOWN_MAP_SPRITE_BLINKING_ENABLED, 0);
+            gb.hram.joy7 = 0;
+            gb.wram.anim_counter = 0;
+            exit_town_map(gb).await;
+            gb.wram.update_sprites_enabled = saved;
+            return Ok(());
+        };
+        gb.w8(W_WHICH_TOWN_MAP_LOCATION, index);
+        // .townMapLoop
+        crate::home::text::clear_screen_area(gb, coord(0, 0), 1, 20);
+        map = gb
+            .data
+            .town_map
+            .order
+            .get(usize::from(index))
+            .copied()
+            .unwrap_or(0);
+    }
 }
 
 /// Mapa regionu z gniazdami gatunku `wPokedexNum` (numer wewnętrzny), migającymi co 25 klatek, graczem

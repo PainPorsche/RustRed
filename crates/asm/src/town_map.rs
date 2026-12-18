@@ -1,6 +1,7 @@
 //! Mapa regionu (ETAP R28): `gfx/town_map/town_map.rle` (`CompressedMap`), `gfx/town_map/town_map.png`
 //! (`WorldMapTileGraphics`), `gfx/town_map/mon_nest_icon.png` (`MonNestIcon`), `data/maps/town_map_entries.asm`
-//! (`ExternalMapEntries`, `InternalMapEntries`) i `data/maps/names.asm` (nazwy miejsc).
+//! (`ExternalMapEntries`, `InternalMapEntries`) i `data/maps/names.asm` (nazwy miejsc); od ETAPU R40 także
+//! `gfx/town_map/town_map_cursor.png` (`TownMapCursor`) i `data/maps/town_map_order.asm` (`TownMapOrder`).
 
 use std::collections::BTreeMap;
 
@@ -19,6 +20,8 @@ const MAX_ENTRIES: usize = 256;
 const MAX_NAMES: usize = 1024;
 /// Liczba kafelków `WorldMapTileGraphics` (obrazek 32 × 32).
 const WORLD_MAP_TILES: usize = 16;
+/// Liczba kafelków `TownMapCursor` (obrazek 16 × 16, ETAP R40).
+const CURSOR_TILES: usize = 4;
 
 /// Błąd danych z nazwą pliku.
 fn invalid(file: &str, what: impl Into<String>) -> AsmError {
@@ -157,6 +160,25 @@ pub fn read_internal_entries(
         .collect()
 }
 
+/// `TownMapOrder` (`db MAPA`): kolejność miejsc pod kursorem przedmiotu TOWN MAP (ETAP R40).
+///
+/// # Errors
+/// Brak tabeli, pusta tabela, nieznana stała albo wartość > 255.
+pub fn read_town_map_order(text: &str, consts: &Constants) -> AsmResult<Vec<u8>> {
+    let order = table_rows(text, "TownMapOrder", "db")?
+        .into_iter()
+        .map(|args| match args.as_slice() {
+            [map] => u8::try_from(consts.eval(map)?)
+                .map_err(|_| AsmError::from(ErrorKind::Invalid(format!("mapa {map} > 255")))),
+            _ => Err(ErrorKind::Invalid("TownMapOrder: 1 mapa w linii".into()).into()),
+        })
+        .collect::<AsmResult<Vec<u8>>>()?;
+    if order.is_empty() {
+        return Err(ErrorKind::Invalid("TownMapOrder: pusta".into()).into());
+    }
+    Ok(order)
+}
+
 /// Kafelek 8 × 8 z PNG o jednym kafelku.
 fn single_tile(dir: &PokeredDir, file: &str) -> AsmResult<Tile> {
     let tiles = decode_png(&dir.read(file, FileKind::Png)?)
@@ -187,15 +209,21 @@ pub fn load_town_map_data(dir: &PokeredDir, consts: &Constants) -> AsmResult<Tow
         ));
     }
     let nest_icon = vec![single_tile(dir, "gfx/town_map/mon_nest_icon.png")?];
+    let cursor = crate::loader::read_tiles(dir, "gfx/town_map/town_map_cursor.png", CURSOR_TILES)?;
     let names_file = "data/maps/names.asm";
     let names =
         read_map_names(&dir.read_text(names_file, FileKind::Asm)?).map_err(|e| e.in_file(names_file))?;
     let entries_file = "data/maps/town_map_entries.asm";
     let entries = dir.read_text(entries_file, FileKind::Asm)?;
+    let order_file = "data/maps/town_map_order.asm";
+    let order = read_town_map_order(&dir.read_text(order_file, FileKind::Asm)?, consts)
+        .map_err(|e| e.in_file(order_file))?;
     Ok(TownMapData {
         compressed_map,
         tiles,
         nest_icon,
+        cursor,
+        order,
         external: read_external_entries(&entries, consts, &names).map_err(|e| e.in_file(entries_file))?,
         internal: read_internal_entries(&entries, consts, &names).map_err(|e| e.in_file(entries_file))?,
     })
@@ -261,14 +289,24 @@ mod tests {
         );
     }
 
+    #[test]
+    fn kolejnosc_miejsc() {
+        let text = "TownMapOrder:\n\tdb C\n\tdb A ; x\n\tdb 7\nTownMapOrderEnd:\n\tdb B\n";
+        assert_eq!(read_town_map_order(text, &consts()).unwrap(), vec![2, 0, 7]);
+        assert!(read_town_map_order("TownMapOrder:\nTownMapOrderEnd:\n", &consts()).is_err());
+        assert!(read_town_map_order("TownMapOrder:\n\tdb NIE\n", &consts()).is_err());
+        assert!(read_town_map_order("TownMapOrder:\n\tdb 300\n", &consts()).is_err());
+    }
+
     proptest! {
         /// Dowolne bajty i tekst nie powodują paniki.
         #[test]
-        fn bez_paniki(bytes in proptest::collection::vec(any::<u8>(), 0..600), text in "(ExternalMapEntries:|InternalMapEntries:|\toutdoor_map|\tindoor_map|[A-Za-z0-9_ ,:\"@\n]){0,40}") {
+        fn bez_paniki(bytes in proptest::collection::vec(any::<u8>(), 0..600), text in "(ExternalMapEntries:|InternalMapEntries:|TownMapOrder:|\tdb |\toutdoor_map|\tindoor_map|[A-Za-z0-9_ ,:\"@\n]){0,40}") {
             let _ = read_compressed_map(&bytes);
             let names = read_map_names(&text).unwrap_or_default();
             let _ = read_external_entries(&text, &consts(), &names);
             let _ = read_internal_entries(&text, &consts(), &names);
+            let _ = read_town_map_order(&text, &consts());
         }
     }
 }

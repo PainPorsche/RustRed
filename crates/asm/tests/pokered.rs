@@ -1176,3 +1176,40 @@ fn kolejka_krokow_z_pokered() {
         rustred_core::walkthrough::WalkDone::Map { town_bit: None, .. }
     ));
 }
+
+/// ETAP R40: grafika karty trenera i kursor mapy regionu z PNG; przy zbudowanym pokered (`make red`) — zgodność
+/// z plikami `.2bpp` i `.1bpp` (kolejność kafelków, kolory).
+#[test]
+fn grafika_karty_trenera_i_kursora() {
+    let Some(dir) = pokered() else { return };
+    let data = rustred_asm::trainer_card::load_trainer_card_data(&dir).unwrap();
+    assert_eq!(data.text_box.len(), 9);
+    assert_eq!(data.leader_names.len(), 0x17);
+    assert_eq!(data.badge_numbers.len(), 8);
+    assert_eq!(data.faces_and_badges.len(), 64);
+    // Imiona liderów wymazane (wersja angielska) — puste kafelki; kółko za nimi nie jest puste.
+    assert!(
+        data.leader_names
+            .iter()
+            .take(22)
+            .all(|t| t.iter().all(|&p| p == 0))
+    );
+    assert!(data.leader_names.last().unwrap().iter().any(|&p| p != 0));
+    let game = load_game_data(&dir).unwrap();
+    assert_eq!(game.trainer_card, data);
+    assert_eq!(game.town_map.cursor.len(), 4);
+    let built = |file: &str| dir.read(file, FileKind::Blocks).ok();
+    for (file, tiles) in [
+        ("gfx/trainer_card/trainer_info.2bpp", &data.text_box[..]),
+        ("gfx/trainer_card/badge_numbers.2bpp", &data.badge_numbers[..]),
+        ("gfx/trainer_card/badges.2bpp", &data.faces_and_badges[..]),
+    ] {
+        if let Some(bytes) = built(file) {
+            assert_eq!(to_2bpp(tiles), bytes, "{file}");
+        }
+    }
+    if let Some(bytes) = built("gfx/town_map/town_map_cursor.1bpp") {
+        let double: Vec<u8> = bytes.iter().flat_map(|&b| [b, b]).collect();
+        assert_eq!(to_2bpp(&game.town_map.cursor), double);
+    }
+}

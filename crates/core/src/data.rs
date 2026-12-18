@@ -52,6 +52,8 @@ pub struct GameData {
     pub battle: BattleData,
     /// Mapa regionu: grafika, RLE i położenie map (ETAP R28).
     pub town_map: TownMapData,
+    /// Grafika karty trenera (ETAP R40).
+    pub trainer_card: TrainerCardData,
     /// Kolejka „Następne kroki gry” (ETAP R32) po sprawdzeniu z danymi pokered.
     pub story: Vec<crate::story::StoryStep>,
     /// Walkthrough (ETAP R33) po sprawdzeniu z danymi pokered.
@@ -110,10 +112,31 @@ pub struct TownMapData {
     pub tiles: Vec<Tile>,
     /// `MonNestIcon` (`gfx/town_map/mon_nest_icon.png`, 1bpp powielone jak w `FarCopyDataDouble`) — 1 kafelek.
     pub nest_icon: Vec<Tile>,
+    /// `TownMapCursor` (`gfx/town_map/town_map_cursor.png`, 1bpp powielone jak w `CopyVideoDataDouble`) — 4 kafelki
+    /// (ETAP R40).
+    pub cursor: Vec<Tile>,
+    /// `TownMapOrder` (`data/maps/town_map_order.asm`): numery map pod kursorem przedmiotu TOWN MAP (ETAP R40).
+    pub order: Vec<u8>,
     /// `ExternalMapEntries`: wpisy map przed `FIRST_INDOOR_MAP` (indeks = numer mapy).
     pub external: Vec<TownMapEntry>,
     /// `InternalMapEntries`: (pierwsza mapa za grupą `INDOORGROUP_*`, wpis) w kolejności tabeli.
     pub internal: Vec<(u8, TownMapEntry)>,
+}
+
+/// Grafika karty trenera (ETAP R40): `gfx/trainer_card.asm` i `engine/menus/draw_badges.asm`; kafelki z PNG
+/// w kolejności `.2bpp` (`rgbgfx`: wiersz po wierszu).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct TrainerCardData {
+    /// `TrainerInfoTextBoxTileGraphics` (`trainer_info.png`): 8 kafelków ramek (do `vChars2` $77) i tło (kafelek 8,
+    /// do `vChars1` $57).
+    pub text_box: Vec<Tile>,
+    /// `BlankLeaderNames` (`blank_leader_names.png`, 22 puste kafelki imion liderów) i zaraz za nimi w ROM-ie
+    /// `CircleTile` (`circle_tile.png`) — razem $17 kafelków kopiowanych do `vChars2` $60 (kółko = $76).
+    pub leader_names: Vec<Tile>,
+    /// `BadgeNumbersTileGraphics` (`badge_numbers.png`): cyfry 1–8 odznak (do `vChars1` $58).
+    pub badge_numbers: Vec<Tile>,
+    /// `GymLeaderFaceAndBadgeTileGraphics` (`badges.png`): po 8 kafelków na lidera — twarz 2 × 2, odznaka 2 × 2.
+    pub faces_and_badges: Vec<Tile>,
 }
 
 /// Dzikie Pokémony jednej mapy (`def_grass_wildmons`, `def_water_wildmons`): częstość i 10 slotów (poziom,

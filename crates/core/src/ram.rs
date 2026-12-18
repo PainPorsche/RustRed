@@ -486,6 +486,22 @@ pub const W_POKEDEX_SEEN: u16 = 0xD30A;
 pub const W_NUM_BAG_ITEMS: u16 = 0xD31D;
 /// `wBagItems` ($D31E).
 pub const W_BAG_ITEMS: u16 = 0xD31E;
+/// `wBadgeNumberTile` ($CD3D; ETAP R40) — unia z `wTrainerInfoTextBoxWidthPlus1` i `wWhichTownMapLocation`.
+pub const W_BADGE_NUMBER_TILE: u16 = 0xCD3D;
+/// `wTrainerInfoTextBoxWidthPlus1` ($CD3D; ETAP R40).
+pub const W_TRAINER_INFO_TEXT_BOX_WIDTH_PLUS1: u16 = 0xCD3D;
+/// `wWhichTownMapLocation` ($CD3D; ETAP R40).
+pub const W_WHICH_TOWN_MAP_LOCATION: u16 = 0xCD3D;
+/// `wBadgeNameTile` ($CD3E; ETAP R40) — unia z `wTrainerInfoTextBoxWidth`.
+pub const W_BADGE_NAME_TILE: u16 = 0xCD3E;
+/// `wTrainerInfoTextBoxWidth` ($CD3E; ETAP R40).
+pub const W_TRAINER_INFO_TEXT_BOX_WIDTH: u16 = 0xCD3E;
+/// `wBadgeOrFaceTiles` ($CD3F, `NUM_BADGES` + 1 bajtów; ETAP R40) — unia z `wTrainerInfoTextBoxNextRowOffset`.
+pub const W_BADGE_OR_FACE_TILES: u16 = 0xCD3F;
+/// `wTrainerInfoTextBoxNextRowOffset` ($CD3F; ETAP R40).
+pub const W_TRAINER_INFO_TEXT_BOX_NEXT_ROW_OFFSET: u16 = 0xCD3F;
+/// `wTempObtainedBadgesBooleans` ($CD49, `NUM_BADGES` bajtów; ETAP R40).
+pub const W_TEMP_OBTAINED_BADGES_BOOLEANS: u16 = 0xCD49;
 /// `wObtainedBadges` ($D356).
 pub const W_OBTAINED_BADGES: u16 = 0xD356;
 /// `wLetterPrintingDelayFlags` ($D358).
@@ -1183,6 +1199,11 @@ pub const LABELS: &[(&str, u16)] = &[
     ("wNumBagItems", W_NUM_BAG_ITEMS),
     ("wBagItems", W_BAG_ITEMS),
     ("wObtainedBadges", W_OBTAINED_BADGES),
+    ("wBadgeNumberTile", W_BADGE_NUMBER_TILE),
+    ("wWhichTownMapLocation", W_WHICH_TOWN_MAP_LOCATION),
+    ("wBadgeNameTile", W_BADGE_NAME_TILE),
+    ("wBadgeOrFaceTiles", W_BADGE_OR_FACE_TILES),
+    ("wTempObtainedBadgesBooleans", W_TEMP_OBTAINED_BADGES_BOOLEANS),
     ("wLetterPrintingDelayFlags", W_LETTER_PRINTING_DELAY_FLAGS),
     ("wMapPalOffset", W_MAP_PAL_OFFSET),
     ("wStatusFlags2", W_STATUS_FLAGS2),

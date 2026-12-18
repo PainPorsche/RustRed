@@ -156,7 +156,7 @@ const W_UPDATE_SPRITES_ENABLED: u16 = 0xCFCB;
 /// `home/item.asm` → `UseItem`; `engine/items/item_effects.asm` → `UseItem_` (`ItemUsePtrTable`), `UnusableItem`,
 /// `ItemUseVitamin`, `ItemUseXStat`, `ItemUseXAccuracy`, `ItemUseGuardSpec`, `ItemUseDireHit`, `ItemUsePokeDoll`,
 /// `ItemUseRepel`, `ItemUseSuperRepel`, `ItemUseMaxRepel`, `ItemUseRepelCommon`, `ItemUseCoinCase`,
-/// `ItemUseCardKey`, `ItemUsePokedex`, `ItemUseOaksParcel`, `ItemUseNotTime`, `ItemUseNotYoursToUse`,
+/// `ItemUseCardKey`, `ItemUsePokedex`, `ItemUseTownMap`, `ItemUseOaksParcel`, `ItemUseNotTime`, `ItemUseNotYoursToUse`,
 /// `ItemUseFailed`.
 ///
 /// # Zgodność ze sprzętem
@@ -167,9 +167,9 @@ const W_UPDATE_SPRITES_ENABLED: u16 = 0xCFCB;
 /// Obsłużone: mikstury, leki na statusy, Revive, napoje, witaminy i Rare Candy ([`item_use_medicine`]; w walce
 /// witaminy — „This isn't the time…”), X…, GUARD SPEC., DIRE HIT, `POKé DOLL`, Repel, Escape Rope, Poké Flute, PP UP,
 /// Ether i Elixir, COIN CASE, paczka Oaka, Pokédex, przedmioty bez użycia (`UnusableItem`), Poké Balle
-/// ([`ball::item_use_ball`]), TM/HM i kamienie ewolucyjne (ETAP R36), Itemfinder (ETAP R37); pozostałe — kolejne
-/// etapy (TOWN MAP R40; rower, Surf i wędki R42; przynęta i kamień Safari R56): zapis w konsoli i użycie nieudane
-/// (powrót do torby).
+/// ([`ball::item_use_ball`]), TM/HM i kamienie ewolucyjne (ETAP R36), Itemfinder (ETAP R37), TOWN MAP (ETAP R40,
+/// `ItemUseTownMap`); pozostałe — kolejne etapy (rower, Surf i wędki R42; przynęta i kamień Safari R56): zapis
+/// w konsoli i użycie nieudane (powrót do torby).
 ///
 /// # Errors
 /// Soft reset w menu i tekstach.
@@ -236,9 +236,9 @@ pub async fn use_item_(gb: &mut Gb) -> GameResult {
         HM01.. => machine::item_use_tmhm(gb).await,
         MOON_STONE | FIRE_STONE..=WATER_STONE | LEAF_STONE => stone::item_use_evo_stone(gb).await,
         TOWN_MAP if in_battle => item_use_failed(gb, "_ItemUseNotTimeText").await,
+        TOWN_MAP => Box::pin(crate::engine::items::town_map::display_town_map(gb)).await,
         _ => {
             let step = match item {
-                TOWN_MAP => "R40",
                 BICYCLE | 0x07 | OLD_ROD..=SUPER_ROD => "R42",
                 _ => "R56",
             };
