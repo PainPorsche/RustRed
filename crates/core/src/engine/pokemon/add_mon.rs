@@ -36,7 +36,8 @@ const MOVES_ADDRESS: u16 = 0x4000;
 /// ID gracza, `CalcExperience`, zerowe EV, `AddPartyMon_WriteMovePP`, poziom, `CalcStats`).
 ///
 /// # Uproszczenia
-/// Tylko drużyna gracza (`wMonDataLocation = 0`): poza walką i Pokémon złapany w walce (ETAP R21: DV, HP, status
+/// Tylko drużyna gracza (młodszy półbajt `wMonDataLocation` = 0; przy wartości ≠ 0, np. $80 po wymianie z NPC,
+/// bez wpisywania imienia): poza walką i Pokémon złapany w walce (ETAP R21: DV, HP, status
 /// i statystyki z `wEnemyMon`); drużyna przeciwnika — [`add_enemy_party_mon`] (ETAP R24). Struktura powstaje w lokalnym buforze: po przerwaniu `VBlank` w `CalcStat` w RAM-ie są
 /// zapisane bajty do bieżącej statystyki (jak w asm), reszta po ostatniej.
 ///
@@ -62,10 +63,13 @@ pub async fn add_party_mon(gb: &mut Gb) -> GameResult<bool> {
     if let Some(dest) = gb.wram.party_mon_ot.get_mut(n * names..(n + 1) * names) {
         dest.copy_from_slice(player.get(..names).unwrap_or(&[0; 11]));
     }
-    gb.wram.naming_screen_type = NAME_MON_SCREEN;
-    let nicks = Gb::address_of("wPartyMonNicks").unwrap_or(0xD2B5);
-    let offset = u16::try_from(n * names).unwrap_or(0);
-    ask_name(gb, nicks.wrapping_add(offset)).await?;
+    // `wMonDataLocation` ≠ 0 (np. $80 po wymianie z NPC, ETAP R43) — bez `AskName`.
+    if gb.r8(crate::ram::W_MON_DATA_LOCATION) == 0 {
+        gb.wram.naming_screen_type = NAME_MON_SCREEN;
+        let nicks = Gb::address_of("wPartyMonNicks").unwrap_or(0xD2B5);
+        let offset = u16::try_from(n * names).unwrap_or(0);
+        ask_name(gb, nicks.wrapping_add(offset)).await?;
+    }
     gb.wram.cur_species = species;
     get_mon_header(gb);
     let header = gb.wram.mon_header;
@@ -119,6 +123,8 @@ pub async fn add_party_mon(gb: &mut Gb) -> GameResult<bool> {
     mon[12..14].copy_from_slice(&gb.wram.player_id);
     let exp = calc_experience(gb, header[19], level).to_be_bytes();
     mon[14..17].copy_from_slice(&exp[1..4]);
+    mon[17..27].fill(0); // `.writeEVsLoop`
+    write_evs_vblank(gb, slot.clone(), &mon).await;
     add_party_mon_write_move_pp(gb, &mut mon);
     mon[MON_LEVEL] = level;
     if in_battle == 1 {
@@ -139,12 +145,21 @@ pub async fn add_party_mon(gb: &mut Gb) -> GameResult<bool> {
     }
     // Praca po ostatnim `CalcStat` może jeszcze przekroczyć klatkę: w trace'ie `starter` VBlank wypada w środku
     // pierwszego `Joypad` w `HoldTextDisplayOpen` (D60).
-    gb.vblank_in_next_joypad = if gb.stat_interrupts.is_some() {
-        crate::home::update_sprites::take_vblank_before_next_call(gb)
-    } else {
-        true // przybliżenie z trace'u `starter`
-    };
+    set_vblank_in_next_joypad(gb);
     Ok(true)
+}
+
+/// Czy praca po ostatnim `CalcStat` przekracza klatkę i VBlank wypada w następnym `Joypad` (D60): w testach z golden
+/// trace'u — chyba że wyrocznia `# pc` tej klatki wskazuje inne miejsce (np. `ClearScreen` po wymianie, ETAP R43),
+/// w grze — przybliżenie z trace'u `starter`.
+fn set_vblank_in_next_joypad(gb: &mut Gb) {
+    let elsewhere = crate::home::update_sprites::oracle(gb)
+        .is_some_and(|(label, ..)| !label.starts_with("Joypad") && !label.starts_with("_Joypad"));
+    gb.vblank_in_next_joypad = if gb.stat_interrupts.is_some() {
+        !elsewhere && crate::home::update_sprites::take_vblank_before_next_call(gb)
+    } else {
+        true
+    };
 }
 
 /// Dodaje Pokémona `wCurPartySpecies` na poziomie `wCurEnemyLevel` do drużyny przeciwnika (`wMonDataLocation`
@@ -259,7 +274,7 @@ pub const PARTY_TO_BOX: u8 = 1;
 /// HP i status przechodzą bez zmian (także do pudełka i z powrotem); w pudełku poziom jest w `MON_BOX_LEVEL`.
 ///
 /// # Uproszczenia
-/// Żłobek (`DAYCARE_TO_PARTY`, `PARTY_TO_DAYCARE`) — etap R48.
+/// Żłobek (`DAYCARE_TO_PARTY`, `PARTY_TO_DAYCARE`) — etap R49.
 pub async fn move_mon(gb: &mut Gb) -> bool {
     use crate::home::update_sprites::copy_data_split_from;
     use crate::ram::{
@@ -356,6 +371,33 @@ fn add_party_mon_write_move_pp(gb: &mut Gb, mon: &mut [u8; PARTYMON_STRUCT_LENGT
             data[5]
         };
     }
+}
+
+/// VBlank w pętli zerowania EV (`_AddPartyMon.writeEVsLoop`, ETAP R43 — po animacji wymiany): w testach zgodności,
+/// gdy wyrocznia `# pc` wskazuje tę pętlę, RAM ma zapisane EV do bajtu pod DE (przy `+1` — do DE − 1); w grze bez
+/// przerwania.
+async fn write_evs_vblank(gb: &mut Gb, slot: std::ops::Range<usize>, mon: &[u8; PARTYMON_STRUCT_LENGTH]) {
+    let base = crate::ram::W_PARTY_MONS.wrapping_add(u16::try_from(slot.start).unwrap_or(0));
+    let hit = crate::home::update_sprites::oracle(gb).and_then(|(label, _, regs)| {
+        let (_, de, offset) = regs?;
+        let last = if offset == 1 { de.wrapping_sub(1) } else { de };
+        (label == "_AddPartyMon.writeEVsLoop" && (base + 16..base + 27).contains(&last)).then_some(last)
+    });
+    let Some(last) = hit else { return };
+    // Bajty bufora to stan RAM-u (stare bajty + pola już zapisane), poza EV za DE, których asm jeszcze nie zapisał.
+    let mut ram = *mon;
+    if let Some(old) = gb.wram.party_mons.get(slot.clone()) {
+        let from = usize::from(last - base) + 1;
+        for (byte, old) in ram.iter_mut().zip(old).take(27).skip(from) {
+            *byte = *old;
+        }
+    }
+    if let Some(dest) = gb.wram.party_mons.get_mut(slot) {
+        dest.copy_from_slice(&ram);
+    }
+    // Wpis `# przerwanie` tej klatki należy do tego VBlank (nie do `Joypad` po `AddPartyMon`, D60).
+    crate::home::update_sprites::take_vblank_before_next_call(gb);
+    crate::home::vblank::vblank_interrupt(gb).await;
 }
 
 /// Przerwania `VBlank` w zapisie struktury: `AddPartyMon` trwa dłużej niż klatka (mnożenie i dzielenie w sześciu

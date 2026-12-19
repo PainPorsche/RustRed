@@ -76,6 +76,12 @@ pub enum Sfx {
     PushBoulder,
     /// `SFX_FLY` (skrzydła ptaka przy locie; ETAP R42).
     Fly,
+    /// `SFX_GO_INSIDE` (przełącznik w Pokémon Mansion; ETAP R43).
+    GoInside,
+    /// `SFX_SAFARI_ZONE_PA` (dzwonek windy po drżeniu; ETAP R43).
+    SafariZonePa,
+    /// `SFX_TRADE_MACHINE` (Poké Ball wymiany po potrząśnięciu; ETAP R43).
+    TradeMachine,
 }
 
 impl Sfx {
@@ -115,6 +121,9 @@ impl Sfx {
             Self::Cut => "SFX_CUT",
             Self::PushBoulder => "SFX_PUSH_BOULDER",
             Self::Fly => "SFX_FLY",
+            Self::GoInside => "SFX_GO_INSIDE",
+            Self::SafariZonePa => "SFX_SAFARI_ZONE_PA",
+            Self::TradeMachine => "SFX_TRADE_MACHINE",
         }
     }
 
@@ -131,7 +140,9 @@ impl Sfx {
     /// `pc_bill` i `pc_gracz` — ETAP R38), `SFX_TURN_ON_PC` 69 (suma nut; gracz zwykle przerywa go dźwiękiem A);
     /// `SFX_TELEPORT_EXIT_1` i `SFX_TELEPORT_ENTER_1` 80 (5 nut × 16 na kanale 5; koniec `ENTER_1` zgodny z trace'em
     /// `lina` — ETAP R39), `SFX_TELEPORT_EXIT_2` 16, `SFX_TELEPORT_ENTER_2` 11 (kanał 8, suma nut); `SFX_CUT` 24 i
-    /// `SFX_PUSH_BOULDER` 51 (kanał 8, suma nut — ETAP R41); `SFX_FLY` 32 (kanał 8, 16 nut po 2 klatki — ETAP R42).
+    /// `SFX_PUSH_BOULDER` 51 (kanał 8, suma nut — ETAP R41); `SFX_FLY` 32 (kanał 8, 16 nut po 2 klatki — ETAP R42); `SFX_GO_INSIDE` (nic na niego nie czeka),
+    /// `SFX_SAFARI_ZONE_PA` 90 (trace `winda`), `SFX_HEAL_HP` i `SFX_TRADE_MACHINE` 33 (dwie nuty po 16 klatek i jedna na
+    /// `sound_ret`; trace `wymiana` — ETAP R43).
     #[must_use]
     pub const fn frames(self) -> u8 {
         match self {
@@ -139,10 +150,12 @@ impl Sfx {
             | Self::BallPoof
             | Self::Poisoned
             | Self::Tink
-            | Self::HealHp
             | Self::BallToss
             | Self::CaughtMon
-            | Self::DexPageAdded => 0,
+            | Self::DexPageAdded
+            | Self::GoInside => 0,
+            Self::SafariZonePa => SFX_SAFARI_ZONE_PA_FRAMES,
+            Self::HealHp | Self::TradeMachine => 33,
             Self::TeleportExit1 | Self::TeleportEnter1 => 80,
             Self::TeleportExit2 => 16,
             Self::HealAilment => 26,
@@ -166,6 +179,9 @@ impl Sfx {
         }
     }
 }
+
+/// Klatki `SFX_SAFARI_ZONE_PA` (dzwonek windy, `ShakeElevator.musicLoop`; golden trace `winda`, ETAP R43).
+const SFX_SAFARI_ZONE_PA_FRAMES: u8 = 90;
 
 /// Klatki `SFX_SAVE` poza walką (golden trace `zapis`, ETAP R29: pętla `WaitForSoundToFinish` 44 i 40 klatek —
 /// kanał 8 sprawdza też perkusję muzyki; port bierze środek).

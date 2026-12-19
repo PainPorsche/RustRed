@@ -909,6 +909,45 @@ fn wedka_klatka_w_klatke() {
     check(include_str!("golden/wedka.wej"), include_str!("golden/wedka.csv"));
 }
 
+/// ETAP R43: ukryty tekst ławki w Centrum w Viridian (`PrintBenchGuyText`).
+#[test]
+fn lawka_klatka_w_klatke() {
+    check(include_str!("golden/lawka.wej"), include_str!("golden/lawka.csv"));
+}
+
+/// ETAP R43: mapa regionu na ścianie domu Blue (`TownMapText` → `DisplayTownMap`).
+#[test]
+fn mapa_na_scianie_klatka_w_klatke() {
+    check(
+        include_str!("golden/mapa_sciana.wej"),
+        include_str!("golden/mapa_sciana.csv"),
+    );
+}
+
+/// ETAP R43: przełącznik w Pokémon Mansion 1F — YES/NO, podmiana bloków bram (`ReplaceTileBlock`, `RedrawMapView`).
+#[test]
+fn przelacznik_klatka_w_klatke() {
+    check(
+        include_str!("golden/przelacznik.wej"),
+        include_str!("golden/przelacznik.csv"),
+    );
+}
+
+/// ETAP R43: winda w Celadon Mart (`DisplayElevatorFloorMenu`, `ShakeElevator`).
+#[test]
+fn winda_klatka_w_klatke() {
+    check(include_str!("golden/winda.wej"), include_str!("golden/winda.csv"));
+}
+
+/// ETAP R43: wymiana z NPC z animacją (`DoInGameTradeDialogue`, `InternalClockTradeAnim`).
+#[test]
+fn wymiana_klatka_w_klatke() {
+    check(
+        include_str!("golden/wymiana.wej"),
+        include_str!("golden/wymiana.csv"),
+    );
+}
+
 /// Viridian Forest przy pełnym plecaku (ETAP R37): ukryty przedmiot i kula z mapy zostają, po zwolnieniu miejsca
 /// `POKé BALL` trafia do plecaka, a obiekt znika.
 #[test]
@@ -2678,6 +2717,79 @@ fn podroze_bez_wyroczni() {
             "wRodResponse",
             "wStatusFlags6",
             "#wEventFlags:320",
+            "#wTileMap",
+        ] {
+            let want = golden.rows.last().unwrap()[at(column)];
+            assert_eq!(gb.read_column(column), Some(want), "{name}: {column}");
+        }
+    }
+}
+
+/// ETAP R43: przyciski i poki z nagrań `wymiana`, `winda`, `przelacznik`, `lawka` i `mapa_sciana` w grze bez
+/// wyroczni dają ten sam stan końcowy co emulator (mapa i pozycja, gatunki, przezwiska i OT drużyny — DV i ID
+/// otrzymanego Pokémona zależą od `Random`, flagi wymian i zdarzeń, warpy, bloki mapy, ekran).
+#[test]
+fn zdarzenia_map_bez_wyroczni() {
+    let Some(data) = game_data() else { return };
+    let data = Rc::new(data);
+    for (name, wej, csv) in [
+        (
+            "wymiana",
+            include_str!("golden/wymiana.wej"),
+            include_str!("golden/wymiana.csv"),
+        ),
+        (
+            "winda",
+            include_str!("golden/winda.wej"),
+            include_str!("golden/winda.csv"),
+        ),
+        (
+            "przelacznik",
+            include_str!("golden/przelacznik.wej"),
+            include_str!("golden/przelacznik.csv"),
+        ),
+        (
+            "lawka",
+            include_str!("golden/lawka.wej"),
+            include_str!("golden/lawka.csv"),
+        ),
+        (
+            "mapa_sciana",
+            include_str!("golden/mapa_sciana.wej"),
+            include_str!("golden/mapa_sciana.csv"),
+        ),
+    ] {
+        let script = Script::parse(wej).unwrap();
+        let golden = TraceFile::parse(csv).unwrap();
+        let port = Rc::new(HostPort::new());
+        let mut gb = start_without_oracle(&data, &port, csv);
+        gb.trace_pokes = Some(
+            script
+                .recorded_pokes()
+                .into_iter()
+                .map(|(frame, target, value)| (frame, Gb::address_of(&target).unwrap(), value))
+                .collect(),
+        );
+        gb.start_trace(&["wCurMap"]);
+        let mut task = Task::new(overworld_loop(&mut gb));
+        assert_eq!(task.step(), Step::Running);
+        for pad in script.recorded_inputs() {
+            port.set_exact(pad);
+            assert_eq!(task.step(), Step::Running);
+        }
+        drop(task);
+        let at = |column: &str| golden.columns.iter().position(|c| c == column).unwrap();
+        for column in [
+            "wCurMap",
+            "wYCoord",
+            "wXCoord",
+            "#wPartySpecies:7",
+            "#wPartyMonNicks",
+            "#wPartyMonOT",
+            "#wCompletedInGameTradeFlags:2",
+            "#wEventFlags:320",
+            "#wWarpEntries",
+            "#wOverworldMap",
             "#wTileMap",
         ] {
             let want = golden.rows.last().unwrap()[at(column)];

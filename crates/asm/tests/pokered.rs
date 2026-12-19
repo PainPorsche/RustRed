@@ -110,6 +110,11 @@ fn bity_przyciskow_i_flag_zgadzaja_sie_z_pokered() {
         ("ICONOFFSET", hw::ICONOFFSET),
         ("ICON_BALL", hw::ICON_BALL),
         ("ICON_HELIX", hw::ICON_HELIX),
+        ("ICON_TRADEBUBBLE", hw::ICON_TRADEBUBBLE),
+        ("TRADE_BALL_DROP_ANIM", hw::TRADE_BALL_DROP_ANIM),
+        ("TRADE_BALL_SHAKE_ANIM", hw::TRADE_BALL_SHAKE_ANIM),
+        ("TRADE_BALL_TILT_ANIM", hw::TRADE_BALL_TILT_ANIM),
+        ("TRADE_BALL_POOF_ANIM", hw::TRADE_BALL_POOF_ANIM),
         ("PARTY_LENGTH", hw::PARTY_LENGTH),
         ("PC_ITEM_CAPACITY", hw::PC_ITEM_CAPACITY),
         ("BAG_ITEM_CAPACITY", hw::BAG_ITEM_CAPACITY),
@@ -125,6 +130,11 @@ fn bity_przyciskow_i_flag_zgadzaja_sie_z_pokered() {
         (
             "EVENT_FOLLOWED_OAK_INTO_LAB_2",
             i32::from(hw::EVENT_FOLLOWED_OAK_INTO_LAB_2),
+        ),
+        ("EVENT_MANSION_SWITCH_ON", i32::from(hw::EVENT_MANSION_SWITCH_ON)),
+        (
+            "BIT_CUR_MAP_USED_ELEVATOR",
+            i32::from(hw::BIT_CUR_MAP_USED_ELEVATOR),
         ),
         (
             "EVENT_OAK_APPEARED_IN_PALLET",
@@ -418,6 +428,18 @@ fn adresy_zmiennych_zgadzaja_sie_z_pokered_sym() {
         .chain(rustred_core::ram::TRAINER_MAP_SCRIPT_VARS)
     {
         assert_eq!(sym.get(*name).map(|s| s.address), Some(*address), "{name}");
+    }
+    // ETAP R43: adresy ROM tabel tekstów wymian zapisywane do `wInGameTradeTextPointerTablePointer`.
+    for (n, address) in rustred_core::engine::events::in_game_trades::TRADE_TEXT_POINTERS
+        .iter()
+        .enumerate()
+    {
+        let name = format!("TradeTextPointers{}", n + 1);
+        assert_eq!(
+            sym.get(name.as_str()).map(|s| s.address),
+            Some(*address),
+            "{name}"
+        );
     }
 }
 
@@ -1268,5 +1290,47 @@ fn grafika_karty_trenera_i_kursora() {
     if let Some(bytes) = built("gfx/town_map/town_map_cursor.1bpp") {
         let double: Vec<u8> = bytes.iter().flat_map(|&b| [b, b]).collect();
         assert_eq!(to_2bpp(&game.town_map.cursor), double);
+    }
+}
+
+/// ETAP R43: wymiany z NPC, grafika animacji wymiany, sale z odznakami, ławki i windy.
+#[test]
+fn zdarzenia_map_z_pokered() {
+    let Some(dir) = pokered() else { return };
+    let data = load_game_data(&dir).unwrap();
+    let e = &data.map_events;
+    assert_eq!(e.trades.len(), 10);
+    // TRADE_FOR_MARCEL: ABRA ($94) za MR.MIME ($2A), TRADE_DIALOGSET_CASUAL.
+    assert_eq!(
+        (e.trades[1].give, e.trades[1].get, e.trades[1].dialog_set),
+        (0x94, 0x2A, 0)
+    );
+    assert_eq!(e.trades[1].nickname, "MARCEL");
+    assert!(
+        e.trade_npcs
+            .contains(&("Route2TradeHouseGameboyKidText".to_owned(), 1))
+    );
+    // Teksty w laboratorium na Cinnabar wybierają wymianę warunkowo — poza prostym wzorem.
+    assert_eq!(e.trade_npcs.len(), 6);
+    assert_eq!(e.map_badge_flags.len(), 8);
+    // VIRIDIAN_GYM ($2D) ostatnia, EARTHBADGE = bit 7.
+    assert_eq!(e.map_badge_flags[7], [0x2D, 0x80]);
+    assert_eq!(e.bench_guys.len(), 12);
+    assert_eq!(e.bench_guys[0].text, "ViridianCityPokecenterBenchGuyText");
+    assert_eq!(e.elevators.len(), 3);
+    assert_eq!(e.elevators[0].floors.len(), 7);
+    assert_eq!(e.elevators[0].warp_maps[0], [5, 0x7A]);
+    assert_eq!(e.game_boy_tilemap.len(), 48);
+    assert_eq!(e.link_cable_tilemap.len(), 36);
+    let mut game_boy = to_2bpp(&e.trading_gfx);
+    let cable = game_boy.split_off(34 * 16);
+    for (file, bytes) in [
+        ("gfx/trade/game_boy.2bpp", game_boy),
+        ("gfx/trade/link_cable.2bpp", cable),
+        ("gfx/trade/cable_ball.2bpp", to_2bpp(&e.trading_gfx2)),
+    ] {
+        if let Some(built) = built(&dir, file) {
+            assert_eq!(bytes, built, "{file}");
+        }
     }
 }

@@ -79,6 +79,16 @@ pub const PLAYER_NAME_LENGTH: u8 = 8;
 pub const NAME_LENGTH: u8 = 11;
 /// `ICONOFFSET`: odstęp numerów kafelków między klatkami ikon drużyny.
 pub const ICONOFFSET: u8 = 0x40;
+/// `ICON_TRADEBUBBLE` (bańka wokół ikony w animacji wymiany; ETAP R43).
+pub const ICON_TRADEBUBBLE: u8 = 0x0E;
+/// `TRADE_BALL_DROP_ANIM` (`constants/move_constants.asm`; ETAP R43).
+pub const TRADE_BALL_DROP_ANIM: u8 = 0xAA;
+/// `TRADE_BALL_SHAKE_ANIM`.
+pub const TRADE_BALL_SHAKE_ANIM: u8 = 0xAB;
+/// `TRADE_BALL_TILT_ANIM`.
+pub const TRADE_BALL_TILT_ANIM: u8 = 0xAC;
+/// `TRADE_BALL_POOF_ANIM`.
+pub const TRADE_BALL_POOF_ANIM: u8 = 0xAD;
 /// `ICON_BALL`.
 pub const ICON_BALL: u8 = 1;
 /// `ICON_HELIX`.
@@ -230,6 +240,8 @@ pub const BIT_NO_NPC_FACE_PLAYER: u8 = 5;
 pub const BIT_CUR_MAP_LOADED_1: u8 = 5;
 /// `wCurrentMapScriptFlags`, bit `BIT_CUR_MAP_LOADED_2`.
 pub const BIT_CUR_MAP_LOADED_2: u8 = 6;
+/// `wCurrentMapScriptFlags`, bit `BIT_CUR_MAP_USED_ELEVATOR` (ETAP R43).
+pub const BIT_CUR_MAP_USED_ELEVATOR: u8 = 7;
 /// `wCurMapTileset`, bit `BIT_NO_PREVIOUS_MAP`.
 pub const BIT_NO_PREVIOUS_MAP: u8 = 7;
 /// `EAST_F` (`constants/map_data_constants.asm`).
@@ -424,6 +436,8 @@ pub const EVENT_GOT_TOWN_MAP: u16 = 0x18;
 pub const EVENT_ENTERED_BLUES_HOUSE: u16 = 0x19;
 /// `EVENT_OAK_ASKED_TO_CHOOSE_MON`
 pub const EVENT_OAK_ASKED_TO_CHOOSE_MON: u16 = 0x21;
+/// `EVENT_MANSION_SWITCH_ON` (ETAP R43).
+pub const EVENT_MANSION_SWITCH_ON: u16 = 0x278;
 /// `EVENT_GOT_STARTER`
 pub const EVENT_GOT_STARTER: u16 = 0x22;
 /// `EVENT_BATTLED_RIVAL_IN_OAKS_LAB` (ETAP R24).

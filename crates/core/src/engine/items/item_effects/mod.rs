@@ -174,7 +174,7 @@ const W_UPDATE_SPRITES_ENABLED: u16 = 0xCFCB;
 /// witaminy — „This isn't the time…”), X…, GUARD SPEC., DIRE HIT, `POKé DOLL`, Repel, Escape Rope, Poké Flute, PP UP,
 /// Ether i Elixir, COIN CASE, paczka Oaka, Pokédex, przedmioty bez użycia (`UnusableItem`), Poké Balle
 /// ([`ball::item_use_ball`]), TM/HM i kamienie ewolucyjne (ETAP R36), Itemfinder (ETAP R37), TOWN MAP (ETAP R40,
-/// `ItemUseTownMap`), rower, Surf i wędki (ETAP R42); przynęta i kamień Safari — etap R56: zapis w konsoli i użycie
+/// `ItemUseTownMap`), rower, Surf i wędki (ETAP R42); przynęta i kamień Safari — etap R57: zapis w konsoli i użycie
 /// nieudane (powrót do torby).
 ///
 /// # Errors
@@ -247,7 +247,7 @@ pub async fn use_item_(gb: &mut Gb) -> GameResult {
         SURFBOARD => surfboard::item_use_surfboard(gb).await,
         OLD_ROD..=SUPER_ROD => rod::item_use_rod(gb, item).await,
         _ => {
-            gb.port.log("[R56] użycie tego przedmiotu — kolejny etap");
+            gb.port.log("[R57] użycie tego przedmiotu — kolejny etap");
             gb.w8(W_ACTION_RESULT_OR_TOOK_BATTLE_TURN, 0);
             Ok(())
         }

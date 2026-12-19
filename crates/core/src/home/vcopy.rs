@@ -1,19 +1,15 @@
 //! `home/vcopy.asm`: `RedrawRowOrColumn` — przerysowanie w VBlank wiersza albo kolumny odsłoniętej krokiem.
 
 use crate::hw::REDRAW_COL;
-use crate::mem::{Gb, V_BG_MAP0};
+use crate::mem::Gb;
 
-/// Zapis kafelka do `vBGMap0` pod adresem GB; adresy spoza $9800–$9BFF (inna mapa tła) są pomijane.
+/// Zapis kafelka do mapy tła pod adresem GB (`vBGMap0` albo `vBGMap1`; inne adresy są pomijane).
 fn write_bg(gb: &mut Gb, address: u16, tile: u8) {
-    if let Some(slot) = address
-        .checked_sub(V_BG_MAP0)
-        .and_then(|i| gb.vram.bg_map0.get_mut(usize::from(i)))
-    {
-        *slot = tile;
-    }
+    write_bg_map(gb, address, tile);
 }
 
-/// Kopiuje `wRedrawRowOrColumnSrcTiles` do `vBGMap0`, jeśli `hRedrawRowOrColumnMode` tego żąda.
+/// Kopiuje `wRedrawRowOrColumnSrcTiles` do mapy tła (`vBGMap0`, w animacji wymiany także `vBGMap1`), jeśli
+/// `hRedrawRowOrColumnMode` tego żąda.
 ///
 /// # Źródło asm
 /// `home/vcopy.asm` → `RedrawRowOrColumn` (`.redrawColumn`, `.redrawRow`, `.DrawHalf`).
@@ -22,9 +18,6 @@ fn write_bg(gb: &mut Gb, address: u16, tile: u8) {
 /// Arytmetyka adresów jak w asm: kolumna — 18 par kafelków co 32 bajty z zawinięciem do $9800–$9BFF; wiersz —
 /// dwie połowy po 10 par, zawinięcie w obrębie 32 kolumn, a dolna połowa to `e + 32` bez przeniesienia do `d`
 /// (8-bitowe `add e`, cecha oryginału). Tryb zerowany na początku.
-///
-/// # Uproszczenia
-/// Zapis poza `vBGMap0` (np. `inc de` z $9BFF) w oryginale trafia do `vBGMap1`, której model nie ma — pomijany.
 pub fn redraw_row_or_column(gb: &mut Gb) {
     let mode = gb.hram.redraw_row_or_column_mode;
     if mode == 0 {

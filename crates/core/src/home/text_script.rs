@@ -261,3 +261,25 @@ pub async fn print_predef_text_id(gb: &mut Gb, id: u8) -> GameResult {
     gb.wram.cur_map_text_ptr = gb.hram.saved_map_text_ptr;
     Ok(())
 }
+
+/// Kopiuje listę przedmiotów (do bajtu `$FF` włącznie) do `wItemList` i włącza `UpdateSprites`.
+///
+/// # Źródło asm
+/// `home/text_script.asm` → `LoadItemList` (`wUpdateSpritesEnabled = 1`, `wItemListPointer`, `.loop`).
+///
+/// # Uproszczenia
+/// `wItemListPointer` dostaje adres `wItemList` (lista ROM-u jest w danych); lista dłuższa niż 16 bajtów jest
+/// obcinana.
+pub fn load_item_list(gb: &mut Gb, list: &[u8]) {
+    gb.wram.update_sprites_enabled = 1;
+    // `ld a, h` / `ld [wItemListPointer], a` — starszy bajt pierwszy.
+    let [first, second] = crate::ram::W_ITEM_LIST.to_be_bytes();
+    gb.w8(crate::ram::W_ITEM_LIST_POINTER, first);
+    gb.w8(crate::ram::W_ITEM_LIST_POINTER + 1, second);
+    let end = list
+        .iter()
+        .position(|b| *b == 0xFF)
+        .map_or(list.len(), |i| i + 1)
+        .min(16);
+    gb.copy_bytes_to(crate::ram::W_ITEM_LIST, list.get(..end).unwrap_or_default());
+}

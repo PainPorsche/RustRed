@@ -82,6 +82,20 @@ pub async fn copy_screen_tile_buffer_to_vram(gb: &mut Gb, b: u8) {
 /// # Źródło asm
 /// `home/copy2.asm` → `ClearScreen` (`jp Delay3`).
 pub async fn clear_screen(gb: &mut Gb) {
+    // ETAP R43: VBlank w `.loop` (po animacji wymiany) — w testach z wyroczni `# pc` (HL = następny kafelek), w grze
+    // bez przerwania.
+    let split = crate::home::update_sprites::oracle(gb).and_then(|(label, hl, _)| {
+        (label == "ClearScreen.loop")
+            .then(|| usize::from(hl.wrapping_sub(crate::home::text::W_TILE_MAP)))
+            .filter(|n| *n <= gb.wram.tile_map.len())
+    });
+    if let Some(written) = split {
+        if let Some(done) = gb.wram.tile_map.get_mut(..written) {
+            done.fill(crate::hw::ch::SPACE);
+        }
+        crate::home::update_sprites::take_vblank_before_next_call(gb);
+        crate::home::vblank::vblank_interrupt(gb).await;
+    }
     gb.wram.tile_map.fill(crate::hw::ch::SPACE);
     crate::home::palettes::delay3(gb).await;
 }

@@ -1,12 +1,15 @@
 //! `scripts/*.asm`: skrypty map (`<Mapa>_Script`, wołane co obrót `OverworldLoop` przez `RunMapScript`).
 //!
 //! ETAP R7b: pokój Reda na start nowej gry; ETAP R8a: Pallet Town i początek laboratorium Oaka; ETAP R26: paczka
-//! (Viridian Mart, Viridian City), Pokédex (laboratorium), leczenie u mamy (dom Reda); ETAP R37: Centra Pokémon.
+//! (Viridian Mart, Viridian City), Pokédex (laboratorium), leczenie u mamy (dom Reda); ETAP R37: Centra Pokémon;
+//! ETAP R43: domy wymian, winda Celadon Mart, Pokémon Mansion 1F.
 
+pub mod celadon_mart_elevator;
 pub mod mt_moon_pokecenter;
 pub mod oaks_lab;
 pub mod pallet_town;
 pub mod pewter_pokecenter;
+pub mod pokemon_mansion_1f;
 pub mod reds_house_1f;
 pub mod reds_house_2f;
 pub mod seafoam_islands;
@@ -61,7 +64,12 @@ pub async fn run_cur_map_script(gb: &mut Gb) -> GameResult {
         "OaksLab" => Box::pin(oaks_lab::oaks_lab_script(gb)).await?,
         "ViridianCity" => Box::pin(viridian_city::viridian_city_script(gb)).await?,
         "ViridianMart" => Box::pin(viridian_mart::viridian_mart_script(gb)).await?,
-        "RedsHouse1F" => crate::home::window::enable_auto_text_box_drawing(gb),
+        // ETAP R43: domy wymian (`Route2TradeHouse_Script` itd. — `jp EnableAutoTextBoxDrawing`).
+        "RedsHouse1F" | "Route2TradeHouse" | "CeruleanTradeHouse" | "VermilionTradeHouse" => {
+            crate::home::window::enable_auto_text_box_drawing(gb);
+        }
+        "CeladonMartElevator" => Box::pin(celadon_mart_elevator::celadon_mart_elevator_script(gb)).await,
+        "PokemonMansion1F" => Box::pin(pokemon_mansion_1f::pokemon_mansion_1f_script(gb)).await?,
         "SeafoamIslands1F" | "SeafoamIslandsB1F" | "SeafoamIslandsB2F" => {
             Box::pin(seafoam_islands::seafoam_islands_script(gb, &label)).await;
         }

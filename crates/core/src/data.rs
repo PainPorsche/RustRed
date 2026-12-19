@@ -62,6 +62,8 @@ pub struct GameData {
     pub sgb: SgbData,
     /// Rower, Surf, lot i wędki (ETAP R42).
     pub travel: TravelData,
+    /// Wspólne zdarzenia map: wymiany z NPC, ukryte teksty, windy (ETAP R43).
+    pub map_events: MapEventsData,
 }
 
 /// Palety Super Game Boya i stałe `SetPal_Overworld` (`engine/gfx/palettes.asm`) — opcja launchera #25 BEST
@@ -139,6 +141,65 @@ pub struct TrainerCardData {
     pub badge_numbers: Vec<Tile>,
     /// `GymLeaderFaceAndBadgeTileGraphics` (`badges.png`): po 8 kafelków na lidera — twarz 2 × 2, odznaka 2 × 2.
     pub faces_and_badges: Vec<Tile>,
+}
+
+/// Wymiana z NPC (`npctrade` w `data/events/trades.asm`, ETAP R43).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct NpcTrade {
+    /// Gatunek oddawany przez gracza (numer wewnętrzny).
+    pub give: u8,
+    /// Gatunek otrzymywany.
+    pub get: u8,
+    /// `TRADE_DIALOGSET_*` (0–2): zestaw tekstów `TradeTextPointers1–3`.
+    pub dialog_set: u8,
+    /// Przezwisko otrzymanego Pokémona (`dname`, bez `@`).
+    pub nickname: String,
+}
+
+/// Ławka z rozmową w Centrum (`bench_guy_text` w `data/events/bench_guys.asm`, ETAP R43).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct BenchGuy {
+    /// Mapa.
+    pub map: u8,
+    /// Kierunek gracza (`SPRITE_FACING_*`).
+    pub facing: u8,
+    /// Etykieta tekstu predef (`db_tx_pre`).
+    pub text: String,
+}
+
+/// Winda (`<Mapa>Floors` i `<Mapa>WarpMaps` w `scripts/<Mapa>.asm`, ETAP R43).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Elevator {
+    /// Etykieta mapy windy (np. `CeladonMartElevator`).
+    pub map: String,
+    /// Lista pięter dla `LoadItemList`: liczba, przedmioty `FLOOR_*`, `$FF`.
+    pub floors: Vec<u8>,
+    /// Cele pięter: (numer warpu, mapa).
+    pub warp_maps: Vec<[u8; 2]>,
+}
+
+/// Wspólne zdarzenia map (ETAP R43): wymiany z NPC i ich animacja, ukryte teksty z tabelami, windy.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct MapEventsData {
+    /// `TradeMons` (numer = `TRADE_FOR_*`).
+    pub trades: Vec<NpcTrade>,
+    /// Teksty NPC wymiany `text_asm` + `ld a, TRADE_FOR_X` + `predef DoInGameTradeDialogue`: (etykieta, numer).
+    pub trade_npcs: Vec<(String, u8)>,
+    /// `TradingAnimationGraphics`: `gfx/trade/game_boy.png` (bez powtórzeń) i `link_cable.png` — do `vChars2`
+    /// od kafelka $31.
+    pub trading_gfx: Vec<Tile>,
+    /// `TradingAnimationGraphics2`: `gfx/trade/cable_ball.png` — do `vSprites` od kafelka $7C.
+    pub trading_gfx2: Vec<Tile>,
+    /// `GameBoyTiles` (`gfx/trade/game_boy.tilemap`, 6 × 8).
+    pub game_boy_tilemap: Vec<u8>,
+    /// `LinkCableTiles` (`gfx/trade/link_cable.tilemap`, 12 × 3).
+    pub link_cable_tilemap: Vec<u8>,
+    /// `MapBadgeFlags` (`data/maps/badge_maps.asm`): (mapa sali, maska odznaki).
+    pub map_badge_flags: Vec<[u8; 2]>,
+    /// `BenchGuyTextPointers`.
+    pub bench_guys: Vec<BenchGuy>,
+    /// Windy z listami pięter.
+    pub elevators: Vec<Elevator>,
 }
 
 /// Rower, Surf, lot i wędki (ETAP R42): grafiki gracza i ptaka, tabele kafelków wody, map z wymuszonym rowerem

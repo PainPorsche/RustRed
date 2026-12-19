@@ -358,6 +358,16 @@ const BATTLE_COLUMNS: &[&str] = &[
     "wRodResponse",
     "wFlyAnimCounter",
     "wFlyAnimBirdSpriteImageIndex",
+    // ETAP R43: wymiany z NPC, winda, podmiana bloków mapy.
+    "#wInGameTradeGiveMonSpecies:38",
+    "#wTradedPlayerMonSpecies:35",
+    "#wCompletedInGameTradeFlags:2",
+    "#wLinkEnemyTrainerName:11",
+    "wTradedMonMovingRight",
+    "wNewTileBlockID",
+    "#wItemList:16",
+    "#wElevatorWarpMaps:22",
+    "wPokemonMansion1FCurScript",
 ];
 
 /// Bajty nagłówków połączeń porównywane w każdej klatce (bez `…ConnectionStripSrc` — adres ROM, którego port nie ma).

@@ -1842,6 +1842,7 @@ pub(crate) mod tests {
             walkthrough: Vec::new(),
             sgb: crate::data::SgbData::default(),
             travel: crate::data::TravelData::default(),
+            map_events: crate::data::MapEventsData::default(),
         }
     }
 

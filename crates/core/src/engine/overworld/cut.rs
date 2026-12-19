@@ -83,13 +83,13 @@ pub async fn used_cut(gb: &mut Gb) -> GameResult {
     gb.wram.update_sprites_enabled = 0xFF;
     init_cut_anim_oam(gb).await;
     replace_tree_tile_block(gb);
-    redraw_map_view(gb).await;
+    crate::engine::overworld::update_map::redraw_map_view(gb).await;
     crate::engine::overworld::cut2::anim_cut(gb).await;
     gb.wram.update_sprites_enabled = 1;
     play_sound(gb, Sfx::Cut);
     gb.hram.wy = 0x90;
     crate::home::update_sprites::update_sprites(gb);
-    redraw_map_view(gb).await;
+    crate::engine::overworld::update_map::redraw_map_view(gb).await;
     Ok(())
 }
 
@@ -195,53 +195,6 @@ fn replace_tree_tile_block(gb: &mut Gb) {
     if let Some(cut) = swap {
         gb.w8(address, cut);
     }
-}
-
-/// `hRedrawMapViewRowOffset` ($FFBE).
-const H_REDRAW_MAP_VIEW_ROW_OFFSET: u16 = 0xFFBE;
-
-/// Przerysowuje cały widok mapy w `vBGMap0`: `LoadCurrentMapView`, potem 9 klatek po dwa wiersze kafelków przez
-/// VBlank (`REDRAW_ROW`).
-///
-/// # Źródło asm
-/// `engine/overworld/update_map.asm` → `RedrawMapView` (`.redrawRowLoop`, `.calcWRAMAddrLoop`,
-/// `.calcVRAMAddrLoop`), `CopyToRedrawRowOrColumnSrcTiles`.
-///
-/// # Zgodność ze sprzętem
-/// Jak w asm: w walce (`wIsInBattle` = $FF) nic; `wBuffer` dostaje adres `wMapViewVRAMPointer − 64` (nieużywany);
-/// starszy bajt celu to `(H & 3) | $98` z adresu po dodaniu wierszy.
-///
-/// # Uproszczenia
-/// Paleta Super Game Boya (`RunDefaultPaletteCommand`) pominięta.
-pub async fn redraw_map_view(gb: &mut Gb) {
-    if gb.wram.is_in_battle == 0xFF {
-        return;
-    }
-    let auto_bg = gb.hram.auto_bg_transfer_enabled;
-    let tile_animations = gb.hram.tile_animations;
-    gb.hram.auto_bg_transfer_enabled = 0;
-    gb.hram.tile_animations = 0;
-    crate::home::overworld::load_current_map_view(gb);
-    let hl = gb.wram.map_view_vram_pointer.wrapping_sub(2 * 32);
-    let [low, high] = hl.to_le_bytes();
-    gb.w8(crate::ram::W_BUFFER, low);
-    gb.w8(crate::ram::W_BUFFER + 1, high);
-    gb.w8(H_REDRAW_MAP_VIEW_ROW_OFFSET, 2);
-    for _ in 0..9 {
-        let offset = gb.r8(H_REDRAW_MAP_VIEW_ROW_OFFSET);
-        let start = (usize::from(offset) - 2) * crate::mem::SCREEN_WIDTH;
-        if let Some(src) = gb.wram.tile_map.get(start..start + 2 * crate::mem::SCREEN_WIDTH) {
-            gb.wram.redraw_row_or_column_src_tiles.copy_from_slice(src);
-        }
-        let dest = hl.wrapping_add(32 * u16::from(offset));
-        let [low, high] = dest.to_le_bytes();
-        gb.hram.redraw_row_or_column_dest = u16::from_le_bytes([low, (high & 3) | 0x98]);
-        gb.hram.redraw_row_or_column_mode = crate::hw::REDRAW_ROW;
-        crate::home::vblank::delay_frame(gb).await;
-        gb.w8(H_REDRAW_MAP_VIEW_ROW_OFFSET, offset.wrapping_add(2));
-    }
-    gb.hram.tile_animations = tile_animations;
-    gb.hram.auto_bg_transfer_enabled = auto_bg;
 }
 
 #[cfg(test)]

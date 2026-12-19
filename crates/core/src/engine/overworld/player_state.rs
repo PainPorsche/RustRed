@@ -267,7 +267,7 @@ pub const SEAFOAM_ISLANDS_B4F: u8 = 0xA2;
 /// `wSeafoamIslandsB3FCurScript`, a poza B3F — także do `wSeafoamIslandsB4FCurScript`.
 ///
 /// # Uproszczenia
-/// Skrypty prądów Seafoam B3F/B4F (spychanie gracza) — etap R59.
+/// Skrypty prądów Seafoam B3F/B4F (spychanie gracza) — etap R60.
 pub async fn check_force_bike_or_surf(gb: &mut Gb) {
     if gb.wram.status_flags6 & (1 << crate::engine::battle::consts::BIT_ALWAYS_ON_BIKE) != 0 {
         return;

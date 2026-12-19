@@ -1243,6 +1243,14 @@ pub async fn advance_player_sprite(gb: &mut Gb, lag: bool) {
     }
 }
 
+/// Zleca przerysowanie dwóch górnych wierszy `wTileMap` pod `wMapViewVRAMPointer` (ETAP R43: winda).
+///
+/// # Źródło asm
+/// `home/overworld.asm` → `ScheduleNorthRowRedraw`.
+pub fn schedule_north_row_redraw(gb: &mut Gb) {
+    schedule_row_redraw(gb, 0, 0);
+}
+
 /// `ScheduleNorthRowRedraw` (`row` = 0, `add` = 0) / `ScheduleSouthRowRedraw` (`row` = 16, `add` = $200).
 fn schedule_row_redraw(gb: &mut Gb, row: usize, add: u16) {
     let start = row * SCREEN_WIDTH;

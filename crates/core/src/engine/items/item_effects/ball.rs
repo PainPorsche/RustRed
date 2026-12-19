@@ -75,7 +75,7 @@ pub enum Rzut {
 /// Odtworzony błąd oryginału: Pokémon po Transform zostaje złapany jako DITTO (`wEnemyMonSpecies2`).
 ///
 /// # Uproszczenia
-/// Palety Super Game Boya (`RunDefaultPaletteCommand`) pominięte; pokaz starca (R46) i Safari Zone (R56) — tylko
+/// Palety Super Game Boya (`RunDefaultPaletteCommand`) pominięte; pokaz starca (R47) i Safari Zone (R57) — tylko
 /// w kodzie, bez golden trace'u.
 ///
 /// # Errors

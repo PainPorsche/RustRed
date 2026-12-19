@@ -19,9 +19,8 @@ use crate::mem::Gb;
 /// `.nothingFound`, `.done`).
 ///
 /// # Uproszczenia
-/// Procedury ukrytych obiektów inne niż tekst predef (`call EnableAutoTextBoxDrawing` + `tx_pre_jump`) oraz przedmioty
-/// i monety (ETAP R37) i komputery (ETAP R38), np. kosze w Vermilion — kolejne etapy: komunikat w konsoli, A uznane za obsłużone (jak po
-/// wykonaniu procedury).
+/// Procedury ukrytych obiektów bez portu (zob. `other_hidden_event`) — komunikat w konsoli, A uznane za obsłużone
+/// (jak po wykonaniu procedury).
 ///
 /// # Errors
 /// Soft reset z `Joypad`.
@@ -41,7 +40,7 @@ pub async fn check_for_hidden_event_or_bookshelf_or_card_key_door(gb: &mut Gb) -
             HiddenFunction::Other(name) if name == "OpenPokemonCenterPC" => {
                 open_pokemon_center_pc(gb).await?;
             }
-            HiddenFunction::Other(name) => gb.port.log(&format!("[A] ukryty obiekt: {name} — kolejny etap")),
+            HiddenFunction::Other(name) => Box::pin(other_hidden_event(gb, &name)).await?,
         }
         gb.hram.item_already_found = 0;
         return Ok(());
@@ -53,6 +52,34 @@ pub async fn check_for_hidden_event_or_bookshelf_or_card_key_door(gb: &mut Gb) -
         0xFF
     };
     Ok(())
+}
+
+/// Procedury ukrytych obiektów z własną logiką (ETAP R43); pozostałe — komunikat w konsoli.
+///
+/// # Źródło asm
+/// `engine/events/hidden_events/{gym_statues,bench_guys,magazines,oaks_lab_posters}.asm`,
+/// `scripts/PokemonMansion1F.asm` → `Mansion1Script_Switches`.
+///
+/// # Uproszczenia
+/// Automaty w Game Corner, quiz na Cinnabar, tablica i zeszyty w szkole, kosze w Vermilion, PC Billa, skamieliny,
+/// lornetka, gra Safari, przełączniki Mansion 2F–B1F, Game Boye w klubie kablowym — kolejne etapy (R44, kroki
+/// fabuły).
+///
+/// # Errors
+/// Soft reset w tekstach.
+async fn other_hidden_event(gb: &mut Gb, name: &str) -> GameResult {
+    use crate::engine::events::hidden_events::{bench_guys, gym_statues, magazines, oaks_lab_posters};
+    match name {
+        "GymStatues" => gym_statues::gym_statues(gb).await,
+        "PrintBenchGuyText" => bench_guys::print_bench_guy_text(gb).await,
+        "PrintMagazinesText" => magazines::print_magazines_text(gb).await,
+        "DisplayOakLabRightPoster" => oaks_lab_posters::display_oak_lab_right_poster(gb).await,
+        "Mansion1Script_Switches" => crate::scripts::pokemon_mansion_1f::mansion1_script_switches(gb).await,
+        _ => {
+            gb.port.log(&format!("[A] ukryty obiekt: {name} — kolejny etap"));
+            Ok(())
+        }
+    }
 }
 
 /// Komputer w Centrum Pokémon (gracz patrzy w górę).

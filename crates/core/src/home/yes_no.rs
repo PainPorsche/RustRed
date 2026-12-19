@@ -20,7 +20,20 @@ const HEAL_CANCEL_MENU: u8 = 6;
 /// `NO_YES_MENU` (`wTwoOptionMenuID`; kasowanie zapisu, ETAP R38).
 pub const NO_YES_MENU: u8 = 7;
 /// `BIT_SECOND_MENU_OPTION_DEFAULT` w `wTwoOptionMenuID`.
-const BIT_SECOND_MENU_OPTION_DEFAULT: u8 = 7;
+pub const BIT_SECOND_MENU_OPTION_DEFAULT: u8 = 7;
+
+/// `TwoOptionMenuStrings` (`data/yes_no_menu_strings.asm`): szerokość, wysokość, pusty wiersz przed pierwszą opcją,
+/// napisy — w kolejności stałych `*_MENU` (`YES_NO_MENU` … `NO_YES_MENU`).
+const TWO_OPTION_MENU_STRINGS: [(u8, u8, bool, &str); 8] = [
+    (4, 3, false, "YES<NEXT>NO@"),
+    (6, 3, false, "NORTH<NEXT>WEST@"),
+    (6, 3, false, "SOUTH<NEXT>EAST@"),
+    (6, 3, false, "YES<NEXT>NO@"),
+    (6, 3, false, "NORTH<NEXT>EAST@"),
+    (7, 3, false, "TRADE<NEXT>CANCEL@"),
+    (7, 4, true, "HEAL<NEXT>CANCEL@"),
+    (4, 3, false, "NO<NEXT>YES@"),
+];
 
 /// Menu YES/NO w (14, 7) z kursorem w (15, 8); zwraca `true` (carry) dla NO.
 ///
@@ -86,10 +99,13 @@ async fn display_yes_no_choice(gb: &mut Gb, hl: u16, b: u8, c: u8) -> GameResult
 /// `TwoOptionMenuStrings`, `TextBoxBorder`, `UpdateSprites`, `PlaceString`, B = druga opcja, `DelayFrames 15`,
 /// `TwoOptionMenu_RestoreScreenTiles` z `UpdateSprites`).
 ///
+/// Wszystkie rodzaje z `TwoOptionMenuStrings` (ETAP R43; `HEAL_CANCEL_MENU` — R37, `NO_YES_MENU` z B, które nie
+/// działa — R38). Jak w asm zapamiętane i przywracane jest tylko 5 × 6 kafelków od `hl` — prawa i dolna krawędź
+/// szerszych menu zostaje na ekranie.
+///
 /// # Uproszczenia
-/// Tylko `YES_NO_MENU` (4 × 3, „YES”/„NO”), `HEAL_CANCEL_MENU` (7 × 4 z pustym wierszem, „HEAL”/„CANCEL”; ETAP R37)
-/// i `NO_YES_MENU` (4 × 3, „NO”/„YES”, B nie działa; ETAP R38),
-/// pozostałe rodzaje — ETAP R43; dźwięk pominięty.
+/// `TRADE_CANCEL_MENU` rysuje zwykłą ramkę zamiast `CableClub_TextBoxBorder` (klub kablowy bez kabla — poza
+/// zakresem); identyfikator spoza tabeli działa jak `YES_NO_MENU`; dźwięk pominięty.
 ///
 /// # Errors
 /// [`crate::exec::Interrupt::SoftReset`].
@@ -107,15 +123,12 @@ pub async fn display_two_option_menu(gb: &mut Gb, hl: u16, b: u8, c: u8) -> Game
     gb.wram.two_option_menu_id &= !(1 << BIT_SECOND_MENU_OPTION_DEFAULT);
     gb.wram.current_menu_item = u8::from(second_default);
     let saved = save_tiles(gb, hl);
-    let heal = gb.wram.two_option_menu_id == HEAL_CANCEL_MENU;
     let no_yes = gb.wram.two_option_menu_id == NO_YES_MENU;
-    let (height, width, first_row, strings) = if heal {
-        (4, 7, 2, "HEAL<NEXT>CANCEL@")
-    } else if no_yes {
-        (3, 4, 1, "NO<NEXT>YES@")
-    } else {
-        (3, 4, 1, "YES<NEXT>NO@")
-    };
+    let (width, height, blank_line, strings) = TWO_OPTION_MENU_STRINGS
+        .get(usize::from(gb.wram.two_option_menu_id))
+        .copied()
+        .unwrap_or(TWO_OPTION_MENU_STRINGS[0]);
+    let first_row = if blank_line { 2 } else { 1 };
     text_box_border(gb, hl, height, width);
     update_sprites_split(gb).await;
     let text = Src::Bytes(Rc::from(gb.data.text.encode(strings).unwrap_or_default()), 0);

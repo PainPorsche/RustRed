@@ -699,9 +699,63 @@ async fn do_special_effect_by_animation_id(gb: &mut Gb) -> bool {
                 play_sound(gb, Sfx::BallPoof);
             }
         }
-        other => gb.port.log(&format!("{other} — wymiana poza zakresem portu")),
+        "TradeHidePokemon" => {
+            if counter == 6 {
+                clear_screen_area(gb, coord(7, 2), 7, 7);
+            }
+        }
+        "TradeShakePokeball" => {
+            if counter == 1 {
+                trade_shake_pokeball(gb).await;
+            }
+        }
+        "TradeJumpPokeball" => trade_jump_pokeball(gb).await,
+        other => gb.port.log(&format!("{other} — efekt poza zakresem portu")),
     }
     false
+}
+
+/// Przesuwa Y czterech pierwszych sprite'ów `wShadowOAM` o `distance` (ETAP R43: Poké Ball wymiany).
+fn move_ball(gb: &mut Gb, distance: u8) {
+    for entry in 0..4 {
+        let at = SHADOW_OAM + entry * 4;
+        let y = gb.r8(at).wrapping_add(distance);
+        gb.w8(at, y);
+    }
+}
+
+/// Koniec potrząsania Poké Ballem w animacji wymiany: piłka podskakuje (−12, −12, −8 co 3 klatki), sprite'y
+/// znikają, dźwięk maszyny wymiany.
+///
+/// # Źródło asm
+/// `engine/battle/animations.asm` → `TradeShakePokeball` (`BallMoveDistances1`, `AnimationCleanOAM`,
+/// `SFX_TRADE_MACHINE`).
+async fn trade_shake_pokeball(gb: &mut Gb) {
+    for distance in [12_u8.wrapping_neg(), 12_u8.wrapping_neg(), 8_u8.wrapping_neg()] {
+        move_ball(gb, distance);
+        delay3(gb).await;
+    }
+    animation_clean_oam(gb).await;
+    play_sound(gb, Sfx::TradeMachine);
+}
+
+/// Poké Ball skacze w animacji wymiany: przesunięcia `BallMoveDistances2` co 5 klatek z przewinięciem tła o 8 px
+/// w lewo, `SFX_SWAP` przed odległością 12 i na końcu, potem `ClearScreen`.
+///
+/// # Źródło asm
+/// `engine/battle/animations.asm` → `TradeJumpPokeball` (`BallMoveDistances2`, `.playSound`, `jp z, ClearScreen`).
+async fn trade_jump_pokeball(gb: &mut Gb) {
+    const BALL_MOVE_DISTANCES2: [u8; 8] = [11, 12, 0xF4, 0xF9, 7, 12, 0xF8, 8];
+    for (i, distance) in BALL_MOVE_DISTANCES2.iter().enumerate() {
+        move_ball(gb, *distance);
+        let next = BALL_MOVE_DISTANCES2.get(i + 1).copied().unwrap_or(0xFF);
+        if next == 12 || next == 0xFF {
+            play_sound(gb, Sfx::Swap);
+        }
+        delay_frames(gb, 5).await;
+        gb.hram.scx = gb.hram.scx.wrapping_sub(8);
+    }
+    crate::home::copy2::clear_screen(gb).await;
 }
 
 /// `DoBallTossSpecialEffects` (patrz [`do_special_effect_by_animation_id`]).

@@ -54,6 +54,9 @@ pub async fn run(gb: &mut Gb, index: u16) -> GameResult<bool> {
         .get(usize::from(index))
         .cloned()
         .unwrap_or_default();
+    if Box::pin(crate::engine::events::in_game_trades::trade_npc_text(gb, &name)).await? {
+        return Ok(true);
+    }
     if let Some(done) = Box::pin(crate::scripts::viridian_city::viridian_city_text(gb, &name)).await? {
         return Ok(done);
     }
@@ -83,6 +86,28 @@ pub async fn run(gb: &mut Gb, index: u16) -> GameResult<bool> {
         }
         "MtMoonPokecenterMagikarpSalesmanText" => {
             Box::pin(crate::scripts::mt_moon_pokecenter::magikarp_salesman_text(gb)).await?;
+            return Ok(true);
+        }
+        "TownMapText" => {
+            Box::pin(crate::engine::events::hidden_events::town_map::town_map_text(gb)).await?;
+            return Ok(true);
+        }
+        "IndigoPlateauStatues" => {
+            Box::pin(
+                crate::engine::events::hidden_events::indigo_plateau_statues::indigo_plateau_statues(gb),
+            )
+            .await?;
+            return Ok(true);
+        }
+        "CeladonMartElevatorText" => {
+            Box::pin(crate::scripts::celadon_mart_elevator::celadon_mart_elevator_text(
+                gb,
+            ))
+            .await?;
+            return Ok(true);
+        }
+        "PokemonMansion1FSwitchText" => {
+            Box::pin(crate::scripts::pokemon_mansion_1f::pokemon_mansion_1f_switch_text(gb)).await?;
             return Ok(true);
         }
         "OaksLabOak1Text" => {

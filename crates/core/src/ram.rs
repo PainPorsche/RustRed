@@ -909,6 +909,60 @@ pub const W_CHANGE_BOX_SAVED_MAP_TEXT_POINTER: u16 = 0xCD3D;
 pub const W_PARTY_COUNT: u16 = 0xD163;
 /// `wPlayerName` ($D158; ETAP R38).
 pub const W_PLAYER_NAME: u16 = 0xD158;
+/// `wElevatorWarpMaps` ($CC5B; ETAP R43; unia z `wAnimationType`, 11 par warp/mapa).
+pub const W_ELEVATOR_WARP_MAPS: u16 = 0xCC5B;
+/// `wInGameTradeGiveMonSpecies` ($CD0F; ETAP R43).
+pub const W_IN_GAME_TRADE_GIVE_MON_SPECIES: u16 = 0xCD0F;
+/// `wInGameTradeTextPointerTablePointer` ($CD10; ETAP R43; tu numer zestawu tekstów `TRADE_DIALOGSET_*`).
+pub const W_IN_GAME_TRADE_TEXT_POINTER_TABLE_POINTER: u16 = 0xCD10;
+/// `wInGameTradeTextPointerTableIndex` ($CD12; ETAP R43; `TRADETEXT_*`).
+pub const W_IN_GAME_TRADE_TEXT_POINTER_TABLE_INDEX: u16 = 0xCD12;
+/// `wInGameTradeGiveMonName` ($CD13; ETAP R43).
+pub const W_IN_GAME_TRADE_GIVE_MON_NAME: u16 = 0xCD13;
+/// `wInGameTradeReceiveMonName` ($CD1E; ETAP R43).
+pub const W_IN_GAME_TRADE_RECEIVE_MON_NAME: u16 = 0xCD1E;
+/// `wInGameTradeMonNick` ($CD29; ETAP R43).
+pub const W_IN_GAME_TRADE_MON_NICK: u16 = 0xCD29;
+/// `wInGameTradeReceiveMonSpecies` ($CD34; ETAP R43).
+pub const W_IN_GAME_TRADE_RECEIVE_MON_SPECIES: u16 = 0xCD34;
+/// `wWhichTrade` ($CD3D; ETAP R43; unia z `wTradedPlayerMonSpecies`).
+pub const W_WHICH_TRADE: u16 = 0xCD3D;
+/// `wTradedPlayerMonSpecies` ($CD3D; ETAP R43).
+pub const W_TRADED_PLAYER_MON_SPECIES: u16 = 0xCD3D;
+/// `wTradedEnemyMonSpecies` ($CD3E; ETAP R43).
+pub const W_TRADED_ENEMY_MON_SPECIES: u16 = 0xCD3E;
+/// `wTradedPlayerMonOT` ($CD41; ETAP R43).
+pub const W_TRADED_PLAYER_MON_OT: u16 = 0xCD41;
+/// `wTradedPlayerMonOTID` ($CD4C; ETAP R43).
+pub const W_TRADED_PLAYER_MON_OTID: u16 = 0xCD4C;
+/// `wTradedEnemyMonOT` ($CD4E; ETAP R43).
+pub const W_TRADED_ENEMY_MON_OT: u16 = 0xCD4E;
+/// `wTradedEnemyMonOTID` ($CD59; ETAP R43).
+pub const W_TRADED_ENEMY_MON_OTID: u16 = 0xCD59;
+/// `wMonPartySpriteSpecies` ($CD5D; ETAP R43).
+pub const W_MON_PARTY_SPRITE_SPECIES: u16 = 0xCD5D;
+/// `wLeftGBMonSpecies` ($CD5E; ETAP R43).
+pub const W_LEFT_GB_MON_SPECIES: u16 = 0xCD5E;
+/// `wRightGBMonSpecies` ($CD5F; ETAP R43).
+pub const W_RIGHT_GB_MON_SPECIES: u16 = 0xCD5F;
+/// `wItemList` ($CF7B; ETAP R43; lista `LoadItemList`, 16 bajtów).
+pub const W_ITEM_LIST: u16 = 0xCF7B;
+/// `wTradedMonMovingRight` ($D08A; ETAP R43).
+pub const W_TRADED_MON_MOVING_RIGHT: u16 = 0xD08A;
+/// `wLinkCableAnimBulgeToggle` ($D09F; ETAP R43).
+pub const W_LINK_CABLE_ANIM_BULGE_TOGGLE: u16 = 0xD09F;
+/// `wNewTileBlockID` ($D09F; ETAP R43; unia z `wLinkCableAnimBulgeToggle`).
+pub const W_NEW_TILE_BLOCK_ID: u16 = 0xD09F;
+/// `wItemListPointer` ($D128; ETAP R43; tu adres `wItemList`).
+pub const W_ITEM_LIST_POINTER: u16 = 0xD128;
+/// `wPokemonMansion1FCurScript` ($D63A; ETAP R43).
+pub const W_POKEMON_MANSION_1F_CUR_SCRIPT: u16 = 0xD63A;
+/// `wCompletedInGameTradeFlags` ($D737; ETAP R43; 2 bajty).
+pub const W_COMPLETED_IN_GAME_TRADE_FLAGS: u16 = 0xD737;
+/// `hRedrawMapViewRowOffset` ($FFBE; ETAP R43).
+pub const H_REDRAW_MAP_VIEW_ROW_OFFSET: u16 = 0xFFBE;
+/// `wBeatGymFlags` ($D72A; ETAP R43).
+pub const W_BEAT_GYM_FLAGS: u16 = 0xD72A;
 /// Wszystkie etykiety modułu z adresami — do [`crate::mem::Gb::address_of`] (stan startowy, kolumny trace'u).
 pub const LABELS: &[(&str, u16)] = &[
     ("wFlashScreenLongCounter", W_FLASH_SCREEN_LONG_COUNTER),
@@ -1406,6 +1460,42 @@ pub const LABELS: &[(&str, u16)] = &[
     ("wEngagedTrainerClass", W_ENGAGED_TRAINER_CLASS),
     ("wEngagedTrainerSet", W_ENGAGED_TRAINER_SET),
     ("wCurMapScript", W_CUR_MAP_SCRIPT),
+    ("wElevatorWarpMaps", W_ELEVATOR_WARP_MAPS),
+    ("wInGameTradeGiveMonSpecies", W_IN_GAME_TRADE_GIVE_MON_SPECIES),
+    (
+        "wInGameTradeTextPointerTablePointer",
+        W_IN_GAME_TRADE_TEXT_POINTER_TABLE_POINTER,
+    ),
+    (
+        "wInGameTradeTextPointerTableIndex",
+        W_IN_GAME_TRADE_TEXT_POINTER_TABLE_INDEX,
+    ),
+    ("wInGameTradeGiveMonName", W_IN_GAME_TRADE_GIVE_MON_NAME),
+    ("wInGameTradeReceiveMonName", W_IN_GAME_TRADE_RECEIVE_MON_NAME),
+    ("wInGameTradeMonNick", W_IN_GAME_TRADE_MON_NICK),
+    (
+        "wInGameTradeReceiveMonSpecies",
+        W_IN_GAME_TRADE_RECEIVE_MON_SPECIES,
+    ),
+    ("wWhichTrade", W_WHICH_TRADE),
+    ("wTradedPlayerMonSpecies", W_TRADED_PLAYER_MON_SPECIES),
+    ("wTradedEnemyMonSpecies", W_TRADED_ENEMY_MON_SPECIES),
+    ("wTradedPlayerMonOT", W_TRADED_PLAYER_MON_OT),
+    ("wTradedPlayerMonOTID", W_TRADED_PLAYER_MON_OTID),
+    ("wTradedEnemyMonOT", W_TRADED_ENEMY_MON_OT),
+    ("wTradedEnemyMonOTID", W_TRADED_ENEMY_MON_OTID),
+    ("wMonPartySpriteSpecies", W_MON_PARTY_SPRITE_SPECIES),
+    ("wLeftGBMonSpecies", W_LEFT_GB_MON_SPECIES),
+    ("wRightGBMonSpecies", W_RIGHT_GB_MON_SPECIES),
+    ("wItemList", W_ITEM_LIST),
+    ("wTradedMonMovingRight", W_TRADED_MON_MOVING_RIGHT),
+    ("wLinkCableAnimBulgeToggle", W_LINK_CABLE_ANIM_BULGE_TOGGLE),
+    ("wNewTileBlockID", W_NEW_TILE_BLOCK_ID),
+    ("wItemListPointer", W_ITEM_LIST_POINTER),
+    ("wPokemonMansion1FCurScript", W_POKEMON_MANSION_1F_CUR_SCRIPT),
+    ("wCompletedInGameTradeFlags", W_COMPLETED_IN_GAME_TRADE_FLAGS),
+    ("hRedrawMapViewRowOffset", H_REDRAW_MAP_VIEW_ROW_OFFSET),
+    ("wBeatGymFlags", W_BEAT_GYM_FLAGS),
 ];
 
 /// Zmienne kroku skryptów map z trenerami (`w<Mapa>CurScript`, ETAP R25) — w kolejności nazw plików `scripts/`.
