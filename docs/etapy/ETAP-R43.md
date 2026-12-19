@@ -7,7 +7,7 @@ Data: 2026-12-19. Decyzja: D109 (podział D71: część odłożona to nowy R44, 
 | Hash | Tytuł |
 |---|---|
 | `3caec5c` | ETAP R43: Wspólne zdarzenia map |
-| (ten commit) | ETAP R43 — dokumentacja |
+| `f52f18f` | ETAP R43 — dokumentacja |
 
 ## Co zrobiono
 

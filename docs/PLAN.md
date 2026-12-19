@@ -246,7 +246,7 @@ flagi i przedmioty — D101), dłuższe nagranie głównej drogi (R45), zmianę 
     z logiką (posągi sal, ławki z błędem oryginału, czasopisma, prawy plakat Oaka, mapa regionu na ścianie, posągi
     Indigo Plateau), winda w Celadon Mart (`DisplayElevatorFloorMenu`, `ShakeElevator`), podmiana bloków
     (`ReplaceTileBlock`) z przełącznikiem Pokémon Mansion 1F, wszystkie rodzaje `DisplayTwoOptionMenu`. Raport:
-    [etapy/ETAP-R43.md](etapy/ETAP-R43.md). — commit `3caec5c` + dokumentacja.
+    [etapy/ETAP-R43.md](etapy/ETAP-R43.md). Wydane jako v0.37.0. — commit `3caec5c` + dokumentacja.
 44. [ ] **R44 — Pozostałe wspólne zdarzenia map** (wydzielone z R43, D109). Pomocnicy Oaka (`oaks_aide` — po liczbie
     złapanych), ekran `display_pokedex` („New #DEX data” poza walką), kafelki obracające (`spinners`,
     `LoadSpinnerArrowTiles` w pętli mapy, ruch po strzałkach), ukryte zdarzenia: lornetka na Route 15 (obrazek

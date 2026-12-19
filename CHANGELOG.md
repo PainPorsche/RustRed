@@ -6,6 +6,8 @@
 
 ### [Unreleased]
 
+### [0.37.0] - 2026-12-19
+
 #### Dodano
 - ETAP R43: wymiany z NPC (np. ABRA za MR.MIME na Route 2) z pełną animacją wymiany — Pokémon w Poké Ballu wchodzi
   w kabel, przechodzi między Game Boyami i wraca; ukryte teksty z własną logiką (posągi sal z odznaką i bez, ławki
@@ -623,6 +625,8 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 ## Wersja ENG
 
 ### [Unreleased]
+
+### [0.37.0] - 2026-12-19
 
 #### Added
 - Stage R43: in-game trades with NPCs (e.g. ABRA for MR.MIME on Route 2) with the full trade animation — the Pokémon
