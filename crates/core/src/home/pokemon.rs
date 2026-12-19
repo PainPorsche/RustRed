@@ -89,6 +89,25 @@ pub async fn start_cry(gb: &mut Gb, species: u8) {
     gb.sound_end = gb.frame.saturating_add(u64::from(frames));
 }
 
+/// [`play_cry`] poza walką, a w testach z wyrocznią `# pc` — tyle klatek, ile trwała pętla `WaitForSoundToFinish`
+/// w emulatorze (ETAP R44: krzyk ARTICUNO przy lornetce; tabela D66 pochodzi z walki, gdzie faza klatki jest inna).
+///
+/// # Źródło asm
+/// `home/pokemon.asm` → `PlayCry` (`PlaySound`, `jp WaitForSoundToFinish`).
+pub async fn play_cry_oracle(gb: &mut Gb, species: u8) {
+    if gb.r8(crate::ram::W_IS_IN_BATTLE) != 0 || gb.vblank_labels.is_none() {
+        play_cry(gb, species).await;
+        return;
+    }
+    // VBlank bywa już w `PlaySound` (silnik dźwięku przed pętlą czekania).
+    if crate::home::update_sprites::oracle(gb)
+        .is_some_and(|(label, ..)| label.starts_with("Audio1_PlaySound"))
+    {
+        vblank_interrupt(gb).await;
+    }
+    crate::home::audio::wait_for_sound_to_finish_oracle(gb).await;
+}
+
 /// Nazwa gatunku i tabela długości krzyku poza walką.
 fn cry_outside_battle(gb: &Gb, species: u8) -> (String, &'static [(&'static str, u8)]) {
     let name = if species == gb.data.oak_speech.nidorina {
@@ -170,6 +189,18 @@ pub fn index_to_pokedex(gb: &Gb, species: u8) -> u8 {
         .dex_order
         .get(usize::from(species.wrapping_sub(1)))
         .copied()
+        .unwrap_or(0)
+}
+
+/// Numer wewnętrzny gatunku o nazwie `name` (pozycja w `MonsterNames` od 1); 0, gdy brak (ETAP R44).
+#[must_use]
+pub fn species_by_name(gb: &Gb, name: &str) -> u8 {
+    gb.data
+        .pokemon
+        .names
+        .iter()
+        .position(|n| n == name)
+        .and_then(|i| u8::try_from(i + 1).ok())
         .unwrap_or(0)
 }
 

@@ -54,27 +54,37 @@ pub async fn check_for_hidden_event_or_bookshelf_or_card_key_door(gb: &mut Gb) -
     Ok(())
 }
 
-/// Procedury ukrytych obiektów z własną logiką (ETAP R43); pozostałe — komunikat w konsoli.
+/// Procedury ukrytych obiektów z własną logiką (ETAP R43, R44); pozostałe — komunikat w konsoli.
 ///
 /// # Źródło asm
 /// `engine/events/hidden_events/{gym_statues,bench_guys,magazines,oaks_lab_posters}.asm`,
-/// `scripts/PokemonMansion1F.asm` → `Mansion1Script_Switches`.
+/// `scripts/PokemonMansion1F.asm` → `Mansion1Script_Switches`; ETAP R44:
+/// `engine/events/hidden_events/{route_15_binoculars,museum_fossils,bills_house_pc,school_notebooks,school_blackboard}.asm`.
 ///
 /// # Uproszczenia
-/// Automaty w Game Corner, quiz na Cinnabar, tablica i zeszyty w szkole, kosze w Vermilion, PC Billa, skamieliny,
-/// lornetka, gra Safari, przełączniki Mansion 2F–B1F, Game Boye w klubie kablowym — kolejne etapy (R44, kroki
-/// fabuły).
+/// Automaty w Game Corner, quiz na Cinnabar, kosze w Vermilion, gra Safari, przełączniki Mansion 2F–B1F, Game Boye
+/// w klubie kablowym — kroki fabuły.
 ///
 /// # Errors
 /// Soft reset w tekstach.
 async fn other_hidden_event(gb: &mut Gb, name: &str) -> GameResult {
-    use crate::engine::events::hidden_events::{bench_guys, gym_statues, magazines, oaks_lab_posters};
+    use crate::engine::events::hidden_events::{
+        bench_guys, bills_house_pc, gym_statues, magazines, museum_fossils, oaks_lab_posters,
+        route_15_binoculars, school_blackboard, school_notebooks,
+    };
     match name {
         "GymStatues" => gym_statues::gym_statues(gb).await,
         "PrintBenchGuyText" => bench_guys::print_bench_guy_text(gb).await,
         "PrintMagazinesText" => magazines::print_magazines_text(gb).await,
         "DisplayOakLabRightPoster" => oaks_lab_posters::display_oak_lab_right_poster(gb).await,
         "Mansion1Script_Switches" => crate::scripts::pokemon_mansion_1f::mansion1_script_switches(gb).await,
+        // ETAP R44.
+        "Route15GateLeftBinoculars" => route_15_binoculars::route_15_gate_left_binoculars(gb).await,
+        "AerodactylFossil" => museum_fossils::aerodactyl_fossil(gb).await,
+        "KabutopsFossil" => museum_fossils::kabutops_fossil(gb).await,
+        "BillsHousePC" => bills_house_pc::bills_house_pc(gb).await,
+        "PrintNotebookText" => school_notebooks::print_notebook_text(gb).await,
+        "PrintBlackboardLinkCableText" => school_blackboard::print_blackboard_link_cable_text(gb).await,
         _ => {
             gb.port.log(&format!("[A] ukryty obiekt: {name} — kolejny etap"));
             Ok(())

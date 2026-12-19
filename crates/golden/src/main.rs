@@ -368,6 +368,13 @@ const BATTLE_COLUMNS: &[&str] = &[
     "#wItemList:16",
     "#wElevatorWarpMaps:22",
     "wPokemonMansion1FCurScript",
+    // ETAP R44: pomocnicy Oaka, strzałki Viridian Gym, menu tablicy w szkole.
+    "wViridianGymCurScript",
+    "hOaksAideResult",
+    "hOaksAideNumMonsOwned",
+    "#wOaksAideRewardItemName:13",
+    "#wGymLeaderName:11",
+    "wMenuItemOffset",
 ];
 
 /// Bajty nagłówków połączeń porównywane w każdej klatce (bez `…ConnectionStripSrc` — adres ROM, którego port nie ma).

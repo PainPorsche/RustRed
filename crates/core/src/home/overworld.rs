@@ -234,11 +234,61 @@ pub async fn load_current_map_view_split(gb: &mut Gb) {
     crate::home::update_sprites::work_vblank_at(gb, "DrawTileBlock", false).await;
     let before = gb.wram.tile_map;
     load_current_map_view(gb);
-    let split = crate::home::update_sprites::oracle(gb).and_then(|(label, _, regs)| {
+    if let Some(split) = view_copy_split(gb) {
+        let after = gb.wram.tile_map;
+        if let (Some(dst), Some(src)) = (gb.wram.tile_map.get_mut(split..), before.get(split..)) {
+            dst.copy_from_slice(src);
+        }
+        crate::home::update_sprites::work_vblank(gb, false).await;
+        gb.wram.tile_map = after;
+    }
+}
+
+/// Przerwania `VBlank` w `LoadCurrentMapView` z listy przerwań widoku golden trace'u (D57); przy włączonym
+/// `hAutoBGTransferEnabled` (ETAP R44) z częściową kopią `wTileMap` przed pierwszym z nich (`before_view` = widok
+/// sprzed kopii).
+async fn view_interrupt_vblanks(gb: &mut Gb, before_view: &[u8; 360]) {
+    // Pierwsze przerwanie: wywołanie zaczęło się w tej klatce (n ≥ 1); kolejne: ta sama kopia (n = 0).
+    let mut continued = false;
+    loop {
+        let row = gb.trace.as_ref().map_or(usize::MAX, |t| t.rows.len());
+        let found = gb.view_interrupts.as_mut().and_then(|list| {
+            list.iter()
+                .position(|&(r, n)| r == row && (n == 0) == continued)
+                .map(|i| list.remove(i))
+        });
+        if found.is_none() {
+            break;
+        }
+        // ETAP R44: przy włączonym `hAutoBGTransferEnabled` (po okienku z obrazkiem) VBlank przenosi
+        // `wTileMap` do mapy okna — część kafelków za miejscem przerwania ma jeszcze stary widok.
+        let full = (!continued && gb.hram.auto_bg_transfer_enabled != 0)
+            .then(|| view_copy_split(gb))
+            .flatten()
+            .map(|split| {
+                let after = gb.wram.tile_map;
+                if let (Some(dst), Some(src)) = (gb.wram.tile_map.get_mut(split..), before_view.get(split..))
+                {
+                    dst.copy_from_slice(src);
+                }
+                after
+            });
+        vblank_interrupt(gb).await;
+        if let Some(after) = full {
+            gb.wram.tile_map = after;
+        }
+        continued = true;
+    }
+}
+
+/// Indeks kafelka `wTileMap`, przed którym VBlank przerwał kopię widoku w `LoadCurrentMapView` (wyrocznia `# pc`:
+/// `.rowLoop2`/`.rowInnerLoop2`/`.noCarry3`, DE = kafelek celu; przy `.rowInnerLoop2` + 2 kafelek pod DE już
+/// zapisany); `None` poza kopią.
+fn view_copy_split(gb: &Gb) -> Option<usize> {
+    crate::home::update_sprites::oracle(gb).and_then(|(label, _, regs)| {
         let copy = label.starts_with("LoadCurrentMapView.rowInnerLoop2")
             || label.starts_with("LoadCurrentMapView.rowLoop2")
             || label.starts_with("LoadCurrentMapView.noCarry3");
-        // `.rowInnerLoop2` + 2 (`inc de`): kafelek pod DE już zapisany.
         let written = u16::from(label == "LoadCurrentMapView.rowInnerLoop2");
         copy.then(|| {
             regs.map(|(_, de, pc)| {
@@ -247,15 +297,7 @@ pub async fn load_current_map_view_split(gb: &mut Gb) {
             })
         })
         .flatten()
-    });
-    if let Some(split) = split {
-        let after = gb.wram.tile_map;
-        if let (Some(dst), Some(src)) = (gb.wram.tile_map.get_mut(split..), before.get(split..)) {
-            dst.copy_from_slice(src);
-        }
-        crate::home::update_sprites::work_vblank(gb, false).await;
-        gb.wram.tile_map = after;
-    }
+    })
 }
 
 /// Pętla chodzenia po mapie: dwie klatki na iterację, przyciski, obrót w miejscu, kolizje, krok.
@@ -282,7 +324,7 @@ pub async fn load_current_map_view_split(gb: &mut Gb) {
 ///   (`CheckMapConnections`; zamiast nich brzeg mapy działa jak ściana — patrz [`collision_check_on_land`]),
 /// - walki (`NewBattle` → `InitBattle`: zawsze „bez walki”), Safari (`SafariZoneCheck`, `SafariZoneCheckSteps`),
 ///   Surf (`CollisionCheckOnWater`), strzałki
-///   (`LoadSpinnerArrowTiles`), dźwięk kolizji.
+///   (`LoadSpinnerArrowTiles` — od ETAPU R44), dźwięk kolizji.
 ///
 /// # Errors
 /// [`crate::exec::Interrupt::SoftReset`] z `Joypad` (A+B+START+SELECT).
@@ -327,7 +369,10 @@ async fn overworld_iteration(gb: &mut Gb, lag: &mut bool) -> GameResult<Next> {
             handle_mid_jump_(gb).await?; // HandleMidJump: farjp _HandleMidJump
         }
         if gb.wram.walk_counter != 0 {
-            // .moveAhead
+            // .moveAhead (ETAP R44: `LoadSpinnerArrowTiles` przy `BIT_SPINNING`)
+            if gb.wram.movement_flags & (1 << BIT_SPINNING) != 0 {
+                crate::engine::overworld::spinners::load_spinner_arrow_tiles(gb).await;
+            }
             crate::home::update_sprites::update_sprites_split(gb).await;
         } else {
             // Narzędzia launchera (#16, #17+, #18) — tylko gdy gracz stoi i gra nie steruje nim sama.
@@ -925,8 +970,22 @@ pub fn check_tile_passable(gb: &mut Gb) -> bool {
 /// Brak.
 pub async fn check_for_jumping_and_tile_pair_collisions(gb: &mut Gb) -> bool {
     let table = tile_pair_collisions_land(gb);
+    // ETAP R44: przy wielu NPC (Viridian Gym) VBlank bywa na wejściu do `predef GetTileAndCoordsInFrontOfPlayer`
+    // (HL = `TilePairCollisionsLand`) — tylko z wyroczni testów.
+    if gb.vblank_labels.is_some() {
+        crate::home::update_sprites::work_vblank_at_hl(
+            gb,
+            "GetPredefPointer",
+            TILE_PAIR_COLLISIONS_LAND_ROM,
+            false,
+        )
+        .await;
+    }
     check_for_jumping_and_tile_pair_collisions_with(gb, &table).await
 }
+
+/// Adres ROM `TilePairCollisionsLand` (bank 0, $0C7E; sprawdzany z `pokered.sym`) — rejestr HL w wyroczni VBlank.
+pub const TILE_PAIR_COLLISIONS_LAND_ROM: u16 = 0x0C7E;
 
 /// [`check_for_jumping_and_tile_pair_collisions`] z tabelą par kafelków `table` (bajty z końcowym $FF; na wodzie
 /// `TilePairCollisionsWater` — ETAP R42).
@@ -1115,6 +1174,43 @@ fn check_for_tile_pair_collisions(gb: &Gb, table: &[u8]) -> bool {
     }
 }
 
+/// Przesuwa NPC o (−`b2`, −`c2`) pikseli (gracz idzie, tło się przewija); przy wielu NPC VBlank w środku pętli
+/// (ETAP R44, tylko z wyroczni testów).
+///
+/// # Źródło asm
+/// `home/overworld.asm` → `AdvancePlayerSprite.spriteShiftLoop`.
+async fn shift_sprites(gb: &mut Gb, b2: u8, c2: u8) {
+    let mut offset: u8 = 0x10;
+    for _ in 0..gb.wram.num_sprites {
+        // ETAP R44: przy wielu NPC (Viridian Gym) VBlank bywa w `.spriteShiftLoop` — tylko z wyroczni testów (HL =
+        // `…YPixels` przed zapisem Y albo `…XPixels` przed zapisem X tego sprite'a).
+        let y_pixels = 0xC100 | u16::from(offset | sprite1::Y_PIXELS);
+        if gb.vblank_labels.is_some() {
+            crate::home::update_sprites::work_vblank_at_hl(
+                gb,
+                "AdvancePlayerSprite.spriteShiftLoop",
+                y_pixels,
+                false,
+            )
+            .await;
+        }
+        let y = gb.wram.spr1(offset | sprite1::Y_PIXELS).wrapping_sub(b2);
+        gb.wram.set_spr1(offset | sprite1::Y_PIXELS, y);
+        if gb.vblank_labels.is_some() {
+            crate::home::update_sprites::work_vblank_at_hl_in(
+                gb,
+                "AdvancePlayerSprite.spriteShiftLoop",
+                y_pixels + 1..y_pixels + 3,
+                false,
+            )
+            .await;
+        }
+        let x = gb.wram.spr1(offset | sprite1::X_PIXELS).wrapping_sub(c2);
+        gb.wram.set_spr1(offset | sprite1::X_PIXELS, x);
+        offset = offset.wrapping_add(0x10);
+    }
+}
+
 /// Jeden krok animacji ruchu gracza: współrzędne, widok, przewinięcie tła i przesunięcie NPC.
 ///
 /// # Źródło asm
@@ -1187,6 +1283,18 @@ pub async fn advance_player_sprite(gb: &mut Gb, lag: bool) {
                     w.current_tile_block_map_view_pointer.wrapping_add(stride);
             } else if y_block == 0xFF {
                 w.y_block_coord = 1;
+                // ETAP R44: przy wielu NPC (Viridian Gym) VBlank bywa już tu (`.checkForMoveToNorthBlock` + 7, po
+                // `wYBlockCoord = 1`, przed `wYOffsetSinceLastSpecialWarp` i wskaźnikiem bloków) — tylko
+                // z wyroczni testów.
+                if gb.vblank_labels.is_some() {
+                    crate::home::update_sprites::work_vblank_at(
+                        gb,
+                        "AdvancePlayerSprite.checkForMoveToNorthBlock",
+                        false,
+                    )
+                    .await;
+                }
+                let w = &mut gb.wram;
                 w.y_offset_since_last_special_warp = w.y_offset_since_last_special_warp.wrapping_sub(1);
                 w.current_tile_block_map_view_pointer =
                     w.current_tile_block_map_view_pointer.wrapping_sub(stride);
@@ -1194,25 +1302,12 @@ pub async fn advance_player_sprite(gb: &mut Gb, lag: bool) {
         }
         // .updateMapView: po pełnym sprawdzeniu kolizji LoadCurrentMapView nie mieści się w klatce — VBlank
         // przychodzi w jego trakcie (klatka „lag”); przerwanie tuż po nim, przed przerysowaniem i przewinięciem.
+        let before_view = gb.wram.tile_map;
         load_current_map_view(gb);
         // W testach zgodności klatki lag pochodzą z golden trace'u (D57; w laboratorium `LoadCurrentMapView` potrafi
         // przerwać kilka VBlanków z rzędu), w grze — z heurystyki D32.
         if gb.view_interrupts.is_some() {
-            // Pierwsze przerwanie: wywołanie zaczęło się w tej klatce (n ≥ 1); kolejne: ta sama kopia (n = 0).
-            let mut continued = false;
-            loop {
-                let row = gb.trace.as_ref().map_or(usize::MAX, |t| t.rows.len());
-                let found = gb.view_interrupts.as_mut().and_then(|list| {
-                    list.iter()
-                        .position(|&(r, n)| r == row && (n == 0) == continued)
-                        .map(|i| list.remove(i))
-                });
-                if found.is_none() {
-                    break;
-                }
-                vblank_interrupt(gb).await;
-                continued = true;
-            }
+            view_interrupt_vblanks(gb, &before_view).await;
         } else if lag {
             vblank_interrupt(gb).await;
         }
@@ -1220,6 +1315,8 @@ pub async fn advance_player_sprite(gb: &mut Gb, lag: bool) {
         if gb.vblank_labels.is_some() {
             crate::home::update_sprites::work_vblank_at(gb, "ScheduleNorthRowRedraw", false).await;
             crate::home::update_sprites::work_vblank_at(gb, "ScheduleSouthRowRedraw", false).await;
+            // ETAP R44: także w samej pętli kopii (brama Route 15 2F — mała mapa).
+            crate::home::update_sprites::work_vblank_at(gb, "CopyToRedrawRowOrColumnSrcTiles", false).await;
         }
         match (b, c) {
             (1, _) => schedule_row_redraw(gb, 16, 0x200),
@@ -1233,14 +1330,7 @@ pub async fn advance_player_sprite(gb: &mut Gb, lag: bool) {
     let (b2, c2) = (b << 1, c << 1); // sla b / sla c
     gb.hram.scy = gb.hram.scy.wrapping_add(b2);
     gb.hram.scx = gb.hram.scx.wrapping_add(c2);
-    let mut offset: u8 = 0x10;
-    for _ in 0..gb.wram.num_sprites {
-        let y = gb.wram.spr1(offset | sprite1::Y_PIXELS).wrapping_sub(b2);
-        gb.wram.set_spr1(offset | sprite1::Y_PIXELS, y);
-        let x = gb.wram.spr1(offset | sprite1::X_PIXELS).wrapping_sub(c2);
-        gb.wram.set_spr1(offset | sprite1::X_PIXELS, x);
-        offset = offset.wrapping_add(0x10);
-    }
+    shift_sprites(gb, b2, c2).await;
 }
 
 /// Zleca przerysowanie dwóch górnych wierszy `wTileMap` pod `wMapViewVRAMPointer` (ETAP R43: winda).

@@ -178,6 +178,35 @@ pub struct Elevator {
     pub warp_maps: Vec<[u8; 2]>,
 }
 
+/// Źródło kafelka strzałki (`spinner` w `data/tilesets/spinner_tiles.asm`, ETAP R44).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SpinnerSource {
+    /// `SpinnerArrowAnimTiles` (`gfx/overworld/spinners.png`), kafelek o tym numerze.
+    Anim(u8),
+    /// Grafika tilesetu tabeli (`Facility_GFX` albo `Gym_GFX`), kafelek o tym numerze.
+    Tileset(u8),
+}
+
+/// Wpis `spinner`: skąd kopiować jeden kafelek i dokąd (`vTileset` + `dest`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SpinnerTile {
+    /// Źródło.
+    pub source: SpinnerSource,
+    /// Kafelek celu w `vTileset`.
+    pub dest: u8,
+}
+
+/// Pole strzałki (`map_coord_movement` w `<Mapa>ArrowTilePlayerMovement`, ETAP R44).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct ArrowTile {
+    /// Y w kratkach.
+    pub y: u8,
+    /// X w kratkach.
+    pub x: u8,
+    /// Lista RLE ruchu (`db PAD_*, liczba`): (przycisk, powtórzenia).
+    pub moves: Vec<(u8, u8)>,
+}
+
 /// Wspólne zdarzenia map (ETAP R43): wymiany z NPC i ich animacja, ukryte teksty z tabelami, windy.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct MapEventsData {
@@ -200,6 +229,16 @@ pub struct MapEventsData {
     pub bench_guys: Vec<BenchGuy>,
     /// Windy z listami pięter.
     pub elevators: Vec<Elevator>,
+    /// `FacilitySpinnerArrows` (8 wpisów: 4 kafelki animacji, 4 kafelki tilesetu; ETAP R44).
+    pub facility_spinner_arrows: Vec<SpinnerTile>,
+    /// `GymSpinnerArrows` (8 wpisów).
+    pub gym_spinner_arrows: Vec<SpinnerTile>,
+    /// `SpinnerArrowAnimTiles` (`gfx/overworld/spinners.png`, 4 kafelki).
+    pub spinner_anim_tiles: Vec<Tile>,
+    /// `SpinnerPlayerFacingDirections`: następny kierunek gracza dla `wSpritePlayerStateData1ImageIndex / 4`.
+    pub spinner_facing: [u8; 4],
+    /// Pola strzałek map (`<Mapa>ArrowTilePlayerMovement`): (etykieta mapy, pola).
+    pub arrow_movements: Vec<(String, Vec<ArrowTile>)>,
 }
 
 /// Rower, Surf, lot i wędki (ETAP R42): grafiki gracza i ptaka, tabele kafelków wody, map z wymuszonym rowerem

@@ -210,7 +210,7 @@ fn bity_przyciskow_i_flag_zgadzaja_sie_z_pokered() {
     // Stałe ETAPU R3 (wszystkie pliki constants/, jak includes.asm).
     let all = rustred_asm::loader::load_constants(&dir).unwrap();
     // Stałe ETAPU R5.
-    let expect_r5: [(&str, i32); 36] = [
+    let expect_r5: [(&str, i32); 49] = [
         ("BIT_NO_TEXT_DELAY", hw::BIT_NO_TEXT_DELAY.into()),
         ("BIT_FAST_TEXT_DELAY", hw::BIT_FAST_TEXT_DELAY.into()),
         ("BIT_TEXT_DELAY", hw::BIT_TEXT_DELAY.into()),
@@ -235,6 +235,31 @@ fn bity_przyciskow_i_flag_zgadzaja_sie_z_pokered() {
         ("SPRITE_FACING_RIGHT", hw::SPRITE_FACING_RIGHT.into()),
         ("EVENT_GOT_POKEDEX", hw::EVENT_GOT_POKEDEX.into()),
         ("EVENT_MET_BILL", hw::EVENT_MET_BILL.into()),
+        ("EVENT_GOT_HM05", hw::EVENT_GOT_HM05.into()),
+        ("EVENT_GOT_ITEMFINDER", hw::EVENT_GOT_ITEMFINDER.into()),
+        ("EVENT_GOT_EXP_ALL", hw::EVENT_GOT_EXP_ALL.into()),
+        (
+            "EVENT_BEAT_ROUTE12_SNORLAX",
+            hw::EVENT_BEAT_ROUTE12_SNORLAX.into(),
+        ),
+        (
+            "EVENT_USED_CELL_SEPARATOR_ON_BILL",
+            hw::EVENT_USED_CELL_SEPARATOR_ON_BILL.into(),
+        ),
+        (
+            "EVENT_BILL_SAID_USE_CELL_SEPARATOR",
+            hw::EVENT_BILL_SAID_USE_CELL_SEPARATOR.into(),
+        ),
+        (
+            "EVENT_LEFT_BILLS_HOUSE_AFTER_HELPING",
+            hw::EVENT_LEFT_BILLS_HOUSE_AFTER_HELPING.into(),
+        ),
+        ("EVENT_GOT_DOME_FOSSIL", hw::EVENT_GOT_DOME_FOSSIL.into()),
+        ("EVENT_GOT_HELIX_FOSSIL", hw::EVENT_GOT_HELIX_FOSSIL.into()),
+        ("FACILITY", hw::FACILITY.into()),
+        ("GYM", hw::GYM.into()),
+        ("FOSSIL_KABUTOPS", hw::FOSSIL_KABUTOPS.into()),
+        ("FOSSIL_AERODACTYL", hw::FOSSIL_AERODACTYL.into()),
         ("EVENT_BOUGHT_MAGIKARP", hw::EVENT_BOUGHT_MAGIKARP.into()),
         ("FIRST_INDOOR_MAP", hw::FIRST_INDOOR_MAP.into()),
         ("FIRST_STILL_SPRITE", hw::FIRST_STILL_SPRITE.into()),
@@ -429,6 +454,11 @@ fn adresy_zmiennych_zgadzaja_sie_z_pokered_sym() {
     {
         assert_eq!(sym.get(*name).map(|s| s.address), Some(*address), "{name}");
     }
+    // ETAP R44: adres ROM `TilePairCollisionsLand` (rejestr HL w wyroczni VBlank).
+    assert_eq!(
+        sym.get("TilePairCollisionsLand").map(|s| s.address),
+        Some(rustred_core::home::overworld::TILE_PAIR_COLLISIONS_LAND_ROM)
+    );
     // ETAP R43: adresy ROM tabel tekstów wymian zapisywane do `wInGameTradeTextPointerTablePointer`.
     for (n, address) in rustred_core::engine::events::in_game_trades::TRADE_TEXT_POINTERS
         .iter()
@@ -837,10 +867,15 @@ fn grafiki_intro_jak_z_makefile() {
     let version: Vec<u8> = to_2bpp(&data.version).chunks(2).map(|p| p[0]).collect();
     assert_eq!(version, cat(&["gfx/title/red_version.1bpp"]));
     // Wszystkie gatunki z przodu i z tyłu (ETAP R9a).
-    assert_eq!(data.mon_pics.len(), 151);
+    // ETAP R44: do tego dwie skamieliny (`FOSSIL_KABUTOPS` → `fossilkabutops.2bpp`).
+    assert_eq!(data.mon_pics.len(), 153);
     assert_eq!(data.mon_back_pics.len(), 151);
     for pic in &data.mon_pics {
-        let file = format!("gfx/pokemon/front/{}.2bpp", pic.name.to_lowercase());
+        let name = pic.name.to_lowercase();
+        let name = name
+            .strip_prefix("fossil_")
+            .map_or(name.clone(), |n| format!("fossil{n}"));
+        let file = format!("gfx/pokemon/front/{name}.2bpp");
         if let Some(bytes) = built(&dir, &file) {
             assert_eq!(to_2bpp(&pic.tiles), bytes, "{file}");
         }
@@ -1333,4 +1368,77 @@ fn zdarzenia_map_z_pokered() {
             assert_eq!(bytes, built, "{file}");
         }
     }
+}
+
+/// ETAP R44: strzałki, obrazki skamielin, teksty pomocników Oaka i ukrytych zdarzeń.
+#[test]
+fn pozostale_zdarzenia_map_z_pokered() {
+    use rustred_core::data::{HiddenFunction, SpinnerSource};
+    let Some(dir) = pokered() else { return };
+    let data = load_game_data(&dir).unwrap();
+    let e = &data.map_events;
+    assert_eq!(e.spinner_facing, [0x08, 0x0C, 0x04, 0x00]);
+    assert_eq!(e.gym_spinner_arrows.len(), 8);
+    assert_eq!(e.gym_spinner_arrows[0].source, SpinnerSource::Anim(1));
+    assert_eq!(e.gym_spinner_arrows[0].dest, 0x3C);
+    assert_eq!(e.facility_spinner_arrows[4].source, SpinnerSource::Tileset(0x20));
+    if let Some(built) = built(&dir, "gfx/overworld/spinners.2bpp") {
+        assert_eq!(to_2bpp(&e.spinner_anim_tiles), built);
+    }
+    let arrows = |map: &str| {
+        e.arrow_movements
+            .iter()
+            .find(|(m, _)| m == map)
+            .map(|(_, a)| a.clone())
+            .unwrap()
+    };
+    let gym = arrows("ViridianGym");
+    assert_eq!(gym.len(), 12);
+    // map_coord_movement 19, 11 → PAD_UP × 9.
+    assert_eq!(
+        (gym[0].y, gym[0].x, gym[0].moves.clone()),
+        (11, 19, vec![(0x40, 9)])
+    );
+    assert!(arrows("RocketHideoutB2F").len() > 20);
+    assert!(arrows("RocketHideoutB3F").len() > 5);
+    for species in [0xB6, 0xB7] {
+        assert!(data.intro.mon_pic(species).is_some(), "skamielina {species:#X}");
+    }
+    let t = &data.text;
+    for label in [
+        "OaksAideHiText",
+        "OaksAideGotItemText",
+        "StatusAilmentText1",
+        "HowToLinkText",
+        "BillsMonListText",
+        "TurnPageText",
+        "ViridianSchoolNotebookText5",
+        "_Route15Gate2FOaksAideExpAllText",
+    ] {
+        assert!(t.index(label).and_then(|i| t.bytes(i)).is_some(), "{label}");
+    }
+    for label in [
+        "ViridianSchoolNotebook",
+        "ViridianSchoolBlackboard",
+        "LinkCableHelp",
+        "TMNotebook",
+    ] {
+        assert!(t.predef_id(label).is_some(), "{label}");
+    }
+    // `hidden_text_predef 3, 4, PrintNotebookText, ViridianSchoolNotebook` → argument = numer tekstu predef.
+    let school = data
+        .maps
+        .iter()
+        .find(|m| m.label == "ViridianSchoolHouse")
+        .unwrap();
+    let notebook = school
+        .hidden_events
+        .iter()
+        .find(|h| (h.x, h.y) == (3, 4))
+        .unwrap();
+    assert_eq!(
+        notebook.function,
+        HiddenFunction::Other("PrintNotebookText".into())
+    );
+    assert_eq!(Some(notebook.argument), t.predef_id("ViridianSchoolNotebook"));
 }

@@ -1,7 +1,10 @@
 //! Wspólne zdarzenia map (ETAP R43): `TradeMons` i NPC wymian, grafika animacji wymiany (`gfx/trade.asm`,
-//! `data/tilemaps.asm`), `MapBadgeFlags`, `BenchGuyTextPointers` i listy pięter wind.
+//! `data/tilemaps.asm`), `MapBadgeFlags`, `BenchGuyTextPointers` i listy pięter wind; ETAP R44: kafelki strzałek
+//! (`data/tilesets/spinner_tiles.asm`, `engine/overworld/spinners.asm`) i pola strzałek w skryptach map.
 
-use rustred_core::data::{BenchGuy, Elevator, MapEventsData, NpcTrade};
+use rustred_core::data::{
+    ArrowTile, BenchGuy, Elevator, MapEventsData, NpcTrade, SpinnerSource, SpinnerTile,
+};
 
 use crate::consts::Constants;
 use crate::error::{AsmError, AsmResult, ErrorKind};
@@ -31,6 +34,16 @@ const LINK_CABLE_TILEMAP_LEN: usize = 36;
 const ELEVATORS: [&str; 3] = ["CeladonMartElevator", "SilphCoElevator", "RocketHideoutElevator"];
 /// Najwięcej pięter (`wElevatorWarpMaps`: 11 par).
 const MAX_FLOORS: usize = 11;
+/// Wpisy tabeli `spinner` (4 kafelki animacji + 4 kafelki tilesetu).
+const SPINNER_ENTRIES: usize = 8;
+/// Kafelki `gfx/overworld/spinners.png`.
+const SPINNER_ANIM_TILES: usize = 4;
+/// Mapy ze strzałkami (`<Mapa>ArrowTilePlayerMovement` w `scripts/<Mapa>.asm`).
+const ARROW_MAPS: [&str; 3] = ["ViridianGym", "RocketHideoutB2F", "RocketHideoutB3F"];
+/// Najwięcej pól strzałek jednej mapy i par RLE jednego ruchu (`wSimulatedJoypadStatesEnd` ma 64 bajty).
+const MAX_ARROWS: usize = 128;
+/// Najwięcej par RLE jednego ruchu.
+const MAX_MOVES: usize = 32;
 
 /// Błąd danych.
 fn invalid(what: impl Into<String>) -> AsmError {
@@ -193,6 +206,127 @@ fn tilemap(dir: &PokeredDir, file: &str, len: usize) -> AsmResult<Vec<u8>> {
     Ok(map)
 }
 
+/// Tabela `spinner ŹRÓDŁO, NUMER, CEL` o etykiecie `label`: `SpinnerArrowAnimTiles` → kafelek animacji, inna
+/// etykieta → kafelek grafiki tilesetu.
+///
+/// # Errors
+/// Brak etykiety, zła liczba argumentów, nieznana stała albo liczba wpisów inna niż 8.
+pub fn read_spinner_arrows(text: &str, label: &str, consts: &Constants) -> AsmResult<Vec<SpinnerTile>> {
+    let mut out = Vec::new();
+    let mut found = false;
+    for raw in text.lines() {
+        let line = strip_comment(raw);
+        if let Some(name) = line_label(line) {
+            if found {
+                break;
+            }
+            found = name == label;
+            continue;
+        }
+        let (word, args) = keyword(line.trim());
+        if !found || word != "spinner" {
+            continue;
+        }
+        let [source, offset, dest] = split_args(args)[..] else {
+            return Err(invalid("spinner: oczekiwano 3 argumentów"));
+        };
+        let offset = byte(consts, offset, "spinner")?;
+        if out.len() >= SPINNER_ENTRIES {
+            return Err(invalid(format!("{label}: za dużo wpisów")));
+        }
+        out.push(SpinnerTile {
+            source: if source == "SpinnerArrowAnimTiles" {
+                if usize::from(offset) >= SPINNER_ANIM_TILES {
+                    return Err(invalid("spinner: kafelek animacji poza obrazkiem"));
+                }
+                SpinnerSource::Anim(offset)
+            } else {
+                SpinnerSource::Tileset(offset)
+            },
+            dest: byte(consts, dest, "spinner")?,
+        });
+    }
+    if out.len() != SPINNER_ENTRIES {
+        return Err(invalid(format!("{label}: oczekiwano 8 wpisów")));
+    }
+    Ok(out)
+}
+
+/// Pola strzałek skryptu mapy: etykieta `…ArrowTilePlayerMovement` z wierszami `map_coord_movement X, Y, Ruch`
+/// do `db -1`, a każdy `Ruch` to wiersze `db PAD_*, liczba` do `db -1`.
+///
+/// # Errors
+/// Brak tabeli, zły wiersz, ruch bez etykiety albo bez końca, liczby spoza bajtu, ponad 128 pól albo 32 pary.
+pub fn read_arrow_movements(text: &str, consts: &Constants) -> AsmResult<Vec<ArrowTile>> {
+    let mut entries: Vec<(u8, u8, String)> = Vec::new();
+    let mut moves: std::collections::HashMap<String, Vec<(u8, u8)>> = std::collections::HashMap::new();
+    let mut label: Option<String> = None;
+    let mut in_table = false;
+    let mut table_found = false;
+    let mut ended = true;
+    for raw in text.lines() {
+        let line = strip_comment(raw);
+        if let Some(name) = line_label(line) {
+            in_table = name.ends_with("ArrowTilePlayerMovement");
+            table_found |= in_table;
+            label = Some(name.to_owned());
+            ended = false;
+            continue;
+        }
+        let (word, args) = keyword(line.trim());
+        let list = split_args(args);
+        match (word, in_table) {
+            ("map_coord_movement", true) => {
+                let [x, y, target] = list[..] else {
+                    return Err(invalid("map_coord_movement: oczekiwano 3 argumentów"));
+                };
+                if entries.len() >= MAX_ARROWS {
+                    return Err(invalid("ArrowTilePlayerMovement: za dużo pól"));
+                }
+                entries.push((
+                    byte(consts, y, "map_coord_movement")?,
+                    byte(consts, x, "map_coord_movement")?,
+                    target.to_owned(),
+                ));
+            }
+            ("db", false) if !ended && label.as_ref().is_some_and(|l| l.contains("ArrowMovement")) => {
+                let Some(name) = label.as_ref() else { continue };
+                if list.first().is_some_and(|v| *v == "-1") {
+                    ended = true;
+                    moves.entry(name.clone()).or_default();
+                    continue;
+                }
+                let [button, count] = list[..] else {
+                    continue;
+                };
+                let entry = moves.entry(name.clone()).or_default();
+                if entry.len() >= MAX_MOVES {
+                    return Err(invalid(format!("{name}: za długi ruch")));
+                }
+                entry.push((
+                    byte(consts, button, "ruch strzałki")?,
+                    byte(consts, count, "ruch strzałki")?,
+                ));
+            }
+            _ => {}
+        }
+    }
+    if !table_found || entries.is_empty() {
+        return Err(invalid("brak tabeli ArrowTilePlayerMovement"));
+    }
+    entries
+        .into_iter()
+        .map(|(y, x, target)| {
+            let moves = moves
+                .get(&target)
+                .filter(|m| !m.is_empty())
+                .cloned()
+                .ok_or_else(|| invalid(format!("{target}: brak ruchu")))?;
+            Ok(ArrowTile { y, x, moves })
+        })
+        .collect()
+}
+
 /// Wczytuje dane wspólnych zdarzeń map.
 ///
 /// # Errors
@@ -226,6 +360,24 @@ pub fn load_map_events_data(dir: &PokeredDir, consts: &Constants) -> AsmResult<M
     let bench_file = "data/events/bench_guys.asm";
     let bench_guys = read_bench_guys(&dir.read_text(bench_file, FileKind::Asm)?, consts)
         .map_err(|e| e.in_file(bench_file))?;
+    let spinner_file = "data/tilesets/spinner_tiles.asm";
+    let spinner_text = dir.read_text(spinner_file, FileKind::Asm)?;
+    let facing_file = "engine/overworld/spinners.asm";
+    let facing = read_label_bytes(
+        &dir.read_text(facing_file, FileKind::Asm)?,
+        "SpinnerPlayerFacingDirections",
+        consts,
+    )
+    .map_err(|e| e.in_file(facing_file))?;
+    let spinner_facing = <[u8; 4]>::try_from(facing.as_slice())
+        .map_err(|_| invalid("SpinnerPlayerFacingDirections: oczekiwano 4 bajtów").in_file(facing_file))?;
+    let mut arrow_movements = Vec::new();
+    for name in ARROW_MAPS {
+        let file = format!("scripts/{name}.asm");
+        let arrows = read_arrow_movements(&dir.read_text(&file, FileKind::Asm)?, consts)
+            .map_err(|e| e.in_file(&file))?;
+        arrow_movements.push((name.to_owned(), arrows));
+    }
     let mut elevators = Vec::new();
     for name in ELEVATORS {
         let file = format!("scripts/{name}.asm");
@@ -244,6 +396,13 @@ pub fn load_map_events_data(dir: &PokeredDir, consts: &Constants) -> AsmResult<M
         map_badge_flags,
         bench_guys,
         elevators,
+        facility_spinner_arrows: read_spinner_arrows(&spinner_text, "FacilitySpinnerArrows", consts)
+            .map_err(|e| e.in_file(spinner_file))?,
+        gym_spinner_arrows: read_spinner_arrows(&spinner_text, "GymSpinnerArrows", consts)
+            .map_err(|e| e.in_file(spinner_file))?,
+        spinner_anim_tiles: read_tiles(dir, "gfx/overworld/spinners.png", SPINNER_ANIM_TILES)?,
+        spinner_facing,
+        arrow_movements,
     })
 }
 
@@ -313,14 +472,58 @@ mod tests {
         assert!(read_elevator(&zly, "Lift", &stale()).is_err());
     }
 
+    #[test]
+    fn strzalki() {
+        let mut consts = stale();
+        consts.read("DEF PAD_UP EQU $40\nDEF PAD_LEFT EQU $20\n").unwrap();
+        let table = "Facility:\n\tspinner SpinnerArrowAnimTiles, 0, $20\n\tspinner SpinnerArrowAnimTiles, 1, $21\n\
+                     \tspinner SpinnerArrowAnimTiles, 2, $30\n\tspinner SpinnerArrowAnimTiles, 3, $31\n\
+                     \tspinner Facility_GFX, $20, $20\n\tspinner Facility_GFX, $21, $21\n\tspinner Facility_GFX, $30, $30\n\
+                     \tspinner Facility_GFX, $31, $31\n\nGym:\n\tspinner Gym_GFX, 1, 2\n";
+        let arrows = read_spinner_arrows(table, "Facility", &consts).unwrap();
+        assert_eq!(
+            arrows[1],
+            SpinnerTile {
+                source: SpinnerSource::Anim(1),
+                dest: 0x21
+            }
+        );
+        assert_eq!(
+            arrows[7],
+            SpinnerTile {
+                source: SpinnerSource::Tileset(0x31),
+                dest: 0x31
+            }
+        );
+        assert!(read_spinner_arrows(table, "Gym", &consts).is_err());
+        assert!(read_spinner_arrows(&table.replace("Tiles, 3,", "Tiles, 4,"), "Facility", &consts).is_err());
+        let script = "GymArrowTilePlayerMovement:\n\tmap_coord_movement 19, 11, GymArrowMovement1\n\
+                      \tmap_coord_movement 4, 6, GymArrowMovement2\n\tdb -1 ; end\n\nGymArrowMovement1:\n\
+                      \tdb PAD_UP, 9\n\tdb -1 ; end\n\nGymArrowMovement2:\n\tdb PAD_LEFT, 2\n\tdb PAD_UP, 3\n\tdb -1\n";
+        let tiles = read_arrow_movements(script, &consts).unwrap();
+        assert_eq!(
+            tiles[0],
+            ArrowTile {
+                y: 11,
+                x: 19,
+                moves: vec![(0x40, 9)]
+            }
+        );
+        assert_eq!(tiles[1].moves, [(0x20, 2), (0x40, 3)]);
+        assert!(read_arrow_movements(&script.replace("Movement2:", "Movement3:"), &consts).is_err());
+        assert!(read_arrow_movements("", &consts).is_err());
+    }
+
     proptest! {
         #[test]
-        fn parsery_bez_paniki(text in "([A-Za-z]{1,8}:\n|\t(npctrade|bench_guy_text|text_asm|ld a,|db) [A-Z0-9$, \"-]{0,16}\n|.{0,16}\n){0,24}") {
+        fn parsery_bez_paniki(text in "([A-Za-z]{1,8}:\n|\t(npctrade|bench_guy_text|text_asm|ld a,|db|spinner|map_coord_movement) [A-Z0-9$, \"-]{0,16}\n|.{0,16}\n){0,24}") {
             let consts = stale();
             let _ = read_trades(&text, &consts);
             let _ = read_trade_npcs(&text, &consts, 10);
             let _ = read_bench_guys(&text, &consts);
             let _ = read_elevator(&text, "Lift", &consts);
+            let _ = read_spinner_arrows(&text, "Lift", &consts);
+            let _ = read_arrow_movements(&text, &consts);
         }
     }
 }

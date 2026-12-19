@@ -91,6 +91,28 @@ pub fn set_sprite_facing_direction(gb: &mut Gb, sprite: u8, facing: u8) {
     );
 }
 
+/// Gdy gracz (Y = `y`, X = `x`) stoi na polu strzałki z listy `arrows`, rozwija jej ruch do
+/// `wSimulatedJoypadStatesEnd` i zwraca nowy `wSimulatedJoypadStatesIndex`; `$FF`, gdy pola nie ma na liście.
+///
+/// # Źródło asm
+/// `home/map_objects.asm` → `DecodeArrowMovementRLE` (`.nextArrowMovementTileEntry1/2`, `DecodeRLEList`,
+/// `dec a`, `wSimulatedJoypadStatesIndex`).
+///
+/// # Uproszczenia
+/// Brak.
+pub fn decode_arrow_movement_rle(gb: &mut Gb, y: u8, x: u8, arrows: &[crate::data::ArrowTile]) -> u8 {
+    let Some(arrow) = arrows.iter().find(|a| a.y == y && a.x == x) else {
+        return 0xFF;
+    };
+    let count = decode_rle_list(gb, W_SIMULATED_JOYPAD_STATES_END, &arrow.moves);
+    let index = count.wrapping_sub(1);
+    gb.wram.simulated_joypad_states_index = index;
+    index
+}
+
+/// `wSimulatedJoypadStatesEnd` ($CCD3).
+const W_SIMULATED_JOYPAD_STATES_END: u16 = 0xCCD3;
+
 /// Rozwija listę RLE (pary wartość, liczba powtórzeń, koniec $FF) pod adres `hl`; zwraca liczbę bajtów z $FF.
 ///
 /// # Źródło asm

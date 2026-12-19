@@ -963,6 +963,28 @@ pub const W_COMPLETED_IN_GAME_TRADE_FLAGS: u16 = 0xD737;
 pub const H_REDRAW_MAP_VIEW_ROW_OFFSET: u16 = 0xFFBE;
 /// `wBeatGymFlags` ($D72A; ETAP R43).
 pub const W_BEAT_GYM_FLAGS: u16 = 0xD72A;
+/// `wOaksAideRewardItemName` ($CC5B; ETAP R44; 13 bajtów).
+pub const W_OAKS_AIDE_REWARD_ITEM_NAME: u16 = 0xCC5B;
+/// `hOaksAideRequirement` ($FFDB; ETAP R44; unia z `hOaksAideResult`).
+pub const H_OAKS_AIDE_REQUIREMENT: u16 = 0xFFDB;
+/// `hOaksAideResult` ($FFDB; ETAP R44).
+pub const H_OAKS_AIDE_RESULT: u16 = 0xFFDB;
+/// `hOaksAideRewardItem` ($FFDC; ETAP R44).
+pub const H_OAKS_AIDE_REWARD_ITEM: u16 = 0xFFDC;
+/// `hOaksAideNumMonsOwned` ($FFDD; ETAP R44).
+pub const H_OAKS_AIDE_NUM_MONS_OWNED: u16 = 0xFFDD;
+/// `wGymCityName` ($CF5F; ETAP R44; 17 bajtów).
+pub const W_GYM_CITY_NAME: u16 = 0xCF5F;
+/// `wGymLeaderName` ($CF70; ETAP R44; 11 bajtów).
+pub const W_GYM_LEADER_NAME: u16 = 0xCF70;
+/// `wViridianGymCurScript` ($D5FB; ETAP R44).
+pub const W_VIRIDIAN_GYM_CUR_SCRIPT: u16 = 0xD5FB;
+/// `wMuseum1FCurScript` ($D619; ETAP R44).
+pub const W_MUSEUM_1F_CUR_SCRIPT: u16 = 0xD619;
+/// `wBillsHouseCurScript` ($D661; ETAP R44).
+pub const W_BILLS_HOUSE_CUR_SCRIPT: u16 = 0xD661;
+/// `wMenuItemOffset` ($D07C; ETAP R44).
+pub const W_MENU_ITEM_OFFSET: u16 = 0xD07C;
 /// Wszystkie etykiety modułu z adresami — do [`crate::mem::Gb::address_of`] (stan startowy, kolumny trace'u).
 pub const LABELS: &[(&str, u16)] = &[
     ("wFlashScreenLongCounter", W_FLASH_SCREEN_LONG_COUNTER),
@@ -1496,6 +1518,17 @@ pub const LABELS: &[(&str, u16)] = &[
     ("wCompletedInGameTradeFlags", W_COMPLETED_IN_GAME_TRADE_FLAGS),
     ("hRedrawMapViewRowOffset", H_REDRAW_MAP_VIEW_ROW_OFFSET),
     ("wBeatGymFlags", W_BEAT_GYM_FLAGS),
+    ("wOaksAideRewardItemName", W_OAKS_AIDE_REWARD_ITEM_NAME),
+    ("hOaksAideRequirement", H_OAKS_AIDE_REQUIREMENT),
+    ("hOaksAideResult", H_OAKS_AIDE_RESULT),
+    ("hOaksAideRewardItem", H_OAKS_AIDE_REWARD_ITEM),
+    ("hOaksAideNumMonsOwned", H_OAKS_AIDE_NUM_MONS_OWNED),
+    ("wGymCityName", W_GYM_CITY_NAME),
+    ("wGymLeaderName", W_GYM_LEADER_NAME),
+    ("wViridianGymCurScript", W_VIRIDIAN_GYM_CUR_SCRIPT),
+    ("wMuseum1FCurScript", W_MUSEUM_1F_CUR_SCRIPT),
+    ("wBillsHouseCurScript", W_BILLS_HOUSE_CUR_SCRIPT),
+    ("wMenuItemOffset", W_MENU_ITEM_OFFSET),
 ];
 
 /// Zmienne kroku skryptów map z trenerami (`w<Mapa>CurScript`, ETAP R25) — w kolejności nazw plików `scripts/`.

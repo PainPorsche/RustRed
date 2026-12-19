@@ -106,6 +106,11 @@ pub async fn update_sprites_split(gb: &mut Gb) {
             None => crate::engine::overworld::sprite_collisions::update_sprite(gb, n),
         }
     }
+    // ETAP R44: VBlank tuż po `_UpdateSprites` (powrót do `UpdateSprites`, przywracanie banku ROM; Viridian Gym
+    // z 10 NPC) — wpis bez sprite'a z liczbą wywołań już po tym; tylko z wyroczni testów.
+    if oracle(gb).is_some_and(|(label, ..)| label == "UpdateSprites") && take_vblank_before_next_call(gb) {
+        crate::home::vblank::vblank_interrupt(gb).await;
+    }
 }
 
 /// Czy VBlank wypada przed następnym `UpdateSprites` w innym miejscu niż samo `UpdateSprites` (np. pod koniec długiej
@@ -275,6 +280,12 @@ fn label_matches(gb: &Gb, label: &str, hl: Option<u16>) -> bool {
         let name_ok = name == label || name.strip_prefix(label).is_some_and(|rest| rest.starts_with('.'));
         name_ok && hl.is_none_or(|hl| hl == *at)
     })
+}
+
+/// VBlank wskazany przez wywołującego z wyroczni (ETAP R44): zużywa wpis „# przerwanie” tej klatki (jak
+/// [`work_vblank_at`]), a bez wpisów przerwań — VBlank od razu.
+pub async fn work_vblank_take_now(gb: &mut Gb) {
+    work_vblank_take(gb, true).await;
 }
 
 /// Wspólna część [`work_vblank`] i [`work_vblank_at`].

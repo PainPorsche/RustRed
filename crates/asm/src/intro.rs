@@ -82,7 +82,16 @@ pub fn load_intro_data(dir: &PokeredDir, consts: &Constants) -> AsmResult<IntroD
     // Obrazki z tytułu i NIDORINO z przemowy Oaka (ETAP R7b, `LoadFlippedFrontSpriteByMonIndex`).
     let mut species = data.title_mons.clone();
     species.push(u8::try_from(consts.require("NIDORINO")?).map_err(|_| invalid("constants", "NIDORINO"))?);
-    let (fronts, backs) = load_mon_pics(dir, consts, &species)?;
+    let (mut fronts, backs) = load_mon_pics(dir, consts, &species)?;
+    // ETAP R44: skamieliny w muzeum (`GetMonHeader` — `FOSSIL_KABUTOPS`, `FOSSIL_AERODACTYL`).
+    let pics = asm(dir, "gfx/pics.asm")?;
+    for (label, name) in [
+        ("FossilKabutopsPic", "FOSSIL_KABUTOPS"),
+        ("FossilAerodactylPic", "FOSSIL_AERODACTYL"),
+    ] {
+        let id = u8::try_from(consts.require(name)?).map_err(|_| invalid("constants", name))?;
+        fronts.push(read_pic(dir, &pics, label, id, name)?);
+    }
     data.mon_pics = fronts;
     data.mon_back_pics = backs;
     Ok(data)

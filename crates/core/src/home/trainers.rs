@@ -129,6 +129,24 @@ fn trainer_beaten(gb: &mut Gb, header: TrainerHeader) -> bool {
 /// Soft reset w tekście trenera.
 pub async fn trainer_map_script(gb: &mut Gb, var: &str) -> GameResult {
     crate::home::window::enable_auto_text_box_drawing(gb);
+    let step = execute_cur_map_script_in_table(gb, var);
+    match step {
+        0 => Box::pin(check_fighting_map_trainers(gb)).await,
+        1 => Box::pin(display_enemy_trainer_text_and_start_battle(gb)).await?,
+        2 => end_trainer_battle(gb),
+        _ => {}
+    }
+    end_cur_map_script_in_table(gb, var);
+    Ok(())
+}
+
+/// Początek `ExecuteCurMapScriptInTable`: nagłówek trenerów 0, krok z `var` (albo z `wCurMapScript` przy
+/// `BIT_USE_CUR_MAP_SCRIPT`) do `wCurMapScript`; zwraca krok do wykonania (ETAP R44: wspólne dla skryptów map
+/// z dodatkowymi krokami).
+///
+/// # Źródło asm
+/// `home/trainers.asm` → `ExecuteCurMapScriptInTable` (`StoreTrainerHeaderPointer`, `.useProvidedIndex`).
+pub fn execute_cur_map_script_in_table(gb: &mut Gb, var: &str) -> u8 {
     store_trainer_header_pointer(gb, 0);
     let mut step = gb.read_symbol(var).unwrap_or(0);
     let override_step = gb.wram.status_flags7 & (1 << BIT_USE_CUR_MAP_SCRIPT) != 0;
@@ -137,15 +155,14 @@ pub async fn trainer_map_script(gb: &mut Gb, var: &str) -> GameResult {
         step = gb.r8(W_CUR_MAP_SCRIPT);
     }
     gb.w8(W_CUR_MAP_SCRIPT, step);
-    match step {
-        0 => Box::pin(check_fighting_map_trainers(gb)).await,
-        1 => Box::pin(display_enemy_trainer_text_and_start_battle(gb)).await?,
-        2 => end_trainer_battle(gb),
-        _ => {}
-    }
+    step
+}
+
+/// Koniec `ExecuteCurMapScriptInTable` i skryptu mapy: `var` = `wCurMapScript` (`ld a, [wCurMapScript]` /
+/// `ld [w<Mapa>CurScript], a`).
+pub fn end_cur_map_script_in_table(gb: &mut Gb, var: &str) {
     let step = gb.r8(W_CUR_MAP_SCRIPT);
     gb.write_symbol(var, step);
-    Ok(())
 }
 
 /// Nagłówek trenera, z którym rozmawia tekst `text` bieżącej mapy (`text_asm` + `TalkToTrainer`).
@@ -193,7 +210,7 @@ pub async fn talk_to_trainer(gb: &mut Gb, index: u8) -> GameResult {
 /// `home/trainers.asm` → `CheckFightingMapTrainers` (`predef EmotionBubble` z `EXCLAMATION_BUBBLE`,
 /// `wJoyIgnore = PAD_CTRL_PAD`, `TrainerWalkUpToPlayer_Bank0`).
 pub async fn check_fighting_map_trainers(gb: &mut Gb) {
-    check_for_engaging_trainers(gb);
+    check_for_engaging_trainers(gb).await;
     if gb.wram.sprite_index == 0xFF {
         gb.wram.sprite_index = 0;
         gb.w8(W_TRAINER_HEADER_FLAG_BIT, 0);
@@ -308,7 +325,11 @@ pub fn reset_button_pressed_and_map_script(gb: &mut Gb) {
 ///
 /// # Źródło asm
 /// `home/trainers.asm` → `CheckForEngagingTrainers` (nagłówki co 12 bajtów do `db -1`, `predef TrainerEngage`).
-pub fn check_for_engaging_trainers(gb: &mut Gb) {
+///
+/// # Zgodność ze sprzętem
+/// ETAP R44: przy wielu trenerach i NPC (Viridian Gym) VBlank bywa na wejściu do `predef TrainerEngage` — w testach
+/// z wyroczni `# pc` (`Predef`/`GetPredefPointer`, trener rozpoznany po kolumnie `wSpriteIndex`), w grze bez.
+pub async fn check_for_engaging_trainers(gb: &mut Gb) {
     let mut index = gb.r16be(W_TRAINER_HEADER_PTR);
     if let Some(header) = current_header(gb) {
         gb.w8(W_TRAINER_HEADER_FLAG_BIT, header.flag_bit);
@@ -324,6 +345,14 @@ pub fn check_for_engaging_trainers(gb: &mut Gb) {
         if !trainer_beaten(gb, header) {
             gb.w8(W_TRAINER_ENGAGE_DISTANCE, header.engage_distance);
             gb.w8(W_TRAINER_SPRITE_OFFSET, header.flag_bit.rotate_left(4));
+            if gb.vblank_labels.is_some()
+                && crate::home::update_sprites::oracle(gb)
+                    .is_some_and(|(label, ..)| label == "Predef" || label.starts_with("GetPredefPointer"))
+                && crate::home::update_sprites::expected_column(gb, "wSpriteIndex")
+                    == Some(u32::from(header.flag_bit))
+            {
+                crate::home::update_sprites::work_vblank_take_now(gb).await;
+            }
             crate::engine::overworld::trainer_sight::trainer_engage(gb);
             if gb.r8(W_TRAINER_SPRITE_OFFSET) != 0 {
                 return;

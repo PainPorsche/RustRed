@@ -54,6 +54,12 @@ pub enum Sfx {
     HealingMachine,
     /// `SFX_TURN_ON_PC` (włączenie komputera; ETAP R38).
     TurnOnPc,
+    /// `SFX_ARROW_TILES` (wejście na strzałkę obracającą; ETAP R44).
+    ArrowTiles,
+    /// `SFX_SHRINK` (Cell Separator w PC Billa; ETAP R44).
+    Shrink,
+    /// `SFX_SWITCH` (Cell Separator w PC Billa; ETAP R44).
+    Switch,
     /// `SFX_TURN_OFF_PC` (wyłączenie komputera; ETAP R38).
     TurnOffPc,
     /// `SFX_ENTER_PC` (wejście do PC z menu komputera; ETAP R38).
@@ -111,6 +117,9 @@ impl Sfx {
             Self::HealingMachine => "SFX_HEALING_MACHINE",
             Self::Denied => "SFX_DENIED",
             Self::TurnOnPc => "SFX_TURN_ON_PC",
+            Self::ArrowTiles => "SFX_ARROW_TILES",
+            Self::Shrink => "SFX_SHRINK",
+            Self::Switch => "SFX_SWITCH",
             Self::TurnOffPc => "SFX_TURN_OFF_PC",
             Self::EnterPc => "SFX_ENTER_PC",
             Self::WithdrawDeposit => "SFX_WITHDRAW_DEPOSIT",
@@ -157,7 +166,6 @@ impl Sfx {
             Self::SafariZonePa => SFX_SAFARI_ZONE_PA_FRAMES,
             Self::HealHp | Self::TradeMachine => 33,
             Self::TeleportExit1 | Self::TeleportEnter1 => 80,
-            Self::TeleportExit2 => 16,
             Self::HealAilment => 26,
             Self::HealingMachine | Self::TeleportEnter2 => 11,
             Self::Denied => 28,
@@ -176,6 +184,9 @@ impl Sfx {
             Self::Save => SFX_SAVE_FRAMES,
             Self::Cut => 24,
             Self::PushBoulder => 51,
+            // ETAP R44: suma długości nut + 1 (bez nagrania poza strzałkami).
+            Self::TeleportExit2 | Self::ArrowTiles | Self::Switch => 16,
+            Self::Shrink => 76,
         }
     }
 }

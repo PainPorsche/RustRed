@@ -924,6 +924,60 @@ fn mapa_na_scianie_klatka_w_klatke() {
     );
 }
 
+/// ETAP R44: pomocnik profesora Oaka w bramie Route 15 2F — „Uh-oh!”, EXP.ALL i objaśnienie (`OaksAideScript`).
+#[test]
+fn pomocnik_oaka_klatka_w_klatke() {
+    check(
+        include_str!("golden/pomocnik.wej"),
+        include_str!("golden/pomocnik.csv"),
+    );
+}
+
+/// ETAP R44: lornetki w bramie Route 15 2F — krzyk i obrazek ARTICUNO w okienku (`DisplayMonFrontSpriteInBox`), prawa lornetka.
+#[test]
+fn lornetka_klatka_w_klatke() {
+    check(
+        include_str!("golden/lornetka.wej"),
+        include_str!("golden/lornetka.csv"),
+    );
+}
+
+/// ETAP R44: tabliczka KANGASKHANA w Fuchsia City — strona Pokédexu z mapy (`DisplayPokedex`).
+#[test]
+fn pokedex_z_tabliczki_klatka_w_klatke() {
+    check(
+        include_str!("golden/pokedex_tablica.wej"),
+        include_str!("golden/pokedex_tablica.csv"),
+    );
+}
+
+/// ETAP R44: strzałki obracające w Viridian Gym — 9 kroków w górę i 9 w dół z wirowaniem (`LoadSpinnerArrowTiles`).
+#[test]
+fn strzalki_klatka_w_klatke() {
+    check(
+        include_str!("golden/strzalki.wej"),
+        include_str!("golden/strzalki.csv"),
+    );
+}
+
+/// ETAP R44: zeszyt (YES, YES, NO) i tablica statusów w szkole w Viridian City.
+#[test]
+fn szkola_klatka_w_klatke() {
+    check(
+        include_str!("golden/szkola.wej"),
+        include_str!("golden/szkola.csv"),
+    );
+}
+
+/// ETAP R44: komputer Billa — lista EEVEE i strona Pokédexu.
+#[test]
+fn pc_billa_klatka_w_klatke() {
+    check(
+        include_str!("golden/pc_billa.wej"),
+        include_str!("golden/pc_billa.csv"),
+    );
+}
+
 /// ETAP R43: przełącznik w Pokémon Mansion 1F — YES/NO, podmiana bloków bram (`ReplaceTileBlock`, `RedrawMapView`).
 #[test]
 fn przelacznik_klatka_w_klatke() {
@@ -2796,6 +2850,181 @@ fn zdarzenia_map_bez_wyroczni() {
             assert_eq!(gb.read_column(column), Some(want), "{name}: {column}");
         }
     }
+}
+
+/// ETAP R44: przyciski i poki z nagrań `pomocnik`, `lornetka`, `pokedex_tablica`, `strzalki`, `szkola` i `pc_billa`
+/// w grze bez wyroczni — ten sam stan końcowy (mapa, pozycja, flagi zdarzeń, plecak, Pokédex, strzałki, ekran).
+#[test]
+fn pozostale_zdarzenia_map_bez_wyroczni() {
+    let Some(data) = game_data() else { return };
+    let data = Rc::new(data);
+    for (name, wej, csv) in [
+        (
+            "pomocnik",
+            include_str!("golden/pomocnik.wej"),
+            include_str!("golden/pomocnik.csv"),
+        ),
+        (
+            "lornetka",
+            include_str!("golden/lornetka.wej"),
+            include_str!("golden/lornetka.csv"),
+        ),
+        (
+            "pokedex_tablica",
+            include_str!("golden/pokedex_tablica.wej"),
+            include_str!("golden/pokedex_tablica.csv"),
+        ),
+        (
+            "strzalki",
+            include_str!("golden/strzalki.wej"),
+            include_str!("golden/strzalki.csv"),
+        ),
+        (
+            "szkola",
+            include_str!("golden/szkola.wej"),
+            include_str!("golden/szkola.csv"),
+        ),
+        (
+            "pc_billa",
+            include_str!("golden/pc_billa.wej"),
+            include_str!("golden/pc_billa.csv"),
+        ),
+    ] {
+        let script = Script::parse(wej).unwrap();
+        let golden = TraceFile::parse(csv).unwrap();
+        let port = Rc::new(HostPort::new());
+        let mut gb = start_without_oracle(&data, &port, csv);
+        gb.trace_pokes = Some(
+            script
+                .recorded_pokes()
+                .into_iter()
+                .map(|(frame, target, value)| (frame, Gb::address_of(&target).unwrap(), value))
+                .collect(),
+        );
+        gb.start_trace(&["wCurMap"]);
+        let mut task = Task::new(overworld_loop(&mut gb));
+        assert_eq!(task.step(), Step::Running);
+        for pad in script.recorded_inputs() {
+            port.set_exact(pad);
+            assert_eq!(task.step(), Step::Running);
+        }
+        drop(task);
+        let at = |column: &str| golden.columns.iter().position(|c| c == column).unwrap();
+        for column in [
+            "wCurMap",
+            "wYCoord",
+            "wXCoord",
+            "#wEventFlags:320",
+            "#wBagItems:41",
+            "#wPokedexSeen",
+            "wViridianGymCurScript",
+            "wMovementFlags",
+            "#wTileMap",
+        ] {
+            let want = golden.rows.last().unwrap()[at(column)];
+            assert_eq!(gb.read_column(column), Some(want), "{name}: {column}");
+        }
+    }
+}
+
+/// ETAP R44 bez nagrania: pomocnik Oaka przy pełnym plecaku (`OAKS_AIDE_BAG_FULL`, bez flagi), Cell Separator
+/// w PC Billa (flaga), skamielina KABUTOPSA w okienku, tabliczka skamieliny w Fuchsia City (OMANYTE do widzianych),
+/// nazwy miasta i lidera Viridian Gym z bajtami za napisem, pola strzałek.
+#[test]
+fn pozostale_zdarzenia_map_bez_nagrania() {
+    use rustred_core::engine::events::hidden_events::{bills_house_pc, museum_fossils};
+    use rustred_core::engine::events::oaks_aide::{OAKS_AIDE_BAG_FULL, gate_oaks_aide_text};
+    use rustred_core::hw::{
+        EVENT_BILL_SAID_USE_CELL_SEPARATOR, EVENT_GOT_DOME_FOSSIL, EVENT_GOT_HM05,
+        EVENT_USED_CELL_SEPARATOR_ON_BILL, SPRITE_FACING_UP, sprite1,
+    };
+    use rustred_core::ram::{
+        H_OAKS_AIDE_RESULT, W_BAG_ITEMS, W_GYM_CITY_NAME, W_GYM_LEADER_NAME, W_NUM_BAG_ITEMS,
+    };
+    let Some(data) = game_data() else { return };
+    let data = Rc::new(data);
+    let nowa = |map: &str, x: u8, y: u8| {
+        let port = Rc::new(HostPort::new());
+        let mut gb = Gb::after_init(port.clone(), data.clone(), DivModel::default());
+        place_player(&mut gb, map, x, y).unwrap();
+        gb.wram.party_count = 1;
+        gb.wram.set_spr1(sprite1::FACING_DIRECTION, SPRITE_FACING_UP);
+        (gb, port)
+    };
+    // Pomocnik na Route 2: 19 gatunków złapanych, plecak pełny (20 różnych przedmiotów) — „no room”.
+    let (mut gb, port) = nowa("Route2Gate", 1, 5);
+    gb.wram.pokedex_owned = [0xFF; 19];
+    gb.w8(W_NUM_BAG_ITEMS, 20);
+    let bag: Vec<u8> = (1..=20).flat_map(|i| [i, 1]).chain([0xFF]).collect();
+    gb.copy_bytes_to(W_BAG_ITEMS, &bag);
+    do_konca_z_a(&port, 20_000, async {
+        gate_oaks_aide_text(
+            &mut gb,
+            EVENT_GOT_HM05,
+            10,
+            0xC8,
+            "_Route2GateOaksAideFlashExplanationText",
+        )
+        .await
+        .unwrap();
+    });
+    assert_eq!(gb.r8(H_OAKS_AIDE_RESULT), OAKS_AIDE_BAG_FULL);
+    assert!(!gb.wram.event(EVENT_GOT_HM05));
+    assert_eq!(gb.r8(W_NUM_BAG_ITEMS), 20);
+    // PC Billa po prośbie o Cell Separator.
+    let (mut gb, port) = nowa("BillsHouse", 1, 5);
+    gb.wram.set_event(EVENT_BILL_SAID_USE_CELL_SEPARATOR, true);
+    do_konca_z_a(&port, 5000, async {
+        bills_house_pc::bills_house_pc(&mut gb).await.unwrap();
+    });
+    assert!(gb.wram.event(EVENT_USED_CELL_SEPARATOR_ON_BILL));
+    // Skamielina KABUTOPSA: okienko z obrazkiem (gatunek specjalny), po zamknięciu okno schowane.
+    let (mut gb, port) = nowa("Museum1F", 2, 7);
+    do_konca_z_a(&port, 5000, async {
+        museum_fossils::kabutops_fossil(&mut gb).await.unwrap();
+    });
+    assert_eq!(gb.wram.cur_party_species, 0xB6);
+    assert_eq!(gb.hram.wy, 0x90);
+    // Tabliczka skamieliny po DOME FOSSIL: strona Pokédexu OMANYTE (nr 138) i flaga „widziany”.
+    let (mut gb, port) = nowa("FuchsiaCity", 7, 8);
+    gb.wram.set_event(EVENT_GOT_DOME_FOSSIL, true);
+    do_konca_z_a(&port, 5000, async {
+        rustred_core::scripts::fuchsia_city::fuchsia_city_text(&mut gb, "FuchsiaCityFossilSignText")
+            .await
+            .unwrap();
+    });
+    assert_ne!(gb.wram.pokedex_seen[137 / 8] & (1 << (137 % 8)), 0);
+    // Nazwy z `LoadGymLeaderAndCityName`: `CopyData` czyta dalej niż napis.
+    let (mut gb, _port) = nowa("ViridianGym", 16, 17);
+    rustred_core::scripts::viridian_gym::load_gym_leader_and_city_name(
+        &mut gb,
+        "VIRIDIAN CITY@",
+        "GIOVANNI@",
+    );
+    let city: Vec<u8> = (0..17).map(|i| gb.r8(W_GYM_CITY_NAME + i)).collect();
+    let leader: Vec<u8> = (0..11).map(|i| gb.r8(W_GYM_LEADER_NAME + i)).collect();
+    let text = &gb.data.text;
+    assert_eq!(city, text.encode("VIRIDIAN CITY@GIO").unwrap());
+    let mut want = text.encode("GIOVANNI@").unwrap();
+    want.extend([0xAF, 0xEA]);
+    assert_eq!(leader, want);
+    // Pola strzałek: (19, 11) → 9 × w górę, poza strzałką $FF.
+    gb.wram.y_coord = 11;
+    gb.wram.x_coord = 19;
+    assert!(rustred_core::scripts::viridian_gym::arrow_tile_movement(
+        &mut gb,
+        "ViridianGym"
+    ));
+    assert_eq!(gb.wram.simulated_joypad_states_index, 9); // DecodeRLEList: 9 + $FF, `dec a`
+    assert_eq!(
+        gb.wram.simulated_joypad_states[..10],
+        [0x40; 9].iter().copied().chain([0xFF]).collect::<Vec<_>>()[..]
+    );
+    gb.wram.y_coord = 12;
+    assert!(!rustred_core::scripts::viridian_gym::arrow_tile_movement(
+        &mut gb,
+        "ViridianGym"
+    ));
 }
 
 /// Gra z przyciskiem A co 8 klatek (zamyka teksty) aż do końca zadania `future` (najwyżej `frames` klatek).

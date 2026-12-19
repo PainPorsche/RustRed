@@ -314,6 +314,8 @@ pub fn load_text_data(
     // `PickUpItemText`, tabliczki sklepu i Centrum Pokémon, ukryte przedmioty i monety (ETAP R37).
     files.push(dir.read_text("home/overworld_text.asm", FileKind::Asm)?);
     files.push(dir.read_text("engine/events/hidden_items.asm", FileKind::Asm)?);
+    // Pomocnicy Oaka (ETAP R44, `OaksAideScript`).
+    files.push(dir.read_text("engine/events/oaks_aide.asm", FileKind::Asm)?);
     let (labels, index) = collect_labels(files)?;
     // Adresy dla `text_ram`/`text_decimal`/`text_bcd` i banki procedur ukrytych obiektów z tabeli dla przypiętego
     // commita ([`crate::symbole`]) — działa bez zbudowanego pokered (bez `pokered.sym`).

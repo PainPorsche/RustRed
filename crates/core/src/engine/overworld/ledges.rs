@@ -24,6 +24,10 @@ const SHADOW_TILE: u8 = 0xFF;
 /// # Uproszczenia
 /// Dźwięk `SFX_LEDGE` pominięty (dźwięk poza zakresem).
 pub async fn handle_ledges(gb: &mut Gb) {
+    // ETAP R44: przy wielu NPC (Viridian Gym) VBlank bywa na początku `HandleLedges` (tylko z wyroczni testów).
+    if gb.vblank_labels.is_some() {
+        crate::home::update_sprites::work_vblank_at(gb, "HandleLedges", false).await;
+    }
     if gb.wram.movement_flags & (1 << BIT_LEDGE_OR_FISHING) != 0 || gb.wram.cur_map_tileset != 0 {
         return;
     }

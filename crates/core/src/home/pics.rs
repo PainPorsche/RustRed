@@ -244,6 +244,8 @@ fn uncompress_oracle(gb: &Gb) -> bool {
                     | "ZeroSpriteBuffer"
                     | "AlignSpriteDataCentered"
                     | "InterlaceMergeSpriteBuffers"
+                    // ETAP R44: czyszczenie buforów SRAM na początku `_UncompressSpriteData` (lornetka).
+                    | "FillMemory"
             )
     })
 }

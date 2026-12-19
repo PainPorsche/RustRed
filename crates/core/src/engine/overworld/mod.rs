@@ -20,6 +20,7 @@ pub mod player_animations;
 pub mod player_state;
 pub mod push_boulder;
 pub mod special_warps;
+pub mod spinners;
 pub mod sprite_collisions;
 pub mod tilesets;
 pub mod toggleable_objects;

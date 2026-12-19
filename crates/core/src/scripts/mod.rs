@@ -2,18 +2,23 @@
 //!
 //! ETAP R7b: pokój Reda na start nowej gry; ETAP R8a: Pallet Town i początek laboratorium Oaka; ETAP R26: paczka
 //! (Viridian Mart, Viridian City), Pokédex (laboratorium), leczenie u mamy (dom Reda); ETAP R37: Centra Pokémon;
-//! ETAP R43: domy wymian, winda Celadon Mart, Pokémon Mansion 1F.
+//! ETAP R43: domy wymian, winda Celadon Mart, Pokémon Mansion 1F; ETAP R44: bramy z pomocnikami Oaka, Fuchsia City,
+//! Viridian Gym (strzałki), szkoła w Viridian, dom Billa, muzeum.
 
 pub mod celadon_mart_elevator;
+pub mod fuchsia_city;
 pub mod mt_moon_pokecenter;
+pub mod museum_1f;
 pub mod oaks_lab;
 pub mod pallet_town;
 pub mod pewter_pokecenter;
 pub mod pokemon_mansion_1f;
 pub mod reds_house_1f;
 pub mod reds_house_2f;
+pub mod route_gates;
 pub mod seafoam_islands;
 pub mod viridian_city;
+pub mod viridian_gym;
 pub mod viridian_mart;
 
 use crate::data::MapText;
@@ -65,8 +70,28 @@ pub async fn run_cur_map_script(gb: &mut Gb) -> GameResult {
         "ViridianCity" => Box::pin(viridian_city::viridian_city_script(gb)).await?,
         "ViridianMart" => Box::pin(viridian_mart::viridian_mart_script(gb)).await?,
         // ETAP R43: domy wymian (`Route2TradeHouse_Script` itd. — `jp EnableAutoTextBoxDrawing`).
-        "RedsHouse1F" | "Route2TradeHouse" | "CeruleanTradeHouse" | "VermilionTradeHouse" => {
+        // ETAP R44: `jp EnableAutoTextBoxDrawing` (brama Route 2, Fuchsia City, szkoła, dom na dachu Celadon
+        // Mansion) i `jp DisableAutoTextBoxDrawing` (bramy Route 11 i 15, piętro).
+        "RedsHouse1F"
+        | "Route2TradeHouse"
+        | "CeruleanTradeHouse"
+        | "VermilionTradeHouse"
+        | "Route2Gate"
+        | "FuchsiaCity"
+        | "ViridianSchoolHouse"
+        | "CeladonMansionRoofHouse" => {
             crate::home::window::enable_auto_text_box_drawing(gb);
+        }
+        "Route11Gate2F" | "Route15Gate2F" => crate::home::window::disable_auto_text_box_drawing(gb),
+        "ViridianGym" => Box::pin(viridian_gym::viridian_gym_script(gb)).await?,
+        "Museum1F" => museum_1f::museum_1f_script(gb),
+        "BillsHouse" => {
+            // `BillsHouse_Script`: `EnableAutoTextBoxDrawing`, `CallFunctionInTable` (`BillsHouseDefaultScript` =
+            // `ret`; kroki z Billem-Pokémonem — krok fabuły).
+            crate::home::window::enable_auto_text_box_drawing(gb);
+            if gb.r8(crate::ram::W_BILLS_HOUSE_CUR_SCRIPT) != 0 {
+                gb.port.log("[skrypt] BillsHouse: krok z Billem — krok fabuły");
+            }
         }
         "CeladonMartElevator" => Box::pin(celadon_mart_elevator::celadon_mart_elevator_script(gb)).await,
         "PokemonMansion1F" => Box::pin(pokemon_mansion_1f::pokemon_mansion_1f_script(gb)).await?,

@@ -60,6 +60,16 @@ pub async fn run(gb: &mut Gb, index: u16) -> GameResult<bool> {
     if let Some(done) = Box::pin(crate::scripts::viridian_city::viridian_city_text(gb, &name)).await? {
         return Ok(done);
     }
+    // ETAP R44: bramy z pomocnikami Oaka, tabliczki Fuchsia City, teksty predef ukrytych zdarzeń.
+    if let Some(done) = Box::pin(crate::scripts::route_gates::route_gate_text(gb, &name)).await? {
+        return Ok(done);
+    }
+    if let Some(done) = Box::pin(crate::scripts::fuchsia_city::fuchsia_city_text(gb, &name)).await? {
+        return Ok(done);
+    }
+    if Box::pin(hidden_event_text(gb, &name)).await? {
+        return Ok(true);
+    }
     let label = match name.as_str() {
         "BookOrSculptureText" => {
             if gb.wram.cur_map_tileset == MANSION && peek(gb, coord(8, 6)) == 0x38 {
@@ -178,6 +188,28 @@ pub async fn run(gb: &mut Gb, index: u16) -> GameResult<bool> {
     Ok(true)
 }
 
+/// Część `text_asm` tekstów predef ukrytych zdarzeń (ETAP R44); `false` dla innych tekstów.
+///
+/// # Źródło asm
+/// `engine/events/hidden_events/school_notebooks.asm` → `ViridianSchoolNotebook`;
+/// `engine/events/hidden_events/school_blackboard.asm` → `ViridianSchoolBlackboard`, `LinkCableHelp`;
+/// `engine/events/hidden_events/bills_house_pc.asm` → `BillsHousePokemonList`, `BillsHouseInitiatedText`.
+///
+/// # Errors
+/// Soft reset w tekstach i menu.
+async fn hidden_event_text(gb: &mut Gb, name: &str) -> GameResult<bool> {
+    use crate::engine::events::hidden_events::{bills_house_pc, school_blackboard, school_notebooks};
+    match name {
+        "ViridianSchoolNotebook" => school_notebooks::viridian_school_notebook(gb).await?,
+        "ViridianSchoolBlackboard" => school_blackboard::viridian_school_blackboard(gb).await?,
+        "LinkCableHelp" => school_blackboard::link_cable_help(gb).await?,
+        "BillsHousePokemonList" => bills_house_pc::bills_house_pokemon_list(gb).await?,
+        "BillsHouseInitiatedText" => bills_house_pc::bills_house_initiated_text(gb).await,
+        _ => return Ok(false),
+    }
+    Ok(true)
+}
+
 /// `text_far` + `text_end` (lokalne etykiety `.StandByMeMovieText` itd. w skryptach map).
 fn far(index: u16) -> Src {
     let [lo, hi] = index.to_le_bytes();
@@ -191,6 +223,15 @@ pub(crate) async fn print_far(gb: &mut Gb, label: &str) -> GameResult<bool> {
     };
     Box::pin(print_text(gb, far(text))).await?;
     Ok(true)
+}
+
+/// `PrintText` tekstu o etykiecie `label` (`Src::Text`; ETAP R44); brak etykiety — komunikat w konsoli.
+pub(crate) async fn print_label(gb: &mut Gb, label: &str) -> GameResult {
+    let Some(text) = gb.data.text.index(label) else {
+        gb.port.log(&format!("[tekst] brak {label}"));
+        return Ok(());
+    };
+    Box::pin(print_text(gb, Src::Text(text, 0))).await
 }
 
 /// `PalletTownOakText`: „Hey! Wait! Don't go out!” z dymkiem „!” albo „It's unsafe!”.

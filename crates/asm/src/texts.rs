@@ -543,6 +543,18 @@ pub fn hidden_events<S: std::hash::BuildHasher, T: std::hash::BuildHasher>(
 ) -> Vec<HiddenEvent> {
     raw.iter()
         .map(|(x, y, function, argument)| {
+            // `hidden_text_predef X, Y, Funkcja, Tekst` (`db_tx_pre Tekst`): argument = numer tekstu predef.
+            let (function, argument) = match function.split_once('/') {
+                Some((name, text)) => (
+                    &name.to_owned(),
+                    predef_ids
+                        .iter()
+                        .position(|p| p == text)
+                        .and_then(|i| u8::try_from(i.checked_add(1)?).ok())
+                        .unwrap_or(0),
+                ),
+                None => (function, *argument),
+            };
             let name = function;
             let function = predef
                 .get(function)
@@ -557,7 +569,7 @@ pub fn hidden_events<S: std::hash::BuildHasher, T: std::hash::BuildHasher>(
                 x: *x,
                 y: *y,
                 function,
-                argument: *argument,
+                argument,
                 bank,
             }
         })
