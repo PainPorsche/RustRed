@@ -6,6 +6,14 @@
 
 ### [Unreleased]
 
+#### Dodano
+- ETAP R44: pomocnicy profesora Oaka w bramach na Route 2, 11 i 15 (HM05, ITEMFINDER, EXP. ALL po złapaniu 10, 30
+  i 50 gatunków; „Uh-oh!” przy zbyt małej liczbie), strona Pokédexu z tabliczek w Fuchsia City i z listy w komputerze
+  Billa, strzałki obracające gracza w sali w Viridian City (wirowanie i animacja strzałek), lornetki w bramach
+  (lornetka na Route 15 pokazuje ARTICUNO w okienku z krzykiem), komputer Billa (Cell Separator, lista EEVEE
+  i ewolucji), skamieliny w muzeum, zeszyt i tablica w szkole w Viridian City, tablica o kablu i notes w domu na dachu
+  Celadon Mansion. Opis: [docs/etapy/ETAP-R44.md](docs/etapy/ETAP-R44.md).
+
 ### [0.37.0] - 2026-12-19
 
 #### Dodano
@@ -625,6 +633,15 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 ## Wersja ENG
 
 ### [Unreleased]
+
+#### Added
+- Stage R44: Professor Oak's aides in the Route 2, 11 and 15 gates (HM05, ITEMFINDER, EXP. ALL after catching 10, 30
+  and 50 species; “Uh-oh!” when you have too few), the Pokédex page from the signs in Fuchsia City and from the list in
+  Bill's PC, spinning arrow tiles in the Viridian City gym (spinning and the arrow animation), the binoculars in the
+  gates (the Route 15 binoculars show ARTICUNO in a pop-up window with its cry), Bill's PC (Cell Separator, the list of
+  EEVEE and its evolutions), the museum fossils, the notebook and blackboard in the Viridian City school, and the link
+  cable blackboard and TM notebook in the Celadon Mansion roof house. Details (Polish):
+  [docs/etapy/ETAP-R44.md](docs/etapy/ETAP-R44.md).
 
 ### [0.37.0] - 2026-12-19
 

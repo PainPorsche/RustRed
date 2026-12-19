@@ -247,12 +247,14 @@ flagi i przedmioty — D101), dłuższe nagranie głównej drogi (R45), zmianę 
     Indigo Plateau), winda w Celadon Mart (`DisplayElevatorFloorMenu`, `ShakeElevator`), podmiana bloków
     (`ReplaceTileBlock`) z przełącznikiem Pokémon Mansion 1F, wszystkie rodzaje `DisplayTwoOptionMenu`. Raport:
     [etapy/ETAP-R43.md](etapy/ETAP-R43.md). Wydane jako v0.37.0. — commit `3caec5c` + dokumentacja.
-44. [ ] **R44 — Pozostałe wspólne zdarzenia map** (wydzielone z R43, D109). Pomocnicy Oaka (`oaks_aide` — po liczbie
-    złapanych), ekran `display_pokedex` („New #DEX data” poza walką), kafelki obracające (`spinners`,
-    `LoadSpinnerArrowTiles` w pętli mapy, ruch po strzałkach), ukryte zdarzenia: lornetka na Route 15 (obrazek
-    ARTICUNO), PC Billa w domu, skamieliny w muzeum, tablica i zeszyty w szkole w Viridian. Kosze w sali Vermilion,
-    quiz na Cinnabar, gra Safari, przełączniki Mansion 2F–B1F, automaty i wymiany z warunkami w laboratorium na
-    Cinnabar zostają w krokach fabuły.
+44. [x] **R44 — Pozostałe wspólne zdarzenia map** (wydzielone z R43, D109; bez podziału, D110). Pomocnicy Oaka
+    w bramach Route 2, 11 i 15 (`OaksAideScript`, nagroda po liczbie złapanych), strona Pokédexu z mapy
+    (`DisplayPokedex`: tabliczki Fuchsia City, lista PC Billa), strzałki obracające (`LoadSpinnerArrowTiles`
+    w pętli mapy, `DecodeArrowMovementRLE`, skrypt Viridian Gym bez Giovanniego), lornetki w bramach, PC Billa
+    (Cell Separator, lista EEVEE), skamieliny w muzeum (`DisplayMonFrontSpriteInBox`), zeszyt i tablica w szkole
+    w Viridian oraz tablica o kablu i notes TM na dachu Celadon Mansion (`hidden_text_predef`). Skrypty Rocket
+    Hideout B2F/B3F, Giovanni i kasa muzeum — w krokach fabuły. Raport: [etapy/ETAP-R44.md](etapy/ETAP-R44.md). —
+    commit `70b53e0` + dokumentacja.
 45. [ ] **R45 — Nagrania i powtórki** (D101). Nagranie = stan początkowy (SRAM albo nowa gra), ustawienia, ziarno
     losowości i przyciski klatka po klatce; odtworzenie w `headless` w turbo z sumami kontrolnymi pamięci co N klatek
     i wskazaniem pierwszego rozjazdu. Nagranie głównej drogi rośnie z każdym krokiem fabuły. Plik nagrania to dane

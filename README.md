@@ -13,7 +13,7 @@ RustRed zastępuje projekt PyRed [Hardware] (Python), który służy tylko jako 
 
 ![RustRed — okno w trybie jasnym (PL)](assets/zrzut_pl.png)
 
-> **Stan: ETAP R43 — wspólne zdarzenia map (v0.37.0).** „Odpal grę” włącza konsolę: ekran copyright, logo Game Freak, walka
+> **Stan: ETAP R44 — pozostałe wspólne zdarzenia map (po v0.37.0, niewydany).** „Odpal grę” włącza konsolę: ekran copyright, logo Game Freak, walka
 > Nidorino z Gengarem, ekran tytułowy i menu główne, a po NEW GAME — przemowa profesora Oaka, imiona, pokój Reda, Oak
 > prowadzący do laboratorium i wybór startera. Można chodzić po całym świecie (schody, drzwi, przejścia map, LOKACJE),
 > czytać tabliczki, rozmawiać z NPC, otwierać menu START i OPTION, a w trawie walczyć z dzikimi Pokémonami: uciec albo
@@ -61,6 +61,9 @@ RustRed zastępuje projekt PyRed [Hardware] (Python), który służy tylko jako 
 > spadają przez dziury w podłodze (R41). Działa rower z torby, SURF (pływanie i zejście na ląd), FLY z mapą lotu
 > i animacją ptaka oraz wędki z braniem i walką z rybą (R42). Działają wymiany z NPC z animacją wymiany, ukryte
 > teksty (posągi sal, ławki, plakaty, mapa na ścianie), winda w Celadon Mart i przełącznik bram w Pokémon Mansion (R43).
+> Działają pomocnicy profesora Oaka w bramach (nagroda po liczbie złapanych gatunków), strona Pokédexu z tabliczek,
+> strzałki obracające gracza w sali w Viridian, lornetka, komputer Billa, skamieliny w muzeum oraz zeszyt i tablica
+> w szkole (R44).
 > Plan: [docs/PLAN.md](docs/PLAN.md).
 
 ### Funkcje
@@ -169,6 +172,7 @@ porównującymi pamięć z emulatorem klatka po klatce.
 | R41 | Ruchy pola: Cut, Strength, Flash, Dig, Teleport; dziury w lochach | ✅ 2026-12-18 (v0.35.0) |
 | R42 | Rower, Surf, Fly i wędki | ✅ 2026-12-19 (v0.36.0) |
 | R43 | Wymiany z NPC z animacją, ukryte teksty, winda, przełącznik i podmiana bloków mapy | ✅ 2026-12-19 (v0.37.0) |
+| R44 | Pomocnicy Oaka, strona Pokédexu z mapy, strzałki obracające, lornetka, PC Billa, skamieliny, szkoła | ✅ 2026-12-19 |
 | RB | Wybór wersji Red / Blue (zadanie dodatkowe) | planowany |
 
 ### Instalacja
@@ -287,7 +291,7 @@ RustRed replaces the PyRed [Hardware] project (Python), which serves only as an 
 
 ![RustRed — window in dark mode (EN)](assets/zrzut_en.png)
 
-> **Status: stage R43 — shared map events (v0.37.0).** “Run game” powers on the console: copyright screen, Game Freak logo,
+> **Status: stage R44 — remaining shared map events (after v0.37.0, unreleased).** “Run game” powers on the console: copyright screen, Game Freak logo,
 > Nidorino vs Gengar fight, title screen and main menu, and after NEW GAME — Professor Oak's speech, names, Red's room,
 > Oak leading you to the lab and choosing a starter. You can walk around the whole world (stairs, doors, map
 > transitions, LOCATIONS), read signs, talk to NPCs, open the START menu and OPTION, and fight wild Pokémon in the
@@ -336,7 +340,9 @@ RustRed replaces the PyRed [Hardware] project (Python), which serves only as an 
 > holes in the floor (R41). The bicycle from the bag, SURF (surfing and getting off onto land), FLY with the fly map
 > and the bird animation, and fishing rods with a bite and a battle with the fish work (R42). In-game trades with the
 > trade animation, hidden texts (gym statues, benches, posters, the town map on the wall), the Celadon Mart elevator and
-> the gate switch in Pokémon Mansion work (R43).
+> the gate switch in Pokémon Mansion work (R43). Professor Oak's aides in the gates (a reward for the number of species
+> caught), the Pokédex page from signs, spinning arrow tiles in the Viridian gym, the binoculars, Bill's PC, the museum
+> fossils and the notebook and blackboard in the school work (R44).
 > Plan (Polish): [docs/PLAN.md](docs/PLAN.md).
 
 ### Features
@@ -444,6 +450,7 @@ compare memory with an emulator frame by frame.
 | R41 | Field moves: Cut, Strength, Flash, Dig, Teleport; holes in dungeons | ✅ 2026-12-18 (v0.35.0) |
 | R42 | Bicycle, Surf, Fly and fishing rods | ✅ 2026-12-19 (v0.36.0) |
 | R43 | In-game trades with the animation, hidden texts, elevator, switch and map block replacement | ✅ 2026-12-19 (v0.37.0) |
+| R44 | Oak's aides, Pokédex page from the map, spinning arrow tiles, binoculars, Bill's PC, fossils, school | ✅ 2026-12-19 |
 | RB | Choosing the Red / Blue version (additional task) | planned |
 
 ### Installation

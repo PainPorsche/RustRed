@@ -1,11 +1,18 @@
 # RustRed — postęp i zasady pracy (przekazanie do nowej sesji)
 
-Stan na 2026-12-19 (po R43, wydanie v0.37.0 z R43; wcześniej v0.36.0 — R42; wcześniej v0.35.0 — R41; wcześniej v0.34.0 — R40; wcześniej v0.33.0 — R39; wcześniej v0.32.0 — R38; wcześniej v0.31.0 — R37; v0.30.0 — R36; v0.29.0 — R35; v0.28.0 — R34; wcześniej v0.27.0 — R33; v0.26.0 — R32; v0.25.0 — R31; v0.24.0 — R30; v0.23.0 — R29; v0.22.0 — R28; v0.21.0 — R27; v0.20.0 — R26; v0.19.0 — R25; v0.18.0 — R24; v0.17.0 — R23, v0.16.0 — R22, v0.15.0 — R21, v0.14.0 — R20, v0.13.0 — R19, v0.12.0 — R18, v0.11.0 — R17, v0.10.0 — R16, v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13,
+Stan na 2026-12-19 (po R44 — niewydany, lokalnie; wcześniej v0.37.0 z R43; wcześniej v0.36.0 — R42; wcześniej v0.35.0 — R41; wcześniej v0.34.0 — R40; wcześniej v0.33.0 — R39; wcześniej v0.32.0 — R38; wcześniej v0.31.0 — R37; v0.30.0 — R36; v0.29.0 — R35; v0.28.0 — R34; wcześniej v0.27.0 — R33; v0.26.0 — R32; v0.25.0 — R31; v0.24.0 — R30; v0.23.0 — R29; v0.22.0 — R28; v0.21.0 — R27; v0.20.0 — R26; v0.19.0 — R25; v0.18.0 — R24; v0.17.0 — R23, v0.16.0 — R22, v0.15.0 — R21, v0.14.0 — R20, v0.13.0 — R19, v0.12.0 — R18, v0.11.0 — R17, v0.10.0 — R16, v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13,
 v0.6.0 — R12, v0.5.0 — R11, v0.4.x — R9, R10, procesy D71 i D72). Plan kroków ze statusami: [PLAN.md](PLAN.md).
-Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered → 509 testów, 0 nieudanych; clippy
+Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered → 519 testów, 0 nieudanych; clippy
 (z cechami i bez), rustdoc, fmt, `cargo deny`, `cargo audit`, gitleaks bez uwag.
 
 ## Stan
+
+**ETAP R44 (pozostałe wspólne zdarzenia map) jest UKOŃCZONY** bez podziału (D110): kod `70b53e0`, raport
+[etapy/ETAP-R44.md](etapy/ETAP-R44.md); pomocnicy Oaka w bramach Route 2, 11 i 15, strona Pokédexu z mapy
+(`DisplayPokedex`), strzałki obracające (`LoadSpinnerArrowTiles`, skrypt Viridian Gym), lornetki, PC Billa, skamieliny,
+zeszyt i tablice (`hidden_text_predef`); 6 nowych golden trace'ów (`pomocnik`, `lornetka`, `pokedex_tablica`,
+`strzalki`, `szkola`, `pc_billa` — razem 109), dawne zgodne. UI bez zmian. Kolejka kroków i Walkthrough bez zmian.
+Następny krok: **R45** (nagrania i powtórki, D101). Niewydany (R43 wydany jako v0.37.0).
 
 **ETAP R43 (wspólne zdarzenia map) jest UKOŃCZONY** z podziałem D71 (D109): kod `3caec5c`, raport
 [etapy/ETAP-R43.md](etapy/ETAP-R43.md); wymiany z NPC z pełną animacją wymiany (`InternalClockTradeAnim`), ukryte
@@ -509,8 +516,14 @@ Pełna lista z uzasadnieniami: [DECYZJE.md](DECYZJE.md) (D1–D51) i [DECYZJE-ME
   w grze bez nich, więc po animacji wymiany gra może być o klatkę lub dwie szybsza; `SFX_HEAL_HP` poza walką ma teraz
   33 klatki (wcześniej 0 — nic na niego nie czekało). Błąd `PrintBenchGuyText` poza tabelą: komunikat w konsoli zamiast
   odczytu ROM. Bez trace'u: odmowa i zły gatunek przy wymianie, posągi sal, czasopisma, prawy plakat Oaka, posągi
-  Indigo Plateau, B w menu pięter. Odłożone: R44 (pomocnicy Oaka, `display_pokedex`, kafelki obracające, lornetka,
+  Indigo Plateau, B w menu pięter. Odłożone: R44 — zrobione (pomocnicy Oaka, `display_pokedex`, kafelki obracające, lornetka,
   PC Billa, skamieliny, szkoła).
+- R44: nowe miejsca VBlank na mapach z wieloma NPC (Viridian Gym: `checkForMoveToNorthBlock`, `spriteShiftLoop`,
+  `HandleLedges`, `predef` w kolizji i `TrainerEngage`, powrót z `_UpdateSprites`; brama Route 15:
+  `CopyToRedrawRowOrColumnSrcTiles`) tylko z wyroczni w testach (D110) — w grze heurystyka D32 może się mylić o klatkę;
+  krzyk i dekompresja obrazka w okienku lornetki poza walką w grze z tabel walki / bez przerwań. Bez trace'u: Route 2
+  i 11, odmowa u pomocnika, skamieliny, Cell Separator, tablica o kablu, notes TM, tabliczka skamieliny. Kasa muzeum,
+  skrypty Rocket Hideout B2F/B3F i Giovanni — kroki fabuły.
 - Osobne okno (#10, R35): płynność zmierzona tylko na ekranie 120 Hz (59–60 kl./s; przy zminimalizowanym launcherze
   54–58, bo `eframe` usypia wtedy wątek okna na 10 ms); ekran 60 Hz (dwa okna z vsync), Linux i Windows niesprawdzone;
   klawisze w prawdziwym oknie gry nienaciskane (fokus zmierzony, odczyt klawiszy w testach). Gra liczy klatki w swoim
