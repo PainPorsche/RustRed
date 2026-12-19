@@ -1,8 +1,8 @@
 # RustRed — postęp i zasady pracy (przekazanie do nowej sesji)
 
-Stan na 2026-12-19 (po R42, niewydany; wydanie v0.35.0 z R41; wcześniej v0.34.0 — R40; wcześniej v0.33.0 — R39; wcześniej v0.32.0 — R38; wcześniej v0.31.0 — R37; v0.30.0 — R36; v0.29.0 — R35; v0.28.0 — R34; wcześniej v0.27.0 — R33; v0.26.0 — R32; v0.25.0 — R31; v0.24.0 — R30; v0.23.0 — R29; v0.22.0 — R28; v0.21.0 — R27; v0.20.0 — R26; v0.19.0 — R25; v0.18.0 — R24; v0.17.0 — R23, v0.16.0 — R22, v0.15.0 — R21, v0.14.0 — R20, v0.13.0 — R19, v0.12.0 — R18, v0.11.0 — R17, v0.10.0 — R16, v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13,
+Stan na 2026-12-19 (po R42, wydanie v0.36.0 z R42; wcześniej v0.35.0 — R41; wcześniej v0.34.0 — R40; wcześniej v0.33.0 — R39; wcześniej v0.32.0 — R38; wcześniej v0.31.0 — R37; v0.30.0 — R36; v0.29.0 — R35; v0.28.0 — R34; wcześniej v0.27.0 — R33; v0.26.0 — R32; v0.25.0 — R31; v0.24.0 — R30; v0.23.0 — R29; v0.22.0 — R28; v0.21.0 — R27; v0.20.0 — R26; v0.19.0 — R25; v0.18.0 — R24; v0.17.0 — R23, v0.16.0 — R22, v0.15.0 — R21, v0.14.0 — R20, v0.13.0 — R19, v0.12.0 — R18, v0.11.0 — R17, v0.10.0 — R16, v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13,
 v0.6.0 — R12, v0.5.0 — R11, v0.4.x — R9, R10, procesy D71 i D72). Plan kroków ze statusami: [PLAN.md](PLAN.md).
-Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered → 484 testy, 0 nieudanych; clippy
+Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered → 496 testów, 0 nieudanych; clippy
 (z cechami i bez), rustdoc, fmt, `cargo deny`, `cargo audit`, gitleaks bez uwag.
 
 ## Stan
@@ -12,7 +12,8 @@ Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered
 SURF z menu drużyny (wejście, `CollisionCheckOnWater`, zejście), FLY (mapa lotu, ptak w `_LeaveMapAnim`/`EnterMapAnim`),
 wędki OLD / GOOD / SUPER ROD (`FishingAnim`, walka z rybą); 4 nowe golden trace'y (`rower`, `surf`, `lot`, `wedka` —
 razem 98), dawne zgodne. UI bez zmian. Kolejka kroków i Walkthrough bez zmian. Następny krok: **R43** (wspólne
-zdarzenia map). Niewydany.
+zdarzenia map). Wydane jako v0.36.0 (przegląd
+różnicy od v0.35.0 bez znalezisk).
 
 **ETAP R41 (ruchy pola) jest UKOŃCZONY** bez podziału (D107): kod `cc7d168`, raport
 [etapy/ETAP-R41.md](etapy/ETAP-R41.md); z menu drużyny CUT (drzewo, trawa, `RedrawMapView`), STRENGTH (krzyk, głaz

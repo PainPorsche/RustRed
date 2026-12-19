@@ -240,7 +240,7 @@ flagi i przedmioty — D101), dłuższe nagranie głównej drogi (R44), zmianę 
     SURF (`IsSurfingAllowed`, `ItemUseSurfboard`, `CollisionCheckOnWater`, `TilePairCollisionsWater`), FLY
     (`LoadTownMap_Fly`, `DoFlyAnimation`), wędki (`FishingInit`, `RodResponse`, `ReadSuperRodData`, `FishingAnim`),
     grafika roweru, Surfa i ptaka; skrypty prądów Seafoam B3F/B4F — R59. Raport: [etapy/ETAP-R42.md](etapy/ETAP-R42.md).
-    — commit `5b1d520` + dokumentacja.
+    Wydane jako v0.36.0. — commit `5b1d520` + dokumentacja.
 43. [ ] **R43 — Wspólne zdarzenia map.** Wymiany z NPC z animacją (`in_game_trades`, `trade`, `trade2`,
     `evolve_trade`), pomocnicy Oaka (`oaks_aide`), windy, kafelki obracające (`spinners`), ukryte teksty
     (półki, plakaty, posągi sal, ławki, tablice szkolne — `hidden_events/`), ekran `display_pokedex`;

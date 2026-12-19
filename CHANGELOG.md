@@ -6,6 +6,8 @@
 
 ### [Unreleased]
 
+### [0.36.0] - 2026-12-19
+
 #### Dodano
 - ETAP R42: rower z torby (wsiadanie i zsiadanie, jazda dwa razy szybciej, „No cycling allowed here.” w budynkach,
   wymuszony rower na Cycling Road), SURF z menu drużyny (wejście na wodę z brzegu, pływanie, zejście krokiem na ląd,
@@ -605,6 +607,8 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 ## Wersja ENG
 
 ### [Unreleased]
+
+### [0.36.0] - 2026-12-19
 
 #### Added
 - Stage R42: the bicycle from the bag (getting on and off, riding twice as fast, “No cycling allowed here.” indoors,

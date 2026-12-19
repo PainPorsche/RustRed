@@ -7,7 +7,7 @@ Data: 2026-12-19. Decyzja: D108 (bez podziału).
 | Hash | Tytuł |
 |---|---|
 | `5b1d520` | ETAP R42: Rower, Surf, Fly i wędki |
-| (ten commit) | ETAP R42 — dokumentacja |
+| `99c2e29` | ETAP R42 — dokumentacja |
 
 ## Co zrobiono
 

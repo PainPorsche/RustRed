@@ -13,7 +13,7 @@ RustRed zastępuje projekt PyRed [Hardware] (Python), który służy tylko jako 
 
 ![RustRed — okno w trybie jasnym (PL)](assets/zrzut_pl.png)
 
-> **Stan: ETAP R42 — rower, Surf, Fly i wędki (niewydane; ostatnie wydanie v0.35.0).** „Odpal grę” włącza konsolę: ekran copyright, logo Game Freak, walka
+> **Stan: ETAP R42 — rower, Surf, Fly i wędki (v0.36.0).** „Odpal grę” włącza konsolę: ekran copyright, logo Game Freak, walka
 > Nidorino z Gengarem, ekran tytułowy i menu główne, a po NEW GAME — przemowa profesora Oaka, imiona, pokój Reda, Oak
 > prowadzący do laboratorium i wybór startera. Można chodzić po całym świecie (schody, drzwi, przejścia map, LOKACJE),
 > czytać tabliczki, rozmawiać z NPC, otwierać menu START i OPTION, a w trawie walczyć z dzikimi Pokémonami: uciec albo
@@ -166,7 +166,7 @@ porównującymi pamięć z emulatorem klatka po klatce.
 | R39 | Pozostałe przedmioty: Escape Rope, Repel, X…, Poké Doll, Poké Flute, PP Up i Ether, EXP. ALL | ✅ 2026-12-18 (v0.33.0) |
 | R40 | Karta trenera z odznakami, przedmiot TOWN MAP | ✅ 2026-12-18 (v0.34.0) |
 | R41 | Ruchy pola: Cut, Strength, Flash, Dig, Teleport; dziury w lochach | ✅ 2026-12-18 (v0.35.0) |
-| R42 | Rower, Surf, Fly i wędki | ✅ 2026-12-19 |
+| R42 | Rower, Surf, Fly i wędki | ✅ 2026-12-19 (v0.36.0) |
 | RB | Wybór wersji Red / Blue (zadanie dodatkowe) | planowany |
 
 ### Instalacja
@@ -285,7 +285,7 @@ RustRed replaces the PyRed [Hardware] project (Python), which serves only as an 
 
 ![RustRed — window in dark mode (EN)](assets/zrzut_en.png)
 
-> **Status: stage R42 — bicycle, Surf, Fly and fishing rods (unreleased; latest release v0.35.0).** “Run game” powers on the console: copyright screen, Game Freak logo,
+> **Status: stage R42 — bicycle, Surf, Fly and fishing rods (v0.36.0).** “Run game” powers on the console: copyright screen, Game Freak logo,
 > Nidorino vs Gengar fight, title screen and main menu, and after NEW GAME — Professor Oak's speech, names, Red's room,
 > Oak leading you to the lab and choosing a starter. You can walk around the whole world (stairs, doors, map
 > transitions, LOCATIONS), read signs, talk to NPCs, open the START menu and OPTION, and fight wild Pokémon in the
@@ -438,7 +438,7 @@ compare memory with an emulator frame by frame.
 | R39 | The remaining items: Escape Rope, Repel, X…, Poké Doll, Poké Flute, PP Up and Ether, EXP. ALL | ✅ 2026-12-18 (v0.33.0) |
 | R40 | Trainer card with badges, the TOWN MAP item | ✅ 2026-12-18 (v0.34.0) |
 | R41 | Field moves: Cut, Strength, Flash, Dig, Teleport; holes in dungeons | ✅ 2026-12-18 (v0.35.0) |
-| R42 | Bicycle, Surf, Fly and fishing rods | ✅ 2026-12-19 |
+| R42 | Bicycle, Surf, Fly and fishing rods | ✅ 2026-12-19 (v0.36.0) |
 | RB | Choosing the Red / Blue version (additional task) | planned |
 
 ### Installation
