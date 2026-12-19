@@ -721,6 +721,45 @@ fn ruchy_pola_z_pokered() {
     }
 }
 
+/// Dane roweru, Surfa, lotu i wędek (ETAP R42): tabele jak w pokered, grafiki jak `.2bpp` z `make`.
+#[test]
+fn podroze_z_pokered() {
+    let Some(dir) = pokered() else { return };
+    let data = load_game_data(&dir).unwrap();
+    let t = &data.travel;
+    assert_eq!(
+        t.tile_pair_collisions_water,
+        vec![[3, 0x14, 0x2E], [3, 0x48, 0x2E], [17, 0x14, 0x05]]
+    );
+    assert_eq!(t.bike_riding_tilesets, vec![0, 3, 11, 14, 17]);
+    assert_eq!(t.water_tilesets.len(), 9);
+    // ROUTE_16 ($1B) (17, 10) → [mapa, Y, X]; ostatni: SEAFOAM_ISLANDS_B4F ($A2) (5, 14).
+    assert_eq!(t.forced_bike_or_surf.len(), 8);
+    assert_eq!(t.forced_bike_or_surf[0], [0x1B, 10, 17]);
+    assert_eq!(t.forced_bike_or_surf[7], [0xA2, 14, 5]);
+    assert_eq!(t.fly_enter_coords.len(), 12);
+    assert_eq!(t.fly_coords1.first(), Some(&[0x3C, 0x48]));
+    assert_eq!(t.fly_coords2.len(), 11);
+    assert_eq!(t.fishing_rod_oam.len(), 4);
+    assert_eq!(t.fishing_rod_oam[0], [11 * 8 + 3, 9 * 8 + 4, 0xFD, 0]);
+    // GOLDEEN ($9D) i POLIWAG ($47), poziom 10.
+    assert_eq!(t.good_rod_mons, vec![[10, 0x9D], [10, 0x47]]);
+    assert_eq!(t.super_rod.len(), 33);
+    assert_eq!(t.super_rod[0].0, 0);
+    assert_eq!(t.super_rod[0].1.len(), 2);
+    assert_eq!(t.fishing_tiles.len(), 9);
+    assert_eq!(t.up_arrow.len(), 1);
+    for (file, tiles) in [
+        ("gfx/sprites/red_bike.2bpp", &t.bike_sprite),
+        ("gfx/sprites/seel.2bpp", &t.surf_sprite),
+        ("gfx/sprites/bird.2bpp", &t.bird_sprite),
+    ] {
+        if let Some(bytes) = built(&dir, file) {
+            assert_eq!(to_2bpp(tiles), bytes, "{file}");
+        }
+    }
+}
+
 /// Plik zbudowany przez `make` (`.2bpp`, `.1bpp`) albo `None`, gdy pokered nie jest zbudowany.
 fn built(dir: &PokeredDir, file: &str) -> Option<Vec<u8>> {
     dir.read(file, FileKind::Blocks).ok()

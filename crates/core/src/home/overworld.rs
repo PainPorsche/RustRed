@@ -386,7 +386,7 @@ async fn overworld_iteration(gb: &mut Gb, lag: &mut bool) -> GameResult<Next> {
             if gb.wram.status_flags6 & ((1 << crate::hw::BIT_FLY_WARP) | (1 << crate::hw::BIT_DUNGEON_WARP))
                 != 0
             {
-                // ETAP R39: Escape Rope; ETAP R41: DIG, TELEPORT i dziury w lochach (lot — R42).
+                // ETAP R39: Escape Rope; ETAP R41: DIG, TELEPORT i dziury w lochach; ETAP R42: lot.
                 handle_fly_warp_or_dungeon_warp(gb).await;
                 return Ok(Next::EnterMap);
             }
@@ -462,7 +462,12 @@ async fn overworld_iteration(gb: &mut Gb, lag: &mut bool) -> GameResult<Next> {
             *lag = gb.wram.movement_flags & (1 << BIT_LEDGE_OR_FISHING) == 0
                 && gb.wram.simulated_joypad_states_index == 0
                 && gb.wram.num_sprites > 0;
-            if collision_check_on_land(gb).await {
+            if gb.wram.walk_bike_surf_state == 2 {
+                // .surfing (ETAP R42)
+                if collision_check_on_water(gb).await {
+                    return Ok(Next::OverworldLoop);
+                }
+            } else if collision_check_on_land(gb).await {
                 if gb.wram.movement_flags & (1 << BIT_STANDING_ON_WARP) == 0 {
                     return Ok(Next::OverworldLoop);
                 }
@@ -919,17 +924,23 @@ pub fn check_tile_passable(gb: &mut Gb) -> bool {
 /// # Uproszczenia
 /// Brak.
 pub async fn check_for_jumping_and_tile_pair_collisions(gb: &mut Gb) -> bool {
+    let table = tile_pair_collisions_land(gb);
+    check_for_jumping_and_tile_pair_collisions_with(gb, &table).await
+}
+
+/// [`check_for_jumping_and_tile_pair_collisions`] z tabelą par kafelków `table` (bajty z końcowym $FF; na wodzie
+/// `TilePairCollisionsWater` — ETAP R42).
+async fn check_for_jumping_and_tile_pair_collisions_with(gb: &mut Gb, table: &[u8]) -> bool {
     get_tile_and_coords_in_front_of_player(gb);
     handle_ledges(gb).await;
     if gb.wram.movement_flags & (1 << BIT_LEDGE_OR_FISHING) != 0 {
         return false;
     }
     gb.wram.tile_player_standing_on = gb.wram.tile(8, 9).unwrap_or(0);
-    let table = tile_pair_collisions_land(gb);
     // ETAP R25: na mapie ze skryptem trenerów praca na początku kroku potrafi przekroczyć klatkę — VBlank w pętli
     // `CheckForTilePairCollisions` (w testach z wyroczni `# pc`, w grze bez).
     crate::home::update_sprites::work_vblank_at(gb, "CheckForTilePairCollisions", false).await;
-    check_for_tile_pair_collisions(gb, &table)
+    check_for_tile_pair_collisions(gb, table)
 }
 
 /// `TilePairCollisionsLand` jako ciąg bajtów z końcowym $FF.
@@ -956,6 +967,112 @@ pub fn check_for_tile_pair_collisions2_land(gb: &mut Gb) -> bool {
     let table = tile_pair_collisions_land(gb);
     check_for_tile_pair_collisions(gb, &table)
 }
+
+/// `TilePairCollisionsWater` jako ciąg bajtów z końcowym $FF (ETAP R42).
+#[must_use]
+pub fn tile_pair_collisions_water(gb: &Gb) -> Vec<u8> {
+    let mut table: Vec<u8> = gb
+        .data
+        .travel
+        .tile_pair_collisions_water
+        .iter()
+        .flatten()
+        .copied()
+        .collect();
+    table.push(0xFF);
+    table
+}
+
+/// Kolizja par kafelków z tabelą `table` między `wTilePlayerStandingOn` a `wTileInFrontOfPlayer` (bez odczytu
+/// kafelka pod graczem — jak `CheckForTilePairCollisions` wołane z `ItemUseSurfboard`, ETAP R42).
+#[must_use]
+pub fn check_for_tile_pair_collisions_table(gb: &Gb, table: &[u8]) -> bool {
+    check_for_tile_pair_collisions(gb, table)
+}
+
+/// Czy gracz na wodzie zderzy się z czymś (C = 1 → `true`); przed przechodnim kafelkiem lądu schodzi z wody
+/// (`wWalkBikeSurfState` = 0, grafika pieszo, muzyka mapy).
+///
+/// # Źródło asm
+/// `home/overworld.asm` → `CollisionCheckOnWater` (`.checkIfNextTileIsPassable`, `.collision`, `.stopSurfing`,
+/// `.checkIfVermilionDockTileset`) z `TilePairCollisionsWater`.
+///
+/// # Zgodność ze sprzętem
+/// Jak w asm: przy NPC w kierunku ruchu (`wSpritePlayerStateData1CollisionData`) procedura skacze do sprawdzenia
+/// przechodniości ze starym C = $F0 (komentarz w pokered: „bug?”) — takiego kafelka nie ma na listach, więc to
+/// zawsze kolizja. Kafelek $32 na tilesecie `SHIP_PORT` (trap S.S. Anne) kończy Surf, $14 i $48 — nie.
+///
+/// # Uproszczenia
+/// `SFX_COLLISION` nie gra (bez czasu — nic na niego nie czeka).
+pub async fn collision_check_on_water(gb: &mut Gb) -> bool {
+    if gb.wram.status_flags5 & (1 << BIT_SCRIPTED_MOVEMENT_STATE) != 0 {
+        return false;
+    }
+    let tile = if gb.wram.spr1(sprite1::COLLISION_DATA) & gb.wram.player_direction != 0 {
+        STALE_C_TILE
+    } else {
+        let table = tile_pair_collisions_water(gb);
+        if check_for_jumping_and_tile_pair_collisions_with(gb, &table).await {
+            return true;
+        }
+        let (_, _, tile) = get_tile_and_coords_in_front_of_player(gb);
+        match tile {
+            WATER_TILE | SAFARI_EAST_SHORE_TILE => return false,
+            EAST_SHORE_TILE if gb.wram.cur_map_tileset != crate::hw::SHIP_PORT => return false,
+            EAST_SHORE_TILE => {
+                stop_surfing(gb).await;
+                return false;
+            }
+            other => other,
+        }
+    };
+    let passable = gb
+        .data
+        .tileset(gb.wram.cur_map_tileset)
+        .is_some_and(|t| t.collision.contains(&tile));
+    if passable {
+        stop_surfing(gb).await;
+        return false;
+    }
+    true
+}
+
+/// Kafelek wody we wszystkich tilesetach z wodą.
+const WATER_TILE: u8 = 0x14;
+/// Wschodni brzeg (albo lewy kafelek trapu S.S. Anne na `SHIP_PORT`).
+const EAST_SHORE_TILE: u8 = 0x32;
+/// Wschodni brzeg w Safari Zone.
+const SAFARI_EAST_SHORE_TILE: u8 = 0x48;
+/// Wartość C po wcześniejszych procedurach pętli (komentarz w `CollisionCheckOnWater`: zawsze $F0).
+const STALE_C_TILE: u8 = 0xF0;
+
+/// `.stopSurfing`: pieszo, grafika gracza, muzyka mapy.
+async fn stop_surfing(gb: &mut Gb) {
+    gb.wram.walk_bike_surf_state = 0;
+    crate::home::overworld_maps::load_player_sprite_graphics(gb).await;
+    crate::home::audio::play_default_music(gb).await;
+}
+
+/// Czy można tu jechać rowerem (C = 1 → `true`): Route 23, Indigo Plateau albo tileset z `BikeRidingTilesets`.
+///
+/// # Źródło asm
+/// `home/overworld.asm` → `IsBikeRidingAllowed` (ETAP R42).
+#[must_use]
+pub fn is_bike_riding_allowed(gb: &Gb) -> bool {
+    let map = gb.wram.cur_map;
+    if map == ROUTE_23 || map == INDIGO_PLATEAU {
+        return true;
+    }
+    gb.data
+        .travel
+        .bike_riding_tilesets
+        .contains(&gb.wram.cur_map_tileset)
+}
+
+/// `ROUTE_23`.
+const ROUTE_23: u8 = 0x22;
+/// `INDIGO_PLATEAU`.
+const INDIGO_PLATEAU: u8 = 0x09;
 
 /// Przegląd tabeli par kafelków bajt po bajcie (`CheckForTilePairCollisions`).
 fn check_for_tile_pair_collisions(gb: &Gb, table: &[u8]) -> bool {

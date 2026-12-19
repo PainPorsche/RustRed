@@ -881,6 +881,34 @@ fn sila_i_dziura_klatka_w_klatke() {
     );
 }
 
+/// Rower (ETAP R42): w domu Reda „No cycling allowed here.”, na Pallet Town wsiadanie, jazda dwa razy szybciej
+/// (drugi krok `AdvancePlayerSprite` w `DoBikeSpeedup`) i zsiadanie.
+#[test]
+fn rower_klatka_w_klatke() {
+    check(include_str!("golden/rower.wej"), include_str!("golden/rower.csv"));
+}
+
+/// SURF (ETAP R42): twarzą do lądu „No `SURFing` on PIDGEY here!”, potem wejście na wodę (krok symulowanym
+/// przyciskiem), pływanie (`CollisionCheckOnWater`) i zejście na ląd krokiem na brzeg.
+#[test]
+fn surf_klatka_w_klatke() {
+    check(include_str!("golden/surf.wej"), include_str!("golden/surf.csv"));
+}
+
+/// FLY (ETAP R42): w domu „can't FLY here.”, mapa lotu (góra, góra, dół, B — powrót do drużyny), znowu FLY, wybór
+/// Viridian City, odlot ptaka (`_LeaveMapAnim`) i lądowanie (`EnterMapAnim`).
+#[test]
+fn lot_klatka_w_klatke() {
+    check(include_str!("golden/lot.wej"), include_str!("golden/lot.csv"));
+}
+
+/// Wędki (ETAP R42): OLD ROD — `FishingAnim` z braniem, dymek „!”, walka z MAGIKARPEM i ucieczka; GOOD ROD i SUPER
+/// ROD — „Not even a nibble!”.
+#[test]
+fn wedka_klatka_w_klatke() {
+    check(include_str!("golden/wedka.wej"), include_str!("golden/wedka.csv"));
+}
+
 /// Viridian Forest przy pełnym plecaku (ETAP R37): ukryty przedmiot i kula z mapy zostają, po zwolnieniu miejsca
 /// `POKé BALL` trafia do plecaka, a obiekt znika.
 #[test]
@@ -2584,6 +2612,71 @@ fn ruchy_pola_bez_wyroczni() {
             "wWhichDungeonWarp",
             "#wOverworldMap",
             "#wToggleableObjectFlags:32",
+            "#wEventFlags:320",
+            "#wTileMap",
+        ] {
+            let want = golden.rows.last().unwrap()[at(column)];
+            assert_eq!(gb.read_column(column), Some(want), "{name}: {column}");
+        }
+    }
+}
+
+/// Rower, Surf, lot i wędki w grze bez wyroczni (ETAP R42): przyciski i poki z nagrań `rower`, `surf`, `lot`
+/// i `wedka` dają ten sam stan końcowy co emulator (mapa i pozycja, stan pieszo/rower/Surf, wynik wędki, flagi,
+/// drużyna po walce, ekran).
+#[test]
+fn podroze_bez_wyroczni() {
+    let Some(data) = game_data() else { return };
+    let data = Rc::new(data);
+    for (name, wej, csv) in [
+        (
+            "rower",
+            include_str!("golden/rower.wej"),
+            include_str!("golden/rower.csv"),
+        ),
+        (
+            "surf",
+            include_str!("golden/surf.wej"),
+            include_str!("golden/surf.csv"),
+        ),
+        (
+            "lot",
+            include_str!("golden/lot.wej"),
+            include_str!("golden/lot.csv"),
+        ),
+        (
+            "wedka",
+            include_str!("golden/wedka.wej"),
+            include_str!("golden/wedka.csv"),
+        ),
+    ] {
+        let script = Script::parse(wej).unwrap();
+        let golden = TraceFile::parse(csv).unwrap();
+        let port = Rc::new(HostPort::new());
+        let mut gb = start_without_oracle(&data, &port, csv);
+        gb.trace_pokes = Some(
+            script
+                .recorded_pokes()
+                .into_iter()
+                .map(|(frame, target, value)| (frame, Gb::address_of(&target).unwrap(), value))
+                .collect(),
+        );
+        gb.start_trace(&["wCurMap"]);
+        let mut task = Task::new(overworld_loop(&mut gb));
+        assert_eq!(task.step(), Step::Running);
+        for pad in script.recorded_inputs() {
+            port.set_exact(pad);
+            assert_eq!(task.step(), Step::Running);
+        }
+        drop(task);
+        let at = |column: &str| golden.columns.iter().position(|c| c == column).unwrap();
+        for column in [
+            "wCurMap",
+            "wYCoord",
+            "wXCoord",
+            "wWalkBikeSurfState",
+            "wRodResponse",
+            "wStatusFlags6",
             "#wEventFlags:320",
             "#wTileMap",
         ] {

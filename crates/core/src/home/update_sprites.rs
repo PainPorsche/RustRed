@@ -77,6 +77,20 @@ pub async fn update_sprites_split(gb: &mut Gb) {
                 crate::engine::overworld::npc_movement::update_non_player_sprite_split_after_random(gb, base)
                     .await;
             }
+            // ETAP R42: `UpdateSpriteImage` wołane już z `CheckSpriteAvailability.spriteVisible`, przed odliczeniem
+            // opóźnienia ruchu — w B nie ma jeszcze stanu ruchu NPC (`ld b, a` w `UpdateNPCSprite`); obrazek liczy
+            // się po VBlank jeszcze raz, więc cała aktualizacja wypada po przerwaniu.
+            Some(_)
+                if oracle(gb).is_some_and(|(label, _, regs)| {
+                    label == "UpdateSpriteImage"
+                        && regs.is_some_and(|(bc, ..)| {
+                            bc.to_be_bytes()[0] != gb.wram.spr1(offset | crate::hw::sprite1::MOVEMENT_STATUS)
+                        })
+                }) =>
+            {
+                crate::home::vblank::vblank_interrupt(gb).await;
+                crate::engine::overworld::sprite_collisions::update_sprite(gb, n);
+            }
             // ETAP R38: albo w `NotYetMoving` tuż przed nim.
             Some(_)
                 if oracle(gb)

@@ -1,5 +1,5 @@
 //! `engine/items/town_map.asm`: mapa regionu z gniazdami gatunku (AREA w Pokédexie, `LoadTownMap_Nest`, ETAP R28)
-//! i przedmiot TOWN MAP (`DisplayTownMap`, ETAP R40).
+//! i przedmiot TOWN MAP (`DisplayTownMap`, ETAP R40); mapa lotu (`LoadTownMap_Fly`, ETAP R42).
 
 use std::rc::Rc;
 
@@ -183,6 +183,155 @@ pub async fn display_town_map(gb: &mut Gb) -> GameResult {
             .copied()
             .unwrap_or(0);
     }
+}
+
+/// `wFlyAnimUsingCoordList` ($CD3D): bajt $FF przed listą miast lotu.
+const W_FLY_ANIM_USING_COORD_LIST: u16 = 0xCD3D;
+/// `wFlyLocationsList` ($CD3E): `NUM_CITY_MAPS` numerów miast (albo `NOT_VISITED`) i $FF.
+const W_FLY_LOCATIONS_LIST: u16 = 0xCD3E;
+/// `NUM_CITY_MAPS` (Pallet Town … Saffron City).
+const NUM_CITY_MAPS: u8 = 11;
+/// `NOT_VISITED`.
+const NOT_VISITED: u8 = 0xFE;
+/// `BIRD_BASE_TILE`: kafelek ptaka w `vSprites`.
+const BIRD_BASE_TILE: u8 = 0x04;
+/// `wStatusFlags7`, bit `BIT_USED_FLY`.
+const BIT_USED_FLY: u8 = 7;
+
+/// Wybór miasta lotu: `res BIT_NO_BATTLES` i mapa lotu (ETAP R42).
+///
+/// # Źródło asm
+/// `home/reload_tiles.asm` → `ChooseFlyDestination`.
+///
+/// # Errors
+/// Soft reset z `Joypad`.
+pub async fn choose_fly_destination(gb: &mut Gb) -> GameResult {
+    gb.wram.status_flags4 &= !(1 << crate::hw::BIT_NO_BATTLES);
+    load_town_map_fly(gb).await
+}
+
+/// Mapa lotu: gracz nad bieżącą mapą, ptak nad wybranym odwiedzonym miastem („To NAZWA”, strzałki ▲▼); góra i dół
+/// przechodzą po odwiedzonych miastach, A wybiera cel (`wDestinationMap`, `BIT_FLY_WARP`, `BIT_USED_FLY`), B wraca.
+///
+/// # Źródło asm
+/// `engine/items/town_map.asm` → `LoadTownMap_Fly` (`ClearSprites`, `LoadTownMap`, `LoadPlayerSpriteGraphics`,
+/// `LoadFontTilePatterns`, `CopyVideoData` `BirdSprite` → `vSprites` $04, `CopyVideoDataDouble` `TownMapUpArrow` →
+/// `vChars1` $6D, `BuildFlyLocationsList`, `.townMapFlyLoop`, `.inputLoop`, `.pressedA`, `.pressedB`, `.pressedUp`,
+/// `.wrapToStartOfList`, `.pressedDown`, `.wrapToEndOfList`), `ToText`.
+///
+/// # Zgodność ze sprzętem
+/// Jak w asm: zawinięcie w górę wraca na pierwszy wpis listy bez sprawdzenia, czy miasto odwiedzono; po każdej
+/// zmianie 15 klatek przed strzałkami. Mapa regionu nie miga (`TownMapSpriteBlinkingAnimation` nie jest wołane).
+///
+/// # Uproszczenia
+/// Palety SGB (`SET_PAL_TOWN_MAP`) pominięte.
+///
+/// # Errors
+/// Soft reset z `Joypad`.
+pub async fn load_town_map_fly(gb: &mut Gb) -> GameResult {
+    use crate::hw::{PAD_A, PAD_B, PAD_DOWN, PAD_UP};
+    clear_sprites(gb);
+    load_town_map(gb).await;
+    load_player_sprite_graphics(gb).await;
+    load_font_tile_patterns(gb).await;
+    let bird: Vec<_> = gb.data.travel.bird_sprite.iter().take(12).copied().collect();
+    crate::home::copy2::copy_video_data(gb, u16::from(BIRD_BASE_TILE), &bird).await;
+    let arrow = gb.data.travel.up_arrow.clone();
+    crate::home::copy2::copy_video_data_double_tiles(gb, crate::mem::V_CHARS1 + 0x6D, &arrow).await;
+    build_fly_locations_list(gb);
+    let saved = gb.wram.update_sprites_enabled;
+    gb.wram.update_sprites_enabled = 0xFF;
+    let to = fixed(gb, "To@");
+    place_string(gb, to, coord(0, 0)).await?;
+    let map = gb.wram.cur_map;
+    draw_player_or_bird_sprite(gb, map, 0);
+    let mut index: u8 = 0;
+    let mut de = coord(18, 0);
+    loop {
+        // .townMapFlyLoop
+        crate::home::text::poke(gb, de, ch::SPACE);
+        crate::home::text::clear_screen_area(gb, coord(3, 0), 1, 15);
+        let city = gb.r8(W_FLY_LOCATIONS_LIST.wrapping_add(u16::from(index)));
+        draw_player_or_bird_sprite(gb, city, BIRD_BASE_TILE);
+        place_string(gb, Src::Ram(W_NAME_BUFFER), coord(3, 0)).await?;
+        crate::home::delay::delay_frames(gb, 15).await;
+        crate::home::text::poke(gb, coord(18, 0), UP_ARROW);
+        crate::home::text::poke(gb, coord(19, 0), DOWN_ARROW);
+        let pressed = loop {
+            delay_frame(gb).await;
+            crate::home::joypad2::joypad_low_sensitivity(gb).await?;
+            let b = gb.hram.joy5;
+            if b & (PAD_A | PAD_B | PAD_UP | PAD_DOWN) != 0 {
+                break b;
+            }
+        };
+        if pressed & PAD_A != 0 {
+            crate::home::audio::play_sound(gb, crate::home::audio::Sfx::HealAilment);
+            gb.wram.destination_map = city;
+            gb.wram.status_flags6 |= 1 << crate::hw::BIT_FLY_WARP;
+            gb.wram.status_flags7 |= 1 << BIT_USED_FLY;
+        } else {
+            crate::home::audio::play_sound(gb, crate::home::audio::Sfx::Tink);
+            if pressed & (PAD_UP | PAD_DOWN) != 0 {
+                let up = pressed & PAD_UP != 0;
+                de = coord(if up { 18 } else { 19 }, 0);
+                index = next_fly_location(gb, index, up);
+                continue;
+            }
+        }
+        // .pressedB
+        gb.w8(W_TOWN_MAP_SPRITE_BLINKING_ENABLED, 0);
+        gb_pal_white_out_with_delay3(gb).await;
+        gb.wram.update_sprites_enabled = saved;
+        return Ok(());
+    }
+}
+
+/// Kafelek ▲ (`TownMapUpArrow` w `vChars1` $6D).
+const UP_ARROW: u8 = 0xED;
+/// Kafelek ▼.
+const DOWN_ARROW: u8 = 0xEE;
+
+/// `.pressedUp` / `.pressedDown`: następny wpis listy lotu (pomija `NOT_VISITED`, zawija na bajtach $FF przed i za
+/// listą; w górę zawinięcie bez sprawdzania wpisu, w dół — z dalszym szukaniem).
+fn next_fly_location(gb: &Gb, index: u8, up: bool) -> u8 {
+    let at = |i: u8| gb.r8(W_FLY_LOCATIONS_LIST.wrapping_add(u16::from(i)));
+    let mut i = index;
+    // Lista ma `NUM_CITY_MAPS` + 2 bajty — po tylu krokach pętla zawsze trafia na $FF albo miasto.
+    for _ in 0..=u16::from(NUM_CITY_MAPS) * 2 + 4 {
+        i = if up { i.wrapping_add(1) } else { i.wrapping_sub(1) };
+        let a = if i == u8::MAX {
+            gb.r8(W_FLY_ANIM_USING_COORD_LIST)
+        } else {
+            at(i)
+        };
+        if a == 0xFF {
+            if up {
+                return 0;
+            }
+            i = NUM_CITY_MAPS;
+            continue;
+        }
+        if a != NOT_VISITED {
+            return i;
+        }
+    }
+    index
+}
+
+/// `BuildFlyLocationsList`: $FF w `wFlyAnimUsingCoordList`, potem dla każdego z `NUM_CITY_MAPS` miast numer mapy
+/// (bit `wTownVisitedFlag` ustawiony) albo `NOT_VISITED`, na końcu $FF.
+///
+/// # Źródło asm
+/// `engine/items/town_map.asm` → `BuildFlyLocationsList`.
+fn build_fly_locations_list(gb: &mut Gb) {
+    gb.w8(W_FLY_ANIM_USING_COORD_LIST, 0xFF);
+    let flags = u16::from_le_bytes(gb.wram.town_visited_flag);
+    for b in 0..NUM_CITY_MAPS {
+        let value = if flags & (1 << b) != 0 { b } else { NOT_VISITED };
+        gb.w8(W_FLY_LOCATIONS_LIST.wrapping_add(u16::from(b)), value);
+    }
+    gb.w8(W_FLY_LOCATIONS_LIST.wrapping_add(u16::from(NUM_CITY_MAPS)), 0xFF);
 }
 
 /// Mapa regionu z gniazdami gatunku `wPokedexNum` (numer wewnętrzny), migającymi co 25 klatek, graczem
@@ -571,5 +720,20 @@ mod tests {
         drop(task);
         let out: Vec<u8> = (0..6).map(|i| gb.r8(W_BUFFER + i)).collect();
         assert_eq!(out, [12, 0, 13, 0, 0, 0xFF]);
+    }
+
+    #[test]
+    fn lista_miast_lotu_z_zawinieciem() {
+        let mut gb = test_gb();
+        // Odwiedzone: Pallet (0), Viridian (1), Cerulean (3).
+        gb.wram.town_visited_flag = [0b0000_1011, 0];
+        build_fly_locations_list(&mut gb);
+        assert_eq!(gb.r8(W_FLY_ANIM_USING_COORD_LIST), 0xFF);
+        assert_eq!(gb.r8(W_FLY_LOCATIONS_LIST + 2), NOT_VISITED);
+        assert_eq!(gb.r8(W_FLY_LOCATIONS_LIST + 11), 0xFF);
+        assert_eq!(next_fly_location(&gb, 1, true), 3);
+        assert_eq!(next_fly_location(&gb, 3, true), 0);
+        assert_eq!(next_fly_location(&gb, 0, false), 3);
+        assert_eq!(next_fly_location(&gb, 3, false), 1);
     }
 }

@@ -1,13 +1,17 @@
 //! `engine/items/item_effects.asm`: użycie przedmiotu (`UseItem_`, `ItemUseMedicine`; ETAP R20; Poké Balle — ETAP R21;
 //! poza walką, witaminy, Rare Candy, Softboiled i wyrzucanie — ETAP R23; TM/HM i kamienie ewolucyjne — ETAP R36;
-//! Itemfinder — ETAP R37; Escape Rope, Repel, X…, Poké Doll, Poké Flute, PP Up, Ether, Elixir, Coin Case — ETAP R39).
+//! Itemfinder — ETAP R37; Escape Rope, Repel, X…, Poké Doll, Poké Flute, PP Up, Ether, Elixir, Coin Case — ETAP R39;
+//! rower, Surf i wędki — ETAP R42).
 
 pub mod ball;
+mod bicycle;
 mod escape_rope;
 mod flute;
 mod machine;
 mod pp;
+pub(crate) mod rod;
 mod stone;
+pub mod surfboard;
 mod vitamin;
 
 use crate::engine::menus::party_menu::USE_ITEM_PARTY_MENU;
@@ -38,6 +42,8 @@ const WATER_STONE: u8 = 0x22;
 const LEAF_STONE: u8 = 0x2F;
 /// `BICYCLE`.
 const BICYCLE: u8 = 0x06;
+/// `SURFBOARD` (używany przez ruch pola SURF).
+const SURFBOARD: u8 = 0x07;
 /// `ITEMFINDER`.
 const ITEMFINDER: u8 = 0x47;
 /// `OLD_ROD` (dalej `GOOD_ROD`, `SUPER_ROD`).
@@ -168,8 +174,8 @@ const W_UPDATE_SPRITES_ENABLED: u16 = 0xCFCB;
 /// witaminy — „This isn't the time…”), X…, GUARD SPEC., DIRE HIT, `POKé DOLL`, Repel, Escape Rope, Poké Flute, PP UP,
 /// Ether i Elixir, COIN CASE, paczka Oaka, Pokédex, przedmioty bez użycia (`UnusableItem`), Poké Balle
 /// ([`ball::item_use_ball`]), TM/HM i kamienie ewolucyjne (ETAP R36), Itemfinder (ETAP R37), TOWN MAP (ETAP R40,
-/// `ItemUseTownMap`); pozostałe — kolejne etapy (rower, Surf i wędki R42; przynęta i kamień Safari R56): zapis
-/// w konsoli i użycie nieudane (powrót do torby).
+/// `ItemUseTownMap`), rower, Surf i wędki (ETAP R42); przynęta i kamień Safari — etap R56: zapis w konsoli i użycie
+/// nieudane (powrót do torby).
 ///
 /// # Errors
 /// Soft reset w menu i tekstach.
@@ -237,18 +243,18 @@ pub async fn use_item_(gb: &mut Gb) -> GameResult {
         MOON_STONE | FIRE_STONE..=WATER_STONE | LEAF_STONE => stone::item_use_evo_stone(gb).await,
         TOWN_MAP if in_battle => item_use_failed(gb, "_ItemUseNotTimeText").await,
         TOWN_MAP => Box::pin(crate::engine::items::town_map::display_town_map(gb)).await,
+        BICYCLE => bicycle::item_use_bicycle(gb).await,
+        SURFBOARD => surfboard::item_use_surfboard(gb).await,
+        OLD_ROD..=SUPER_ROD => rod::item_use_rod(gb, item).await,
         _ => {
-            let step = match item {
-                BICYCLE | 0x07 | OLD_ROD..=SUPER_ROD => "R42",
-                _ => "R56",
-            };
-            gb.port
-                .log(&format!("[{step}] użycie tego przedmiotu — kolejny etap"));
+            gb.port.log("[R56] użycie tego przedmiotu — kolejny etap");
             gb.w8(W_ACTION_RESULT_OR_TOOK_BATTLE_TURN, 0);
             Ok(())
         }
     }
 }
+
+pub use rod::W_ROD_RESPONSE;
 
 /// `wUnusedCardKeyGateID` ($D71F).
 const W_UNUSED_CARD_KEY_GATE_ID: u16 = 0xD71F;

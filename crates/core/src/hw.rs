@@ -486,6 +486,8 @@ pub const BIT_GOT_STARTER: u8 = 3;
 pub const OPP_ID_OFFSET: u8 = 200;
 /// `FOREST` (`constants/tileset_constants.asm`).
 pub const FOREST: u8 = 3;
+/// `SHIP_PORT` (tileset Vermilion Dock; ETAP R42).
+pub const SHIP_PORT: u8 = 14;
 /// `POKEMON_TOWER_1F`.
 pub const POKEMON_TOWER_1F: u8 = 0x8E;
 /// `POKEMON_TOWER_3F`.

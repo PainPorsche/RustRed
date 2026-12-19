@@ -352,6 +352,12 @@ const BATTLE_COLUMNS: &[&str] = &[
     "wTileInFrontOfBoulderAndBoulderCollisionResult",
     "wDungeonWarpDestinationMap",
     "wWhichDungeonWarp",
+    // ETAP R42: rower, Surf, lot i wędki.
+    "wWalkBikeSurfState",
+    "wWalkBikeSurfStateCopy",
+    "wRodResponse",
+    "wFlyAnimCounter",
+    "wFlyAnimBirdSpriteImageIndex",
 ];
 
 /// Bajty nagłówków połączeń porównywane w każdej klatce (bez `…ConnectionStripSrc` — adres ROM, którego port nie ma).

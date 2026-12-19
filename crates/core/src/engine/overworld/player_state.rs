@@ -244,6 +244,57 @@ pub fn is_player_standing_on_warp(gb: &mut Gb) {
     }
 }
 
+/// `wSeafoamIslandsB3FCurScript` ($D666).
+pub const W_SEAFOAM_ISLANDS_B3F_CUR_SCRIPT: u16 = 0xD666;
+/// `wSeafoamIslandsB4FCurScript` ($D668).
+pub const W_SEAFOAM_ISLANDS_B4F_CUR_SCRIPT: u16 = 0xD668;
+/// `SCRIPT_SEAFOAMISLANDSB3F_MOVE_OBJECT` i `SCRIPT_SEAFOAMISLANDSB4F_MOVE_OBJECT`.
+const SCRIPT_SEAFOAM_MOVE_OBJECT: u8 = 2;
+/// `SEAFOAM_ISLANDS_B3F`.
+const SEAFOAM_ISLANDS_B3F: u8 = 0xA1;
+/// `SEAFOAM_ISLANDS_B4F`.
+pub const SEAFOAM_ISLANDS_B4F: u8 = 0xA2;
+
+/// Wymuszony rower (wejścia na Cycling Road z bram Route 16 i 18) albo Surf (prądy Seafoam Islands B3F i B4F) na
+/// polach z `ForcedBikeOrSurfMaps`; potem grafika gracza i muzyka.
+///
+/// # Źródło asm
+/// `engine/overworld/player_state.asm` → `CheckForceBikeOrSurf` (`.incorrectMap`, `.incorrectY`, `.forceSurfing`),
+/// `home/overworld.asm` → `ForceBikeOrSurf` (`LoadPlayerSpriteGraphics`, `PlayDefaultMusic`).
+///
+/// # Zgodność ze sprzętem
+/// Jak w asm na każdej mapie z listy (także na Route 16 i 18) zapisuje skrypt `…MoveObject` do
+/// `wSeafoamIslandsB3FCurScript`, a poza B3F — także do `wSeafoamIslandsB4FCurScript`.
+///
+/// # Uproszczenia
+/// Skrypty prądów Seafoam B3F/B4F (spychanie gracza) — etap R59.
+pub async fn check_force_bike_or_surf(gb: &mut Gb) {
+    if gb.wram.status_flags6 & (1 << crate::engine::battle::consts::BIT_ALWAYS_ON_BIKE) != 0 {
+        return;
+    }
+    let (map, y, x) = (gb.wram.cur_map, gb.wram.y_coord, gb.wram.x_coord);
+    if !gb.data.travel.forced_bike_or_surf.contains(&[map, y, x]) {
+        return;
+    }
+    gb.w8(W_SEAFOAM_ISLANDS_B3F_CUR_SCRIPT, SCRIPT_SEAFOAM_MOVE_OBJECT);
+    let state = if map == SEAFOAM_ISLANDS_B3F {
+        2
+    } else {
+        gb.w8(W_SEAFOAM_ISLANDS_B4F_CUR_SCRIPT, SCRIPT_SEAFOAM_MOVE_OBJECT);
+        if map == SEAFOAM_ISLANDS_B4F {
+            2
+        } else {
+            gb.wram.status_flags6 |= 1 << crate::engine::battle::consts::BIT_ALWAYS_ON_BIKE;
+            1
+        }
+    };
+    gb.wram.walk_bike_surf_state = state;
+    gb.wram.walk_bike_surf_state_copy = state;
+    // ForceBikeOrSurf
+    crate::home::overworld_maps::load_player_sprite_graphics(gb).await;
+    crate::home::audio::play_default_music(gb).await;
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -270,5 +321,46 @@ mod tests {
         }
         gb.wram.set_spr1(sprite1::FACING_DIRECTION, 0x3);
         assert_eq!(get_tile_and_coords_in_front_of_player(&mut gb).2, 0x3);
+    }
+
+    #[test]
+    fn wymuszony_rower_i_surf() {
+        let mut gb = test_gb();
+        let mut data = crate::mem::tests::test_data();
+        data.travel.forced_bike_or_surf = vec![[0x1B, 10, 17], [SEAFOAM_ISLANDS_B3F, 7, 18]];
+        data.travel.bike_riding_tilesets = vec![0];
+        gb.data = std::rc::Rc::new(data);
+        gb.wram.cur_map_tileset = 0;
+        gb.hram.tile_animations = 1; // Surf zostaje tylko na mapie z animacją kafelków
+        let run = |gb: &mut Gb| {
+            let mut task = crate::exec::Task::new(async {
+                check_force_bike_or_surf(gb).await;
+                Ok(())
+            });
+            while task.step() == crate::exec::Step::Running {}
+        };
+        gb.wram.cur_map = 0x1B;
+        (gb.wram.y_coord, gb.wram.x_coord) = (10, 17);
+        run(&mut gb);
+        assert_eq!(gb.wram.walk_bike_surf_state, 1);
+        assert_ne!(
+            gb.wram.status_flags6 & (1 << crate::engine::battle::consts::BIT_ALWAYS_ON_BIKE),
+            0
+        );
+        assert_eq!(
+            gb.r8(W_SEAFOAM_ISLANDS_B4F_CUR_SCRIPT),
+            SCRIPT_SEAFOAM_MOVE_OBJECT
+        );
+        gb.wram.status_flags6 = 0;
+        gb.w8(W_SEAFOAM_ISLANDS_B4F_CUR_SCRIPT, 0);
+        gb.wram.cur_map = SEAFOAM_ISLANDS_B3F;
+        (gb.wram.y_coord, gb.wram.x_coord) = (7, 18);
+        run(&mut gb);
+        assert_eq!(gb.wram.walk_bike_surf_state, 2);
+        assert_eq!(
+            gb.r8(W_SEAFOAM_ISLANDS_B3F_CUR_SCRIPT),
+            SCRIPT_SEAFOAM_MOVE_OBJECT
+        );
+        assert_eq!(gb.r8(W_SEAFOAM_ISLANDS_B4F_CUR_SCRIPT), 0);
     }
 }

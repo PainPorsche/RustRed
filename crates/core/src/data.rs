@@ -60,6 +60,8 @@ pub struct GameData {
     pub walkthrough: Vec<crate::walkthrough::WalkStep>,
     /// Palety Super Game Boya dla opcji #25 „Jakość PAIN / BEST” (ETAP R34).
     pub sgb: SgbData,
+    /// Rower, Surf, lot i wędki (ETAP R42).
+    pub travel: TravelData,
 }
 
 /// Palety Super Game Boya i stałe `SetPal_Overworld` (`engine/gfx/palettes.asm`) — opcja launchera #25 BEST
@@ -137,6 +139,43 @@ pub struct TrainerCardData {
     pub badge_numbers: Vec<Tile>,
     /// `GymLeaderFaceAndBadgeTileGraphics` (`badges.png`): po 8 kafelków na lidera — twarz 2 × 2, odznaka 2 × 2.
     pub faces_and_badges: Vec<Tile>,
+}
+
+/// Rower, Surf, lot i wędki (ETAP R42): grafiki gracza i ptaka, tabele kafelków wody, map z wymuszonym rowerem
+/// lub Surfem, współrzędne animacji lotu i dane wędek.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct TravelData {
+    /// `RedBikeSprite` (`gfx/sprites/red_bike.png`): 24 kafelki jak [`OverworldData::player_sprite`].
+    pub bike_sprite: Vec<Tile>,
+    /// `SeelSprite` (`gfx/sprites/seel.png`): grafika gracza na wodzie, 24 kafelki.
+    pub surf_sprite: Vec<Tile>,
+    /// `BirdSprite` (`gfx/sprites/bird.png`): ptak w locie i na mapie lotu, 24 kafelki.
+    pub bird_sprite: Vec<Tile>,
+    /// `RedFishingTilesFront`, `…Back`, `…Side` (po 2 kafelki) i `RedFishingRodTiles` (3) — `RedFishingTiles`.
+    pub fishing_tiles: Vec<Tile>,
+    /// `FishingRodOAM` (`dbsprite`): Y, X, kafelek, atrybuty wędki dla kierunku w dół, w górę, w lewo, w prawo.
+    pub fishing_rod_oam: Vec<[u8; 4]>,
+    /// `TownMapUpArrow` (`gfx/town_map/up_arrow.png`, 1bpp powielone jak w `CopyVideoDataDouble`) — 1 kafelek.
+    pub up_arrow: Vec<Tile>,
+    /// `TilePairCollisionsWater` (`data/tilesets/pair_collision_tile_ids.asm`): tileset, kafelek 1, kafelek 2.
+    pub tile_pair_collisions_water: Vec<[u8; 3]>,
+    /// `BikeRidingTilesets` (`data/tilesets/bike_riding_tilesets.asm`).
+    pub bike_riding_tilesets: Vec<u8>,
+    /// `WaterTilesets` (`data/tilesets/water_tilesets.asm`).
+    pub water_tilesets: Vec<u8>,
+    /// `ForcedBikeOrSurfMaps` (`data/maps/force_bike_surf.asm`): mapa, Y, X (makro `force_bike_surf` zamienia
+    /// kolejność współrzędnych).
+    pub forced_bike_or_surf: Vec<[u8; 3]>,
+    /// `FlyAnimationEnterScreenCoords` (`engine/overworld/player_animations.asm`): Y, X ptaka przy lądowaniu.
+    pub fly_enter_coords: Vec<[u8; 2]>,
+    /// `FlyAnimationScreenCoords1`: Y, X ptaka przy starcie.
+    pub fly_coords1: Vec<[u8; 2]>,
+    /// `FlyAnimationScreenCoords2` (z bajtami `$F0, $00` za listą): Y, X ptaka przy odlocie.
+    pub fly_coords2: Vec<[u8; 2]>,
+    /// `GoodRodMons` (`data/wild/good_rod.asm`): poziom, gatunek.
+    pub good_rod_mons: Vec<[u8; 2]>,
+    /// `SuperRodData` (`data/wild/super_rod.asm`): mapa i grupa ryb (poziom, gatunek) w kolejności tabeli.
+    pub super_rod: Vec<(u8, Vec<[u8; 2]>)>,
 }
 
 /// Dzikie Pokémony jednej mapy (`def_grass_wildmons`, `def_water_wildmons`): częstość i 10 slotów (poziom,

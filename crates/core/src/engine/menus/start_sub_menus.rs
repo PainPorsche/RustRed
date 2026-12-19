@@ -329,8 +329,7 @@ const USABLE_ITEMS_PARTY_MENU: [u8; 35] = [
 /// `ItemMenuLoop` (ekran przywraca `RestoreScreenTilesAndReloadTilePatterns`).
 ///
 /// # Uproszczenia
-/// Paleta Super Game Boya (`RunDefaultPaletteCommand`) pominięta; rower (`BICYCLE`) i wędki — etap R42 (użycie
-/// w [`crate::engine::items::item_effects::use_item_`]).
+/// Paleta Super Game Boya (`RunDefaultPaletteCommand`) pominięta.
 ///
 /// # Errors
 /// Soft reset w menu i tekstach.
@@ -492,9 +491,8 @@ mod badge {
 /// `.choseOutOfBattleMove`, `.goBackToMap`, `.newBadgeRequired`), `SwitchPartyMon_InitVarOrSwapData`.
 ///
 /// # Uproszczenia
-/// FLY i SURF (etap R42): zapis w konsoli i powrót do menu drużyny jak po nieudanym użyciu; bez odznaki
-/// „No! A new BADGE is required.” jak na Game Boyu. CUT, STRENGTH, FLASH, DIG, TELEPORT (ETAP R41) i SOFTBOILED
-/// (ETAP R23) — jak na Game Boyu.
+/// Bez odznaki „No! A new BADGE is required.” jak na Game Boyu. CUT, STRENGTH, FLASH, DIG, TELEPORT (ETAP R41),
+/// FLY i SURF (ETAP R42) i SOFTBOILED (ETAP R23) — jak na Game Boyu.
 ///
 /// # Errors
 /// Soft reset w menu i tekstach.
@@ -552,6 +550,7 @@ pub async fn start_menu_pokemon(gb: &mut Gb) -> GameResult<bool> {
                         crate::home::text_script::close_text_display(gb).await;
                         return Ok(true);
                     }
+                    FieldMoveExit::Restart => continue 'start,
                 }
             };
             if go_back {
@@ -606,10 +605,12 @@ enum FieldMoveExit {
     GoBackToMap,
     /// `jp CloseTextDisplay` (CUT).
     CloseTextDisplay,
+    /// `jp StartMenu_Pokemon` (FLY bez wyboru miasta).
+    Restart,
 }
 
 /// Ruch pola nr `item` z `wFieldMoves`: sprawdzenie odznaki (`wObtainedBadges`), potem CUT, STRENGTH, FLASH, DIG,
-/// TELEPORT i SOFTBOILED; FLY i SURF — zapis w konsoli (etap R42).
+/// TELEPORT, SOFTBOILED, FLY (mapa lotu) i SURF (`IsSurfingAllowed`, `UseItem` z `SURFBOARD`; ETAP R42).
 ///
 /// # Źródło asm
 /// `engine/menus/start_sub_menus.asm` → `StartMenu_Pokemon.choseOutOfBattleMove` (`GetPartyMonName`,
@@ -650,11 +651,39 @@ async fn chose_out_of_battle_move(gb: &mut Gb, item: u8) -> GameResult<FieldMove
             }
             Ok(FieldMoveExit::CloseTextDisplay)
         }
-        2..=4 => {
-            let name = if index == 2 { "FLY" } else { "SURF" };
-            gb.port
-                .log(&format!("[R42] ruch pola {name} poza walką — kolejny etap"));
-            Ok(FieldMoveExit::Loop)
+        2 => {
+            // .fly
+            if !crate::home::overworld_maps::check_if_in_outside_map(gb) {
+                let which = gb.wram.which_pokemon;
+                crate::home::names::get_party_mon_name(gb, which);
+                print_far(gb, "_CannotFlyHereText").await?;
+                return Ok(FieldMoveExit::Loop);
+            }
+            crate::engine::items::town_map::choose_fly_destination(gb).await?;
+            if gb.wram.status_flags6 & (1 << crate::hw::BIT_FLY_WARP) != 0 {
+                return Ok(FieldMoveExit::GoBackToMap);
+            }
+            crate::home::load_font::load_font_tile_patterns(gb).await;
+            gb.wram.status_flags4 |= 1 << BIT_UNKNOWN_4_1;
+            Ok(FieldMoveExit::Restart)
+        }
+        3 | 4 => {
+            // .surf
+            use crate::engine::overworld::field_move_messages::{BIT_SURF_ALLOWED, is_surfing_allowed};
+            is_surfing_allowed(gb).await?;
+            let allowed = gb.wram.status_flags1 & (1 << BIT_SURF_ALLOWED) != 0;
+            gb.wram.status_flags1 &= !(1 << BIT_SURF_ALLOWED);
+            if !allowed {
+                return Ok(FieldMoveExit::Loop);
+            }
+            gb.w8(W_CUR_ITEM, SURFBOARD);
+            gb.w8(W_PSEUDO_ITEM_ID, SURFBOARD);
+            crate::engine::items::item_effects::use_item_(gb).await?;
+            if gb.r8(W_ACTION_RESULT_OR_TOOK_BATTLE_TURN) == 0 {
+                return Ok(FieldMoveExit::Loop);
+            }
+            crate::home::palettes::gb_pal_white_out_with_delay3(gb).await;
+            Ok(FieldMoveExit::GoBackToMap)
         }
         5 => {
             crate::engine::overworld::field_move_messages::print_strength_text(gb).await?;
@@ -711,6 +740,8 @@ async fn teleport(gb: &mut Gb) -> GameResult<FieldMoveExit> {
 const BIT_UNKNOWN_4_1: u8 = 1;
 /// Numer przedmiotu `ESCAPE_ROPE`.
 const ESCAPE_ROPE: u8 = 0x1D;
+/// Numer przedmiotu `SURFBOARD`.
+const SURFBOARD: u8 = 0x07;
 
 /// SOFTBOILED z menu drużyny: przy HP większym niż 1/5 max HP użycie mikstury (`POTION` jako `wPseudoItemID`) na
 /// innego Pokémona, inaczej „Not healthy enough.”.

@@ -1,5 +1,6 @@
 //! `engine/overworld/player_animations.asm`: `_HandleMidJump` — skok z półki; `EnterMapAnim` i `_LeaveMapAnim`
-//! — obrót gracza przy ucieczce (Escape Rope) i na padzie teleportu (ETAP R39); wyjście przez dziurę (ETAP R41).
+//! — obrót gracza przy ucieczce (Escape Rope) i na padzie teleportu (ETAP R39); wyjście przez dziurę (ETAP R41);
+//! lot ptaka (`DoFlyAnimation`) i wędkowanie (`FishingAnim`, ETAP R42).
 
 use crate::exec::GameResult;
 use crate::home::audio::{Sfx, play_sound};
@@ -94,17 +95,26 @@ const PLAYER_SPINNING_FACING_ORDER: [u8; 4] = [0x00, 0x08, 0x04, 0x0C];
 /// `PlayerSpinWhileMovingDown`, `PlayerSpinInPlace`, `InitFacingDirectionList`,
 /// `RestoreFacingDirectionAndYScreenPos`.
 ///
+/// Lot (`BIT_USED_FLY`, ETAP R42): ptak wlatuje na ekran (`FlyAnimationEnterScreenCoords`), potem grafika gracza.
+///
 /// # Uproszczenia
-/// Lot (`BIT_USED_FLY`, ptak) — etap R42 (zapis w konsoli, bez animacji); z `PlayDefaultMusic` tylko czekanie na
-/// koniec efektu (muzyka nie gra).
+/// Z `PlayDefaultMusic` tylko czekanie na koniec efektu (muzyka nie gra).
 pub async fn enter_map_anim(gb: &mut Gb) {
     init_facing_direction_list(gb);
     gb.wram.set_spr1(sprite1::Y_PIXELS, 0xEC);
     delay3(gb).await;
     crate::home::fade::gb_fade_in_from_white(gb).await;
     if gb.wram.status_flags7 & (1 << BIT_USED_FLY) != 0 {
+        // .flyAnimation (ETAP R42)
         gb.wram.status_flags7 &= !(1 << BIT_USED_FLY);
-        gb.port.log("[R42] animacja lotu — kolejny etap");
+        let bird: Vec<_> = gb.data.travel.bird_sprite.iter().take(12).copied().collect();
+        crate::home::copy2::copy_video_data(gb, 0, &bird).await;
+        load_bird_sprite_graphics(gb).await;
+        play_sound(gb, Sfx::Fly);
+        let coords = gb.data.travel.fly_enter_coords.clone();
+        do_fly_animation(gb, 0, 12, 8, &coords).await;
+        crate::home::overworld_maps::load_player_sprite_graphics(gb).await;
+        crate::home::audio::play_default_music(gb).await;
         restore_facing_direction_and_y_screen_pos(gb);
         return;
     }
@@ -136,8 +146,8 @@ pub async fn enter_map_anim(gb: &mut Gb) {
 /// `.playerNotStandingOnWarpPadOrHole`), `PlayerSpinInPlace`, `PlayerSpinWhileMovingUpOrDown`,
 /// `GetPlayerTeleportAnimFrameDelay`; `home/overworld.asm` → `LeaveMapAnim`.
 ///
-/// # Uproszczenia
-/// Lot (ptak, `DoFlyAnimation`) — etap R42: zapis w konsoli, bez animacji.
+/// Lot (ETAP R42): ptak macha skrzydłami w miejscu, potem odlatuje po `FlyAnimationScreenCoords1` i
+/// `FlyAnimationScreenCoords2`.
 pub async fn leave_map_anim(gb: &mut Gb) {
     init_facing_direction_list(gb);
     is_player_standing_on_warp_pad_or_hole(gb);
@@ -145,7 +155,15 @@ pub async fn leave_map_anim(gb: &mut Gb) {
         0 => {
             crate::home::audio::stop_music(gb, 4).await;
             if gb.wram.status_flags6 & (1 << crate::engine::battle::consts::BIT_ESCAPE_WARP) == 0 {
-                gb.port.log("[R42] animacja lotu — kolejny etap");
+                // .flyAnimation (ETAP R42)
+                load_bird_sprite_graphics(gb).await;
+                do_fly_animation(gb, 0xFF, 8, 0x0C, &[]).await;
+                play_sound(gb, Sfx::Fly);
+                let coords1 = gb.data.travel.fly_coords1.clone();
+                do_fly_animation(gb, 0, 0x0C, 0x0C, &coords1).await;
+                crate::home::delay::delay_frames(gb, 40).await;
+                let coords2 = gb.data.travel.fly_coords2.clone();
+                do_fly_animation(gb, 0, 11, 8, &coords2).await;
                 crate::home::fade::gb_fade_out_to_white(gb).await;
                 restore_facing_direction_and_y_screen_pos(gb);
                 return;
@@ -258,4 +276,125 @@ fn restore_facing_direction_and_y_screen_pos(gb: &mut Gb) {
         .set_spr1(sprite1::Y_PIXELS, gb.r8(W_SAVED_PLAYER_SCREEN_Y));
     gb.wram
         .set_spr1(sprite1::IMAGE_INDEX, gb.r8(W_SAVED_PLAYER_FACING_DIRECTION));
+}
+
+/// `wFlyAnimUsingCoordList` ($CD3D), dalej `wFlyAnimCounter`, `wFlyAnimBirdSpriteImageIndex`.
+const W_FLY_ANIM: u16 = 0xCD3D;
+
+/// `DoFlyAnimation` z parametrami `wFlyAnimUsingCoordList` (`using` = $FF — w miejscu), `wFlyAnimCounter`
+/// i `wFlyAnimBirdSpriteImageIndex`: co 3 klatki ptak macha skrzydłami (obrazek ^ 1) i — przy liście — przenosi się
+/// na kolejne Y, X z `coords`.
+///
+/// # Źródło asm
+/// `engine/overworld/player_animations.asm` → `DoFlyAnimation` (`.skipCopyingCoords`; ETAP R42).
+async fn do_fly_animation(gb: &mut Gb, using: u8, counter: u8, image: u8, coords: &[[u8; 2]]) {
+    gb.copy_bytes_to(W_FLY_ANIM, &[using, counter, image]);
+    let mut next = coords.iter();
+    loop {
+        let image = gb.r8(W_FLY_ANIM + 2) ^ 1;
+        gb.w8(W_FLY_ANIM + 2, image);
+        gb.wram.set_spr1(sprite1::IMAGE_INDEX, image);
+        delay3(gb).await;
+        if gb.r8(W_FLY_ANIM) != 0xFF {
+            let [y, x] = next.next().copied().unwrap_or([0, 0]);
+            gb.wram.set_spr1(sprite1::Y_PIXELS, y);
+            gb.wram.set_spr1(sprite1::X_PIXELS, x);
+        }
+        let count = gb.r8(W_FLY_ANIM + 1).wrapping_sub(1);
+        gb.w8(W_FLY_ANIM + 1, count);
+        if count == 0 {
+            return;
+        }
+    }
+}
+
+/// `LoadBirdSpriteGraphics`: `BirdSprite` do `vNPCSprites` i druga połowa (kafelki 12–23) do `vNPCSprites2`
+/// (2 × `CopyVideoData`, 4 klatki).
+///
+/// # Źródło asm
+/// `engine/overworld/player_animations.asm` → `LoadBirdSpriteGraphics` (ETAP R42).
+async fn load_bird_sprite_graphics(gb: &mut Gb) {
+    let bird = gb.data.travel.bird_sprite.clone();
+    let (first, second) = bird.split_at(bird.len().min(12));
+    crate::home::copy2::copy_video_data(gb, 0x00, first).await;
+    crate::home::copy2::copy_video_data(gb, 0x80, second).await;
+}
+
+/// `wShadowOAMSprite39` ($C39C): wędka.
+const W_SHADOW_OAM_SPRITE39: u16 = 0xC39C;
+/// `SPRITE_FACING_UP`.
+const FACING_UP: u8 = 0x04;
+
+/// Wędkowanie: po 10 klatkach grafika gracza z wędką (`RedFishingTiles`) i wędka w OAM 39, 100 klatek, potem
+/// „Not even a nibble!” albo „Looks like there's nothing here.”, a przy braniu 10 drgnięć gracza i wędki, dymek „!”
+/// i „Oh! It's a bite!”.
+///
+/// # Źródło asm
+/// `engine/overworld/player_animations.asm` → `FishingAnim` (`.loop`, `.ShakePlayerSprite`,
+/// `.skipHidingFishingRod`, `.skipUnhidingFishingRod`, `.done`), `FishingRodOAM`, `RedFishingTiles`;
+/// `engine/gfx/mon_icons.asm` → `LoadAnimSpriteGfx` (ETAP R42).
+///
+/// # Zgodność ze sprzętem
+/// `BIT_LEDGE_OR_FISHING` chroni ostatnie 4 wpisy OAM przed `PrepareOAMData` (wędka w OAM 39); przy graczu
+/// zwróconym w górę wędka chowa się na czas dymku. Wpis `FishingRodOAM` wybiera obrazek gracza jako przesunięcie
+/// w bajtach (0, 4, 8, 12 — jak w asm).
+///
+/// # Errors
+/// Soft reset w tekście.
+pub async fn fishing_anim(gb: &mut Gb) -> GameResult {
+    crate::home::delay::delay_frames(gb, 10).await;
+    gb.wram.movement_flags |= 1 << BIT_LEDGE_OR_FISHING;
+    let red: Vec<_> = gb.data.overworld.player_sprite.iter().take(12).copied().collect();
+    crate::home::copy2::copy_video_data(gb, 0, &red).await;
+    let tiles = gb.data.travel.fishing_tiles.clone();
+    for (start, (first, count)) in [
+        (0_usize, (0x02_u16, 2_usize)),
+        (2, (0x06, 2)),
+        (4, (0x0A, 2)),
+        (6, (0xFD, 3)),
+    ] {
+        let part: Vec<_> = tiles.iter().skip(start).take(count).copied().collect();
+        crate::home::copy2::copy_video_data(gb, first, &part).await;
+    }
+    let facing = gb.wram.spr1(sprite1::IMAGE_INDEX);
+    let rod: Vec<u8> = gb
+        .data
+        .travel
+        .fishing_rod_oam
+        .iter()
+        .flatten()
+        .copied()
+        .skip(usize::from(facing))
+        .take(4)
+        .collect();
+    gb.copy_bytes_to(W_SHADOW_OAM_SPRITE39, &rod);
+    crate::home::delay::delay_frames(gb, 100).await;
+    let label = match gb.r8(crate::engine::items::item_effects::W_ROD_RESPONSE) {
+        0 => "_NoNibbleText",
+        2 => "_NothingHereText",
+        _ => {
+            for _ in 0..10 {
+                let y = gb.wram.spr1(sprite1::Y_PIXELS) ^ 1;
+                gb.wram.set_spr1(sprite1::Y_PIXELS, y);
+                let oam = gb.r8(W_SHADOW_OAM_SPRITE39) ^ 1;
+                gb.w8(W_SHADOW_OAM_SPRITE39, oam);
+                delay3(gb).await;
+            }
+            let up = gb.wram.spr1(sprite1::IMAGE_INDEX) == FACING_UP;
+            if up {
+                gb.w8(W_SHADOW_OAM_SPRITE39, 160); // SCREEN_HEIGHT_PX + OAM_Y_OFS
+            }
+            gb.wram.emotion_bubble_sprite_index = 0;
+            gb.wram.which_emotion_bubble = 0; // EXCLAMATION_BUBBLE
+            crate::engine::overworld::emotion_bubbles::emotion_bubble(gb).await;
+            if gb.wram.spr1(sprite1::IMAGE_INDEX) == FACING_UP {
+                gb.w8(W_SHADOW_OAM_SPRITE39, 0x44);
+            }
+            "_ItsABiteText"
+        }
+    };
+    crate::engine::battle::effects::print_far(gb, &[label]).await?;
+    gb.wram.movement_flags &= !(1 << BIT_LEDGE_OR_FISHING);
+    crate::home::load_font::load_font_tile_patterns(gb).await;
+    Ok(())
 }

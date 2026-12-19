@@ -74,6 +74,8 @@ pub enum Sfx {
     Cut,
     /// `SFX_PUSH_BOULDER` (pchnięcie głazu; ETAP R41).
     PushBoulder,
+    /// `SFX_FLY` (skrzydła ptaka przy locie; ETAP R42).
+    Fly,
 }
 
 impl Sfx {
@@ -112,6 +114,7 @@ impl Sfx {
             Self::TeleportEnter2 => "SFX_TELEPORT_ENTER_2",
             Self::Cut => "SFX_CUT",
             Self::PushBoulder => "SFX_PUSH_BOULDER",
+            Self::Fly => "SFX_FLY",
         }
     }
 
@@ -128,7 +131,7 @@ impl Sfx {
     /// `pc_bill` i `pc_gracz` — ETAP R38), `SFX_TURN_ON_PC` 69 (suma nut; gracz zwykle przerywa go dźwiękiem A);
     /// `SFX_TELEPORT_EXIT_1` i `SFX_TELEPORT_ENTER_1` 80 (5 nut × 16 na kanale 5; koniec `ENTER_1` zgodny z trace'em
     /// `lina` — ETAP R39), `SFX_TELEPORT_EXIT_2` 16, `SFX_TELEPORT_ENTER_2` 11 (kanał 8, suma nut); `SFX_CUT` 24 i
-    /// `SFX_PUSH_BOULDER` 51 (kanał 8, suma nut — ETAP R41).
+    /// `SFX_PUSH_BOULDER` 51 (kanał 8, suma nut — ETAP R41); `SFX_FLY` 32 (kanał 8, 16 nut po 2 klatki — ETAP R42).
     #[must_use]
     pub const fn frames(self) -> u8 {
         match self {
@@ -147,7 +150,7 @@ impl Sfx {
             Self::Denied => 28,
             Self::TurnOnPc => 69,
             Self::TurnOffPc => 18,
-            Self::WithdrawDeposit => 32,
+            Self::WithdrawDeposit | Self::Fly => 32,
             Self::LevelUp => 133,
             Self::Swap => 13,
             Self::GetItem2 => 181,
@@ -240,6 +243,17 @@ pub async fn wait_for_sound_to_finish_oracle(gb: &mut Gb) {
         vblank_interrupt(gb).await;
     }
     gb.sound_end = gb.frame;
+}
+
+/// Muzyka mapy (pieszo), roweru albo Surfa: najpierw czeka na koniec efektu dźwiękowego (ETAP R42).
+///
+/// # Źródło asm
+/// `home/audio.asm` → `PlayDefaultMusic` (`WaitForSoundToFinish`, `PlayDefaultMusicCommon`).
+///
+/// # Uproszczenia
+/// Muzyka nie gra — zostaje czas czekania na efekt ([`wait_for_sound_to_finish_oracle`]).
+pub async fn play_default_music(gb: &mut Gb) {
+    wait_for_sound_to_finish_oracle(gb).await;
 }
 
 /// `PlaySoundWaitForCurrent`: czeka na koniec bieżącego efektu i uruchamia następny.

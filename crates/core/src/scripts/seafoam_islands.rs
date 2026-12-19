@@ -61,7 +61,7 @@ const W_OBJECT_TO_SHOW: u16 = 0xD07A;
 /// (`CheckForBoulderCollisionWithSprites`).
 ///
 /// # Uproszczenia
-/// Prądy wody na B3F/B4F (`EVENT_IN_SEAFOAM_ISLANDS` w `CheckForceBikeOrSurf`) — etap R42.
+/// Skrypty prądów wody na B3F/B4F (`CheckForceBikeOrSurf` wymusza Surf od ETAPU R42) — etap R59.
 pub async fn seafoam_islands_script(gb: &mut Gb, label: &str) {
     let floor = match label {
         "SeafoamIslands1F" => &FLOOR_1F,

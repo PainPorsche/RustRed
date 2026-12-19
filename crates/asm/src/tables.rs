@@ -14,7 +14,7 @@ const MAX_TABLE: usize = 4096;
 
 /// Etykieta zdefiniowana w linii (`Nazwa:`, `Nazwa::`, `.lokalna:`, `.lokalna` bez dwukropka — RGBDS na to
 /// pozwala dla etykiet lokalnych), jeśli linia ją zawiera.
-fn line_label(line: &str) -> Option<&str> {
+pub(crate) fn line_label(line: &str) -> Option<&str> {
     if line.starts_with(char::is_whitespace) {
         return None;
     }
@@ -25,7 +25,7 @@ fn line_label(line: &str) -> Option<&str> {
 }
 
 /// Bajt z wartości wyrażenia (`db -1` = $FF, jak w RGBDS dla wartości −128…255).
-fn to_byte(value: i32, what: &str) -> AsmResult<u8> {
+pub(crate) fn to_byte(value: i32, what: &str) -> AsmResult<u8> {
     if (-128..=255).contains(&value) {
         Ok(value.to_le_bytes().first().copied().unwrap_or(0))
     } else {

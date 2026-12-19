@@ -62,6 +62,7 @@ pub fn load_game_data(dir: &PokeredDir) -> AsmResult<GameData> {
         story,
         walkthrough,
         sgb: crate::sgb::load_sgb_data(dir, &consts)?,
+        travel: crate::travel::load_travel_data(dir, &consts)?,
     })
 }
 

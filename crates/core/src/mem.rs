@@ -1481,6 +1481,10 @@ pub const ALIASES: &[(&str, u16)] = &[
     ("wTileInFrontOfBoulderAndBoulderCollisionResult", 0xD71C),
     ("wDungeonWarpDestinationMap", 0xD71D),
     ("wWhichDungeonWarp", 0xD71E),
+    // ETAP R42: wędki i lot (unia od $CD3D).
+    ("wRodResponse", 0xCD3D),
+    ("wFlyAnimCounter", 0xCD3E),
+    ("wFlyAnimBirdSpriteImageIndex", 0xCD3F),
     ("wSouthConnectionHeader", 0xD37C),
     ("wWestConnectionHeader", 0xD387),
     ("wEastConnectionHeader", 0xD392),
@@ -1837,6 +1841,7 @@ pub(crate) mod tests {
             story: Vec::new(),
             walkthrough: Vec::new(),
             sgb: crate::data::SgbData::default(),
+            travel: crate::data::TravelData::default(),
         }
     }
 

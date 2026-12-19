@@ -44,3 +44,4 @@ pub mod texts;
 pub mod town_map;
 pub mod trainer_card;
 pub mod trainers;
+pub mod travel;

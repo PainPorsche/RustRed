@@ -388,7 +388,7 @@ pub async fn check_map_connections(gb: &mut Gb) -> Next {
 ///
 /// # Uproszczenia
 /// Po walce `MapEntryAfterBattle` (warp pod graczem, rozjaśnienie z bieli). `EnterMapAnim` po warpie lotu albo lochu
-/// (ETAP R39: ucieczka, animacja lotu — R42). `CheckForceBikeOrSurf` (wymuszony rower/Surf) — późniejsze etapy.
+/// (ETAP R39: ucieczka; lot — ETAP R42), `CheckForceBikeOrSurf` (ETAP R42).
 pub async fn enter_map(gb: &mut Gb) {
     gb.wram.joy_ignore = PAD_BUTTONS | PAD_CTRL_PAD;
     load_map_data(gb).await;
@@ -414,6 +414,7 @@ pub async fn enter_map(gb: &mut Gb) {
         crate::engine::overworld::player_animations::enter_map_anim(gb).await;
         update_sprites(gb);
     }
+    crate::engine::overworld::player_state::check_force_bike_or_surf(gb).await;
     gb.wram.status_flags3 &= !(1 << BIT_NO_NPC_FACE_PLAYER);
     update_sprites(gb);
     gb.wram.current_map_script_flags |= (1 << BIT_CUR_MAP_LOADED_1) | (1 << BIT_CUR_MAP_LOADED_2);
@@ -433,7 +434,7 @@ pub async fn enter_map(gb: &mut Gb) {
 ///
 /// # Uproszczenia
 /// Czas pracy przy wyłączonym LCD nie jest odtwarzany (po stronie hosta nowa mapa pojawia się od razu po
-/// ściemnieniu); paleta SGB i muzyka — późniejsze etapy; grafika gracza zawsze pieszo (rower i Surf później).
+/// ściemnieniu); paleta SGB i muzyka — późniejsze etapy.
 pub async fn load_map_data(gb: &mut Gb) {
     gb.io.lcdc &= !crate::hw::LCDC_ON; // DisableLCD
     load_map_data_lcd_off(gb);
@@ -498,24 +499,53 @@ pub fn copy_tile_map_to_bg_map(gb: &mut Gb) {
     }
 }
 
-/// Grafika gracza do kafelków sprite'ów: 12 kafelków od $00 i 12 od $80 (2 × `CopyVideoData`, 4 klatki).
+/// Grafika gracza do kafelków sprite'ów według `wWalkBikeSurfState`: pieszo, na rowerze albo na wodzie; rower poza
+/// `IsBikeRidingAllowed` i Surf na mapie bez animacji kafelków (`hTileAnimations` = 0) zmieniają stan na pieszo.
 ///
 /// # Źródło asm
-/// `home/overworld.asm` → `LoadPlayerSpriteGraphics`, `LoadWalkingPlayerSpriteGraphics`,
-/// `LoadPlayerSpriteGraphicsCommon`.
-///
-/// # Uproszczenia
-/// Zawsze grafika pieszo (rower i Surf — późniejsze etapy).
+/// `home/overworld.asm` → `LoadPlayerSpriteGraphics` (`.ridingBike`, `.startWalking`, `.determineGraphics`),
+/// `LoadWalkingPlayerSpriteGraphics`, `LoadBikePlayerSpriteGraphics`, `LoadSurfingPlayerSpriteGraphics`,
+/// `LoadPlayerSpriteGraphicsCommon` (12 kafelków od $00 i 12 od $80 — 2 × `CopyVideoData`, 4 klatki).
 pub async fn load_player_sprite_graphics(gb: &mut Gb) {
+    let sprite = player_sprite_for_state(gb);
+    let (first, second) = sprite.split_at(sprite.len().min(12));
+    copy_video_data(gb, 0x00, first).await;
+    copy_video_data(gb, 0x80, second).await;
+}
+
+/// `LoadWalkingPlayerSpriteGraphics`: grafika pieszo bez względu na stan (2 × `CopyVideoData`, 4 klatki; ETAP R42).
+///
+/// # Źródło asm
+/// `home/overworld.asm` → `LoadWalkingPlayerSpriteGraphics`.
+pub async fn load_walking_player_sprite_graphics(gb: &mut Gb) {
     let sprite = gb.data.overworld.player_sprite.clone();
     let (first, second) = sprite.split_at(sprite.len().min(12));
     copy_video_data(gb, 0x00, first).await;
     copy_video_data(gb, 0x80, second).await;
 }
 
+/// Grafika gracza dla stanu z `LoadPlayerSpriteGraphics` (z poprawką stanu na pieszo).
+fn player_sprite_for_state(gb: &mut Gb) -> Vec<crate::data::Tile> {
+    let state = gb.wram.walk_bike_surf_state;
+    let keep = if state == 1 {
+        crate::home::overworld::is_bike_riding_allowed(gb)
+    } else {
+        gb.hram.tile_animations != 0
+    };
+    if !keep {
+        gb.wram.walk_bike_surf_state = 0;
+        gb.wram.walk_bike_surf_state_copy = 0;
+    }
+    match gb.wram.walk_bike_surf_state {
+        1 => gb.data.travel.bike_sprite.clone(),
+        2 => gb.data.travel.surf_sprite.clone(),
+        _ => gb.data.overworld.player_sprite.clone(),
+    }
+}
+
 /// To samo co [`load_player_sprite_graphics`], ale od razu, bez klatek (narzędzie hosta).
 pub fn load_player_sprite_graphics_now(gb: &mut Gb) {
-    let sprite = gb.data.overworld.player_sprite.clone();
+    let sprite = player_sprite_for_state(gb);
     for (i, tile) in sprite.into_iter().enumerate().take(24) {
         let index = if i < 12 { i } else { 0x80 + i - 12 };
         if let Some(slot) = gb.vram.tiles.get_mut(index) {
