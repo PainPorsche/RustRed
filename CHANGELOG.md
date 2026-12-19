@@ -6,6 +6,13 @@
 
 ### [Unreleased]
 
+#### Dodano
+- ETAP R42: rower z torby (wsiadanie i zsiadanie, jazda dwa razy szybciej, „No cycling allowed here.” w budynkach,
+  wymuszony rower na Cycling Road), SURF z menu drużyny (wejście na wodę z brzegu, pływanie, zejście krokiem na ląd,
+  „No SURFing on X here!”), FLY z menu drużyny (mapa lotu z odwiedzonymi miastami, odlot ptaka i lądowanie)
+  i wędki OLD / GOOD / SUPER ROD (animacja wędkowania, „Not even a nibble!”, „Oh! It's a bite!” i walka z rybą).
+  Opis: [docs/etapy/ETAP-R42.md](docs/etapy/ETAP-R42.md).
+
 ### [0.35.0] - 2026-12-19
 
 #### Dodano
@@ -598,6 +605,13 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 ## Wersja ENG
 
 ### [Unreleased]
+
+#### Added
+- Stage R42: the bicycle from the bag (getting on and off, riding twice as fast, “No cycling allowed here.” indoors,
+  forced cycling on Cycling Road), SURF from the party menu (getting on the water from the shore, surfing, getting off
+  by stepping onto land, “No SURFing on X here!”), FLY from the party menu (fly map with visited towns, the bird
+  taking off and landing) and the OLD / GOOD / SUPER ROD (fishing animation, “Not even a nibble!”, “Oh! It's a bite!”
+  and a battle with the fish). Details (Polish): [docs/etapy/ETAP-R42.md](docs/etapy/ETAP-R42.md).
 
 ### [0.35.0] - 2026-12-19
 

@@ -13,7 +13,7 @@ RustRed zastępuje projekt PyRed [Hardware] (Python), który służy tylko jako 
 
 ![RustRed — okno w trybie jasnym (PL)](assets/zrzut_pl.png)
 
-> **Stan: ETAP R41 — ruchy pola (v0.35.0).** „Odpal grę” włącza konsolę: ekran copyright, logo Game Freak, walka
+> **Stan: ETAP R42 — rower, Surf, Fly i wędki (niewydane; ostatnie wydanie v0.35.0).** „Odpal grę” włącza konsolę: ekran copyright, logo Game Freak, walka
 > Nidorino z Gengarem, ekran tytułowy i menu główne, a po NEW GAME — przemowa profesora Oaka, imiona, pokój Reda, Oak
 > prowadzący do laboratorium i wybór startera. Można chodzić po całym świecie (schody, drzwi, przejścia map, LOKACJE),
 > czytać tabliczki, rozmawiać z NPC, otwierać menu START i OPTION, a w trawie walczyć z dzikimi Pokémonami: uciec albo
@@ -58,7 +58,8 @@ RustRed zastępuje projekt PyRed [Hardware] (Python), który służy tylko jako 
 > i ELIXER, COIN CASE, EXP. ALL (R39). Działa karta trenera w menu START (zdjęcie, imię, pieniądze, czas gry, odznaki
 > i twarze liderów) i przedmiot TOWN MAP (mapa regionu z kursorem po miejscach, R40). Z menu drużyny działają ruchy
 > pola: CUT (drzewa i trawa), STRENGTH (pchanie głazów), FLASH, DIG i TELEPORT, a w Seafoam Islands głazy i gracz
-> spadają przez dziury w podłodze (R41).
+> spadają przez dziury w podłodze (R41). Działa rower z torby, SURF (pływanie i zejście na ląd), FLY z mapą lotu
+> i animacją ptaka oraz wędki z braniem i walką z rybą (R42).
 > Plan: [docs/PLAN.md](docs/PLAN.md).
 
 ### Funkcje
@@ -165,6 +166,7 @@ porównującymi pamięć z emulatorem klatka po klatce.
 | R39 | Pozostałe przedmioty: Escape Rope, Repel, X…, Poké Doll, Poké Flute, PP Up i Ether, EXP. ALL | ✅ 2026-12-18 (v0.33.0) |
 | R40 | Karta trenera z odznakami, przedmiot TOWN MAP | ✅ 2026-12-18 (v0.34.0) |
 | R41 | Ruchy pola: Cut, Strength, Flash, Dig, Teleport; dziury w lochach | ✅ 2026-12-18 (v0.35.0) |
+| R42 | Rower, Surf, Fly i wędki | ✅ 2026-12-19 |
 | RB | Wybór wersji Red / Blue (zadanie dodatkowe) | planowany |
 
 ### Instalacja
@@ -283,7 +285,7 @@ RustRed replaces the PyRed [Hardware] project (Python), which serves only as an 
 
 ![RustRed — window in dark mode (EN)](assets/zrzut_en.png)
 
-> **Status: stage R41 — field moves (v0.35.0).** “Run game” powers on the console: copyright screen, Game Freak logo,
+> **Status: stage R42 — bicycle, Surf, Fly and fishing rods (unreleased; latest release v0.35.0).** “Run game” powers on the console: copyright screen, Game Freak logo,
 > Nidorino vs Gengar fight, title screen and main menu, and after NEW GAME — Professor Oak's speech, names, Red's room,
 > Oak leading you to the lab and choosing a starter. You can walk around the whole world (stairs, doors, map
 > transitions, LOCATIONS), read signs, talk to NPCs, open the START menu and OPTION, and fight wild Pokémon in the
@@ -329,7 +331,8 @@ RustRed replaces the PyRed [Hardware] project (Python), which serves only as an 
 > trainer card in the START menu (photo, name, money, play time, badges and gym leader faces) and the TOWN MAP item
 > (region map with a cursor over the places) work (R40). Field moves from the party menu work: CUT (trees and grass),
 > STRENGTH (pushing boulders), FLASH, DIG and TELEPORT, and in the Seafoam Islands boulders and the player fall through
-> holes in the floor (R41).
+> holes in the floor (R41). The bicycle from the bag, SURF (surfing and getting off onto land), FLY with the fly map
+> and the bird animation, and fishing rods with a bite and a battle with the fish work (R42).
 > Plan (Polish): [docs/PLAN.md](docs/PLAN.md).
 
 ### Features
@@ -435,6 +438,7 @@ compare memory with an emulator frame by frame.
 | R39 | The remaining items: Escape Rope, Repel, X…, Poké Doll, Poké Flute, PP Up and Ether, EXP. ALL | ✅ 2026-12-18 (v0.33.0) |
 | R40 | Trainer card with badges, the TOWN MAP item | ✅ 2026-12-18 (v0.34.0) |
 | R41 | Field moves: Cut, Strength, Flash, Dig, Teleport; holes in dungeons | ✅ 2026-12-18 (v0.35.0) |
+| R42 | Bicycle, Surf, Fly and fishing rods | ✅ 2026-12-19 |
 | RB | Choosing the Red / Blue version (additional task) | planned |
 
 ### Installation

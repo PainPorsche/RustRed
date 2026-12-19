@@ -1,11 +1,18 @@
 # RustRed — postęp i zasady pracy (przekazanie do nowej sesji)
 
-Stan na 2026-12-19 (po R41, wydanie v0.35.0 z R41; wcześniej v0.34.0 — R40; wcześniej v0.33.0 — R39; wcześniej v0.32.0 — R38; wcześniej v0.31.0 — R37; v0.30.0 — R36; v0.29.0 — R35; v0.28.0 — R34; wcześniej v0.27.0 — R33; v0.26.0 — R32; v0.25.0 — R31; v0.24.0 — R30; v0.23.0 — R29; v0.22.0 — R28; v0.21.0 — R27; v0.20.0 — R26; v0.19.0 — R25; v0.18.0 — R24; v0.17.0 — R23, v0.16.0 — R22, v0.15.0 — R21, v0.14.0 — R20, v0.13.0 — R19, v0.12.0 — R18, v0.11.0 — R17, v0.10.0 — R16, v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13,
+Stan na 2026-12-19 (po R42, niewydany; wydanie v0.35.0 z R41; wcześniej v0.34.0 — R40; wcześniej v0.33.0 — R39; wcześniej v0.32.0 — R38; wcześniej v0.31.0 — R37; v0.30.0 — R36; v0.29.0 — R35; v0.28.0 — R34; wcześniej v0.27.0 — R33; v0.26.0 — R32; v0.25.0 — R31; v0.24.0 — R30; v0.23.0 — R29; v0.22.0 — R28; v0.21.0 — R27; v0.20.0 — R26; v0.19.0 — R25; v0.18.0 — R24; v0.17.0 — R23, v0.16.0 — R22, v0.15.0 — R21, v0.14.0 — R20, v0.13.0 — R19, v0.12.0 — R18, v0.11.0 — R17, v0.10.0 — R16, v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13,
 v0.6.0 — R12, v0.5.0 — R11, v0.4.x — R9, R10, procesy D71 i D72). Plan kroków ze statusami: [PLAN.md](PLAN.md).
 Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered → 484 testy, 0 nieudanych; clippy
 (z cechami i bez), rustdoc, fmt, `cargo deny`, `cargo audit`, gitleaks bez uwag.
 
 ## Stan
+
+**ETAP R42 (rower, Surf, Fly i wędki) jest UKOŃCZONY** bez podziału (D108): kod `5b1d520`, raport
+[etapy/ETAP-R42.md](etapy/ETAP-R42.md); rower z torby (`IsBikeRidingAllowed`, grafika roweru, `CheckForceBikeOrSurf`),
+SURF z menu drużyny (wejście, `CollisionCheckOnWater`, zejście), FLY (mapa lotu, ptak w `_LeaveMapAnim`/`EnterMapAnim`),
+wędki OLD / GOOD / SUPER ROD (`FishingAnim`, walka z rybą); 4 nowe golden trace'y (`rower`, `surf`, `lot`, `wedka` —
+razem 98), dawne zgodne. UI bez zmian. Kolejka kroków i Walkthrough bez zmian. Następny krok: **R43** (wspólne
+zdarzenia map). Niewydany.
 
 **ETAP R41 (ruchy pola) jest UKOŃCZONY** bez podziału (D107): kod `cc7d168`, raport
 [etapy/ETAP-R41.md](etapy/ETAP-R41.md); z menu drużyny CUT (drzewo, trawa, `RedrawMapView`), STRENGTH (krzyk, głaz
@@ -400,7 +407,7 @@ Pełna lista z uzasadnieniami: [DECYZJE.md](DECYZJE.md) (D1–D51) i [DECYZJE-ME
   napoje, BURN HEAL, ICE HEAL, AWAKENING, PARLYZ HEAL, FULL HEAL, MAX REVIVE, „This isn't the time…” (witaminy),
   łączenie pozycji ponad 99, lek przy wiązaniu (Wrap). Torba z menu START, Softboiled, witaminy i Rare Candy — R23
   (zrobione); Poké Ball — R21 (zrobione); TM/HM i kamienie — R36 (zrobione); Itemfinder — R37 (zrobione); pozostałe
-  przedmioty — R39 (zrobione; TOWN MAP — R40, zrobione; rower i wędki `[R42]`, przynęta i kamień Safari `[R56]`).
+  przedmioty — R39 (zrobione; TOWN MAP — R40, zrobione; rower i wędki — R42, zrobione; przynęta i kamień Safari `[R56]`).
 - R21: nowe miejsca VBlank (`AddNTimes` w `GetMonName` po złapaniu, `CenterMonName` w HUD-zie przeciwnika) z wyroczni
   tylko w testach; w grze bez — przy innym gatunku gra może się różnić o klatkę. Wszystkie trace'y łapią RATTATĘ;
   bez trace'u: „You missed” i jedno potrząśnięcie (testy jednostkowe), MASTER BALL, status przeciwnika przy rzucie,
@@ -411,14 +418,14 @@ Pełna lista z uzasadnieniami: [DECYZJE.md](DECYZJE.md) (D1–D51) i [DECYZJE-ME
   `WaitForSoundToFinish` poza walką czeka też na perkusję muzyki (D86) — w grze tabela efektów, więc czekania mogą
   się różnić o klatkę lub kilka. Bez trace'u: zastępca albo Minimize przeciwnika po STATS w walce (błąd oryginału
   odtworzony), Pokémon z 0 HP lub statusem na ekranie statusu, poziom 100, `SWITCH` przy jednym Pokémonie, ruchy pola
-  z odznakami (R41, zrobione: CUT, STRENGTH, FLASH, DIG, TELEPORT; FLY i SURF — R42; SOFTBOILED — R23), ekran statusu ze żłobka (z pudełka — R38, zrobione).
+  z odznakami (R41 i R42, zrobione: CUT, STRENGTH, FLASH, DIG, TELEPORT, FLY, SURF; SOFTBOILED — R23), ekran statusu ze żłobka (z pudełka — R38, zrobione).
 - R23: pętla `HandleMenuInput_` poza walką ≈ 68,9 obrotu na klatkę (D87) — w grze stała 69, więc ▼ na długiej liście
   może migać o klatkę wcześniej lub później niż na Game Boyu; w testach wyrocznia liczników migania. Poza walką
   emulator nie czekał na `SFX_PRESS_AB` przed `SFX_HEAL_HP` (przyczyna nieustalona; w grze tabela — leki z menu START
   mogą być o kilkanaście klatek wolniejsze). Nowe miejsca VBlank (drugie przerwanie `CalcStat`, `_Multiply`
   w `DrawHP2`, `CopyData` OAM ikon) tylko w testach. Bez trace'u: TOSS przedmiotu do zera, Softboiled „Not healthy
   enough.” i wybór samego siebie, witamina bez efektu i Rare Candy na poziomie 100, lek bez efektu poza walką,
-  „You can't use items here” (kabel), rower i wędki (R42; Escape Rope i Poké Flute — R39, zrobione; Itemfinder — R37,
+  „You can't use items here” (kabel), rower i wędki (R42, zrobione; Escape Rope i Poké Flute — R39, zrobione; Itemfinder — R37,
   zrobiony), X… poza walką, ewolucja przerwana B po Rare Candy.
 - R24: obrazki trenerów w grze z tabeli `TRAINER_UNCOMPRESS_FRAMES` (Rival1Pic 31, BugCatcherPic 32 klatki; po walce
   emulator mierzy o 2 więcej, w grze ta sama wartość), inne klasy bez pomiaru (0 klatek — gra szybsza). Obrazek
@@ -482,7 +489,11 @@ Pełna lista z uzasadnieniami: [DECYZJE.md](DECYZJE.md) (D1–D51) i [DECYZJE-ME
 - R41: VBlank w `CopyData` po `LoadCurrentMapView` w CUT w grze zawsze (D107; w testach wyrocznia); `SFX_CUT` 24
   i `SFX_PUSH_BOULDER` 51 klatek z sumy nut, bez pomiaru. Bez trace'u: drzewo w sali ($50), kolizje za głazem (schody,
   wysokość, sprite), głaz przy dolnej krawędzi (błąd `AdjustOAMBlockYPos2`), DIG z budynku i odmowa, TELEPORT na
-  Indigo Plateau. Dziury Victory Road 3F i Pokémon Mansion 3F — R61, R60; prądy Seafoam B3F/B4F — R42/R59.
+  Indigo Plateau. Dziury Victory Road 3F i Pokémon Mansion 3F — R61, R60; prądy Seafoam B3F/B4F — R59.
+- R42: muzyka roweru i Surfa nie gra (`PlayDefaultMusic` = czekanie na efekt), `SFX_FLY` 32 klatki z sumy nut;
+  VBlank w `UpdateSpriteImage` z `CheckSpriteAvailability` rozpoznany po rejestrze B (D108). Bez trace'u: Cycling Road
+  (wymuszony rower, „Cycling is fun!”), prądy Seafoam, zejście ponownym SURF, trap S.S. Anne, mapa bez ryb, branie
+  z GOOD/SUPER ROD, walka na wodzie w trakcie Surfa, wędka w górę, zawinięcie listy lotu w dół.
 - Osobne okno (#10, R35): płynność zmierzona tylko na ekranie 120 Hz (59–60 kl./s; przy zminimalizowanym launcherze
   54–58, bo `eframe` usypia wtedy wątek okna na 10 ms); ekran 60 Hz (dwa okna z vsync), Linux i Windows niesprawdzone;
   klawisze w prawdziwym oknie gry nienaciskane (fokus zmierzony, odczyt klawiszy w testach). Gra liczy klatki w swoim
