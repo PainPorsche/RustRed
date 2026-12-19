@@ -6,6 +6,22 @@
 
 ### [Unreleased]
 
+#### Dodano
+- ETAP R43: wymiany z NPC (np. ABRA za MR.MIME na Route 2) z pełną animacją wymiany — Pokémon w Poké Ballu wchodzi
+  w kabel, przechodzi między Game Boyami i wraca; ukryte teksty z własną logiką (posągi sal z odznaką i bez, ławki
+  w Centrach, czasopisma, plakat w laboratorium Oaka, mapa regionu na ścianie domu, posągi na Indigo Plateau), winda
+  w Celadon Mart (lista pięter, drżenie windy, wyjście na wybrane piętro), przełącznik w Pokémon Mansion 1F
+  otwierający i zamykający bramy (podmiana bloków mapy w trakcie gry). Opis:
+  [docs/etapy/ETAP-R43.md](docs/etapy/ETAP-R43.md).
+
+#### Zmieniono
+- Plan: pomocnicy Oaka, ekran nowych danych Pokédexu, kafelki obracające i część ukrytych zdarzeń to osobny krok R44;
+  dalsze kroki mają numery o jeden wyższe (R45–R67).
+
+#### Naprawiono
+- Pokémon dodany do drużyny ma zerowe punkty doświadczenia statystyk także wtedy, gdy wcześniej w tym miejscu drużyny
+  był inny Pokémon.
+
 ### [0.36.0] - 2026-12-19
 
 #### Dodano
@@ -607,6 +623,21 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 ## Wersja ENG
 
 ### [Unreleased]
+
+#### Added
+- Stage R43: in-game trades with NPCs (e.g. ABRA for MR.MIME on Route 2) with the full trade animation — the Pokémon
+  in its Poké Ball enters the link cable, travels between the Game Boys and comes back; hidden texts with their own
+  logic (gym statues with and without the badge, benches in Pokémon Centers, magazines, the poster in Oak's lab, the
+  town map on a house wall, the Indigo Plateau statues), the Celadon Mart elevator (floor list, elevator shake, leaving
+  on the chosen floor), the switch in Pokémon Mansion 1F that opens and closes the gates (map blocks replaced during
+  the game). Description (Polish): [docs/etapy/ETAP-R43.md](docs/etapy/ETAP-R43.md).
+
+#### Changed
+- Plan: Oak's aides, the new Pokédex data screen, spinner tiles and some hidden events are a separate step R44; the
+  following steps are numbered one higher (R45–R67).
+
+#### Fixed
+- A Pokémon added to the party has zero stat experience even when another Pokémon used to be in that party slot.
 
 ### [0.36.0] - 2026-12-19
 

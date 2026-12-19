@@ -1,11 +1,20 @@
 # RustRed — postęp i zasady pracy (przekazanie do nowej sesji)
 
-Stan na 2026-12-19 (po R42, wydanie v0.36.0 z R42; wcześniej v0.35.0 — R41; wcześniej v0.34.0 — R40; wcześniej v0.33.0 — R39; wcześniej v0.32.0 — R38; wcześniej v0.31.0 — R37; v0.30.0 — R36; v0.29.0 — R35; v0.28.0 — R34; wcześniej v0.27.0 — R33; v0.26.0 — R32; v0.25.0 — R31; v0.24.0 — R30; v0.23.0 — R29; v0.22.0 — R28; v0.21.0 — R27; v0.20.0 — R26; v0.19.0 — R25; v0.18.0 — R24; v0.17.0 — R23, v0.16.0 — R22, v0.15.0 — R21, v0.14.0 — R20, v0.13.0 — R19, v0.12.0 — R18, v0.11.0 — R17, v0.10.0 — R16, v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13,
+Stan na 2026-12-19 (po R43 — niewydany; wydanie v0.36.0 z R42; wcześniej v0.35.0 — R41; wcześniej v0.34.0 — R40; wcześniej v0.33.0 — R39; wcześniej v0.32.0 — R38; wcześniej v0.31.0 — R37; v0.30.0 — R36; v0.29.0 — R35; v0.28.0 — R34; wcześniej v0.27.0 — R33; v0.26.0 — R32; v0.25.0 — R31; v0.24.0 — R30; v0.23.0 — R29; v0.22.0 — R28; v0.21.0 — R27; v0.20.0 — R26; v0.19.0 — R25; v0.18.0 — R24; v0.17.0 — R23, v0.16.0 — R22, v0.15.0 — R21, v0.14.0 — R20, v0.13.0 — R19, v0.12.0 — R18, v0.11.0 — R17, v0.10.0 — R16, v0.9.0 — R15, v0.8.0 — R14, v0.7.0 — R13,
 v0.6.0 — R12, v0.5.0 — R11, v0.4.x — R9, R10, procesy D71 i D72). Plan kroków ze statusami: [PLAN.md](PLAN.md).
-Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered → 496 testów, 0 nieudanych; clippy
+Sprawdzone: `cargo test --workspace` z `POKERED_DIR` i na czystym klonie pokered → 509 testów, 0 nieudanych; clippy
 (z cechami i bez), rustdoc, fmt, `cargo deny`, `cargo audit`, gitleaks bez uwag.
 
 ## Stan
+
+**ETAP R43 (wspólne zdarzenia map) jest UKOŃCZONY** z podziałem D71 (D109): kod `3caec5c`, raport
+[etapy/ETAP-R43.md](etapy/ETAP-R43.md); wymiany z NPC z pełną animacją wymiany (`InternalClockTradeAnim`), ukryte
+teksty z logiką (posągi sal, ławki z błędem oryginału, czasopisma, plakat Oaka, mapa na ścianie, posągi Indigo
+Plateau), winda w Celadon Mart, `ReplaceTileBlock` z przełącznikiem Pokémon Mansion 1F, wszystkie rodzaje
+`DisplayTwoOptionMenu`; 5 nowych golden trace'ów (`wymiana`, `winda`, `przelacznik`, `lawka`, `mapa_sciana` — razem
+103), dawne zgodne. UI bez zmian. Kolejka kroków i Walkthrough bez zmian. D109: **R44** pozostałe wspólne zdarzenia
+(pomocnicy Oaka, `display_pokedex`, kafelki obracające, część ukrytych zdarzeń), dawne R44–R66 to R45–R67. Następny
+krok: **R44**. Niewydany (lokalnie).
 
 **ETAP R42 (rower, Surf, Fly i wędki) jest UKOŃCZONY** bez podziału (D108): kod `5b1d520`, raport
 [etapy/ETAP-R42.md](etapy/ETAP-R42.md); rower z torby (`IsBikeRidingAllowed`, grafika roweru, `CheckForceBikeOrSurf`),
@@ -408,7 +417,7 @@ Pełna lista z uzasadnieniami: [DECYZJE.md](DECYZJE.md) (D1–D51) i [DECYZJE-ME
   napoje, BURN HEAL, ICE HEAL, AWAKENING, PARLYZ HEAL, FULL HEAL, MAX REVIVE, „This isn't the time…” (witaminy),
   łączenie pozycji ponad 99, lek przy wiązaniu (Wrap). Torba z menu START, Softboiled, witaminy i Rare Candy — R23
   (zrobione); Poké Ball — R21 (zrobione); TM/HM i kamienie — R36 (zrobione); Itemfinder — R37 (zrobione); pozostałe
-  przedmioty — R39 (zrobione; TOWN MAP — R40, zrobione; rower i wędki — R42, zrobione; przynęta i kamień Safari `[R56]`).
+  przedmioty — R39 (zrobione; TOWN MAP — R40, zrobione; rower i wędki — R42, zrobione; przynęta i kamień Safari `[R57]`).
 - R21: nowe miejsca VBlank (`AddNTimes` w `GetMonName` po złapaniu, `CenterMonName` w HUD-zie przeciwnika) z wyroczni
   tylko w testach; w grze bez — przy innym gatunku gra może się różnić o klatkę. Wszystkie trace'y łapią RATTATĘ;
   bez trace'u: „You missed” i jedno potrząśnięcie (testy jednostkowe), MASTER BALL, status przeciwnika przy rzucie,
@@ -462,7 +471,8 @@ Pełna lista z uzasadnieniami: [DECYZJE.md](DECYZJE.md) (D1–D51) i [DECYZJE-ME
   (`def_water_wildmons`), pominięcie Cerulean Cave, AREA z mapy wewnętrznej poza Pallet Town, 64 gniazda (zawinięcie
   wskaźnika OAM). TOWN MAP z torby (`DisplayTownMap`) — R40 (zrobione); FLY (`LoadTownMap_Fly`) — R42.
 - Nieprzeniesione: skrypty map poza pokojem Reda, parterem domu Reda, Pallet Town, laboratorium, Viridian City,
-  Viridian Mart i 25 mapami trenerów, dźwięk, rower, Surf, lot, czas pracy przy wyłączonym LCD.
+  Viridian Mart, 25 mapami trenerów, Centrami, Seafoam Islands 1F–B2F, windą Celadon Mart, Pokémon Mansion 1F i domami
+  wymian, dźwięk, czas pracy przy wyłączonym LCD.
 - Tylko wersja Red: `_RED` na stałe w parserze; wybór Red/Blue — zadanie dodatkowe RB (D62, z R9).
 - R36: VBlank w menu z ABLE / NOT ABLE w grze w stałych miejscach (pomiar z sześcioma Pokémonami); `SFX_HEAL_AILMENT`
   poza walką 26 klatek. Statystyki MEW — R38 (zrobione).
@@ -471,17 +481,17 @@ Pełna lista z uzasadnieniami: [DECYZJE.md](DECYZJE.md) (D1–D51) i [DECYZJE-ME
   (`ResetStatusAndHalveMoneyOnBlackout`) leczenie nadal bez nich. Dźwięki Itemfindera w grze z tabeli (do kilku klatek
   różnicy: `SFX_PURCHASE` 19 ze sklepu, w tym trace'ie 17). VBlank w kopii wiersza mapy (`ScheduleNorthRowRedraw`, las)
   tylko z wyroczni w testach. Bez trace'u: recepcja klubu z Pokédexem, MAGIKARP i JIGGLYPUFF (testy stanu), przedmiot
-  na mapie z walką (Voltorby — R59), 6 Poké Balli w maszynie. Ławki w Centrach (R43) piszą w konsoli.
+  na mapie z walką (Voltorby — R60), 6 Poké Balli w maszynie. Ławki w Centrach — R43 (zrobione).
 - R38: VBlanki przy pudełkach w grze z liczby cykli (D104; koniec zapisu ±1 klatka), w kopiach i przesunięciach list
   tylko z wyroczni w testach; krzyk przy DEPOSIT, WITHDRAW i RELEASE z tabeli. Bez trace'u: pełne pudełko, drużyna,
   plecak i PC, odmowa odłożenia ostatniego, NO przy RELEASE, BILL's PC, MEW (test stanu). PKMN LEAGUE pisze w konsoli
-  (R63). Kasowanie zapisu nie usuwa plików `.sav` — launcher przy następnym starcie wczyta najnowszy.
+  (R64). Kasowanie zapisu nie usuwa plików `.sav` — launcher przy następnym starcie wczyta najnowszy.
 - R39: VBlanki z wyroczni tylko w testach (D105: początek `IsKeyItem_`, kopia ekranu we flecie, kopia widoku w
   `LoadCurrentMapView`, dzielenie w `DivideExpDataByNumMonsGainingExp`) — w grze bez nich, przy innej torbie, mapie
   albo drużynie gra może różnić się o klatkę. Melodia fletu na mapie (Snorlax) 576 klatek z sumy nut, bez pomiaru;
   `SFX_TELEPORT_ENTER_2` (kanał 8) nie nadpisuje czasu końca `ENTER_1` (port liczy jeden czas efektu). Bez trace'u:
   X DEFEND / SPEED / SPECIAL, GUARD SPEC., DIRE HIT (testy stanu), POKé FLUTE w walce z trenerem, Snorlax (skrypty
-  R55), MAX ELIXER, ETHER bez efektu, Escape Rope na padzie teleportu, COIN CASE, CARD KEY, Pokédex z torby, EXP. ALL
+  R56), MAX ELIXER, ETHER bez efektu, Escape Rope na padzie teleportu, COIN CASE, CARD KEY, Pokédex z torby, EXP. ALL
   z awansem poziomu i przy omdlałym Pokémonie.
 - R40: dekompresja zdjęcia na karcie w grze ze stałej 36 klatek (D106; w testach wyrocznia), ▼ na krawędzi karty
   migające z pętli 69 obrotów na klatkę (D87); VBlank w `UpdateSprites` listy torby przy wielu NPC tylko z trace'u
@@ -490,11 +500,17 @@ Pełna lista z uzasadnieniami: [DECYZJE.md](DECYZJE.md) (D1–D51) i [DECYZJE-ME
 - R41: VBlank w `CopyData` po `LoadCurrentMapView` w CUT w grze zawsze (D107; w testach wyrocznia); `SFX_CUT` 24
   i `SFX_PUSH_BOULDER` 51 klatek z sumy nut, bez pomiaru. Bez trace'u: drzewo w sali ($50), kolizje za głazem (schody,
   wysokość, sprite), głaz przy dolnej krawędzi (błąd `AdjustOAMBlockYPos2`), DIG z budynku i odmowa, TELEPORT na
-  Indigo Plateau. Dziury Victory Road 3F i Pokémon Mansion 3F — R61, R60; prądy Seafoam B3F/B4F — R59.
+  Indigo Plateau. Dziury Victory Road 3F i Pokémon Mansion 3F — R62, R61; prądy Seafoam B3F/B4F — R60.
 - R42: muzyka roweru i Surfa nie gra (`PlayDefaultMusic` = czekanie na efekt), `SFX_FLY` 32 klatki z sumy nut;
   VBlank w `UpdateSpriteImage` z `CheckSpriteAvailability` rozpoznany po rejestrze B (D108). Bez trace'u: Cycling Road
   (wymuszony rower, „Cycling is fun!”), prądy Seafoam, zejście ponownym SURF, trap S.S. Anne, mapa bez ryb, branie
   z GOOD/SUPER ROD, walka na wodzie w trakcie Surfa, wędka w górę, zawinięcie listy lotu w dół.
+- R43: VBlanki w `_AddPartyMon.writeEVsLoop` i `ClearScreen.loop` po wymianie tylko z wyroczni w testach (D109) —
+  w grze bez nich, więc po animacji wymiany gra może być o klatkę lub dwie szybsza; `SFX_HEAL_HP` poza walką ma teraz
+  33 klatki (wcześniej 0 — nic na niego nie czekało). Błąd `PrintBenchGuyText` poza tabelą: komunikat w konsoli zamiast
+  odczytu ROM. Bez trace'u: odmowa i zły gatunek przy wymianie, posągi sal, czasopisma, prawy plakat Oaka, posągi
+  Indigo Plateau, B w menu pięter. Odłożone: R44 (pomocnicy Oaka, `display_pokedex`, kafelki obracające, lornetka,
+  PC Billa, skamieliny, szkoła).
 - Osobne okno (#10, R35): płynność zmierzona tylko na ekranie 120 Hz (59–60 kl./s; przy zminimalizowanym launcherze
   54–58, bo `eframe` usypia wtedy wątek okna na 10 ms); ekran 60 Hz (dwa okna z vsync), Linux i Windows niesprawdzone;
   klawisze w prawdziwym oknie gry nienaciskane (fokus zmierzony, odczyt klawiszy w testach). Gra liczy klatki w swoim
