@@ -7,7 +7,7 @@ Data: 2026-12-18. Decyzja: D107 (bez podziału).
 | Hash | Tytuł |
 |---|---|
 | `cc7d168` | ETAP R41: Ruchy pola |
-| (ten commit) | ETAP R41 — dokumentacja |
+| `81a1ef8` | ETAP R41 — dokumentacja |
 
 ## Co zrobiono
 

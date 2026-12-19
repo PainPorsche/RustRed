@@ -235,7 +235,7 @@ flagi i przedmioty — D101), dłuższe nagranie głównej drogi (R44), zmianę 
     `dust_smoke`, `PrintStrengthText`, FLASH (`wMapPalOffset`), DIG i TELEPORT (warp ucieczki), sprawdzenie odznak,
     warpy lochów (`DungeonWarpList`, `IsPlayerOnDungeonWarp`, `LeaveMapThroughHoleAnim`) ze skryptami Seafoam Islands
     1F, B1F, B2F; dziury Victory Road 3F i Pokémon Mansion 3F — R61, R60; prądy B3F/B4F — R59. Raport:
-    [etapy/ETAP-R41.md](etapy/ETAP-R41.md). — commit `cc7d168` + dokumentacja.
+    [etapy/ETAP-R41.md](etapy/ETAP-R41.md). Wydane jako v0.35.0. — commit `cc7d168` + dokumentacja.
 42. [ ] **R42 — Rower, Surf, Fly i wędki.** Stan `wWalkBikeSurfState`, kolizje na wodzie, walki na wodzie i po
     wędkowaniu, wybór miasta do lotu (`LoadTownMap_Fly`), grafika roweru i Surfa.
 43. [ ] **R43 — Wspólne zdarzenia map.** Wymiany z NPC z animacją (`in_game_trades`, `trade`, `trade2`,

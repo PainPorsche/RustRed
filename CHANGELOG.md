@@ -6,6 +6,8 @@
 
 ### [Unreleased]
 
+### [0.35.0] - 2026-12-19
+
 #### Dodano
 - ETAP R41: ruchy pola z menu drużyny — CUT (drzewo albo trawa przed graczem, liście i nowy blok mapy), STRENGTH
   (tekst z krzykiem, pchanie głazów z kurzem), FLASH (rozjaśnia ciemną jaskinię), DIG (ucieczka z lochu) i TELEPORT
@@ -596,6 +598,8 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 ## Wersja ENG
 
 ### [Unreleased]
+
+### [0.35.0] - 2026-12-19
 
 #### Added
 - Stage R41: field moves from the party menu — CUT (a tree or grass in front of the player, leaves and a new map
