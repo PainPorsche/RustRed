@@ -6,6 +6,8 @@
 
 ### [Unreleased]
 
+### [0.38.0] - 2026-12-19
+
 #### Dodano
 - ETAP R44: pomocnicy profesora Oaka w bramach na Route 2, 11 i 15 (HM05, ITEMFINDER, EXP. ALL po złapaniu 10, 30
   i 50 gatunków; „Uh-oh!” przy zbyt małej liczbie), strona Pokédexu z tabliczek w Fuchsia City i z listy w komputerze
@@ -633,6 +635,8 @@ Wydanie porządkujące sposób wydawania; gra działa tak samo jak w v0.4.0.
 ## Wersja ENG
 
 ### [Unreleased]
+
+### [0.38.0] - 2026-12-19
 
 #### Added
 - Stage R44: Professor Oak's aides in the Route 2, 11 and 15 gates (HM05, ITEMFINDER, EXP. ALL after catching 10, 30

@@ -253,7 +253,8 @@ flagi i przedmioty — D101), dłuższe nagranie głównej drogi (R45), zmianę 
     w pętli mapy, `DecodeArrowMovementRLE`, skrypt Viridian Gym bez Giovanniego), lornetki w bramach, PC Billa
     (Cell Separator, lista EEVEE), skamieliny w muzeum (`DisplayMonFrontSpriteInBox`), zeszyt i tablica w szkole
     w Viridian oraz tablica o kablu i notes TM na dachu Celadon Mansion (`hidden_text_predef`). Skrypty Rocket
-    Hideout B2F/B3F, Giovanni i kasa muzeum — w krokach fabuły. Raport: [etapy/ETAP-R44.md](etapy/ETAP-R44.md). —
+    Hideout B2F/B3F, Giovanni i kasa muzeum — w krokach fabuły. Raport: [etapy/ETAP-R44.md](etapy/ETAP-R44.md). Wydane jako
+    v0.38.0. —
     commit `70b53e0` + dokumentacja.
 45. [ ] **R45 — Nagrania i powtórki** (D101). Nagranie = stan początkowy (SRAM albo nowa gra), ustawienia, ziarno
     losowości i przyciski klatka po klatce; odtworzenie w `headless` w turbo z sumami kontrolnymi pamięci co N klatek

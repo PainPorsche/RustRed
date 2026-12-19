@@ -13,7 +13,7 @@ RustRed zastępuje projekt PyRed [Hardware] (Python), który służy tylko jako 
 
 ![RustRed — okno w trybie jasnym (PL)](assets/zrzut_pl.png)
 
-> **Stan: ETAP R44 — pozostałe wspólne zdarzenia map (po v0.37.0, niewydany).** „Odpal grę” włącza konsolę: ekran copyright, logo Game Freak, walka
+> **Stan: ETAP R44 — pozostałe wspólne zdarzenia map (v0.38.0).** „Odpal grę” włącza konsolę: ekran copyright, logo Game Freak, walka
 > Nidorino z Gengarem, ekran tytułowy i menu główne, a po NEW GAME — przemowa profesora Oaka, imiona, pokój Reda, Oak
 > prowadzący do laboratorium i wybór startera. Można chodzić po całym świecie (schody, drzwi, przejścia map, LOKACJE),
 > czytać tabliczki, rozmawiać z NPC, otwierać menu START i OPTION, a w trawie walczyć z dzikimi Pokémonami: uciec albo
@@ -172,7 +172,7 @@ porównującymi pamięć z emulatorem klatka po klatce.
 | R41 | Ruchy pola: Cut, Strength, Flash, Dig, Teleport; dziury w lochach | ✅ 2026-12-18 (v0.35.0) |
 | R42 | Rower, Surf, Fly i wędki | ✅ 2026-12-19 (v0.36.0) |
 | R43 | Wymiany z NPC z animacją, ukryte teksty, winda, przełącznik i podmiana bloków mapy | ✅ 2026-12-19 (v0.37.0) |
-| R44 | Pomocnicy Oaka, strona Pokédexu z mapy, strzałki obracające, lornetka, PC Billa, skamieliny, szkoła | ✅ 2026-12-19 |
+| R44 | Pomocnicy Oaka, strona Pokédexu z mapy, strzałki obracające, lornetka, PC Billa, skamieliny, szkoła | ✅ 2026-12-19 (v0.38.0) |
 | RB | Wybór wersji Red / Blue (zadanie dodatkowe) | planowany |
 
 ### Instalacja
@@ -291,7 +291,7 @@ RustRed replaces the PyRed [Hardware] project (Python), which serves only as an 
 
 ![RustRed — window in dark mode (EN)](assets/zrzut_en.png)
 
-> **Status: stage R44 — remaining shared map events (after v0.37.0, unreleased).** “Run game” powers on the console: copyright screen, Game Freak logo,
+> **Status: stage R44 — remaining shared map events (v0.38.0).** “Run game” powers on the console: copyright screen, Game Freak logo,
 > Nidorino vs Gengar fight, title screen and main menu, and after NEW GAME — Professor Oak's speech, names, Red's room,
 > Oak leading you to the lab and choosing a starter. You can walk around the whole world (stairs, doors, map
 > transitions, LOCATIONS), read signs, talk to NPCs, open the START menu and OPTION, and fight wild Pokémon in the
@@ -450,7 +450,7 @@ compare memory with an emulator frame by frame.
 | R41 | Field moves: Cut, Strength, Flash, Dig, Teleport; holes in dungeons | ✅ 2026-12-18 (v0.35.0) |
 | R42 | Bicycle, Surf, Fly and fishing rods | ✅ 2026-12-19 (v0.36.0) |
 | R43 | In-game trades with the animation, hidden texts, elevator, switch and map block replacement | ✅ 2026-12-19 (v0.37.0) |
-| R44 | Oak's aides, Pokédex page from the map, spinning arrow tiles, binoculars, Bill's PC, fossils, school | ✅ 2026-12-19 |
+| R44 | Oak's aides, Pokédex page from the map, spinning arrow tiles, binoculars, Bill's PC, fossils, school | ✅ 2026-12-19 (v0.38.0) |
 | RB | Choosing the Red / Blue version (additional task) | planned |
 
 ### Installation

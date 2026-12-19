@@ -7,7 +7,7 @@ Data: 2026-12-19. Decyzja: D110 (bez podziału — cały zakres z D109 w jednym 
 | Hash | Tytuł |
 |---|---|
 | `70b53e0` | ETAP R44: Pozostałe wspólne zdarzenia map |
-| (ten commit) | ETAP R44 — dokumentacja |
+| `ffce941` | ETAP R44 — dokumentacja |
 
 ## Co zrobiono
 
