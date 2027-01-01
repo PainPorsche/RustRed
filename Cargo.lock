@@ -224,9 +224,9 @@ dependencies = [
 
 [[package]]
 name = "boytacean"
-version = "0.15.0"
+version = "0.16.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "286c819c7228a64d869ce9a21c9f3b374078751a8528a72f32874ee45b10b76f"
+checksum = "b8a085650b91cf060d0b2d45342395f13c91a91773d6f56bde38e9fd140f4334"
 dependencies = [
  "boytacean-common",
  "boytacean-encoding",
@@ -239,15 +239,15 @@ dependencies = [
 
 [[package]]
 name = "boytacean-common"
-version = "0.15.0"
+version = "0.16.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0439829a1925ba05f3661d2f5c95fe226ad93c16e2598dccf745297b26c6d8ff"
+checksum = "92be9109cb34b7ce57195bb254bf8a76e55759f739576fbb977f7768351be360"
 
 [[package]]
 name = "boytacean-encoding"
-version = "0.15.0"
+version = "0.16.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "86821340894ac5dbb286e35c9382f081590ce070238854ff63c770fb9e6769da"
+checksum = "e4a0855edc33cd48a9ca2ff8a3984621683265774918d43cad550d63bc8abb58"
 dependencies = [
  "boytacean-common",
  "boytacean-hashing",
@@ -255,9 +255,9 @@ dependencies = [
 
 [[package]]
 name = "boytacean-hashing"
-version = "0.15.0"
+version = "0.16.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0b2a52364b8bb168496e1d805154fc5a5dfa5f8fca48731aaa8e679a2f15835e"
+checksum = "4cfd77972216ef70da519a324b08fdcbdc457c20eba772afb677ac922150da88"
 dependencies = [
  "boytacean-common",
 ]
